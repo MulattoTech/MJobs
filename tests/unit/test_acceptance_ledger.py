@@ -464,6 +464,8 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
     ]
 
     def continuity(number):
+        if number == 2:
+            return {}
         if 23 <= number <= 31:
             return {"profile_id": "profile-1", "operation_id": "employer-operation-1",
                     "request_id": "employer-request-1", "job_id": "browse-job-1"}

@@ -1,0 +1,161 @@
+{
+  "acceptance_observations": [
+    {
+      "checks": [
+        {
+          "name": "fresh_owned_stack_created",
+          "passed": true
+        },
+        {
+          "name": "startup_all_services_ready",
+          "passed": true
+        },
+        {
+          "name": "startup_images_and_containers_bound",
+          "passed": true
+        },
+        {
+          "name": "startup_migration_completed",
+          "passed": true
+        },
+        {
+          "name": "startup_source_run_target_bound",
+          "passed": true
+        }
+      ],
+      "continuity": {},
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Recorded initial Compose command created the owned fixture stack; migration exited zero and all ten services are ready",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 1
+    }
+  ],
+  "acceptance_run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+  "receipt_artifact": "startup-receipt.json",
+  "receipt_sha256": "632a2c9c33ca8c38c482e5d2c69ff193c0d4a4cb4368f834ea42cabf6d719747",
+  "result": "PASS",
+  "runtime": {
+    "compose_files": [
+      "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\compose.yml",
+      "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\compose.dev-fixture.yml",
+      "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\compose.dev-fixture-recovery.yml",
+      "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\outputs\\mj292-protected-stripe-4a3ef6d2-v12\\fixture-networks.json"
+    ],
+    "container_created_at": {
+      "ai-worker": "2026-12-05T07:25:27.726610573Z",
+      "api": "2026-12-05T07:25:27.710818603Z",
+      "company-discovery-worker": "2026-12-05T07:25:27.711833806Z",
+      "document-worker": "2026-12-05T07:25:27.719341591Z",
+      "mock": "2026-12-05T07:25:27.460462353Z",
+      "postgres": "2026-12-05T07:25:27.470924209Z",
+      "redis": "2026-12-05T07:25:27.462883887Z",
+      "scheduler": "2026-12-05T07:25:27.732282135Z",
+      "source-worker": "2026-12-05T07:25:27.711937472Z",
+      "worker": "2026-12-05T07:25:27.711243966Z"
+    },
+    "containers": {
+      "ai-worker": "70491aa963b5c00ad7759da5c289251decd7b9e6bc57a7b2aefd79ea4661f45a",
+      "api": "f3874a77ef3c4b8f45848dfe9ddefd1545149aec7a0f66c7fdcaa94f33ed9b59",
+      "company-discovery-worker": "4b4c545eeaef12d5e60d16ec9288dc713e389df6c32381b367538d214a56ed59",
+      "document-worker": "27c8d41e8d58f958b452704cf67025bc6b9fe09793fc10a149061d15005ddb8f",
+      "mock": "29bf1f0a7cd507f2e06b4cf00bdee9d02863a0c8f0b9edb2d52a251a7c89ba4a",
+      "postgres": "698ee7521e71cf3026dabaec5e40cc4ab338bdd9dc56225fb23812d1b05c5edd",
+      "redis": "3bd7726fbf3486e41b099ff641272d295890d14668badfaeb6309a7a06885789",
+      "scheduler": "ed7631742cc02d44d59884e20cf29049f19690144c8751e76f167b9471ab7b90",
+      "source-worker": "355e8e18e2a51480bd519fd5ab45e0ad4f572d471874a5565822038ad9a490b8",
+      "worker": "bc56e61a6f48da39a68d5106121c26cd23ea6d2ddb9b9272b862cd902dbea685"
+    },
+    "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+    "frontend_assets": {
+      "assets/index-BGZa2_A4.js": "52668833b11ba5dee300ef7f9d17b463a5aea43d672945ae3d6497de5664066c",
+      "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+      "index.html": "0f7080a008c8836895fd656b58829a72823edac6b083d3f993654818e4ddc6b5"
+    },
+    "health": {
+      "ai-worker": {
+        "health": "healthy",
+        "status": "running"
+      },
+      "api": {
+        "health": "healthy",
+        "status": "running"
+      },
+      "company-discovery-worker": {
+        "health": "healthy",
+        "status": "running"
+      },
+      "document-worker": {
+        "health": "healthy",
+        "status": "running"
+      },
+      "mock": {
+        "health": "healthy",
+        "status": "running"
+      },
+      "postgres": {
+        "health": "healthy",
+        "status": "running"
+      },
+      "redis": {
+        "health": "healthy",
+        "status": "running"
+      },
+      "scheduler": {
+        "health": "healthy",
+        "status": "running"
+      },
+      "source-worker": {
+        "health": "healthy",
+        "status": "running"
+      },
+      "worker": {
+        "health": "healthy",
+        "status": "running"
+      }
+    },
+    "images": {
+      "ai-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "api": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "company-discovery-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "document-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "mock": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+      "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+      "scheduler": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "source-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712"
+    },
+    "migration": {
+      "container_id": "e1680114ffbc90013033d6c7de2ba58da16116789e55f46454c14251b5f1e8cb",
+      "created_at": "2026-12-05T07:25:27.625052974Z",
+      "exit_code": 0,
+      "finished_at_utc": "2026-12-05T07:25:35.047785836Z",
+      "image_id": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "status": "exited"
+    },
+    "service_started_at": {
+      "ai-worker": "2026-12-05T07:25:35.655775641Z",
+      "api": "2026-12-05T07:25:35.826012173Z",
+      "company-discovery-worker": "2026-12-05T07:25:36.188743061Z",
+      "document-worker": "2026-12-05T07:25:36.032171365Z",
+      "mock": "2026-12-05T07:25:27.893593959Z",
+      "postgres": "2026-12-05T07:25:28.308660748Z",
+      "redis": "2026-12-05T07:25:28.0859234Z",
+      "scheduler": "2026-12-05T07:25:35.338896708Z",
+      "source-worker": "2026-12-05T07:25:35.481445957Z",
+      "worker": "2026-12-05T07:25:35.211000225Z"
+    },
+    "source_manifest_sha256": "00677a19b71b6e91c3e005baba8e09b9e3153b07e5e56cb369f2bd3bedb8c340"
+  },
+  "schema_version": 1,
+  "scope": "OWNED_FIXTURE_STARTUP",
+  "source": {
+    "commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+    "tree": "9938e64507595e5f1a66943ac3378a1ffb2c1fe6",
+    "working_tree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "working_tree_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "timestamp": "2026-12-05T07:26:05.862086+00:00"
+}

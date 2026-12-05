@@ -1,0 +1,2 @@
+# Acceptance receipts bind the original bytes, including Windows line endings.
+*.json -text -eol whitespace=cr-at-eol

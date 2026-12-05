@@ -1,0 +1,449 @@
+{
+  "acceptance_observations": [
+    {
+      "checks": {
+        "public_jobs_visible_in_same_profile_ui": true
+      },
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d",
+        "selected_application_job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b"
+      },
+      "status": "PASS",
+      "step": 11
+    },
+    {
+      "checks": {
+        "source_remote_restriction_visible": true
+      },
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d",
+        "selected_application_job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b"
+      },
+      "status": "PASS",
+      "step": 16
+    }
+  ],
+  "acceptance_run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+  "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+  "baseline_readback": {
+    "after_sha256": "6186f2d4af311d8dc8157236e57d413346159a0cc388e8f5fd4e5f6265c67762",
+    "before_sha256": "6186f2d4af311d8dc8157236e57d413346159a0cc388e8f5fd4e5f6265c67762",
+    "document_ids": [
+      "0a774b78a9d721ebf9dc537b602347cce8e5e7382de818e736d96272861fb76f",
+      "0caf59516939e8ab3edab5aefd6a536aadffe2cf4c93455b10c4db615ded33a9",
+      "203531a7d56dc35dbdb1053d98e7eb5373ad2cdac25a6f65bcdaebc238c5c976",
+      "2b25c3167770c8bbcc511c234605067ec1f9415a44bb03ea4128ba0c65138318",
+      "58b276a874044130a08662511f2d81462ec701f62759bd1b69ee1318c8f8fa7d",
+      "6c918896ab211c81d016d9f07db748a3a70f1b0a3afa0b6782bc79263f21f602",
+      "6dbd647c0284f4a69c7dd2abd9d16b28219c1590f3e7329ff3dd98e1bdb12ce9",
+      "74b403e6ce2446da6b02552d0293c03c6a33083c8b1349e367427caa1a982501",
+      "b3e4dd117b13cf1532892c027b2b5a979629754c38b41c39731a8fa199b4687d",
+      "f4a829283f99508b36366ae907ffce4a916495177bb23264f5140b100904ad97",
+      "f79f65c7a1a05e1ec7c6fdfe51d98d880d7f68401b1b758ecc6b0a58e6988407",
+      "fa0cc6bdcbc29db3daaeb2fd32996d49a85285becdc5fde2aca2727b3326812f"
+    ],
+    "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+    "selected_application_job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+    "selected_application_route_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+    "unchanged": true
+  },
+  "browser": {
+    "blocked_write_attempts": 6,
+    "blocked_write_paths": [
+      {
+        "method": "POST",
+        "path": "/profiles/7d03f53b-2c5c-4463-8b43-6b471e6eb320/jobs/16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452/view"
+      },
+      {
+        "method": "POST",
+        "path": "/profiles/7d03f53b-2c5c-4463-8b43-6b471e6eb320/jobs/22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272/view"
+      },
+      {
+        "method": "POST",
+        "path": "/profiles/7d03f53b-2c5c-4463-8b43-6b471e6eb320/jobs/28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199/view"
+      },
+      {
+        "method": "POST",
+        "path": "/profiles/7d03f53b-2c5c-4463-8b43-6b471e6eb320/jobs/3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab/view"
+      },
+      {
+        "method": "POST",
+        "path": "/profiles/7d03f53b-2c5c-4463-8b43-6b471e6eb320/jobs/7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711/view"
+      },
+      {
+        "method": "POST",
+        "path": "/profiles/7d03f53b-2c5c-4463-8b43-6b471e6eb320/jobs/8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee/view"
+      }
+    ],
+    "external_requests": 0,
+    "get_head_only": true,
+    "loopback_only": true,
+    "page_errors": 0
+  },
+  "collection_operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+  "collection_request_id": "public-observation-d7f643b544ba470c9d786b2253dac0dc",
+  "endpoint": "https://weworkremotely.com/remote-jobs.rss",
+  "evidence_kind": "PUBLIC_BROWSER_READ_ONLY",
+  "execution_scope": "LIVE_PUBLIC_READ_ONLY",
+  "job_list_observation": {
+    "admitted_job_ids": [
+      "16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452",
+      "22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272",
+      "28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199",
+      "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab",
+      "7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711",
+      "8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee"
+    ],
+    "observations": [
+      {
+        "checks": {
+          "matching_job_visible": true,
+          "nonmatching_job_hidden": true
+        },
+        "probe": {
+          "excluded_job_ids": [
+            "8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee",
+            "16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452"
+          ],
+          "matching_job_id": "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab",
+          "query_sha256": "37159d244e1c4d8d0b3f68abf094b85049f809f737240e0e3eccf582d42e655f",
+          "visible_job_ids": [
+            "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab",
+            "22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272",
+            "7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711",
+            "28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199"
+          ]
+        },
+        "status": "PASS",
+        "step": 12
+      },
+      {
+        "checks": {
+          "filtered_job_visible": true,
+          "other_title_hidden": true
+        },
+        "probe": {
+          "excluded_job_ids": [
+            "22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272",
+            "7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711",
+            "28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199",
+            "8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee",
+            "16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452"
+          ],
+          "expected_job_ids": [
+            "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab"
+          ],
+          "title_sha256": "ad72cf4776f299487a26d0f3b9b07aae6a8a866faeb73b5a82142614d6851ed4",
+          "visible_job_ids": [
+            "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab"
+          ]
+        },
+        "status": "PASS",
+        "step": 13
+      },
+      {
+        "checks": {
+          "match_sort_order": true
+        },
+        "ranked_jobs": [
+          {
+            "job_id": "22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272",
+            "match_score": 100
+          },
+          {
+            "job_id": "7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711",
+            "match_score": 100
+          },
+          {
+            "job_id": "28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199",
+            "match_score": 100
+          },
+          {
+            "job_id": "8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee",
+            "match_score": 100
+          },
+          {
+            "job_id": "16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452",
+            "match_score": 100
+          },
+          {
+            "job_id": "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab",
+            "match_score": 66.67
+          }
+        ],
+        "status": "PASS",
+        "step": 14,
+        "title_sorted_jobs": [
+          {
+            "job_id": "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab",
+            "match_score": 66.67
+          },
+          {
+            "job_id": "22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272",
+            "match_score": 100
+          },
+          {
+            "job_id": "7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711",
+            "match_score": 100
+          },
+          {
+            "job_id": "28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199",
+            "match_score": 100
+          },
+          {
+            "job_id": "8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee",
+            "match_score": 100
+          },
+          {
+            "job_id": "16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452",
+            "match_score": 100
+          }
+        ]
+      }
+    ],
+    "schema_version": 1,
+    "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+    "source_scoped_job_ids": [
+      "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab",
+      "22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272",
+      "7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711",
+      "28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199",
+      "8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee",
+      "16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452"
+    ]
+  },
+  "observations": [
+    {
+      "checks": {
+        "active_profile_matches": true,
+        "application_provider_visible": true,
+        "canonical_job_id_bound_to_selected_detail_readback": true,
+        "job_card_company_visible": true,
+        "job_card_title_visible": true,
+        "job_detail_company_visible": true,
+        "job_detail_title_visible": true,
+        "location_visible": true,
+        "native_posting_id_bound_to_source_snapshot": true,
+        "remote_type_visible": true,
+        "snapshot_hash_visible": true,
+        "source_provider_visible": true,
+        "source_reference_link_visible": true,
+        "source_remote_restriction_visible": false
+      },
+      "company": "Pinterest",
+      "job_id": "16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452",
+      "native_posting_id": "pinterest-sr-staff-software-engineer-ai-platform",
+      "primary_provider": "wwr",
+      "primary_source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "provider": "wwr",
+      "restriction": null,
+      "selected_job_api_readback_sha256": "46323dfdb02385b71c2042a7bbc183cb9bc20409d1010846d3811f90e73584cc",
+      "source_endpoint": "https://weworkremotely.com/remote-jobs.rss",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "title": "Sr. Staff Software Engineer, AI Platform"
+    },
+    {
+      "checks": {
+        "active_profile_matches": true,
+        "application_provider_visible": true,
+        "canonical_job_id_bound_to_selected_detail_readback": true,
+        "job_card_company_visible": true,
+        "job_card_title_visible": true,
+        "job_detail_company_visible": true,
+        "job_detail_title_visible": true,
+        "location_visible": true,
+        "native_posting_id_bound_to_source_snapshot": true,
+        "remote_type_visible": true,
+        "snapshot_hash_visible": true,
+        "source_provider_visible": true,
+        "source_reference_link_visible": true,
+        "source_remote_restriction_visible": false
+      },
+      "company": "Twilio",
+      "job_id": "22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272",
+      "native_posting_id": "twilio-phone-number-specialist-1-1",
+      "primary_provider": "wwr",
+      "primary_source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "provider": "wwr",
+      "restriction": null,
+      "selected_job_api_readback_sha256": "9f6eb2655e8e50fb95e2325d2d28611fe503d0d7243f1be326a7cee686999690",
+      "source_endpoint": "https://weworkremotely.com/remote-jobs.rss",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "title": "Phone Number specialist 1"
+    },
+    {
+      "checks": {
+        "active_profile_matches": true,
+        "application_provider_visible": true,
+        "canonical_job_id_bound_to_selected_detail_readback": true,
+        "job_card_company_visible": true,
+        "job_card_title_visible": true,
+        "job_detail_company_visible": true,
+        "job_detail_title_visible": true,
+        "location_visible": true,
+        "native_posting_id_bound_to_source_snapshot": true,
+        "remote_type_visible": true,
+        "snapshot_hash_visible": true,
+        "source_provider_visible": true,
+        "source_reference_link_visible": true,
+        "source_remote_restriction_visible": false
+      },
+      "company": "Instacart",
+      "job_id": "28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199",
+      "native_posting_id": "instacart-program-manager-escalation-management",
+      "primary_provider": "wwr",
+      "primary_source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "provider": "wwr",
+      "restriction": null,
+      "selected_job_api_readback_sha256": "f5360a4c4ae7c4d404bb8b9aad93822da2af5166cbe217511a803f5f08a41ad3",
+      "source_endpoint": "https://weworkremotely.com/remote-jobs.rss",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "title": "Program Manager, Escalation Management"
+    },
+    {
+      "checks": {
+        "active_profile_matches": true,
+        "application_provider_visible": true,
+        "canonical_job_id_bound_to_selected_detail_readback": true,
+        "job_card_company_visible": true,
+        "job_card_title_visible": true,
+        "job_detail_company_visible": true,
+        "job_detail_title_visible": true,
+        "location_visible": true,
+        "native_posting_id_bound_to_source_snapshot": true,
+        "remote_type_visible": true,
+        "snapshot_hash_visible": true,
+        "source_provider_visible": true,
+        "source_reference_link_visible": true,
+        "source_remote_restriction_visible": false
+      },
+      "company": "Doximity",
+      "job_id": "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab",
+      "native_posting_id": "doximity-internal-auditor",
+      "primary_provider": "wwr",
+      "primary_source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "provider": "wwr",
+      "restriction": null,
+      "selected_job_api_readback_sha256": "8268ecef99f2d737696beb13d9d8bf2e2dd300ca4d076f15d8a43a9aace560d9",
+      "source_endpoint": "https://weworkremotely.com/remote-jobs.rss",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "title": "Internal Auditor"
+    },
+    {
+      "checks": {
+        "active_profile_matches": true,
+        "application_provider_visible": true,
+        "canonical_job_id_bound_to_selected_detail_readback": true,
+        "job_card_company_visible": true,
+        "job_card_title_visible": true,
+        "job_detail_company_visible": true,
+        "job_detail_title_visible": true,
+        "location_visible": true,
+        "native_posting_id_bound_to_source_snapshot": true,
+        "remote_type_visible": true,
+        "snapshot_hash_visible": true,
+        "source_provider_visible": true,
+        "source_reference_link_visible": true,
+        "source_remote_restriction_visible": false
+      },
+      "company": "Twilio",
+      "job_id": "7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711",
+      "native_posting_id": "twilio-phone-number-specialist-1",
+      "primary_provider": "wwr",
+      "primary_source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "provider": "wwr",
+      "restriction": null,
+      "selected_job_api_readback_sha256": "c3d1e43afa13263065f32e29e6d0a340adff0bda394da123f9d29a4c92ebf080",
+      "source_endpoint": "https://weworkremotely.com/remote-jobs.rss",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "title": "Phone Number specialist 1"
+    },
+    {
+      "checks": {
+        "active_profile_matches": true,
+        "application_provider_visible": true,
+        "canonical_job_id_bound_to_selected_detail_readback": true,
+        "job_card_company_visible": true,
+        "job_card_title_visible": true,
+        "job_detail_company_visible": true,
+        "job_detail_title_visible": true,
+        "location_visible": true,
+        "native_posting_id_bound_to_source_snapshot": true,
+        "remote_type_visible": true,
+        "snapshot_hash_visible": true,
+        "source_provider_visible": true,
+        "source_reference_link_visible": true,
+        "source_remote_restriction_visible": true
+      },
+      "company": "Voltus",
+      "job_id": "8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee",
+      "native_posting_id": "voltus-senior-market-operations-analyst-miso-spp",
+      "primary_provider": "wwr",
+      "primary_source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "provider": "wwr",
+      "restriction": {
+        "claim_scope": "SOURCE_REPORTED_LOCATION_ONLY; NOT_WORK_AUTHORIZATION",
+        "source_endpoint": "https://weworkremotely.com/remote-jobs.rss",
+        "source_field": "region",
+        "source_value": "USA Only",
+        "visible": true
+      },
+      "selected_job_api_readback_sha256": "4a0059bb505840a1dab6e6872ff14bb743187909416ec06a7512e1752050cd6b",
+      "source_endpoint": "https://weworkremotely.com/remote-jobs.rss",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "title": "Senior Market Operations Analyst (MISO/SPP)"
+    }
+  ],
+  "observed_real_job_ids": [
+    "16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452",
+    "22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272",
+    "28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199",
+    "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab",
+    "7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711",
+    "8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee"
+  ],
+  "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+  "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+  "provider": "wwr",
+  "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d",
+  "result": "PASS",
+  "runtime_identity": {
+    "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+    "frontend_assets": {
+      "assets/index-BGZa2_A4.js": "52668833b11ba5dee300ef7f9d17b463a5aea43d672945ae3d6497de5664066c",
+      "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+      "index.html": "0f7080a008c8836895fd656b58829a72823edac6b083d3f993654818e4ddc6b5"
+    },
+    "images": {
+      "ai-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "api": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "company-discovery-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "document-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "mock": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+      "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+      "scheduler": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "source-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712"
+    },
+    "source_manifest_sha256": "00677a19b71b6e91c3e005baba8e09b9e3153b07e5e56cb369f2bd3bedb8c340"
+  },
+  "runtime_identity_sha256": "b0547b057d57fba0674104a2e48d346600db334769d387d1624a8c021b3886ed",
+  "schema_version": 1,
+  "selected_application_job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+  "sha256": "23f9208a3d0de9e77801a78db46cd9693360e48621d19205b310b3d3de902a8c",
+  "source": {
+    "commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+    "tree": "9938e64507595e5f1a66943ac3378a1ffb2c1fe6",
+    "working_tree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "working_tree_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+  "timestamp_utc": "2026-12-05T07:36:26.587451Z"
+}

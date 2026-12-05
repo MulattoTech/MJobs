@@ -1,0 +1,1448 @@
+{
+  "acceptance_observations": [
+    {
+      "checks": [
+        {
+          "name": "same_profile_public_readonly_jobs_observed",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d"
+      },
+      "evidence_kind": "PUBLIC_READ_ONLY",
+      "observable_result": "Current public source jobs observed for the unchanged selected fixture profile/application.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 11
+    }
+  ],
+  "acceptance_run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+  "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+  "child_discovery": {
+    "acceptance_run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+    "children": [
+      {
+        "authorization": "AGGREGATOR_BOOTSTRAP_PENDING",
+        "candidate_id": "894baec0c79752b87e4efaccd061478bf4a744b5d0bac59468d673af4dbcaaa3",
+        "company_id": "c51ca6e2ac81b122c1e8823c7476590635902839ca8b105299c78794b6d2c0fc",
+        "company_source_id": "17e59ee72ec5f78e7105efd2c5d358292ac81332276c25b3c343d1030f1692e6",
+        "operation_attempt": 1,
+        "operation_id": "9eb56125cc843b4ffd530940485c00ab427736020ce665ee4197a8d0eca69fdc",
+        "operation_sha256": "d147c1ecdaa9d480d36d26af0cdf347ecf0fb6dbb3e3615c0ae7c6f9ffeba216",
+        "parent_operation_attempt": 1,
+        "parent_operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+        "pending_sha256": "0965d454061554be96950d58794a5e7d62c2b8bd021bbc22e1c78d736ec664d6",
+        "posting_id": "8a2d743e7a294bceb6371f9b8dc946bb3139595185ea1057c2fc3a682b387064",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+        "quality_observation_id": "e6d58d716fcf46a98337c2b70164ccbd",
+        "reason": "COMPANY_DOMAIN_CORROBORATION_REQUIRED",
+        "request_id": "102ad38d17590e83425d13f9083d7d46925eef94ed01586d514976c62da3ec32",
+        "revision": 2,
+        "snapshot_id": "25e7f117f693346f44524b6de95d9a3205157e58e149f5d0a85569eeee45329b",
+        "snapshot_sha256": "c3d244d1d43d25c5b131342926ce3f7082b53555900b98c49e1a561812c57add",
+        "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+        "state": "BLOCKED",
+        "trigger_job_id": "c2f9bc04edb7b0f40ede037c36eb6f127d461639c84d1c5177ef7a4c9f9a5da3"
+      },
+      {
+        "authorization": "AGGREGATOR_BOOTSTRAP_PENDING",
+        "candidate_id": "57e4b08c7a83ce6cd32c4fb2a7896b05a63a25f9666ed1996ec98572437877fa",
+        "company_id": "2262888c7ba2d31cbb157af2b6a28f29928a6f25021225fc0fa3b66bb532887d",
+        "company_source_id": "6751f12154a06762030605d0590fe478f6ce8588b7e293b5fd84eecc2beed679",
+        "operation_attempt": 1,
+        "operation_id": "fbdb72c224f36702eaa973e1b18ccbb893b50ba230603af9b321d1e2eeb86eed",
+        "operation_sha256": "76d8353b77add3952190514509827d7e00f09aa84479d6231edb8f8a38306e91",
+        "parent_operation_attempt": 1,
+        "parent_operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+        "pending_sha256": "16b46809e1dce64ce08240d58d72721462a5466dd9c67d1f60addd407d0da8b3",
+        "posting_id": "2034298f7f5ed3b2429e109e9dd253732985eded76970dbf92d8c2952830e02a",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+        "quality_observation_id": "e6d58d716fcf46a98337c2b70164ccbd",
+        "reason": "COMPANY_DOMAIN_CORROBORATION_REQUIRED",
+        "request_id": "a57fe7c929081624c76729d16000d174feceda278b74bc847f6cbd10d8af9c46",
+        "revision": 2,
+        "snapshot_id": "f08cc646855158dfe30fbf00aeb6534277c72729901a0ba3e4ad13a9ec36dbb2",
+        "snapshot_sha256": "774b981858d327b9535710199867212c8f7c2f1c207cde786a4cfe6888f746b5",
+        "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+        "state": "BLOCKED",
+        "trigger_job_id": "4ef81f1f4df0fd1da2ba153e1f7ebf8cad8cba610d6cacdd63a58f1cfd3b0804"
+      }
+    ],
+    "enrolled_sources": [],
+    "lineage_sha256": "511f4f2230b2afd57160ab53952f5bac06e7323244d646eab0a13688c7ab5867",
+    "parent_operation_attempt": 1,
+    "parent_operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+    "polls": 1,
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+    "readback_sha256": "1546957235b30b889d568851306ff492467bd5f9dd7fab830bad626806250e6b",
+    "reason": "CHILD_DISCOVERY_TERMINAL_BLOCK",
+    "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+    "status": "BLOCKED"
+  },
+  "cleanup": {
+    "status": "RESTORED_DISABLED"
+  },
+  "collection_error": null,
+  "collection_operation_attempt": 1,
+  "collection_operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+  "collection_operation_sha256": "423d648eb18ccad90076745730ddd7fd8f30814fd47961d80dac28d5073fa9a6",
+  "collection_request_id": "public-observation-d7f643b544ba470c9d786b2253dac0dc",
+  "collection_started_at": "2026-12-05T07:33:02.978235+00:00",
+  "collection_state": "COMPLETED",
+  "containment": {
+    "checked_at": "2026-12-05T07:36:15.543798+00:00",
+    "last_stage": "read",
+    "lease_expires_at": "2026-12-05T07:37:43.575513+00:00",
+    "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+    "scheduler_contained": true,
+    "source_collection_exclusive": true,
+    "source_policy_exclusive": true,
+    "token_sha256": "550bfe2422399b086788c9e3b02bbfb71da689da207bfa114cc6a50fb45bbc4d"
+  },
+  "domain_proof_readback": {
+    "basis": "PERSISTED_RECEIPT_METADATA",
+    "reason": null,
+    "response": {
+      "collection_lineage_sha256": "511f4f2230b2afd57160ab53952f5bac06e7323244d646eab0a13688c7ab5867",
+      "collection_readback_sha256": "1546957235b30b889d568851306ff492467bd5f9dd7fab830bad626806250e6b",
+      "complete": true,
+      "limit": 2,
+      "observations": [
+        {
+          "child": {
+            "authorization": "AGGREGATOR_BOOTSTRAP_PENDING",
+            "candidate_id": "894baec0c79752b87e4efaccd061478bf4a744b5d0bac59468d673af4dbcaaa3",
+            "company_id": "c51ca6e2ac81b122c1e8823c7476590635902839ca8b105299c78794b6d2c0fc",
+            "company_source_id": "17e59ee72ec5f78e7105efd2c5d358292ac81332276c25b3c343d1030f1692e6",
+            "operation_attempt": 1,
+            "operation_id": "9eb56125cc843b4ffd530940485c00ab427736020ce665ee4197a8d0eca69fdc",
+            "operation_sha256": "d147c1ecdaa9d480d36d26af0cdf347ecf0fb6dbb3e3615c0ae7c6f9ffeba216",
+            "parent_operation_attempt": 1,
+            "parent_operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+            "pending_sha256": "0965d454061554be96950d58794a5e7d62c2b8bd021bbc22e1c78d736ec664d6",
+            "posting_id": "8a2d743e7a294bceb6371f9b8dc946bb3139595185ea1057c2fc3a682b387064",
+            "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+            "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+            "quality_observation_id": "e6d58d716fcf46a98337c2b70164ccbd",
+            "reason": "COMPANY_DOMAIN_CORROBORATION_REQUIRED",
+            "request_id": "102ad38d17590e83425d13f9083d7d46925eef94ed01586d514976c62da3ec32",
+            "revision": 2,
+            "snapshot_id": "25e7f117f693346f44524b6de95d9a3205157e58e149f5d0a85569eeee45329b",
+            "snapshot_sha256": "c3d244d1d43d25c5b131342926ce3f7082b53555900b98c49e1a561812c57add",
+            "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+            "state": "BLOCKED",
+            "trigger_job_id": "c2f9bc04edb7b0f40ede037c36eb6f127d461639c84d1c5177ef7a4c9f9a5da3"
+          },
+          "enrolled_sources": [],
+          "proof": null,
+          "reason": "BOOTSTRAP_RECEIPT_NOT_PERSISTED",
+          "status": "UNAVAILABLE"
+        },
+        {
+          "child": {
+            "authorization": "AGGREGATOR_BOOTSTRAP_PENDING",
+            "candidate_id": "57e4b08c7a83ce6cd32c4fb2a7896b05a63a25f9666ed1996ec98572437877fa",
+            "company_id": "2262888c7ba2d31cbb157af2b6a28f29928a6f25021225fc0fa3b66bb532887d",
+            "company_source_id": "6751f12154a06762030605d0590fe478f6ce8588b7e293b5fd84eecc2beed679",
+            "operation_attempt": 1,
+            "operation_id": "fbdb72c224f36702eaa973e1b18ccbb893b50ba230603af9b321d1e2eeb86eed",
+            "operation_sha256": "76d8353b77add3952190514509827d7e00f09aa84479d6231edb8f8a38306e91",
+            "parent_operation_attempt": 1,
+            "parent_operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+            "pending_sha256": "16b46809e1dce64ce08240d58d72721462a5466dd9c67d1f60addd407d0da8b3",
+            "posting_id": "2034298f7f5ed3b2429e109e9dd253732985eded76970dbf92d8c2952830e02a",
+            "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+            "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+            "quality_observation_id": "e6d58d716fcf46a98337c2b70164ccbd",
+            "reason": "COMPANY_DOMAIN_CORROBORATION_REQUIRED",
+            "request_id": "a57fe7c929081624c76729d16000d174feceda278b74bc847f6cbd10d8af9c46",
+            "revision": 2,
+            "snapshot_id": "f08cc646855158dfe30fbf00aeb6534277c72729901a0ba3e4ad13a9ec36dbb2",
+            "snapshot_sha256": "774b981858d327b9535710199867212c8f7c2f1c207cde786a4cfe6888f746b5",
+            "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+            "state": "BLOCKED",
+            "trigger_job_id": "4ef81f1f4df0fd1da2ba153e1f7ebf8cad8cba610d6cacdd63a58f1cfd3b0804"
+          },
+          "enrolled_sources": [],
+          "proof": null,
+          "reason": "BOOTSTRAP_RECEIPT_NOT_PERSISTED",
+          "status": "UNAVAILABLE"
+        }
+      ],
+      "parent_operation_attempt": 1,
+      "parent_operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+      "parent_request_id": "public-observation-d7f643b544ba470c9d786b2253dac0dc",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+      "schema_version": 2,
+      "sha256": "d2ea4673e8d187f5fe09c195335bb77824a36e32cad75f15013ab91f9d0c7399",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e"
+    },
+    "response_sha256": "d2ea4673e8d187f5fe09c195335bb77824a36e32cad75f15013ab91f9d0c7399",
+    "status": "CAPTURED"
+  },
+  "employer_observation": {
+    "detail_read_limit": 16,
+    "detail_reads": 0,
+    "execution_scope": "LIVE_PUBLIC_READ_ONLY",
+    "initial": {
+      "baseline_aggregator_job_ids": [],
+      "baseline_job_ids": [
+        "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+        "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b"
+      ],
+      "baseline_job_scope": "ALL_PERSISTED_JOBS",
+      "baseline_job_snapshot_sha256": "f9c32fe470dfff0479318bf8e9cf9e0f775fabb5db114e81a894ed8cf8892c86",
+      "baseline_job_total": 2,
+      "captured_at": "2026-12-05T07:30:33.359794+00:00",
+      "company_ids": [
+        "af811b9b23043299bb656da6ea0c51d34fcb10b8d5f58cd098f74937d08f63ad"
+      ],
+      "minimum_match_score": 60,
+      "policy_sha256": "8c8b1f3d3da98aeb30d6fda5705b9a853b0ce2638319e58f3ac516630323ad5d",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+      "schema_version": 1,
+      "scope": "COMPLETE_PERSISTED_COMPANY_SOURCE_VIEW",
+      "sha256": "fb7d88ba5c0d0fea998c99d96e115b00bce60bb9faf37d9d3bcb4612e4dd77c0",
+      "source_ids": [
+        "fdb76a1614367917cfd1cc0f07122e6bfa03fc8c88d87d4d6688125d3bc7b220"
+      ],
+      "source_view_sha256": "5f0698338107e091b4898fdd5a440c926f406c02afc820c59276e1d50112a194"
+    },
+    "inventory_response": {
+      "collection_lineage_sha256": "511f4f2230b2afd57160ab53952f5bac06e7323244d646eab0a13688c7ab5867",
+      "collection_readback_sha256": "1546957235b30b889d568851306ff492467bd5f9dd7fab830bad626806250e6b",
+      "complete": true,
+      "limit": 2,
+      "observations": [
+        {
+          "child": {
+            "authorization": "AGGREGATOR_BOOTSTRAP_PENDING",
+            "candidate_id": "894baec0c79752b87e4efaccd061478bf4a744b5d0bac59468d673af4dbcaaa3",
+            "company_id": "c51ca6e2ac81b122c1e8823c7476590635902839ca8b105299c78794b6d2c0fc",
+            "company_source_id": "17e59ee72ec5f78e7105efd2c5d358292ac81332276c25b3c343d1030f1692e6",
+            "operation_attempt": 1,
+            "operation_id": "9eb56125cc843b4ffd530940485c00ab427736020ce665ee4197a8d0eca69fdc",
+            "operation_sha256": "d147c1ecdaa9d480d36d26af0cdf347ecf0fb6dbb3e3615c0ae7c6f9ffeba216",
+            "parent_operation_attempt": 1,
+            "parent_operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+            "pending_sha256": "0965d454061554be96950d58794a5e7d62c2b8bd021bbc22e1c78d736ec664d6",
+            "posting_id": "8a2d743e7a294bceb6371f9b8dc946bb3139595185ea1057c2fc3a682b387064",
+            "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+            "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+            "quality_observation_id": "e6d58d716fcf46a98337c2b70164ccbd",
+            "reason": "COMPANY_DOMAIN_CORROBORATION_REQUIRED",
+            "request_id": "102ad38d17590e83425d13f9083d7d46925eef94ed01586d514976c62da3ec32",
+            "revision": 2,
+            "snapshot_id": "25e7f117f693346f44524b6de95d9a3205157e58e149f5d0a85569eeee45329b",
+            "snapshot_sha256": "c3d244d1d43d25c5b131342926ce3f7082b53555900b98c49e1a561812c57add",
+            "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+            "state": "BLOCKED",
+            "trigger_job_id": "c2f9bc04edb7b0f40ede037c36eb6f127d461639c84d1c5177ef7a4c9f9a5da3"
+          },
+          "proof": null,
+          "reason": "CHILD_NOT_COMPLETED",
+          "status": "UNAVAILABLE"
+        },
+        {
+          "child": {
+            "authorization": "AGGREGATOR_BOOTSTRAP_PENDING",
+            "candidate_id": "57e4b08c7a83ce6cd32c4fb2a7896b05a63a25f9666ed1996ec98572437877fa",
+            "company_id": "2262888c7ba2d31cbb157af2b6a28f29928a6f25021225fc0fa3b66bb532887d",
+            "company_source_id": "6751f12154a06762030605d0590fe478f6ce8588b7e293b5fd84eecc2beed679",
+            "operation_attempt": 1,
+            "operation_id": "fbdb72c224f36702eaa973e1b18ccbb893b50ba230603af9b321d1e2eeb86eed",
+            "operation_sha256": "76d8353b77add3952190514509827d7e00f09aa84479d6231edb8f8a38306e91",
+            "parent_operation_attempt": 1,
+            "parent_operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+            "pending_sha256": "16b46809e1dce64ce08240d58d72721462a5466dd9c67d1f60addd407d0da8b3",
+            "posting_id": "2034298f7f5ed3b2429e109e9dd253732985eded76970dbf92d8c2952830e02a",
+            "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+            "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+            "quality_observation_id": "e6d58d716fcf46a98337c2b70164ccbd",
+            "reason": "COMPANY_DOMAIN_CORROBORATION_REQUIRED",
+            "request_id": "a57fe7c929081624c76729d16000d174feceda278b74bc847f6cbd10d8af9c46",
+            "revision": 2,
+            "snapshot_id": "f08cc646855158dfe30fbf00aeb6534277c72729901a0ba3e4ad13a9ec36dbb2",
+            "snapshot_sha256": "774b981858d327b9535710199867212c8f7c2f1c207cde786a4cfe6888f746b5",
+            "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+            "state": "BLOCKED",
+            "trigger_job_id": "4ef81f1f4df0fd1da2ba153e1f7ebf8cad8cba610d6cacdd63a58f1cfd3b0804"
+          },
+          "proof": null,
+          "reason": "CHILD_NOT_COMPLETED",
+          "status": "UNAVAILABLE"
+        }
+      ],
+      "parent_operation_attempt": 1,
+      "parent_operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+      "parent_request_id": "public-observation-d7f643b544ba470c9d786b2253dac0dc",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+      "schema_version": 1,
+      "sha256": "8dff37a080c110e21b693506141e70f5bbb942df86a6e9f5b5225607f9185d63",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e"
+    },
+    "jobs": {},
+    "public_acceptance": "NOT_RUN",
+    "reason": "SAME_EMPLOYER_EXAMPLES_NOT_OBSERVED",
+    "schema_version": 1,
+    "selected": null,
+    "sha256": "20cd15f182f258be72f8942c9d4b008ad378f79917c02c347c74930037161130",
+    "source_policy": {
+      "capabilities": {
+        "application_redirect": true,
+        "application_status": false,
+        "capabilities": [
+          "APPLICATION_REDIRECT",
+          "DISCOVERY",
+          "JOB_DETAIL",
+          "REMOTE_METADATA"
+        ],
+        "direct_application": false,
+        "discovery": true,
+        "job_detail": true,
+        "remote_metadata": true,
+        "salary": false,
+        "strategy": "FEED"
+      },
+      "concurrency": 1,
+      "enabled": true,
+      "id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "jitter_seconds": 0,
+      "poll_interval": 604800,
+      "provider": "wwr",
+      "rate_limit": 5,
+      "request_timeout": 10,
+      "strategy": "FEED",
+      "tenant": "default"
+    },
+    "source_rows": [
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "48a74a9d3206e450ccc6b11a382b2db2e50126e411f3f62ebdf7e442bba78286",
+        "company_name": "Affirm",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "eeeb12f2282024e587bfa0c2099d0398a1603da1e1fa02ce9ddf3c42b70aeb3e",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "c51ca6e2ac81b122c1e8823c7476590635902839ca8b105299c78794b6d2c0fc",
+        "company_name": "Airbnb",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "17e59ee72ec5f78e7105efd2c5d358292ac81332276c25b3c343d1030f1692e6",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "cba1bcdec794f9bc7092432cc2196b77f6262a7679e821c323667a6f82a3326e",
+        "company_name": "Anthropic",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "d2448d87a755cd8342098f9f44816e721fb7f5bd81fc6270820945b6c8eb586f",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "bb8b83421941c46d705b24dddda9b94e79e16702cfed0a9a0bfed6eb5637e739",
+        "company_name": "BeyondTrust",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "f8eb39366ae2036e9c4d8eeb4d7c88aa3c4fec7036f16273500bb26584a5f91f",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "e2f1fe041d15fac64650b80fd9f5da89bc0a3f6c402b4179f3c851a90b437c06",
+        "company_name": "BPM",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "39a6ffb7faadc98910dc23a449738a4b113fcf4c1934d2a0c9300b7c5a446d52",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "85fa1e30add311051b288fff1d6bee54f4dc6785bf27966606a284e25bf4e669",
+        "company_name": "Bybit",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "60009fa37e7868c48bbf20cf5ca1314ae1c937841eea4942be826a42f1f09958",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "d10bef50f6ec4c63a116c28006bc01b346c3628553121fde5524faf6031ccb49",
+        "company_name": "Carrot",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "be2f1e9d0e0534d1a6cea8a8540c408162c3d355931584bd333af0836d8b295c",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "87b0f1692834f88197108cb32485f0b13273ae456cb0b3210938903508ca7700",
+        "company_name": "Clover Health",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "ff78bf444647bad402aaa99747b1f121eb066046b66730e5d0cca6b643e076a6",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "592c8c0a2a08e5fc8a4ab31ed029686500655f87635319c5164aeacd61bbc8e3",
+        "company_name": "Coinbase",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "ea00b51a15a3f18ec14effee9d9af23b831540a459a2007564be146ad36a9343",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "7e227a42b3566c918aad257c1a5c71ce8b56896752e319159d136939a3b7fe75",
+        "company_name": "Cribl",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "fcd47b2fcf77b8a5f3239d6c3ba895eed3c870008d7e643e05913ae22ff58938",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "9860017f152a1323edfc7a3c36d3531734d108ddd664b6400f2c6137b1d37c0a",
+        "company_name": "Databricks",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "2357b70ef7979f8d9f05c3d6674598548e5bba5cf0c649ef76193442739561de",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "c82c19fd853cb3c9b9c4082dba32cb911de37ee26d55a0e9e04c2628c732c7fd",
+        "company_name": "Datadog",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "99198f7035e6bd79980bb46d45d7df0e5e8a56127e972bada36cd7103c0f6c01",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "7227fb15d0d61d7893d7eaa04dacb8b3e56557d0dce5a54f22730582cfcab801",
+        "company_name": "Doximity",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "251f3bf7a89cf902e2fe6692e6df745426518333960123ac626ae6506ca35f26",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "824506559e40f5f6e1d208153ae2da7933e931201d0a35941b27469c2b5a4247",
+        "company_name": "Dropbox",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "5543746e992e27de40a39e4528a2bbbd209af5d08f85008c85b38bac1c56cdfd",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "463a7a7d9afe4d97ea6d3aa459df7bae7303f51f0f27b94ba331c70167f53f08",
+        "company_name": "Everpure",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "900618b0e00dd00cd206e85bb51f0fb35e1967ca2a4007f3d6c9da9ee8da5851",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": "http://mock:8090/company/careers",
+        "collection_strategy": "FIXTURE",
+        "company_id": "af811b9b23043299bb656da6ea0c51d34fcb10b8d5f58cd098f74937d08f63ad",
+        "company_name": "Example Systems Inc.",
+        "discovered_automatically": true,
+        "enabled": true,
+        "id": "fdb76a1614367917cfd1cc0f07122e6bfa03fc8c88d87d4d6688125d3bc7b220",
+        "official_domain": null,
+        "origin": "AUTO_DISCOVERED",
+        "profile_company_associated": true,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "mock-ats",
+        "tenant": "example"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "5df3c7429b206e1ab8e1208af5c2440ecda94ba6585aab89259e31f4dbf7bccd",
+        "company_name": "Fullscript",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "0d1498e661c491ff675677f0339b64f3dda4eb781c63fb4d80176295597eb881",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "03b51fdfe8df116ab1e808584c67fd5a26eac5d5eb7af609ffcb1a5d79eb7303",
+        "company_name": "Geospatial Consulting Group International (geocgi)",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "2f2bf24c33f74c492f0862e52f2e60167e7c445052ba95189568e794e89ee75f",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "9b093495a96baf93d15af05874bf114216010ebeed397c5adbe6fda14752292c",
+        "company_name": "GitLab",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "0972c23344c48ee8b96f763bb5683545e36fd09396feba948d3c4fa5299cfad1",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "05948ff8ec01922c3ffd4dfaaf624a4760bfbe4b4aaf108468c576bb52d0bd86",
+        "company_name": "Glean",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "60fad69b7c5d385a5c3b731fda700351436a052c3597b8b35b6751c01f54b6dd",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "b1e1561e7a2dbba7d482d4ffa20f3869371e8882de085f561da61e1aca34c391",
+        "company_name": "Grafana Labs",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "3ae748e90aa6529a37b2623a9a33a37369b56693c2072a4228a868e6ee6bfca9",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "750aec398789c30e04cb627387e6623f3d62e367f1e401552d5f72f5e1b7f51f",
+        "company_name": "Gusto, Inc.",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "869a8ee8dba68d742b2521a9aca72a9f5f86a46463872893e20817e2eda82672",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "8441175e2a4e439be97b4b61a3349aaded01bb23636416911d1a7251c6bd4d03",
+        "company_name": "Hunatek",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "08f5047d763a9a9613252a810411bd20226bbece72f5e9f7a2e6b33f7e82ff3f",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "207c42ebdaa2c099d3fa68c36722ae403b317d4d07466f7cc8abfb9e1a678fc9",
+        "company_name": "Instacart",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "ceedf09db10fbbb6c5f7bc2adad84a8f4fb5ba88e7587435264170403fd2524b",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "359bf67656dfbb6834aceb8742a8219b3a440fc776f096bca1991d8d92d2159c",
+        "company_name": "Keeper Security",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "a98d670dc914c76fc58b4c335713b551ab9b65b9e22da528b39c4e8adf95dfb6",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "aa72706711b0795b095c245b1b887a40b366a5ef6ac785629587099f94f84446",
+        "company_name": "Lattice",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "dcebe2ee5af159f8ba4403447f3392587b3e9b8014b7eb669e83ca887ad54a20",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "eaadc4fbb077c8fec3f9a320408de1e65a537d63c82ef45addeeea1ab7c7094d",
+        "company_name": "Maven Clinic",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "5a9e443d8497ef306c0352fea43b85651d461b7838dca7f06afa8e319426961f",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "808e4e08f1ab2a33babfa09f2ac304a6e1dfb025466ce96dcc999e611554468d",
+        "company_name": "Meowtel",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "243c57f9781516ed6a0f631638d99850df0e8fd7f1e0fede8a149dff4517c67e",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "6848dd01ae4aeb929935bd5e53c8fcb7af41edc1361b545a814fd580adf2bcf2",
+        "company_name": "Mercury",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "5fd7d6071c00ee21a1645ec9c1c8e32b0aa2a372242c8f6e0c20f34005b342da",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "eb03a7280f7896c5f6dd12d92b6207cf6704a711fd69f79c569b096255dd3d56",
+        "company_name": "MetaMask",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "7576abecc6e2d61492b876e40a773560f131867b3d79632e1d69a217b93160aa",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "ec403fc22b7c660ad3eddfc87ea470016edf75c1d15b86138716100f807da124",
+        "company_name": "Okta",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "1c5751e17631e4ec04eaf418557c72e763f2b215a77b7f29b8f1dbc9f4ea935a",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "776bee38d0f4fcde654d6d828ff68e18495dcd4d93007bdeba2e7e8bd373bd0c",
+        "company_name": "OKX",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "984719493b7c13f78d4ab9d3a0c621fcc45c36475c40305d307bb8223f5640ef",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "02e48394ae12b86b3096b9f79f33ad430b3141ec2f3dd81c870ef0c98c260c54",
+        "company_name": "Ping Identity",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "1a05f1c633ad860a1991a434e51a3b7558171ff51f30847c842e5149648e046e",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "fde8266be7129dd2230247ba82d2240f4eb2d2f43474bf832f8a6417d6353dcd",
+        "company_name": "Pinterest",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "6073ca69b988f38d411aeafe69c6fd881b755b2434b64401075df1fac4d50d57",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "43a57146b98882f42676974ad7d66e0f83d5537c5ae2ffff97524f7b1b6533e4",
+        "company_name": "Reddit",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "62f5221625324d8b228010bb8be92d3ac5d468040b48f6690faf58ec773167cd",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "ee1257fc809d7dbd12a22f6c2da233259b150d8941db692cf7acb1a43db8aaee",
+        "company_name": "Rubrik Job Board",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "e8783fe3b4261b782a6fcf77c3baebf4a226f06ce90ab36aacd6c6d25a4f83ea",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "b293f015c77a5f63091b47a6bc6b900388cd734ac84aa28a5f8b7b770f4fd913",
+        "company_name": "Samsara",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "8424cc7ca8a29e628b6c8c7b8373452bcc012fbfc09e6b905306fccd3c57a1ed",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "55c1bc6bea235336d8b07eada4fa8c701acaaffd4b12b216e445001eb350b074",
+        "company_name": "Sezzle",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "261ddbc7b0d83199922564d4608b246bae3a510b471685d29c456d1e1e3f489b",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "7383e2f830db4780b675524e62d0ccad46307113c0c471250d8bd8fa75927ec1",
+        "company_name": "Smartsheet",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "71335623779da5e8ad8701be0154cc185c51848a405aa045eb1912713eee5b36",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "e8df255ca302246ec040b91c596794b137ba7fad3c469edc3d4fe1c3a9377221",
+        "company_name": "Sonatype",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "8762e68251704fe510ab7a7399daee8b6f166665a608e87599123e129e12c4fb",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "ec8b6580cb60c2722624bc80a33216e91ece6644734ecb0535da2da7a06871bb",
+        "company_name": "Stripe",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "daaeb05f20932caf30e28db06f03c654643a192cf85cf629d55b410b0b4c917a",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "169142e8141ad0dac390ef784c758658b5a1c233653d03c7844115048e102146",
+        "company_name": "Talkspace",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "f4a6d76b4e1adc63953d2794509125c2986d74d45ac3540bf07dd24dc03b4373",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "ffea92f2ee3c54b03cf34e2a35ce5f00a78d4ea36afece5653dbd1407172794a",
+        "company_name": "Tines",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "b3d6d85278cfbff1b389caf7192491ac2379b8bcc4ab611c61878ae0dfb3bf65",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "2262888c7ba2d31cbb157af2b6a28f29928a6f25021225fc0fa3b66bb532887d",
+        "company_name": "Twilio",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "6751f12154a06762030605d0590fe478f6ce8588b7e293b5fd84eecc2beed679",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "a0ae1577e4af0f03f319c8d0408226b3ff03c6b4936903e23f26fb791c5cdb83",
+        "company_name": "Upstart",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "45f5eb86ca4844377a17c1ae4cb5fa7eaef7c185aad16ef648e335b5a57bc832",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "ab6e2e2f61d13a0d39c5808d66976e832c386fc7b748777be7c03bea802fe4fc",
+        "company_name": "Voltus",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "3917e612e23b614cbd66dc0fead13254301b340c8744665f2ae40c0f92e380d5",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "a53f31c690b44d0277206576e19f58cf6d55bc03c9c358c19cc08afe9a423367",
+        "company_name": "Wrike",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "0aa1a5d4f7ffcd731dab4d1cbcc5c89856a59caa6cfbc36b6afa961990139e39",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "52ab0d8a479302cc9042d88deb9a55b2dc00e3ce8bfcc46bc8350d8d52334b6f",
+        "company_name": "ZoomInfo Technologies LLC",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "9237a50919dd2ad4e68a6a15d5873540b38afc55d576310bd56300b595afd03c",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      },
+      {
+        "career_url": null,
+        "collection_strategy": "FEED",
+        "company_id": "c1ec3211a9c5f3c0c1a09622456ba79e8b4e4f1f9390ff541fcd9fa32b084d4a",
+        "company_name": "Zscaler",
+        "discovered_automatically": false,
+        "enabled": true,
+        "id": "74918cff25f0d16bef38b799a79962efca6e57c860dc62047d3c74ac1928e8e0",
+        "official_domain": null,
+        "origin": "USER_WATCHED",
+        "profile_company_associated": false,
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "provider": "wwr",
+        "tenant": "default"
+      }
+    ],
+    "status": "PARTIAL"
+  },
+  "employer_verification_requested": true,
+  "endpoint": "https://weworkremotely.com/remote-jobs.rss",
+  "evidence_kind": "PUBLIC_READ_ONLY",
+  "execution_scope": "LIVE_PUBLIC_READ_ONLY",
+  "external_submission_enabled": false,
+  "inventory_scope": "AT_MOST_FIVE_CURRENT_COLLECTION_JOBS",
+  "lease_continuity_checks": [
+    {
+      "callback_started_at": "2026-12-05T07:30:50.643444+00:00",
+      "checked_at": "2026-12-05T07:32:40.344092+00:00",
+      "lease_expires_at": "2026-12-05T07:34:12.781919+00:00",
+      "previous_expires_at": "2026-12-05T07:32:28.279965+00:00",
+      "sha256": "9e6da0a99135f06d94d676c91dca126c83c0f749db99392b13ff257661c5f68b",
+      "stage": "dispatch",
+      "witness": {
+        "checks": [
+          {
+            "checked_at": "2026-12-05T07:30:53.099942+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:30:55.499178+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:00.480171+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:03.109165+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:07.881214+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:10.430338+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:15.308000+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:17.760535+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:22.840653+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:25.357442+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:30.264336+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:32.724807+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:37.498451+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:39.976095+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:44.983157+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:47.370031+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:52.611168+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:31:55.041722+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:32:00.137139+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:32:02.646927+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:32:07.466419+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:32:10.007535+00:00",
+            "lease_expires_at": "2026-12-05T07:32:28.279965+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:32:15.031360+00:00",
+            "lease_expires_at": "2026-12-05T07:34:12.781919+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:32:20.629611+00:00",
+            "lease_expires_at": "2026-12-05T07:34:12.781919+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:32:23.072595+00:00",
+            "lease_expires_at": "2026-12-05T07:34:12.781919+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:32:25.533655+00:00",
+            "lease_expires_at": "2026-12-05T07:34:12.781919+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:32:30.518368+00:00",
+            "lease_expires_at": "2026-12-05T07:34:12.781919+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:32:32.936893+00:00",
+            "lease_expires_at": "2026-12-05T07:34:12.781919+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:32:37.806489+00:00",
+            "lease_expires_at": "2026-12-05T07:34:12.781919+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          },
+          {
+            "checked_at": "2026-12-05T07:32:40.344092+00:00",
+            "lease_expires_at": "2026-12-05T07:34:12.781919+00:00",
+            "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+            "token_sha256": "6ac5cc907bb846bdaafd1293a32663a540c6ba36c59b387f299d15d27cd42479"
+          }
+        ],
+        "schema_version": 1
+      }
+    }
+  ],
+  "limitations": [
+    "Observed public jobs are distinct from the selected mock application.",
+    "No real application form or submission is exercised.",
+    "Source policy ownership is operator verified; the API provides no atomic policy CAS."
+  ],
+  "observations": [
+    {
+      "fictional": false,
+      "job_id": "22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272",
+      "native_posting_id": "twilio-phone-number-specialist-1-1",
+      "postings": [
+        {
+          "fetched_at": "2026-12-05T07:33:03.037240+00:00",
+          "posting_id": "e34777f0010b262b767b321f4d845687f7656426c9877a9cc9e16fa8ce81cc02",
+          "raw_sha256": "8aef053f37a4cc93f586ba5977fa455d69cb536f254db433080226f3bf76827a",
+          "snapshots": [
+            {
+              "id": "00dc5d3fd600bcf13d75b1f0cc999f485d76a526c0a7e87da4bef1efea9473db",
+              "retrieved_at": "2026-12-05T07:33:03.037240+00:00",
+              "sha256": "8aef053f37a4cc93f586ba5977fa455d69cb536f254db433080226f3bf76827a"
+            }
+          ]
+        }
+      ],
+      "primary_provider": "wwr",
+      "primary_source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "ranked_match_score": 100.0,
+      "source_endpoint": "https://weworkremotely.com/remote-jobs.rss",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e"
+    },
+    {
+      "fictional": false,
+      "job_id": "7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711",
+      "native_posting_id": "twilio-phone-number-specialist-1",
+      "postings": [
+        {
+          "fetched_at": "2026-12-05T07:33:03.037240+00:00",
+          "posting_id": "09a1190ea7c8cdfe9ef9d83ec86a70ce8c92d943740a42407d68214b722044dc",
+          "raw_sha256": "0a5d26b00862e5e4c431e61ba2ccb403032386ffff0e61d3dd24c37ed474c97d",
+          "snapshots": [
+            {
+              "id": "36c5d077456e399ada33d7c815ebc088fbd3c7aad6a927eee9c290911ef761e1",
+              "retrieved_at": "2026-12-05T07:33:03.037240+00:00",
+              "sha256": "0a5d26b00862e5e4c431e61ba2ccb403032386ffff0e61d3dd24c37ed474c97d"
+            }
+          ]
+        }
+      ],
+      "primary_provider": "wwr",
+      "primary_source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "ranked_match_score": 100.0,
+      "source_endpoint": "https://weworkremotely.com/remote-jobs.rss",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e"
+    },
+    {
+      "fictional": false,
+      "job_id": "28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199",
+      "native_posting_id": "instacart-program-manager-escalation-management",
+      "postings": [
+        {
+          "fetched_at": "2026-12-05T07:33:03.037240+00:00",
+          "posting_id": "966edf4478ba5e19695ecf36b73c339b4c216144073656d340a6b6df881bb34b",
+          "raw_sha256": "a677c05e8b32d5fe4906bd44eb47f1773478262b87e83aea8439f8c2eace75c2",
+          "snapshots": [
+            {
+              "id": "34f3fd5afa2ad7d2bfb8ea08c9c74217a4c7ec05c3be687d0f458b5d7addc0fd",
+              "retrieved_at": "2026-12-05T07:33:03.037240+00:00",
+              "sha256": "a677c05e8b32d5fe4906bd44eb47f1773478262b87e83aea8439f8c2eace75c2"
+            }
+          ]
+        }
+      ],
+      "primary_provider": "wwr",
+      "primary_source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "ranked_match_score": 100.0,
+      "source_endpoint": "https://weworkremotely.com/remote-jobs.rss",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e"
+    },
+    {
+      "fictional": false,
+      "job_id": "8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee",
+      "native_posting_id": "voltus-senior-market-operations-analyst-miso-spp",
+      "postings": [
+        {
+          "fetched_at": "2026-12-05T07:33:03.037240+00:00",
+          "posting_id": "d26e16034640ba1de71ebfd7efe307e3f257135248b3cc0a156755b5ce2361ce",
+          "raw_sha256": "96b5e9373fae86161b663437030ed3758d8d664c816e2edf7d8dd83d66323fd5",
+          "snapshots": [
+            {
+              "id": "7c42bae1f3051f68a4e194e722e4d45d33be1fa3f865ab0ca9bc401030037a89",
+              "retrieved_at": "2026-12-05T07:33:03.037240+00:00",
+              "sha256": "96b5e9373fae86161b663437030ed3758d8d664c816e2edf7d8dd83d66323fd5"
+            }
+          ]
+        }
+      ],
+      "primary_provider": "wwr",
+      "primary_source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "ranked_match_score": 100.0,
+      "source_endpoint": "https://weworkremotely.com/remote-jobs.rss",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e"
+    },
+    {
+      "fictional": false,
+      "job_id": "16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452",
+      "native_posting_id": "pinterest-sr-staff-software-engineer-ai-platform",
+      "postings": [
+        {
+          "fetched_at": "2026-12-05T07:33:03.037240+00:00",
+          "posting_id": "bc8b0bc9aa728c54f06b8cf9b1d10f54452a51372a39f227a68bb3ef41ff9cd8",
+          "raw_sha256": "14793816608b7a1a190343cf98070b9982226fa291c6c251ad7f834a68865f51",
+          "snapshots": [
+            {
+              "id": "396f57455fb1e9a6f8d855a45ca92dcb010d1fe6fa960ad2cb31b3e3ef292828",
+              "retrieved_at": "2026-12-05T07:33:03.037240+00:00",
+              "sha256": "14793816608b7a1a190343cf98070b9982226fa291c6c251ad7f834a68865f51"
+            }
+          ]
+        }
+      ],
+      "primary_provider": "wwr",
+      "primary_source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "ranked_match_score": 100.0,
+      "source_endpoint": "https://weworkremotely.com/remote-jobs.rss",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e"
+    },
+    {
+      "fictional": false,
+      "job_id": "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab",
+      "native_posting_id": "doximity-internal-auditor",
+      "postings": [
+        {
+          "fetched_at": "2026-12-05T07:33:03.037240+00:00",
+          "posting_id": "a1d4b1801daa63f9e2b5afc0d25e7087afc4f1335beadd98130cb2f62c1ec9df",
+          "raw_sha256": "65b33e480dc81879a08a1221e13525574bd1126fc8a4c6cf0d104686003bcad3",
+          "snapshots": [
+            {
+              "id": "fc85c0d2837cf75a7f766ca37a3b0bbf48c09dd33e68e0f405720d4b806c9249",
+              "retrieved_at": "2026-12-05T07:33:03.037240+00:00",
+              "sha256": "65b33e480dc81879a08a1221e13525574bd1126fc8a4c6cf0d104686003bcad3"
+            }
+          ]
+        }
+      ],
+      "primary_provider": "wwr",
+      "primary_source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+      "ranked_match_score": 66.67,
+      "source_endpoint": "https://weworkremotely.com/remote-jobs.rss",
+      "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e"
+    }
+  ],
+  "observed_real_job_ids": [
+    "16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452",
+    "22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272",
+    "28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199",
+    "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab",
+    "7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711",
+    "8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee"
+  ],
+  "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+  "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+  "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+  "provider": "wwr",
+  "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d",
+  "result": "PASS",
+  "schema_version": 1,
+  "selected_application_job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+  "selected_application_route_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+  "selected_state_sha256": "52edea12979d3e22cd7402e1aa8d8c9867bb31ccafa53efa861461edd7d18eb4",
+  "source": {
+    "commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+    "tree": "9938e64507595e5f1a66943ac3378a1ffb2c1fe6",
+    "working_tree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "working_tree_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e",
+  "source_policy_sha256": "fa79006b4b87b055592bc0cdd932286a63bb6ced6ce4fd74c42622bf6f76778b",
+  "source_record_sha256": "9a4a77c78e934cd4c69551c276f8f3af33e3cde8cf5ba30428bc9b47d4f779fa",
+  "timestamp": "2026-12-05T07:28:40.703372+00:00"
+}

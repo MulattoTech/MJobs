@@ -1,3 +1,9 @@
+## MJ-REQ-292 acceptance checkpoint — 2026-12-05T07:55:28.295226+00:00
+
+- The single guarded run mj292-protected-stripe-4a3ef6d2-v12 passed all 60 steps on protected source 4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25. Its independently reviewed report SHA-256 is 38306ef335a0c86308c05f907d74b0ccb6fa9de8c5b993b24d47d5b06bf4ff73.
+- Step 14 sorted real public scores including ties. Step 25 verified the separately pinned Stripe posting in the same run. Restart persistence and natural monitoring passed. The sole submission targeted the owned mock and the fixture was disposed.
+- The exact typed proofs and review are in docs/evidence/2026-12-05-mj292-connected-4a3ef6d2. Replay the acceptance record from the repository root with `python -B -m tools.verification.acceptance_ledger --require-runtime-evidence`.
+
 ## Engineering checkpoint - 2026-11-20T15:22:29.702095+00:00
 
 - **Current main:** PR #1067 independently advanced main to 87ca270f44ada37fa4c0155f725301f170c93eac, tree f5967583bf34ff78d1f345b037f48ccee9e5b44f, through a three-path API-router extraction. Existing PR1069 was privately refreshed through d7d08580; its incremental scope remains the same five test/evidence/handoff paths.

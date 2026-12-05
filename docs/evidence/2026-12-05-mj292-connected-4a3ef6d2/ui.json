@@ -1,0 +1,1930 @@
+{
+  "acceptance_observations": [
+    {
+      "checks": [
+        {
+          "name": "dashboard_heading_visible",
+          "passed": true
+        }
+      ],
+      "continuity": {},
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Dashboard landing screen is visible in the browser.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 2
+    },
+    {
+      "checks": [
+        {
+          "name": "resume_upload_and_extraction_visible",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Both synthetic originals matched their saved download bytes after reload.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 4
+    },
+    {
+      "checks": [
+        {
+          "name": "extracted_suggestions_remain_unapproved",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The visible PDF review source matched the durable extraction; suggestions were unchecked and saved pending.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 5
+    },
+    {
+      "checks": [
+        {
+          "name": "corrected_fact_read_back",
+          "passed": true
+        },
+        {
+          "name": "corrected_fact_remains_pending",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The exact imported skill was corrected, independently reviewed and approved, then read back after reload.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 6
+    },
+    {
+      "checks": [
+        {
+          "name": "approved_fact_set_matches_review",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Only the explicitly reviewed synthetic Python and SQL facts are approved.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 7
+    },
+    {
+      "checks": [
+        {
+          "name": "discovery_operation_completed",
+          "passed": true
+        },
+        {
+          "name": "search_scoped_job_readback",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "operation_id": "5a8b402d2b450d2fb176db5580064a135882113c59f2486a0ab310a60262a1be",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "8fa5c804-c756-481f-92bf-d1c57cbc4764"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Fixture discovery completed and search-scoped jobs were read back.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 10
+    },
+    {
+      "checks": [
+        {
+          "name": "same_profile_public_readonly_jobs_observed",
+          "passed": false
+        }
+      ],
+      "continuity": {
+        "operation_id": "5a8b402d2b450d2fb176db5580064a135882113c59f2486a0ab310a60262a1be",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "8fa5c804-c756-481f-92bf-d1c57cbc4764"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Synthetic fixture discovery does not prove real-provider jobs.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PARTIAL",
+      "step": 11
+    },
+    {
+      "checks": [
+        {
+          "name": "remote_it_search_read_back",
+          "passed": true
+        },
+        {
+          "name": "remote_data_search_read_back",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "operation_id": "5a8b402d2b450d2fb176db5580064a135882113c59f2486a0ab310a60262a1be",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "8fa5c804-c756-481f-92bf-d1c57cbc4764"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Saved remote IT criteria and selector were read back after reload in the same profile.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 8
+    },
+    {
+      "checks": [
+        {
+          "name": "source_rows_visible",
+          "passed": true
+        },
+        {
+          "name": "multiple_sources_enabled",
+          "passed": false
+        }
+      ],
+      "continuity": {
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The fixture does not expose multiple enabled job sources.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PARTIAL",
+      "step": 9
+    },
+    {
+      "checks": [
+        {
+          "name": "matching_job_visible",
+          "passed": true
+        },
+        {
+          "name": "nonmatching_job_hidden",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Text search narrowed the visible fixture job list.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 12
+    },
+    {
+      "checks": [
+        {
+          "name": "filtered_job_visible",
+          "passed": true
+        },
+        {
+          "name": "other_title_hidden",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Job title filter retained only the requested fixture title.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 13
+    },
+    {
+      "checks": [
+        {
+          "name": "match_sort_order",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Visible fixture jobs follow the match-score order from readback.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 14
+    },
+    {
+      "checks": [
+        {
+          "name": "salary_range_visible",
+          "passed": true
+        },
+        {
+          "name": "salary_filter_retains_jobs",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Salary range is visible and the annual salary filter retains eligible jobs.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 15
+    },
+    {
+      "checks": [
+        {
+          "name": "remote_filter_returned_a_remote_job",
+          "passed": true
+        },
+        {
+          "name": "remote_job_type_visible",
+          "passed": true
+        },
+        {
+          "name": "employer_remote_restrictions_available",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Remote results match the saved region scope and show source restrictions.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 16
+    },
+    {
+      "checks": [
+        {
+          "name": "canonical_duplicate_job_available",
+          "passed": true
+        },
+        {
+          "name": "duplicate_count_matches_readback",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The job card and readback expose the same duplicate posting count.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 17
+    },
+    {
+      "checks": [
+        {
+          "name": "canonical_job_detail_visible",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The canonical fixture job opened in the detail panel.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 18
+    },
+    {
+      "checks": [
+        {
+          "name": "source_copy_ids_read_back",
+          "passed": true
+        },
+        {
+          "name": "source_copy_panels_visible",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Every known fixture source copy is listed in the job detail.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 19
+    },
+    {
+      "checks": [
+        {
+          "name": "verified_ats_authority_visible",
+          "passed": true
+        },
+        {
+          "name": "preferred_route_readback",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The verified employer ATS route is visibly preferred and persists on readback.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 20
+    },
+    {
+      "checks": [
+        {
+          "name": "application_route_visible",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The selected verified employer route is visible as a saved application link.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 21
+    },
+    {
+      "checks": [
+        {
+          "name": "visible_numeric_match_score",
+          "passed": true
+        },
+        {
+          "name": "selected_job_requirement_explanation_visible",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The selected job score and requirement explanation are visible.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 22
+    },
+    {
+      "checks": [
+        {
+          "name": "previously_unknown_employer_observed",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "operation_id": "3c41320a36640eb0fe1f1b13ada473a4fda43dbbed4b72f62fa35197a8e8ae98",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "2fbd55fc-9bfc-4012-9c87-ab58374091fb"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Connected fixture employer evidence verified.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 23
+    },
+    {
+      "checks": [
+        {
+          "name": "employer_discovery_ran_automatically",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "operation_id": "3c41320a36640eb0fe1f1b13ada473a4fda43dbbed4b72f62fa35197a8e8ae98",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "2fbd55fc-9bfc-4012-9c87-ab58374091fb"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Connected fixture employer evidence verified.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 24
+    },
+    {
+      "checks": [
+        {
+          "name": "official_employer_domain_verified",
+          "passed": false
+        }
+      ],
+      "continuity": {
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "operation_id": "3c41320a36640eb0fe1f1b13ada473a4fda43dbbed4b72f62fa35197a8e8ae98",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "2fbd55fc-9bfc-4012-9c87-ab58374091fb"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Official employer domain remains unverified in this fixture.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PARTIAL",
+      "step": 25
+    },
+    {
+      "checks": [
+        {
+          "name": "employer_careers_page_found",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "operation_id": "3c41320a36640eb0fe1f1b13ada473a4fda43dbbed4b72f62fa35197a8e8ae98",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "2fbd55fc-9bfc-4012-9c87-ab58374091fb"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Connected fixture employer evidence verified.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 26
+    },
+    {
+      "checks": [
+        {
+          "name": "employer_ats_tenant_identified",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "operation_id": "3c41320a36640eb0fe1f1b13ada473a4fda43dbbed4b72f62fa35197a8e8ae98",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "2fbd55fc-9bfc-4012-9c87-ab58374091fb"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Connected fixture employer evidence verified.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 27
+    },
+    {
+      "checks": [
+        {
+          "name": "employer_source_enrolled_automatically",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "operation_id": "3c41320a36640eb0fe1f1b13ada473a4fda43dbbed4b72f62fa35197a8e8ae98",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "2fbd55fc-9bfc-4012-9c87-ab58374091fb"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Connected fixture employer evidence verified.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 28
+    },
+    {
+      "checks": [
+        {
+          "name": "employer_openings_enumerated",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "operation_id": "3c41320a36640eb0fe1f1b13ada473a4fda43dbbed4b72f62fa35197a8e8ae98",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "2fbd55fc-9bfc-4012-9c87-ab58374091fb"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Connected fixture employer evidence verified.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 29
+    },
+    {
+      "checks": [
+        {
+          "name": "employer_only_opening_observed",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "operation_id": "3c41320a36640eb0fe1f1b13ada473a4fda43dbbed4b72f62fa35197a8e8ae98",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "2fbd55fc-9bfc-4012-9c87-ab58374091fb"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Connected fixture employer evidence verified.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 30
+    },
+    {
+      "checks": [
+        {
+          "name": "employer_duplicate_sources_collapsed",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+        "operation_id": "3c41320a36640eb0fe1f1b13ada473a4fda43dbbed4b72f62fa35197a8e8ae98",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "2fbd55fc-9bfc-4012-9c87-ab58374091fb"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Connected fixture employer evidence verified.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 31
+    },
+    {
+      "checks": [
+        {
+          "name": "strong_match_available",
+          "passed": true
+        },
+        {
+          "name": "saved_status_readback",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The same profile and Data Engineer job showed SAVED after reload and reselection.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 32
+    },
+    {
+      "checks": [
+        {
+          "name": "application_prepared_readback",
+          "passed": true
+        },
+        {
+          "name": "profile_job_pins_match",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "document_ids": [
+          "0a774b78a9d721ebf9dc537b602347cce8e5e7382de818e736d96272861fb76f",
+          "f79f65c7a1a05e1ec7c6fdfe51d98d880d7f68401b1b758ecc6b0a58e6988407"
+        ],
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The prepared B application and its selected resume and cover letter revision were checked.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 36
+    },
+    {
+      "checks": [
+        {
+          "name": "route_bound_to_job",
+          "passed": true
+        },
+        {
+          "name": "selected_route_matches_application",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The displayed application route matched the selected route readback for B.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 37
+    },
+    {
+      "checks": [
+        {
+          "name": "generated_base_visible",
+          "passed": true
+        },
+        {
+          "name": "tailored_version_visible",
+          "passed": true
+        },
+        {
+          "name": "omission_and_change_summary_visible",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "document_ids": [
+          "58b276a874044130a08662511f2d81462ec701f62759bd1b69ee1318c8f8fa7d",
+          "b3e4dd117b13cf1532892c027b2b5a979629754c38b41c39731a8fa199b4687d"
+        ],
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The selected generated base and tailored resume showed the same SQL omission in the UI and API.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 34
+    },
+    {
+      "checks": [
+        {
+          "name": "tailored_resume_uses_selected_approved_facts",
+          "passed": true
+        },
+        {
+          "name": "omitted_fact_visible_and_excluded",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "document_ids": [
+          "b3e4dd117b13cf1532892c027b2b5a979629754c38b41c39731a8fa199b4687d",
+          "2b25c3167770c8bbcc511c234605067ec1f9415a44bb03ea4128ba0c65138318"
+        ],
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Tailored resume contains only selected approved facts and preserves approved cover-letter facts.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 33
+    },
+    {
+      "checks": [
+        {
+          "name": "cover_letter_generated",
+          "passed": true
+        },
+        {
+          "name": "cross_job_uniqueness_compared",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "document_id": "74b403e6ce2446da6b02552d0293c03c6a33083c8b1349e367427caa1a982501",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Distinct job-specific cover letters match the persisted A and B application records.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 35
+    },
+    {
+      "checks": [
+        {
+          "name": "provider_matches_route",
+          "passed": true
+        },
+        {
+          "name": "supported_adapter_matches_provider",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The selected route and fixture-only adapter were rechecked during the local attempt.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 38
+    },
+    {
+      "checks": [
+        {
+          "name": "submit_not_attempted",
+          "passed": true
+        },
+        {
+          "name": "uncertain_question_paused",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The uncertain required answer paused the local attempt before any submit step.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 44
+    },
+    {
+      "checks": [
+        {
+          "name": "approval_bound_to_question",
+          "passed": true
+        },
+        {
+          "name": "explicit_answer_approval_persisted",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The user confirmed an answer for the paused required question and persisted it in the profile.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 45
+    },
+    {
+      "checks": [
+        {
+          "name": "first_run_wizard_completed_with_persisted_configuration",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "First-run configuration, saved search, and current-version fact decisions were reloaded.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 3
+    },
+    {
+      "checks": [
+        {
+          "name": "playwright_form_opened",
+          "passed": true
+        },
+        {
+          "name": "selected_application_loaded",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The local browser attempt navigated to and detected the selected native fixture form.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 39
+    },
+    {
+      "checks": [
+        {
+          "name": "contact_fields_match_verified_profile",
+          "passed": true
+        },
+        {
+          "name": "contact_fields_readback_verified",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The native attempt filled and read back contact fields from the current profile.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 40
+    },
+    {
+      "checks": [
+        {
+          "name": "resume_sha256_matches",
+          "passed": true
+        },
+        {
+          "name": "resume_upload_matches_document",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "document_id": "f4a829283f99508b36366ae907ffce4a916495177bb23264f5140b100904ad97",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The verified browser resume bytes matched the selected persisted B resume document.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 41
+    },
+    {
+      "checks": [
+        {
+          "name": "cover_letter_sha256_matches",
+          "passed": true
+        },
+        {
+          "name": "cover_letter_upload_matches_document",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "document_id": "6dbd647c0284f4a69c7dd2abd9d16b28219c1590f3e7329ff3dd98e1bdb12ce9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The verified browser cover-letter bytes matched the selected persisted B cover letter.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 42
+    },
+    {
+      "checks": [
+        {
+          "name": "approved_answers_match_questions",
+          "passed": true
+        },
+        {
+          "name": "approved_answers_readback_verified",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The native attempt filled and validated the exact reviewed answers; values stay hidden.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 43
+    },
+    {
+      "checks": [
+        {
+          "name": "reviewed_application_resumed",
+          "passed": true
+        },
+        {
+          "name": "stale_approval_rejected",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The reviewed application used a current reprepare after stale preflight evidence was rejected.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 46
+    },
+    {
+      "checks": [
+        {
+          "name": "current_form_validated",
+          "passed": true
+        },
+        {
+          "name": "profile_document_pins_match",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The current form preflight and generated documents were pinned to the selected B profile revision.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 47
+    },
+    {
+      "checks": [
+        {
+          "name": "dry_run_receipt_persisted",
+          "passed": true
+        },
+        {
+          "name": "no_external_post_recorded",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The dry-run receipt and attempt trace were persisted without an external post.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 48
+    },
+    {
+      "checks": [
+        {
+          "name": "external_submission_absent",
+          "passed": true
+        },
+        {
+          "name": "owned_mock_received_submit",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The owned local mock received one explicitly approved submission operation.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 49
+    },
+    {
+      "checks": [
+        {
+          "name": "authoritative_confirmation_detected",
+          "passed": true
+        },
+        {
+          "name": "confirmation_count_one",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "A scoped fixture confirmation was reconciled once to the selected B application.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 50
+    },
+    {
+      "checks": [
+        {
+          "name": "history_receipt_persisted",
+          "passed": true
+        },
+        {
+          "name": "repeated_readback_idempotent",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Repeating the same local request returned its completed receipt without a second submission.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 51
+    },
+    {
+      "checks": [
+        {
+          "name": "tracker_matches_application",
+          "passed": true
+        },
+        {
+          "name": "tracker_survives_reload",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The selected B application tracking status persisted through a browser reload.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 52
+    },
+    {
+      "checks": [
+        {
+          "name": "audit_scope_matches_application",
+          "passed": true
+        },
+        {
+          "name": "audit_sequence_complete",
+          "passed": true
+        },
+        {
+          "name": "audit_values_redacted",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "The B audit timeline shows redacted submission, confirmation and status events in order.",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 53
+    }
+  ],
+  "acceptance_run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+  "actions": [
+    {
+      "action": "UI created a new synthetic profile without replacing existing profiles",
+      "result": "PASS"
+    },
+    {
+      "action": "Both original resume formats persisted; only the corrected import was explicitly approved",
+      "result": "PASS"
+    },
+    {
+      "action": "UI saves two explicitly approved synthetic answers and keeps the required mock-form answer unreviewed for later question review",
+      "result": "PASS"
+    },
+    {
+      "action": "Only the corrected Python and explicitly entered SQL facts are verified and approved",
+      "result": "PASS"
+    },
+    {
+      "action": "Created a remote IT title search in the Sources UI; actual fixture discovery completed and the selected same-profile filter returned no matching jobs",
+      "boundary": "Sources search form \u2192 Jobs saved-search selection \u2192 queued /discovery \u2192 Compose source worker \u2192 selected-search jobs API",
+      "result": "PASS"
+    },
+    {
+      "action": "Selected a matching remote Data Engineer search; actual fixture worker completed and only the matching job appeared in same-profile filtered readback",
+      "boundary": "Jobs UI \u2192 Sources UI \u2192 queued /discovery \u2192 Compose source worker \u2192 selected-search jobs API",
+      "result": "PASS"
+    },
+    {
+      "action": "Explicit fictional demo, connected search, match explanation and raw provenance",
+      "result": "PASS"
+    },
+    {
+      "action": "Imported pending facts were read back as excluded from generated documents, then explicitly rejected per fact in the UI",
+      "result": "PASS"
+    },
+    {
+      "action": "ATS resume templates expose conventional headings in the browser-downloaded DOCX while preserving approved wording",
+      "result": "PASS"
+    },
+    {
+      "action": "Original approved facts, generation metadata and checksum-verified TXT download visible through the browser",
+      "result": "PASS"
+    },
+    {
+      "action": "Pending fact excluded from matching and downloaded factual DOCX",
+      "result": "PASS"
+    },
+    {
+      "action": "Approved profile revision generates new documents, preserves original bytes, and PDF downloads through UI",
+      "result": "PASS"
+    },
+    {
+      "action": "Job-matched technology emphasis reaches worker, DOCX download and visible provenance",
+      "result": "PASS"
+    },
+    {
+      "action": "Explicit skill-order opt-in reaches the document worker and preserves approved facts with target snapshot and separate revision",
+      "result": "PASS"
+    },
+    {
+      "action": "Immutable generated base and tailored resume comparison shows recorded versions and unchanged facts through the UI",
+      "result": "PASS"
+    },
+    {
+      "action": "Uploaded original comparison preserves revision/hash and profile facts, displays changed summary and omitted content, and downloads exact source bytes",
+      "result": "PASS"
+    },
+    {
+      "action": "Explicit approved resume selection reaches the real document worker, omits SQL only from the resume, preserves profile and cover letter, and shows immutable omissions",
+      "result": "PASS"
+    },
+    {
+      "action": "Explicit saved contact header reaches real document worker, history and download while prior revision and profile remain unchanged",
+      "result": "PASS"
+    },
+    {
+      "action": "Real UI/API-generated Python Developer A and Data Engineer B cover letters were compared by persisted IDs and checked file hashes; the selected B application was restored",
+      "result": "PASS"
+    },
+    {
+      "action": "Unknown required answer stopped dry-run; explicit question review changed approved profile facts, then explicit Resume prepared a new immutable document revision and retained old history",
+      "boundary": "Connected React UI \u2192 public profile/reprepare APIs \u2192 actual document worker",
+      "result": "PASS"
+    },
+    {
+      "action": "At the current profile version, each pending extracted fact was explicitly rejected and the first-run wizard was reloaded",
+      "result": "PASS"
+    },
+    {
+      "action": "Explicit new reviewed run clears only the prior terminal browser intent; blocked operation and stale preflight remain readable",
+      "boundary": "Connected React UI \u2192 public run receipt/operation APIs",
+      "result": "PASS"
+    },
+    {
+      "action": "Browser dry-run stops before submission; explicit local mock receipt count remains one on repeat",
+      "result": "PASS"
+    },
+    {
+      "action": "Typed document library stores/downloads checksum-backed certification without adding resume-import entries or career facts",
+      "result": "PASS"
+    },
+    {
+      "action": "Browser reload restores selected profile and application history; responsive Activity has no horizontal overflow or browser exceptions",
+      "result": "PASS"
+    }
+  ],
+  "application_audit_trace": {
+    "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+    "events": [
+      {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "id": "75c6742315cc9fb775963130bac4f870f5c8f9b5d4eb3662b4f84e669af223a3",
+        "index": 0,
+        "timestamp": "2026-12-05T07:28:04.652793+00:00",
+        "type": "APPLICATION_STATUS_REPORTED"
+      },
+      {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "id": "3f78353b7ba3430b8a23b35f4c558c89",
+        "index": 1,
+        "timestamp": "2026-12-05T07:27:59.479609+00:00",
+        "type": "APPLICATION_CONFIRMED"
+      },
+      {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "id": "7d197d16a25740263e290741e23a76a034bfcbbf16a754186045cf07ab48463d",
+        "index": 2,
+        "timestamp": "2026-12-05T07:27:59.190233+00:00",
+        "type": "APPLICATION_SUBMITTED"
+      }
+    ],
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+    "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25"
+  },
+  "application_document_ids": [
+    "f79f65c7a1a05e1ec7c6fdfe51d98d880d7f68401b1b758ecc6b0a58e6988407",
+    "0a774b78a9d721ebf9dc537b602347cce8e5e7382de818e736d96272861fb76f",
+    "203531a7d56dc35dbdb1053d98e7eb5373ad2cdac25a6f65bcdaebc238c5c976",
+    "58b276a874044130a08662511f2d81462ec701f62759bd1b69ee1318c8f8fa7d",
+    "0caf59516939e8ab3edab5aefd6a536aadffe2cf4c93455b10c4db615ded33a9",
+    "6c918896ab211c81d016d9f07db748a3a70f1b0a3afa0b6782bc79263f21f602",
+    "2b25c3167770c8bbcc511c234605067ec1f9415a44bb03ea4128ba0c65138318",
+    "b3e4dd117b13cf1532892c027b2b5a979629754c38b41c39731a8fa199b4687d",
+    "74b403e6ce2446da6b02552d0293c03c6a33083c8b1349e367427caa1a982501",
+    "fa0cc6bdcbc29db3daaeb2fd32996d49a85285becdc5fde2aca2727b3326812f",
+    "6dbd647c0284f4a69c7dd2abd9d16b28219c1590f3e7329ff3dd98e1bdb12ce9",
+    "f4a829283f99508b36366ae907ffce4a916495177bb23264f5140b100904ad97"
+  ],
+  "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+  "artifacts": [
+    "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\outputs\\mj292-protected-stripe-4a3ef6d2-v12\\journey\\ui-2493b8a0bcee-artifacts\\activity-mobile.png",
+    "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\outputs\\mj292-protected-stripe-4a3ef6d2-v12\\journey\\ui-2493b8a0bcee-artifacts\\application-confirmed.png",
+    "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\outputs\\mj292-protected-stripe-4a3ef6d2-v12\\journey\\ui-2493b8a0bcee-artifacts\\fictional-document.pdf"
+  ],
+  "checks": [
+    {
+      "action": "UI created a new synthetic profile without replacing existing profiles",
+      "result": "PASS"
+    },
+    {
+      "action": "Both original resume formats persisted; only the corrected import was explicitly approved",
+      "result": "PASS"
+    },
+    {
+      "action": "UI saves two explicitly approved synthetic answers and keeps the required mock-form answer unreviewed for later question review",
+      "result": "PASS"
+    },
+    {
+      "action": "Only the corrected Python and explicitly entered SQL facts are verified and approved",
+      "result": "PASS"
+    },
+    {
+      "action": "Created a remote IT title search in the Sources UI; actual fixture discovery completed and the selected same-profile filter returned no matching jobs",
+      "boundary": "Sources search form \u2192 Jobs saved-search selection \u2192 queued /discovery \u2192 Compose source worker \u2192 selected-search jobs API",
+      "result": "PASS"
+    },
+    {
+      "action": "Selected a matching remote Data Engineer search; actual fixture worker completed and only the matching job appeared in same-profile filtered readback",
+      "boundary": "Jobs UI \u2192 Sources UI \u2192 queued /discovery \u2192 Compose source worker \u2192 selected-search jobs API",
+      "result": "PASS"
+    },
+    {
+      "action": "Explicit fictional demo, connected search, match explanation and raw provenance",
+      "result": "PASS"
+    },
+    {
+      "action": "Imported pending facts were read back as excluded from generated documents, then explicitly rejected per fact in the UI",
+      "result": "PASS"
+    },
+    {
+      "action": "ATS resume templates expose conventional headings in the browser-downloaded DOCX while preserving approved wording",
+      "result": "PASS"
+    },
+    {
+      "action": "Original approved facts, generation metadata and checksum-verified TXT download visible through the browser",
+      "result": "PASS"
+    },
+    {
+      "action": "Pending fact excluded from matching and downloaded factual DOCX",
+      "result": "PASS"
+    },
+    {
+      "action": "Approved profile revision generates new documents, preserves original bytes, and PDF downloads through UI",
+      "result": "PASS"
+    },
+    {
+      "action": "Job-matched technology emphasis reaches worker, DOCX download and visible provenance",
+      "result": "PASS"
+    },
+    {
+      "action": "Explicit skill-order opt-in reaches the document worker and preserves approved facts with target snapshot and separate revision",
+      "result": "PASS"
+    },
+    {
+      "action": "Immutable generated base and tailored resume comparison shows recorded versions and unchanged facts through the UI",
+      "result": "PASS"
+    },
+    {
+      "action": "Uploaded original comparison preserves revision/hash and profile facts, displays changed summary and omitted content, and downloads exact source bytes",
+      "result": "PASS"
+    },
+    {
+      "action": "Explicit approved resume selection reaches the real document worker, omits SQL only from the resume, preserves profile and cover letter, and shows immutable omissions",
+      "result": "PASS"
+    },
+    {
+      "action": "Explicit saved contact header reaches real document worker, history and download while prior revision and profile remain unchanged",
+      "result": "PASS"
+    },
+    {
+      "action": "Real UI/API-generated Python Developer A and Data Engineer B cover letters were compared by persisted IDs and checked file hashes; the selected B application was restored",
+      "result": "PASS"
+    },
+    {
+      "action": "Unknown required answer stopped dry-run; explicit question review changed approved profile facts, then explicit Resume prepared a new immutable document revision and retained old history",
+      "boundary": "Connected React UI \u2192 public profile/reprepare APIs \u2192 actual document worker",
+      "result": "PASS"
+    },
+    {
+      "action": "At the current profile version, each pending extracted fact was explicitly rejected and the first-run wizard was reloaded",
+      "result": "PASS"
+    },
+    {
+      "action": "Explicit new reviewed run clears only the prior terminal browser intent; blocked operation and stale preflight remain readable",
+      "boundary": "Connected React UI \u2192 public run receipt/operation APIs",
+      "result": "PASS"
+    },
+    {
+      "action": "Browser dry-run stops before submission; explicit local mock receipt count remains one on repeat",
+      "result": "PASS"
+    },
+    {
+      "action": "Typed document library stores/downloads checksum-backed certification without adding resume-import entries or career facts",
+      "result": "PASS"
+    },
+    {
+      "action": "Browser reload restores selected profile and application history; responsive Activity has no horizontal overflow or browser exceptions",
+      "result": "PASS"
+    }
+  ],
+  "command": "python -m cli.ui_e2e --base-url http://127.0.0.1:18746 --onboarding --employer-verification",
+  "confirmation": {
+    "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+    "confirmation_text": "Thank you for applying. Application received. Application reference: MOCK-777f761229aa7222",
+    "confirmation_url": "http://mock:8090/ats/native/greenhouse/B/submit",
+    "contract_sha256": "5797e3ab0b5a833ad5b39d5233924f43561fdfb8e09734ac631bfd6ae08ffb62",
+    "cover_letter_sha256": "0e453b3641df64fd8525eec67cb687c1592dfc8a7e50f76e1ae6095b8d30f21c",
+    "native_provider": "greenhouse",
+    "receipt": "MOCK-777f761229aa7222",
+    "reference_number": "MOCK-777f761229aa7222",
+    "request_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+    "requisition": "B",
+    "resume_sha256": "1b6ea8b06421f2e9df1bc94f4f16cfa632b74480fa3f4fee17faabc6ddb623cd",
+    "review_sha256": "66e4a119fdbad4a162abb38e860dfbcd3d96c4830c6e6e33dc7711f230d1306e",
+    "submission_count": 1,
+    "timestamp": "2026-12-05T07:27:58.398566+00:00"
+  },
+  "cover_letter_proof": {
+    "A": {
+      "application_id": "38e015876d3f55c22d8e59eb41bd50d72a530ae52a8906aa011deab6401590c6",
+      "document_id": "1afad0839bc7aa46a5efd574911208c79c6aa065d7ef59b19695c632191288aa",
+      "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "profile_version": "bc820d140eb90a572223f69c23d7f6427b909d6daec8f159d3dc1257c52c4989",
+      "sha256": {
+        "docx": "17bc388fb2bc6339c694922134342f20464b24f8c7221ece10b596cdea144368",
+        "pdf": "4e02f0072401f35e2acc75d4fbb957656ec3bb516a4a1b38eb77853e7c0ee46a",
+        "txt": "a5097b2876e4bf8cf0695dacab9dd4481a13cda85794f89ab652593356d530e5"
+      },
+      "version": 1
+    },
+    "B": {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "document_id": "74b403e6ce2446da6b02552d0293c03c6a33083c8b1349e367427caa1a982501",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "profile_version": "bc820d140eb90a572223f69c23d7f6427b909d6daec8f159d3dc1257c52c4989",
+      "sha256": {
+        "docx": "dff83f168333d426e5b64b79a42133084399d6f883858407e9e586374a7a7ef1",
+        "pdf": "fa65d1289330a5a9defd505a698c90fa448b60b47c0e43621798879ddc02b155",
+        "txt": "a9bedbd27b1e8951cbf64e1ae9ea6b56e53456f592451c4e8f79ff5d6870b42c"
+      },
+      "version": 5
+    },
+    "base_upload": {
+      "revision_id": "7f7482ce7676bc0436629c05599fd4489d15b401766e305eb1ec70b4b8cee354",
+      "sha256": "bb54f39d6af2535d779c4ad0d219015a7d33cc23de4e4489d9eea69472620d6d",
+      "unchanged": true
+    }
+  },
+  "discovery_operation_id": "5a8b402d2b450d2fb176db5580064a135882113c59f2486a0ab310a60262a1be",
+  "discovery_request_id": "8fa5c804-c756-481f-92bf-d1c57cbc4764",
+  "discovery_search_proofs": [
+    {
+      "filtered_titles": [],
+      "operation_id": "3c41320a36640eb0fe1f1b13ada473a4fda43dbbed4b72f62fa35197a8e8ae98",
+      "operation_profile_version": "9ca98f1fa262cbf8697ee71fcceb0a4d8e5561d4e42681517290282fbb8700d4",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "profile_version": "9ca98f1fa262cbf8697ee71fcceb0a4d8e5561d4e42681517290282fbb8700d4",
+      "request_id": "2fbd55fc-9bfc-4012-9c87-ab58374091fb",
+      "result": "PASS",
+      "search_profile_id": "b5ff0912-88ac-4d44-85be-83a16d6e803a"
+    },
+    {
+      "current_profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+      "filtered_titles": [
+        "Data Engineer"
+      ],
+      "operation_id": "5a8b402d2b450d2fb176db5580064a135882113c59f2486a0ab310a60262a1be",
+      "operation_profile_version": "9ca98f1fa262cbf8697ee71fcceb0a4d8e5561d4e42681517290282fbb8700d4",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "profile_version": "9ca98f1fa262cbf8697ee71fcceb0a4d8e5561d4e42681517290282fbb8700d4",
+      "request_id": "8fa5c804-c756-481f-92bf-d1c57cbc4764",
+      "result": "PASS",
+      "search_profile_id": "951b8972-dd8b-45ae-b7a3-670e6e20e27d"
+    }
+  ],
+  "employer_discovery_lineage": {
+    "job_ids": [
+      "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+      "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b"
+    ],
+    "operation_id": "3c41320a36640eb0fe1f1b13ada473a4fda43dbbed4b72f62fa35197a8e8ae98",
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "request_id": "2fbd55fc-9bfc-4012-9c87-ab58374091fb"
+  },
+  "employer_verification_opt_in": {
+    "acceptance_run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+    "activation_id_sha256": "07f9b01624e869392c63ad34c7f689d2cf65ddea90ab3da2448c2b84f352c45e",
+    "baseline_bound_at_utc": "2026-12-05T07:28:12.229825+00:00",
+    "before_profile_version": "ce1f736274506e82ebfd72da42926a978db405bb4adb2dcb2738111943ac7ce9",
+    "checks": {
+      "baseline_version_matched": true,
+      "client_activation_absent": true,
+      "default_disabled": true,
+      "expected_version_matched": true,
+      "normal_save_observed": true,
+      "response_and_readback_matched": true,
+      "same_activation_at_baseline": true,
+      "saved_control_checked": true,
+      "unsaved_checkbox_did_not_activate": true
+    },
+    "policy_sha256": "8c8b1f3d3da98aeb30d6fda5705b9a853b0ce2638319e58f3ac516630323ad5d",
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+    "result": "BOUND_TO_UI_BASELINE",
+    "saved_at_utc": "2026-12-05T07:26:36.385854+00:00",
+    "saved_policy_sha256": "2e0e5798e884988f4f33a722f6122506b1d92d6b2093fdc0db385d3a565260d4",
+    "saved_profile_version": "38d12f92e35d92ccc1585309864b215abbe800e2beaa58527b69b165d299c63a",
+    "schema_version": 1,
+    "scope": "PROFILE_UI_SAVE_ONLY",
+    "source": {
+      "commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "tree": "9938e64507595e5f1a66943ac3378a1ffb2c1fe6",
+      "working_tree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "working_tree_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "target_origin": "http://127.0.0.1:18746"
+  },
+  "external_submission_enabled": false,
+  "generated_resume_comparison": {
+    "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+    "documents": {
+      "base": {
+        "id": "58b276a874044130a08662511f2d81462ec701f62759bd1b69ee1318c8f8fa7d",
+        "profile_version": "9ca98f1fa262cbf8697ee71fcceb0a4d8e5561d4e42681517290282fbb8700d4",
+        "sha256": "3e7fac9563d1a22c691d2fa2b9b12a15418b728fb276dafc14c180fe7c3441bd",
+        "version": 2
+      },
+      "tailored": {
+        "id": "b3e4dd117b13cf1532892c027b2b5a979629754c38b41c39731a8fa199b4687d",
+        "profile_version": "9ca98f1fa262cbf8697ee71fcceb0a4d8e5561d4e42681517290282fbb8700d4",
+        "sha256": "aad90ca3f1b7f2b0e53c3644e311771cb63736429a8437df8e2b00038c8fd3cd",
+        "version": 4
+      }
+    },
+    "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+    "omitted": {
+      "fact_id": "ab4aa37a-5965-4777-ba85-69f5d8691cb8",
+      "kind": "skill",
+      "text_sha256": "a7056a455639d1c7deec82ee787db24a0c1878e2792b4597709f0facf7cc7b35"
+    },
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320"
+  },
+  "job_inventory": {
+    "job_count": 2,
+    "jobs": [
+      {
+        "canonical_sha256": "6a3739cd07ef9bf41e975308ce1b0c5e73bb8deb7ec1cbfd5359fbd155908079",
+        "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+        "route_count": 2,
+        "source_copies": [
+          {
+            "posting_id": "31c681043a89858b409f72a515f7dec163506144ba099d2de40226d34ac1151b",
+            "sha256": "1138ea5d60952cc9d3862aff38af12eb08823cd8d6e2398a346e7f767e525581",
+            "source": "mock-board",
+            "source_job_id": "board-A",
+            "source_url": "mock-board"
+          },
+          {
+            "posting_id": "8918d5decb3b3c1ca555686f3176333c8fe9dae64e01285cf8f2cacf70f7f3b4",
+            "sha256": "454f82a9c8182a5927513bc82cb894354f5fe177ab8bf21e9e226c145c4f1050",
+            "source": "mock-board",
+            "source_job_id": "board-A-syndicated",
+            "source_url": "mock-board"
+          },
+          {
+            "posting_id": "a1e5b73e6ac301af583f9dd2097c11230529c93ed95c291aaad3dd5fa4f0882c",
+            "sha256": "edf917f5532df615725968e58e25691a31b307fe74410565617be7b4ef5423de",
+            "source": "http://mock:8090/ats/example/jobs",
+            "source_job_id": "employer-A",
+            "source_url": "http://mock:8090/ats/example/jobs"
+          }
+        ],
+        "source_copies_sha256": "12017c1ef936a98d47e7fdd800685f56081e984b0e60d2682e7d3aada01e6c11",
+        "source_copy_count": 3
+      },
+      {
+        "canonical_sha256": "99d5ddc5863a573e0444f31dbf94365b9d6f29c0511c049a16ed13fb15cda199",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "4fc59ffafb3458c1ab0789f8fff342b4d5b5c346d95a3962a1ef82ca86edfa47",
+            "sha256": "a46ded51a3aa923d33c9d6c34d41ee15593c228bc163f6555b1383804453be20",
+            "source": "http://mock:8090/ats/example/jobs",
+            "source_job_id": "employer-B",
+            "source_url": "http://mock:8090/ats/example/jobs"
+          }
+        ],
+        "source_copies_sha256": "927f6fab1c61fd20ee4e4f638fd6d31a3e2621fa695c1ba312fd806a010881f9",
+        "source_copy_count": 1
+      }
+    ],
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+    "schema_version": 4,
+    "scope": "ALL_PERSISTED_JOBS",
+    "sha256": "6c83d9a190cf869a12f196c7b0896963b04f905be640570512408550a161deeb",
+    "snapshot_sha256": "f9c32fe470dfff0479318bf8e9cf9e0f775fabb5db114e81a894ed8cf8892c86",
+    "source_copy_count": 4
+  },
+  "limitations": [
+    "This onboarding journey uses synthetic fixture jobs and does not prove real-provider browser discovery (criterion 11).",
+    "Source identity/deduplication and live public-source proof are outside this local fixture run."
+  ],
+  "local_persistence": {
+    "domains": {
+      "application_history": {
+        "count": 1,
+        "sha256": "7a001862f6a491f0cbb11976665aac0d1a184c164d9981cb7694c31ee651fcf9"
+      },
+      "company_source_catalog": {
+        "count": 1,
+        "sha256": "2bb039dade47a740004582c797aa9f8e1ae8648cbad78b1cec2f6ba146e16b34"
+      },
+      "configuration": {
+        "count": 1,
+        "sha256": "a48529605c08f5fd3c5780d8844126c0f7cf494ff8292aab708ccd03eca5c91e"
+      },
+      "cover_letters": {
+        "count": 6,
+        "sha256": "c7f6108280aeeee43b589e094a3bd308d36d541c12615cba2df05c121a922d0b"
+      },
+      "generated_resumes": {
+        "count": 6,
+        "sha256": "4c54e7fbb19a3b61ffa54be8cd993c35fdc064f63f9877f32f2e63c379bb5ab1"
+      },
+      "postgresql": {
+        "count": 1,
+        "sha256": "7386b28c99cb544bc8a0058fcc808ba57a0fb5edd8f8ae570b9cd7d52565548f"
+      },
+      "uploaded_resumes": {
+        "count": 4,
+        "sha256": "746d6c9b1df584566cec75aa8ccebc41cf6dce4a83c1bfe9aa67356302304dba"
+      }
+    },
+    "schema_version": 1
+  },
+  "mode": "ONBOARDING_FIXTURE",
+  "observed_job_ids": [
+    "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+    "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44"
+  ],
+  "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+  "overall_state": "PARTIAL",
+  "prepared_document_pair": {
+    "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+    "document_version": 1,
+    "documents": {
+      "cover-letter": "f79f65c7a1a05e1ec7c6fdfe51d98d880d7f68401b1b758ecc6b0a58e6988407",
+      "resume": "0a774b78a9d721ebf9dc537b602347cce8e5e7382de818e736d96272861fb76f"
+    },
+    "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "profile_version": "54d9f5e9b169df0c1f05d78653eebb8c0ffb1925b71de78c0a52cbaecfe3c5c9"
+  },
+  "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+  "remaining_state": "NONE",
+  "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d",
+  "result": "PARTIAL",
+  "resume_extraction_source_readback": {
+    "filename": "synthetic-onboarding.pdf",
+    "label": "Synthetic onboarding PDF",
+    "matched_suggestions": [
+      {
+        "fact_id": "fact_d85298dd13d9af2c179e14b6",
+        "kind": "summary",
+        "text_sha256": "93aaf5653a8d4d14765014b85067e52ca85e0a2a5329af3e41bcf4e2edc4d686",
+        "unchecked": true
+      },
+      {
+        "fact_id": "fact_2bda1111f03f4544c07ac9ea",
+        "kind": "skill",
+        "text_sha256": "f399c977850d6a8be84f5a23e4a50385e93192c351138fb31ef076584efef7cf",
+        "unchecked": true
+      }
+    ],
+    "operation_id": "94f99fe1506626056a837a86445ddee2a3928213b2a486b227abed6abff4ffca",
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "resume_id": "1503b7b4e3ddc9f6be7cb8562ef5c477402290d63a6acef3d87bfaa496240d46",
+    "sha256": "e626980774c33eb8774df08a40419c8339769d50b6a1e97acd2cb7e27cbac4d3",
+    "suggested_fact_ids": [
+      "fact_2bda1111f03f4544c07ac9ea",
+      "fact_d85298dd13d9af2c179e14b6"
+    ],
+    "version": 1
+  },
+  "resume_fact_correction_readback": {
+    "approved_profile_version": "2c427eed9d6964cc68f98aa475f087ced36fbdf0da290a1b844e6f37defe7035",
+    "corrected_text": "Python",
+    "correction_approved_after_second_reload": true,
+    "correction_pending_after_first_reload": true,
+    "fact_id": "fact_2bda1111f03f4544c07ac9ea",
+    "imported_profile_version": "18d95a766b32dc6ccc7f1c6defe433b8273a68f9791df827421418797b26089b",
+    "original_text": "Pythno",
+    "pending_profile_version": "8e0a3025b2272a9926a0ab232b3a3b2e4a35fabc72612a206925efc815f0729b",
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "resume_id": "1503b7b4e3ddc9f6be7cb8562ef5c477402290d63a6acef3d87bfaa496240d46",
+    "unrelated_facts_unchanged": true
+  },
+  "resume_original_readbacks": [
+    {
+      "download_sha256": "e626980774c33eb8774df08a40419c8339769d50b6a1e97acd2cb7e27cbac4d3",
+      "format": "pdf",
+      "input_sha256": "e626980774c33eb8774df08a40419c8339769d50b6a1e97acd2cb7e27cbac4d3",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "resume_id": "1503b7b4e3ddc9f6be7cb8562ef5c477402290d63a6acef3d87bfaa496240d46",
+      "revision_id": "a46729f96cdf696e9c25b6cf0c37cad55936373c71d8bfb4439efa986e9e9cfa",
+      "series_id": "1503b7b4e3ddc9f6be7cb8562ef5c477402290d63a6acef3d87bfaa496240d46",
+      "version": 1
+    },
+    {
+      "download_sha256": "a23ac5f7d87cc5d8847be77b0860b40869923df04ad441e513728952f0aa8f71",
+      "format": "docx",
+      "input_sha256": "a23ac5f7d87cc5d8847be77b0860b40869923df04ad441e513728952f0aa8f71",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "resume_id": "602ab36436e1770b34f384a7c519b9ca773380ef1b00794910d9925288775ac0",
+      "revision_id": "4f5836c0cf68254b0965a9a3eb3b513ddb50a935075268bd250d88571417775b",
+      "series_id": "602ab36436e1770b34f384a7c519b9ca773380ef1b00794910d9925288775ac0",
+      "version": 1
+    }
+  ],
+  "runtime_identity": {
+    "images": {
+      "ai-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "api": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "company-discovery-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "document-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "mock": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+      "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+      "scheduler": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "source-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712"
+    },
+    "source_manifest_sha256": "00677a19b71b6e91c3e005baba8e09b9e3153b07e5e56cb369f2bd3bedb8c340"
+  },
+  "saved_it_search_reload": {
+    "after_active_profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "after_reload": {
+      "include_titles": [
+        "IT Support Specialist"
+      ],
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "remote": "REQUIRED",
+      "search_profile_id": "b5ff0912-88ac-4d44-85be-83a16d6e803a"
+    },
+    "before_active_profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "before_reload": {
+      "include_titles": [
+        "IT Support Specialist"
+      ],
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "remote": "REQUIRED",
+      "search_profile_id": "b5ff0912-88ac-4d44-85be-83a16d6e803a"
+    },
+    "visible_search_profile_id": "b5ff0912-88ac-4d44-85be-83a16d6e803a"
+  },
+  "schema_version": 1,
+  "selected_application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+  "selected_application_job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+  "selected_profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+  "source": {
+    "commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+    "tree": "9938e64507595e5f1a66943ac3378a1ffb2c1fe6",
+    "working_tree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "working_tree_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "stage_lineage": [
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "7f40636012aa16b31d6ff0279d84f703440f8000719aa028a550170be03c0294",
+      "operation_kind": "PREPARE",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "071e022f-42b8-4ed2-88f2-f817817dc97d",
+      "step": 36
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "7f40636012aa16b31d6ff0279d84f703440f8000719aa028a550170be03c0294",
+      "operation_kind": "PREPARE",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "071e022f-42b8-4ed2-88f2-f817817dc97d",
+      "step": 37
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "df8d1a00a04ecd29d4740e9eb9f86cbe196d220f8a50c08813110831549c7604",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "830f9730-af25-4cce-a6aa-b507bc33a7ed",
+      "step": 38
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "df8d1a00a04ecd29d4740e9eb9f86cbe196d220f8a50c08813110831549c7604",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "830f9730-af25-4cce-a6aa-b507bc33a7ed",
+      "step": 44
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "df8d1a00a04ecd29d4740e9eb9f86cbe196d220f8a50c08813110831549c7604",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "830f9730-af25-4cce-a6aa-b507bc33a7ed",
+      "step": 45
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "bb45a07309e027adc2d263401a1fa5930028bdaee8a412dd1d4d13c09213e50d",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "33b7be96-a02d-49a9-8741-a1d6f96a969e",
+      "step": 39
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "bb45a07309e027adc2d263401a1fa5930028bdaee8a412dd1d4d13c09213e50d",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "33b7be96-a02d-49a9-8741-a1d6f96a969e",
+      "step": 40
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "bb45a07309e027adc2d263401a1fa5930028bdaee8a412dd1d4d13c09213e50d",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "33b7be96-a02d-49a9-8741-a1d6f96a969e",
+      "step": 41
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "bb45a07309e027adc2d263401a1fa5930028bdaee8a412dd1d4d13c09213e50d",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "33b7be96-a02d-49a9-8741-a1d6f96a969e",
+      "step": 42
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "bb45a07309e027adc2d263401a1fa5930028bdaee8a412dd1d4d13c09213e50d",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "33b7be96-a02d-49a9-8741-a1d6f96a969e",
+      "step": 43
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "bb45a07309e027adc2d263401a1fa5930028bdaee8a412dd1d4d13c09213e50d",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "33b7be96-a02d-49a9-8741-a1d6f96a969e",
+      "step": 46
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "bb45a07309e027adc2d263401a1fa5930028bdaee8a412dd1d4d13c09213e50d",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "33b7be96-a02d-49a9-8741-a1d6f96a969e",
+      "step": 47
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "bb45a07309e027adc2d263401a1fa5930028bdaee8a412dd1d4d13c09213e50d",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "33b7be96-a02d-49a9-8741-a1d6f96a969e",
+      "step": 48
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d",
+      "step": 49
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d",
+      "step": 50
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d",
+      "step": 51
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d",
+      "step": 52
+    },
+    {
+      "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d",
+      "step": 53
+    }
+  ],
+  "target": "Connected React UI / PostgreSQL / three RQ queues / actual Chromium",
+  "target_origin": "http://127.0.0.1:18746",
+  "timestamp": "2026-12-05T07:28:12.304445+00:00"
+}

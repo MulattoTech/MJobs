@@ -1,0 +1,146 @@
+{
+  "acceptance_run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+  "command": [
+    "docker",
+    "compose",
+    "--env-file",
+    "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\outputs\\run-temp-v12\\mjobs-dev-fixture-guard\\mjobs-fixture-0470fa4d9a43.env",
+    "--file",
+    "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\compose.yml",
+    "--file",
+    "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\compose.dev-fixture.yml",
+    "--file",
+    "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\compose.dev-fixture-recovery.yml",
+    "--file",
+    "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\outputs\\mj292-protected-stripe-4a3ef6d2-v12\\fixture-networks.json",
+    "--project-directory",
+    "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12",
+    "--project-name",
+    "mjobs-fixture-0470fa4d9a43",
+    "--profile",
+    "fixture",
+    "up",
+    "--detach",
+    "--wait",
+    "--wait-timeout",
+    "180",
+    "--no-build"
+  ],
+  "command_exit_code": 0,
+  "completed_at_utc": "2026-12-05T07:26:05.862086+00:00",
+  "container_created_at": {
+    "ai-worker": "2026-12-05T07:25:27.726610573Z",
+    "api": "2026-12-05T07:25:27.710818603Z",
+    "company-discovery-worker": "2026-12-05T07:25:27.711833806Z",
+    "document-worker": "2026-12-05T07:25:27.719341591Z",
+    "mock": "2026-12-05T07:25:27.460462353Z",
+    "postgres": "2026-12-05T07:25:27.470924209Z",
+    "redis": "2026-12-05T07:25:27.462883887Z",
+    "scheduler": "2026-12-05T07:25:27.732282135Z",
+    "source-worker": "2026-12-05T07:25:27.711937472Z",
+    "worker": "2026-12-05T07:25:27.711243966Z"
+  },
+  "containers": {
+    "ai-worker": "70491aa963b5c00ad7759da5c289251decd7b9e6bc57a7b2aefd79ea4661f45a",
+    "api": "f3874a77ef3c4b8f45848dfe9ddefd1545149aec7a0f66c7fdcaa94f33ed9b59",
+    "company-discovery-worker": "4b4c545eeaef12d5e60d16ec9288dc713e389df6c32381b367538d214a56ed59",
+    "document-worker": "27c8d41e8d58f958b452704cf67025bc6b9fe09793fc10a149061d15005ddb8f",
+    "mock": "29bf1f0a7cd507f2e06b4cf00bdee9d02863a0c8f0b9edb2d52a251a7c89ba4a",
+    "postgres": "698ee7521e71cf3026dabaec5e40cc4ab338bdd9dc56225fb23812d1b05c5edd",
+    "redis": "3bd7726fbf3486e41b099ff641272d295890d14668badfaeb6309a7a06885789",
+    "scheduler": "ed7631742cc02d44d59884e20cf29049f19690144c8751e76f167b9471ab7b90",
+    "source-worker": "355e8e18e2a51480bd519fd5ab45e0ad4f572d471874a5565822038ad9a490b8",
+    "worker": "bc56e61a6f48da39a68d5106121c26cd23ea6d2ddb9b9272b862cd902dbea685"
+  },
+  "fixture_network_overlay_sha256": "5d72f016bb46c019b901bb137d07edce0e4930848f8dc50e66249603548010c2",
+  "health": {
+    "ai-worker": {
+      "health": "healthy",
+      "status": "running"
+    },
+    "api": {
+      "health": "healthy",
+      "status": "running"
+    },
+    "company-discovery-worker": {
+      "health": "healthy",
+      "status": "running"
+    },
+    "document-worker": {
+      "health": "healthy",
+      "status": "running"
+    },
+    "mock": {
+      "health": "healthy",
+      "status": "running"
+    },
+    "postgres": {
+      "health": "healthy",
+      "status": "running"
+    },
+    "redis": {
+      "health": "healthy",
+      "status": "running"
+    },
+    "scheduler": {
+      "health": "healthy",
+      "status": "running"
+    },
+    "source-worker": {
+      "health": "healthy",
+      "status": "running"
+    },
+    "worker": {
+      "health": "healthy",
+      "status": "running"
+    }
+  },
+  "images": {
+    "ai-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+    "api": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+    "company-discovery-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+    "document-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+    "mock": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+    "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+    "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+    "scheduler": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+    "source-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+    "worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712"
+  },
+  "migration": {
+    "container_id": "e1680114ffbc90013033d6c7de2ba58da16116789e55f46454c14251b5f1e8cb",
+    "created_at": "2026-12-05T07:25:27.625052974Z",
+    "exit_code": 0,
+    "finished_at_utc": "2026-12-05T07:25:35.047785836Z",
+    "image_id": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+    "status": "exited"
+  },
+  "preexisting_container_ids": [],
+  "preexisting_volume_ids": [],
+  "result": "PASS",
+  "schema_version": 1,
+  "service_started_at": {
+    "ai-worker": "2026-12-05T07:25:35.655775641Z",
+    "api": "2026-12-05T07:25:35.826012173Z",
+    "company-discovery-worker": "2026-12-05T07:25:36.188743061Z",
+    "document-worker": "2026-12-05T07:25:36.032171365Z",
+    "mock": "2026-12-05T07:25:27.893593959Z",
+    "postgres": "2026-12-05T07:25:28.308660748Z",
+    "redis": "2026-12-05T07:25:28.0859234Z",
+    "scheduler": "2026-12-05T07:25:35.338896708Z",
+    "source-worker": "2026-12-05T07:25:35.481445957Z",
+    "worker": "2026-12-05T07:25:35.211000225Z"
+  },
+  "source": {
+    "commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+    "tree": "9938e64507595e5f1a66943ac3378a1ffb2c1fe6",
+    "working_tree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "working_tree_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "started_at_utc": "2026-12-05T07:25:27.188993+00:00",
+  "target": {
+    "base_url": "http://127.0.0.1:18746",
+    "port": 18746,
+    "project_name": "mjobs-fixture-0470fa4d9a43"
+  }
+}

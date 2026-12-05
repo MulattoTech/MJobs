@@ -1,0 +1,126 @@
+{
+  "acceptance_run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+  "api_container_id": "f3874a77ef3c4b8f45848dfe9ddefd1545149aec7a0f66c7fdcaa94f33ed9b59",
+  "cleanup": {
+    "company_source_ids": [
+      "112861e8640f801d7bff680e844722a2acf59d3be929b67ad65b5a228b252dea",
+      "948bb6523c68721bd8a3a8fc715d27db159bc900fe30f5491d94c4ddbd316f66"
+    ],
+    "source_id": "6ad9247ee5f205283b471a5a020af737ab69bda73ab4469c7d843375d2a6ebb6",
+    "state": "DISABLED"
+  },
+  "domain_view": {
+    "company_id": "6ad9247ee5f205283b471a5a020af737ab69bda73ab4469c7d843375d2a6ebb6",
+    "company_name": "Stripe",
+    "domain_method": "FIRST_PARTY_JOB_LINK",
+    "enabled": false,
+    "id": "948bb6523c68721bd8a3a8fc715d27db159bc900fe30f5491d94c4ddbd316f66",
+    "official_domain": "stripe.com",
+    "profile_company_associated": true,
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "provider": "greenhouse",
+    "tenant": "stripe"
+  },
+  "execution_scope": "LIVE_PUBLIC_READ_ONLY",
+  "external_submission_enabled": false,
+  "finished_at": "2026-12-05T07:37:23.863513+00:00",
+  "owner": "mj292-mj292-protected-stripe-4a3ef6d2-v12",
+  "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+  "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+  "proof": {
+    "acquired_at": "2026-12-05T07:36:46.661032+00:00",
+    "acquisition_audit": {
+      "action": "COMPANY_DOMAIN_ACQUIRED",
+      "entity_id": "6ad9247ee5f205283b471a5a020af737ab69bda73ab4469c7d843375d2a6ebb6",
+      "id": "0ca8dd0a7c614a58ac7c04ea7b4197fd",
+      "payload": {
+        "apply_response_sha256": "42af3f3940bcb2d0e978aff53cbfcac1bcdde212b04a5a19ad918fa47964ee47",
+        "method": "FIRST_PARTY_JOB_LINK",
+        "request_id": "2270d401ec9a30591c1da440d7dfbf2975cbdbda4d6326034ad8f35e1eaf42af",
+        "response_sha256": "1231627864e8f1b508930b4b53b682ece3fa79595d71c42e6b9c5abad92e6501",
+        "snapshot_sha256": "24e4c5de566f16902e56fd970838d5f2d9afaf5ca230308a42ee0171fa7cd17a"
+      },
+      "timestamp": "2026-12-05T07:36:46.661032+00:00"
+    },
+    "acquisition_method": "FIRST_PARTY_JOB_LINK",
+    "apply_response_sha256": "42af3f3940bcb2d0e978aff53cbfcac1bcdde212b04a5a19ad918fa47964ee47",
+    "audit_id": "0ca8dd0a7c614a58ac7c04ea7b4197fd",
+    "audit_sha256": "e315804c9ea154b113408a23017de537154f5dafaf2fe1e77388ebc18b55eb60",
+    "authority": "ATS_JOB_LINK_VERIFIED",
+    "collection_attempt": 1,
+    "collection_audit": {
+      "action": "SOURCE_COLLECTION_COMPLETE",
+      "entity_id": "6ad9247ee5f205283b471a5a020af737ab69bda73ab4469c7d843375d2a6ebb6",
+      "id": "f145154a22c4471a96e2d5b2911bf503",
+      "payload": {
+        "jobs_seen": 1,
+        "native_posting_id": 6042172,
+        "observation_id": "2293f02064cf47d4bb179b1498892067",
+        "parent_operation_attempt": 1,
+        "parent_operation_id": "3a1b37107852a95579e22b2cd9634e19e93a2aae8da92f7d2dfa60396cb1c19b",
+        "provider": "greenhouse",
+        "rejected": 0
+      },
+      "timestamp": "2026-12-05T07:36:39.552817+00:00"
+    },
+    "collection_audit_id": "f145154a22c4471a96e2d5b2911bf503",
+    "collection_audit_sha256": "2a71bc4f2260dc2eb730cea39ab3babd0cf0afe4b6a3cccfc495a41d600fbd49",
+    "collection_operation_id": "3a1b37107852a95579e22b2cd9634e19e93a2aae8da92f7d2dfa60396cb1c19b",
+    "collection_request_id": "mj292-protected-stripe-4a3ef6d2-v12-stripe-native-domain",
+    "company_id": "6ad9247ee5f205283b471a5a020af737ab69bda73ab4469c7d843375d2a6ebb6",
+    "discovery_attempt": 1,
+    "discovery_operation_id": "afba9dce8e58d58b9a7b68437d2d4b25bb8f6742b3732d2fd917751ef8ca1e38",
+    "discovery_request_id": "2270d401ec9a30591c1da440d7dfbf2975cbdbda4d6326034ad8f35e1eaf42af",
+    "discovery_request_revision": 2,
+    "discovery_state": "COMPLETED",
+    "domain": "stripe.com",
+    "domain_id": "3d16a692b863c96e10a4f323ab81a762b7e4bd5fd5cae14fc21c6bc6cd498196",
+    "domain_sha256": "1e9ecfc157546b1bf8a59f8d23a82387c9c0f1bd594451c90c18dee1a1f458cd",
+    "employer_response_sha256": "1231627864e8f1b508930b4b53b682ece3fa79595d71c42e6b9c5abad92e6501",
+    "job_id": "5a8eb1cd907eded8a6f4f928c6b20d489d103506aee5209ded15a2ace3d4f442",
+    "native_job_link": {
+      "candidate_id": "c7477752fb7bbff533e7270cdbbf33c51d509d13cf0fe394d3bc838cb0b14dd1",
+      "collector_source_id": "6ad9247ee5f205283b471a5a020af737ab69bda73ab4469c7d843375d2a6ebb6",
+      "endpoint": "https://boards-api.greenhouse.io/v1/boards/stripe/jobs",
+      "native_job_id": "6042172",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+      "provider": "greenhouse",
+      "quality_observation_id": "2293f02064cf47d4bb179b1498892067",
+      "snapshot_id": "1e8075b848dbdb492983ce1d8827a029722bb48da44ed7f7df7c95089f5cd233",
+      "snapshot_sha256": "24e4c5de566f16902e56fd970838d5f2d9afaf5ca230308a42ee0171fa7cd17a",
+      "source_id": "948bb6523c68721bd8a3a8fc715d27db159bc900fe30f5491d94c4ddbd316f66",
+      "tenant": "stripe",
+      "title": "Backend Engineer, Core Technology",
+      "website": "https://stripe.com/jobs/search?gh_jid=6042172"
+    },
+    "posting_id": "0808aa8292e4f0f8a63887ee2b080a76ee5f38019e876e29916e7b6586edb175"
+  },
+  "public_sha256": "3ddf4d6413f8c99623389df0458d6302ab57d2dc11c4e921817db2fc5bd03ead",
+  "runtime_identity": {
+    "images": {
+      "ai-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "api": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "company-discovery-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "document-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "mock": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+      "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+      "scheduler": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "source-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712"
+    },
+    "source_manifest_sha256": "00677a19b71b6e91c3e005baba8e09b9e3153b07e5e56cb369f2bd3bedb8c340"
+  },
+  "scheduler_container_id": "ed7631742cc02d44d59884e20cf29049f19690144c8751e76f167b9471ab7b90",
+  "schema_version": 1,
+  "source": {
+    "commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+    "tree": "9938e64507595e5f1a66943ac3378a1ffb2c1fe6",
+    "working_tree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "working_tree_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "started_at": "2026-12-05T07:36:33.350092+00:00",
+  "step": 25,
+  "token_sha256": "550bfe2422399b086788c9e3b02bbfb71da689da207bfa114cc6a50fb45bbc4d"
+}

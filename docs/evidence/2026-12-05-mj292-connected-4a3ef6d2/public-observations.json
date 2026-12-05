@@ -1,0 +1,162 @@
+{
+  "acceptance_observations": [
+    {
+      "checks": [
+        {
+          "name": "public_jobs_visible_in_same_profile_ui",
+          "passed": true
+        },
+        {
+          "name": "same_profile_public_readonly_jobs_observed",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d"
+      },
+      "evidence_kind": "PUBLIC_READ_ONLY",
+      "observable_result": "Collected real jobs visible in the same profile UI",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 11
+    },
+    {
+      "checks": [
+        {
+          "name": "source_remote_restriction_visible",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d"
+      },
+      "evidence_kind": "PUBLIC_READ_ONLY",
+      "observable_result": "Provider-authored remote restriction visibility observed",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 16
+    },
+    {
+      "checks": [
+        {
+          "name": "matching_job_visible",
+          "passed": true
+        },
+        {
+          "name": "nonmatching_job_hidden",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "public-observation-d7f643b544ba470c9d786b2253dac0dc"
+      },
+      "evidence_kind": "PUBLIC_READ_ONLY",
+      "observable_result": "Public jobs searched by a title term in the same profile UI",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 12
+    },
+    {
+      "checks": [
+        {
+          "name": "filtered_job_visible",
+          "passed": true
+        },
+        {
+          "name": "other_title_hidden",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "public-observation-d7f643b544ba470c9d786b2253dac0dc"
+      },
+      "evidence_kind": "PUBLIC_READ_ONLY",
+      "observable_result": "Public jobs retained and excluded by the title filter",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 13
+    },
+    {
+      "checks": [
+        {
+          "name": "match_sort_order",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "public-observation-d7f643b544ba470c9d786b2253dac0dc"
+      },
+      "evidence_kind": "PUBLIC_READ_ONLY",
+      "observable_result": "Public cards ordered by distinct match scores in the same profile UI",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 14
+    }
+  ],
+  "acceptance_run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+  "browser_artifact": "public-browser.json",
+  "browser_sha256": "d878aa6fa0ef913aab4acf2bac8ee451c0fa57c846da6959a7af990f6a7b65aa",
+  "public_artifact": "public.json",
+  "public_job_list_lineage": {
+    "job_ids": [
+      "16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452",
+      "22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272",
+      "28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199",
+      "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab",
+      "7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711",
+      "8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee"
+    ],
+    "operation_id": "868e1fcb8603ed99ab1b3532e4c9538332456eb53227ba2ab38ac56d569d2944",
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "request_id": "public-observation-d7f643b544ba470c9d786b2253dac0dc",
+    "source_id": "431f184704ac31da2727bab32e2fa4bfb1cd1b4d93dfcd9e236c8087cc07b15e"
+  },
+  "public_sha256": "3ddf4d6413f8c99623389df0458d6302ab57d2dc11c4e921817db2fc5bd03ead",
+  "result": "PARTIAL",
+  "runtime_identity": {
+    "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+    "frontend_assets": {
+      "assets/index-BGZa2_A4.js": "52668833b11ba5dee300ef7f9d17b463a5aea43d672945ae3d6497de5664066c",
+      "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+      "index.html": "0f7080a008c8836895fd656b58829a72823edac6b083d3f993654818e4ddc6b5"
+    },
+    "images": {
+      "ai-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "api": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "company-discovery-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "document-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "mock": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+      "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+      "scheduler": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "source-worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712",
+      "worker": "sha256:3448814c0a5c6bca80e290b4ebc28c534db8001d5746601ff3eeb6ef839a1712"
+    },
+    "source_manifest_sha256": "00677a19b71b6e91c3e005baba8e09b9e3153b07e5e56cb369f2bd3bedb8c340"
+  },
+  "schema_version": 1,
+  "source": {
+    "commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+    "tree": "9938e64507595e5f1a66943ac3378a1ffb2c1fe6",
+    "working_tree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "working_tree_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "timestamp": "2026-12-05T07:36:26.587451Z"
+}

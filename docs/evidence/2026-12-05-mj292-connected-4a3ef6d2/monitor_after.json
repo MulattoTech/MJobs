@@ -1,0 +1,3465 @@
+{
+  "acceptance_run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+  "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+  "baseline_sha256": "e4505364812de1679d72f296ace0e41d9b18c535942c3eade4c4c8dff88f75df",
+  "external_submission_enabled": false,
+  "job_inventory": {
+    "job_count": 99,
+    "jobs": [
+      {
+        "canonical_sha256": "b62dccfe29b5c7c82a9e48f4ebdac6486aa207b16dce7c4a4dce968a4735b5ff",
+        "job_id": "07befc34e99fc30a5c0164b7552a5440998d79595d964e898739e6b80e076716",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "994cacec5b5ed172364b9e091791a869b09367b257fd3319ff6b12137d189ea8",
+            "sha256": "491e49b445e71f3bed0ec3529432d0cc75d59457a94e94fa3ffa7836f6e1f41f",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "6a40ec5fe5e7abbe59750cca286c37254556e1a04e59a62ef72d2df40974b434",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "3e423a781fc1397f5372023cb47e2bfbd5149efd0b332e1d54d6fc01ea2792d9",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "5aeaf64c59fed19379c6f630aa463937d4e9e59ac3705376d8ca0b5b7e304b36",
+        "job_id": "0a60773e25ceee659ff93d6be5e8ccae4690caf3c827ea11116ab70bae34ea0b",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "1635b57b2d54b450d1a6239ea38da91c72b113285b1403fcb6008a7273503ed4",
+            "sha256": "d4d0189ad8dc9697e37d9006d94403a1c2ad15a871054cd66f8ee976dc6b304a",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "78dba79256278ffbc157d6517aa7b307e039bcb2a83fd5c332baf3728cf64ea4",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "e9f8c5667af94f34c4391938b7a2ce079a6f729b7560af87758834842f99ebf4",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "ffe910d591949c011e2c4f197d958bdf90f44b6ec325e89cb9a9ab1b24b2b7fe",
+        "job_id": "0dd9a95848d34dc4766da590a816ad8adb44763b27690bc5549ad972eb82d2a9",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "3245f82b577c3848c503de71365b0f77739ffc658c82d8be213cf39e16775839",
+            "sha256": "7c697e64290b78ff4a3fe725b4e97368ddeb4a109119be8f4508a28afc1eb958",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "7f013a50fd110e251e1532b3695b94ae3c1f28e2a607f352736004c79d653540",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "1aa1aab3bdd23299298035584a7ab1c94faa7bba4ef1fce81d5b5e5b0ac10f5d",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "8a455488b8da1c4d01961d9567670c4f8d44d960e77ef3e7604be03e885f903a",
+        "job_id": "0fd1af1ab66c2356c261ff1eaec984688411199423ab195ddaf55a51c65fee9d",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "2063af59fcc838fc6e4d0848a8782bf098a787dd4760385b943fdeb75781784f",
+            "sha256": "a3df83a0296e6b73459887c1403180277d539dc21f24db28a8887dde57b2176f",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "b47206d7a2b0cf6ff4a3713bf5cc723fd602941f8bb3199902425729d96a3667",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "c100bf08cf2c16f109800b6b8cf7f23ddd61ce9de6cade57a2160ee5e04faf60",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "d119ea17c8e3de30951f7f5791763cb015d10200d4ab382f5ff40198e8d39ed7",
+        "job_id": "16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "bc8b0bc9aa728c54f06b8cf9b1d10f54452a51372a39f227a68bb3ef41ff9cd8",
+            "sha256": "8eeffee8b99fcb441fd4daaba7eef108505577e8badb0c832ea12ba56fb2c4a7",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "7a031271afe9d436900eaf6c3ba0ebe66707f81b9f197924edcc772dff495816",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "8ff4876707de19366d3c2c224e119250bf8a50e56baea827ec5616dbcedbef81",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "e95a5b8c1f63533937b6f25d6a926d60cd10368ae8abc172eda471392a3981d6",
+        "job_id": "190fbcac1aa51fb45d5ffd8360f9e0332460fc5450255e5c71ba3092ef4f5b37",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "27e672e636d9744e807e12f3d7e052364b063dd63909f5c8f3df31cd41211804",
+            "sha256": "47e01dd2035cc8f0d2272184101027db9570d2a9cf764a759a45f0c0988bec4b",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "e10ed92ea2bc2e222d981acbe7b4d4815b3a46d3e1275297e08a4de00bb4497b",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "d79d363bdcd794bdcdc544bfe111c23e10957f304b204edbed797026e4003a46",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "48590cab388d5d356497ef36162e3aad0e75f7c89cef369add7f481ea4e456a0",
+        "job_id": "1d43ef234ce6ef972187ba60c198df06bd40f8f482e20fc69e5e70d1a10f36e0",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "6a9b5499f2fbfa3602b7a813349b33e562aca6ac0d8b2ffa54917a4bd9bec40d",
+            "sha256": "421bbfc54479c698ab2274762bd69a4515d018cda4c0a6f0e9333a1c2fd79531",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "0fc8aa2c6530a6d08604db320543416d705ee8b07589096e15e6a22842ae8950",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "eb476a389ad749a46375933f44c730c8d0b503f1954cbbf0c87e8dee94eb290e",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "a4fdbdf27ccbbc45f8b92b9fc54f5a658537c740f787ba8721bdc4702950f477",
+        "job_id": "1e660e8730359245bde45e436fe723ed79d73509d3e0bf3df5658d35537e6dd1",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "df336991f67ef67a78e38dac4a61e9b5434f99cfa327466922e9f353d7efa200",
+            "sha256": "f4da609c6202f07b2b3bb4d5a1207a2e5221619599f66d934e05ecb425a41df2",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "ce449606842b6e6cc091131218ca59fd2b79bd363c91b6af4b2737d864faa4f2",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "dfbc7917d9bfadfdfb207870674d3643b489767cc8a1875cd97316a761483384",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "9011be974266f8c7c915c7b84b374cc5a5adb346959e5295f2b7e994ac3d662a",
+        "job_id": "1ed5004758888dc877793624db77492cc16661dbff3bde26fd9b3154cf1c750f",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "ccac8e9d9ed3669e160ff4505e1eb9015acc7a69d7a1d467a9a63a7d271c86ad",
+            "sha256": "09875fce1233a74695e1bf28f0b1f6c102a02f911a16dca32e73ed8ac67bd48a",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "8e5b791ae8b11ea7aacb373058523fc7e86a67393884f9c764cce45036cc708b",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "f01ff1a5cb83bf53c5c6129a515c4755e4468daf389778902661e6948173eae2",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "4cfe51f4c152e148a0017224ea5046b0263cdd12d4ac195570e59f88b819b960",
+        "job_id": "2177fdea1b00ca760c1b8c5e50fe67afc4552b17e70f629a891ef31625ef4331",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "89d533ed465dd973c4befccb205001e890469dd7c149875767ede9a9987413a4",
+            "sha256": "477d45ed94d4ba16d5c3092faf987888469b5c6aaad0f6a56d316d1d77f9304a",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "1cd6fe35a0c437d3fc1e774b8ff990d16b8382f622171639223090ae7d299cba",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "5ebe13d543b6f7e71b92f428fe71d1b5bf845d2ba14e2f184749be820092fa81",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "6a3739cd07ef9bf41e975308ce1b0c5e73bb8deb7ec1cbfd5359fbd155908079",
+        "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+        "route_count": 2,
+        "source_copies": [
+          {
+            "posting_id": "31c681043a89858b409f72a515f7dec163506144ba099d2de40226d34ac1151b",
+            "sha256": "1138ea5d60952cc9d3862aff38af12eb08823cd8d6e2398a346e7f767e525581",
+            "source": "mock-board",
+            "source_job_id": "board-A",
+            "source_url": "mock-board"
+          },
+          {
+            "posting_id": "8918d5decb3b3c1ca555686f3176333c8fe9dae64e01285cf8f2cacf70f7f3b4",
+            "sha256": "454f82a9c8182a5927513bc82cb894354f5fe177ab8bf21e9e226c145c4f1050",
+            "source": "mock-board",
+            "source_job_id": "board-A-syndicated",
+            "source_url": "mock-board"
+          },
+          {
+            "posting_id": "a1e5b73e6ac301af583f9dd2097c11230529c93ed95c291aaad3dd5fa4f0882c",
+            "sha256": "edf917f5532df615725968e58e25691a31b307fe74410565617be7b4ef5423de",
+            "source": "http://mock:8090/ats/example/jobs",
+            "source_job_id": "employer-A",
+            "source_url": "http://mock:8090/ats/example/jobs"
+          }
+        ],
+        "source_copies_sha256": "12017c1ef936a98d47e7fdd800685f56081e984b0e60d2682e7d3aada01e6c11",
+        "source_copy_count": 3
+      },
+      {
+        "canonical_sha256": "a7cd5f7d3d1bf9321f299217db4e32c7ab7ed2be587a61ea22406a62ca0b5f22",
+        "job_id": "22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "e34777f0010b262b767b321f4d845687f7656426c9877a9cc9e16fa8ce81cc02",
+            "sha256": "5e712cee9b39a7466d244611fbc0c478b36062ae307d6b2b5ec0c36147f9d95e",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "afaed8e7808f3ada16a12613326cdb0212084cee8b9da1a799eeea9bfbd5d2bb",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "e75782d39b42f8b3dad4af4016b2192622516863ac686c583235924052ecc355",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "c955c2c309d57d7c791410ec50e558c17216e3ff57cf27f97380dc35997a4366",
+        "job_id": "27747b417418f3fc6434c6f144aaca98c180293e892f217195a9e351c6d68267",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "d7e162571ca4546d219484b778b2495b391996241271fb5bd68fa81dc8abe01d",
+            "sha256": "e37a4affe3d89ff65dd6c943f60641fc7d7ef5c010a94145aa2f850b86324292",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "fb3f19277a93f5dd373de766b0bb375362ea1565611ee3094bd7323445ebbba1",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "c4a3140ab7051a1313e439ff5bc707141b065b19d30ca5637e37f954e8826437",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "197da48f0ca7a7c5bbbc425656d739b9ca3b51ef3c3ca3943b18dd03f955f181",
+        "job_id": "28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "966edf4478ba5e19695ecf36b73c339b4c216144073656d340a6b6df881bb34b",
+            "sha256": "a50bfc9845988d39d9a434e4f8928828767e77650ddf748c27b610b04a525655",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "3eb32ce43c6d42d4dd5f15b32f8b3bfd6f477709cb0d841b3002533165ce86d2",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "df0f2459520d395cfb1c6f1d841ee20ae05530f949412aee278723a5567d4e5a",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "c5f3da84c0e271a1784d1969908d0a1c1b8717f98668390c5148acd71ce2a498",
+        "job_id": "2a0c7b9b9fca18715ac9235397eef127a0a5c92dbc368d190bacf2adfd0568c5",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "57787a9457acb39db49a15cadc3df067fe1e899f5b219e94d8a28736ceadf69f",
+            "sha256": "ae3db85693230ae951d8db7c29d40c9684917c84f4f9aa89532859791a95bace",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "3ff5fac2ebe1902dbec5a1984f06583a37609fe41138caf6533b086f097d2276",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "5bcf80ca5458d08ab26297f8875b82d2af5718fe6f69062f3b2131734446bbbd",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "a1404024cb080b1010414d93b47079c315aa532e907b99818eadc8b0cf196395",
+        "job_id": "2c567fcb05202cc1c1ac1c34fa2d6fa931ebd863cc54f60e6253d3ae146e75f0",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "159926e5ebc12c824227143e1ec5e9859d3081f2d1d0b47de9e5c475ffe2018d",
+            "sha256": "4084b7323be2c414859ed39538972ca1db0ed45a1e61b52a4a337cff37a6ca9f",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "7611838fce11a30b5c8573247967ad5e5b3999c6961d6eea38117ae42562ba2b",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "416030c3c41a52bea768457ebd0bacc601bde6be5b4a63b650786b31c04ddb60",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "a952d26adf555893f137e6b5a2779bc1cfc502ca755ec853b88f03cae02698a5",
+        "job_id": "302096fd7f232f166d6fb556979691173b0387e7929aa7fb5926627f8714be1a",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "a598d0faa4aaa5daa47a1674a581e7f5e643dcd7dc05705b33fdbd661ad25d49",
+            "sha256": "00f12a824f0443f1e5aec7e6bfe1ab3421de167daa9e26f59fa9203652f4fed7",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "b0ff10be56dc417d34c9a74b70e423508ff58b5864f534e5353c2c38bdea7297",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "c572d2f79b58280b6ba0492a148ab93b2c1330c4288c9cc2337883d10aba8fea",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "5086924a8dd0730e169ebbc8e8b1044f8d77a1aecab293548fb7ce934bca72ba",
+        "job_id": "302f92706611de1a60387bba3fbab0fbf91e6592fd7020744851df60edab2873",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "c92e23df4b91c058bb6fc7a3a6cac68d6bfeacb6e3a81bfbe086e44fa0ffc6ea",
+            "sha256": "29044ed6146c503d692c91c2a662c32ca37738e3f8df50aba030b5a207440e45",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "448a0da1b696e1b868c08ac8fa77ff33c60a9792e3673b67103534abb7d8002b",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "c81f1c65aa2480e7bd056c6a2045340080e405c1968f5b2255cf5afd6346ac30",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "413c8940bf160fae664a5948cb2307bd89d0ebee79368002c033de6e5bc758cb",
+        "job_id": "356b2a88f959edcd5a8d16140d556031db8d23b8a7cf11f999ec59267ff2080c",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "a65e6af0552f2f0127eb392f579442c109d1f068f89f539c32aae07c05b8fcdf",
+            "sha256": "a0b10d12e2ce73db7958ff4240438f5deaa4b1414c8b2a9751e95a9839adb990",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "ae57312b0585d3d96e39fc2ff092029e81c3b7bff72d0cad8ca3ee2cc5a7b5c1",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "4c7cfa3bb2b71d7da147cfff8ba67adb1a77f522c5fdc3e1c37164a1bd709efa",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "ddc367cca220cd487f4cf286ede03bc7ccd26a01c2b3d1970d84c47c37c56437",
+        "job_id": "358a805645c848eb28498a4c4fc8a4ae2a6fa2a7ea2ca18448d8d0a7918763a1",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "3b5c247891dc6d8bee5ea47006aecdae1bfe61752bbf3774ec6b4642bda188ae",
+            "sha256": "2fba296f865ee0b220810be29215dc4cfacb6d0155ff2bf655ef02ae90db5eee",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "10cb404ddca45ae34e8ffc2bd8d3aa560da3384a3128de56d9f1e05402c6e643",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "54009fe9f8fb83cccc446e5b84b31d55911968c222e57606fb12d4fa3138f905",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "9203633d58349675d62782ab7e89bb488c911bb970dfb8ac44ddbce920cf16f0",
+        "job_id": "3b9ae0d544b8f7d1cf8a0646344c5a5af0a43183d2bf3f5f7faea3c37aba921a",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "5c433f91e4f04be4a1950d6a53fac884da0800efb07e3d8eaaa7dbd96bd9ad73",
+            "sha256": "cebe2daf74f8f65b5bab2c4c695a7f625775564f619ac757408d0cc2d28c8ef5",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "3f9eac38159ad0ebb0cb8674ece0aebfdec80953fee1db98bb59245982f3032b",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "f8c06759e86ebdeedb83498d426fef00d44ecef2d4d7f09a10de4e5c44928cd6",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "80b09017cfe2357e511c6a022e5b3481112e904c2fa66dd1f6f8bb1f49670945",
+        "job_id": "3cf0f6923c892d99c4a4adf8a85605c445d267a0843a0108749a3ffd066f1a9b",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "6dcc511d37ae4a1d37d388bf98fa1e922f2365282cb19ad367fdd971ad1a304d",
+            "sha256": "90f8a27527f7a868a4a1a14665f62f7a6b2d07a93bb6315895ad122567e0d5f7",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "82136b27c3cf1219f4125eb2cccd0495206ec8a57684cc74bdb3324b11643f3b",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "b920f8405f22795f8a2a345bad460a1341897f1562fc93e8228cad4a02def5bc",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "a1b2893041727f345de2fa979607728751630b175e4fea406d0c59339227412a",
+        "job_id": "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "a1d4b1801daa63f9e2b5afc0d25e7087afc4f1335beadd98130cb2f62c1ec9df",
+            "sha256": "07a2e06da6d43902e372b8feb8225613aba054b2fd077441c27d624e76fbe8d4",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "d214d63ce4ea291a0e2557ee72e6770d3aa3c9962970431956593fb764549e95",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "16ba004dcf82fd7f97d2650950f9b8a92ed354965da00727b726a1154e21ec3c",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "adb6932afe70857f0c9f517e3cc53c32d21722335581547842fe71ad758b201d",
+        "job_id": "3f2fc0cb58f84524901e97a0d0332691a4b56a2df8e442afb28760c18a23c5ba",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "afc8e0572dfd4f873c4890c1092a92c459a60c7f3cc433cb13c232be64735cc5",
+            "sha256": "a0214d7787d4b86f8cf5b421aca046f546ad5bcc2bfa9620f8bca94d387ef705",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "98428bfc7c84c034b32ed978a1e60c8baae5990725444aa3cba3fce00af08594",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "2a6cfe026fae7b1a09f2167350ec4f6ef401b9fb62661cac22422a88e7d828d1",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "db2345199b332a68a795f4bc2b30d3120e0a5908d369f712e430f84a13c6eea1",
+        "job_id": "41dad14104ca9a0ea0ede00c570e8c8288c57fc6432387a3ba457259a16df202",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "75b63c9992ae964e57097ec34a1fb83fcd7f2ce8e55d8e03328a75c6f6db6867",
+            "sha256": "4634d72c4223299abd27ed7b6fd0a4174ebcd6de1e3d82f51fda7352686fa356",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "98b5a77a091dcc46880b1601f0ec176d213bce99d735e8813d7c74c26cace10d",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "8ea9a570de616482f755b7a2a3ce58e8da4d9c04c8fe3e8791d37102edb2830b",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "37f598f11aef6b784eb3799800cb29ed76bb8547e81fd0332c598cb37c5e3cca",
+        "job_id": "43933b719297efd9a16c6b8215d8a7e5fff7d5297a76b1f9304dd0a7d662f0c6",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "6a2ad57529b2c5ee2aba761b32b62ea0b75e16c7d82e140c5fdc237434636504",
+            "sha256": "a78643e70c4be7acac51a3be35c73e3bcb54fcdd9eec2a26e7d65e9af7064174",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "5134a6572752e691b796d4babe9d3ad6e09428bfc5ea6088e442f4a6d486b09d",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "2816454611a23ab56652da34cf127960e923e90db5d9fe7998c27b1aa8de48bb",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "3c8b43cf42175f672ab2114f80ad8edda9eb7595653788c572a1c5930305194b",
+        "job_id": "46d1cba6cebdf140cf602cdbcbee8488da5e44157a82e199ace89beeba18c2a6",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "8792a240dc241a22b04e44a179b04af82698b2c7858d61e285ad7c84a4631178",
+            "sha256": "f158e5016a3f75918bca2e7461033412bdbde1987b62581abb0802f8bbab9e04",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "7b99e37642fd51b774a57aef471a55bc859829730842767b8393a2a75f96d409",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "c334a0365062f7b5cba9b02b3da72bfc6735b4b9f71df617b5c45b01be6da3cb",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "37f71a631eb68c32cd53c370bbc312e373198c0f8f9a6c3f24b7f5866b3a33fc",
+        "job_id": "49d52191d0fdecb82062a67b7cecfb2ce9b82fde16bae756a2a2299cee192312",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "3280bc248ce0ac69f07c2d8d0811dbe168ae21e685ec6db844145902fc1b7baf",
+            "sha256": "5c5d242e12f5f5a9932702f5bc3e887655d665ce4d7b632aaced542eda6a807f",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "486a6297243a360196ffd48bc68f74a8a94b5a3b9f071dd4fc3abdda14d052c8",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "f72abd3e485c13453c7410692de39788eddc9ba59867f28ed41fdf979b7e0543",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "490b94ebcfc6053fd40d5f2abc9ff2b44a0418d8e8674b8e9b4108d717644661",
+        "job_id": "4aaaa2502493cc78c0a1d45d8ea50a59933e22c64e252c1054977f1728c15ed6",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "5631a85019232b6fd4936743de3553e943cafc4fbaf2fa9d683b8b3ed758b6bf",
+            "sha256": "2b219d6edb9da45675f35f0277283d4ba8c4d20c21c34295e709f4c7d7247919",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "40928e7469de1a999d4d7e7bd0dbc048c1a865a242bcb1ed27fa72f44d553196",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "8c1f66acf801c22c0b0befdbd06554c3869fe3e71b056f1be386be27e17255c2",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "6bf40fdf449c8dad8b3539ca6a15a7e6ed8678c3228f27410ad9796f103345aa",
+        "job_id": "4d24024e0aaa9c437ace53080197efd85f51d67939aeeb904b77a5b4a7e58dea",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "3dd22f368947e16da0a2cc85e25ce37fe7d8da1d586e4704b8e727d03763faae",
+            "sha256": "024f3dea8fd33385bed7dee2a3cbe63f28de6385e7431ec748945b2baca09ad7",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "000e6e83e033d5c8149a8d57363780c5f983878aa17404c505f37b30439e7ad2",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "d0e1dc3ffcb518e14b27af145a988888d6a28cad60cc4b8b223167b63217842d",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "228f4cbdb99a64c616d2b68d791e604bdc4474d52f424e9aaade47053c7266bd",
+        "job_id": "4d86d3b5a310c7d8612399721e39de7a778c81848adbaf4e5208c2d951aabbbf",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "cf3ee5066857cc4953aad3c84eec7a2e1f6419d6d08d9315df991d48d9f71894",
+            "sha256": "dcda87af8e8e61bb8066222f5b1aed48c26d07b5276049f42bee539a1057dafa",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "94f91e9a9b169dc542c17c46cd88890fe82bda1e047cc1463c43c2e3cb831f9f",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "3d2d669d8c8a2d656ba063be80a50d205cce4c7b673e27f1d4cd87cf13239daa",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "1d768f372934ee2400459bb6597bc480ba6e290c0dff8d0df5875791b9a7bf99",
+        "job_id": "4df00c45af487045266496a6346579bd42b6476c8c81a7d34e2b7e23f00d9134",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "e2ce9c3c3e885b4d13a9b50b85334c375712609a6f208d2b3d311fbc52617338",
+            "sha256": "62d176d01b916d3f9109ca15df5f445ff2bac2ae81271a8e449384db4666d80f",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "4987e7197d615bc1a352908580d9b6a9bccf01e3d2621a988e0a190ed31e2ddc",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "7e4cc3bc312abb14401388aa89d01967887c8ea8633b99e5bd41d5b3ba06cb33",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "7ce2aaa1f8f42fa935404ca87318f0a8102c9c4385df08866f60e282fd2eca2d",
+        "job_id": "4ef81f1f4df0fd1da2ba153e1f7ebf8cad8cba610d6cacdd63a58f1cfd3b0804",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "2034298f7f5ed3b2429e109e9dd253732985eded76970dbf92d8c2952830e02a",
+            "sha256": "d3500cd0caa26c130343717a3c430010581833b938d610354f6ea2467cf15a77",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "add17801533e4d89c05e953655393c99a74472ab859ea2821205f6cd6da26e9e",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "854579db62e244f928cc669b59539ee9a584029e26b5e661ec5450e32db1cc84",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "e8b54eb12fcbbec58fa11b3d9ac70f8e036f3c7c569b5a907582d1f12730e926",
+        "job_id": "5943bc255ef15d818a734db18e86623222497d6ab2b4694d8c3d34810cef6993",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "4f5815a80239a114004c6d9b2b7b2b155b4452be60e04a9d986f591148ce46c8",
+            "sha256": "d0854bb4a1b4b43b22aa32daed261178e78b9217dfdca126a408875006db67fa",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "adb5ddc4a0687ff2e90bd7c5f30e2c3f28d2d7b2658738a4e518d8ef4b04afa1",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "069ec5c4fc0fcfb69a0da696ebb03480f57b44d46353103ca781b9500a0619b0",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "de61d3da2d6fd370266b7b0bf947e4276ede74913ba9a8392c8d6864a3b3af38",
+        "job_id": "5a8eb1cd907eded8a6f4f928c6b20d489d103506aee5209ded15a2ace3d4f442",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "0808aa8292e4f0f8a63887ee2b080a76ee5f38019e876e29916e7b6586edb175",
+            "sha256": "6f9692c39fa20cc55ff5acedca8c1d0e16da0e68f710448a461fffb41c0fb6da",
+            "source": "https://boards-api.greenhouse.io/v1/boards/stripe/jobs",
+            "source_job_id": "6042172",
+            "source_url": "https://boards-api.greenhouse.io/v1/boards/stripe/jobs"
+          }
+        ],
+        "source_copies_sha256": "2ff1c6238e4534fecf565592801f7801aa2f06520fdf1c9b5a5140c95c7217d7",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "cdf7e504b214a2c53a77c2900c42364de8fab5580e05999bbbaf26b6ede03e9b",
+        "job_id": "5c17a1d5972d018d7947c2399dbfdf3dd71d4c57bc62af4eee2364cb5fd6236f",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "5a0c50b0dc0a87ad0a9d9de3fc23f333643e88fdcac2869a74dc9dccd227d5bc",
+            "sha256": "7db704b9bb1c30ad9408c998036d8f4464467dfd1209140d5e117e7439f4d160",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "b131706d05aac17fa1ffaf3712c3aeb497597829bfa23c79cd3476d22bb5c538",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "df1d03bc6f132d96540648cb7d7a9f035ee7618c98f709520d71b6a8ca8bf429",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "73ef3692544a9ad67ea59efbd85043a7c4074c7e5d0b86089e475a3ed0064ddf",
+        "job_id": "5c98bd9b87f4322486551356c4b09c5f384962d2b2f344e23300089a849f9426",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "7063779214703f4bcafdfe89886c5f22ae8e0d7009bdc1710d135ed260771ff2",
+            "sha256": "d130abaf0b197978836bcca060e84b93cb5bf6702ff54c5140fa99125ebf92aa",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "7c65c7f57d5bcc11a9e3d34b76358d5e85adc5ebaf7737ccb8b6be8c86f0ccee",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "db971c7bb827a93b7b256dc3eeade60a4326ce6b3c6b178b2d4633f992cab37c",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "768d6704180e08f8dbdda39e7831490f85e5ce384d988e07d49d6f1454977e1a",
+        "job_id": "616757eb7caa923af218607a72cb416307ab285b5392c52d9e5d9e7309d981a4",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "3abe09b10e5a68a1d36af4e62fcd5b728ca6b70c521d890e47f88e28555e4fa5",
+            "sha256": "29e77ed894b5e019f9c7f3184562d93869a8b60d069c3a7cce829283da59fc75",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "a30e2431a1300d48257291180cb3d7dd13a04c631a51cb58984f10a35bbc2af2",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "e8d82e7632b67a9c60ccd6a6b3e9bbfa03dae45b9e2cc3fb0dd89fb064cc44f4",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "c0d0cea76bac4f7ebc47571588f3686f01428dfd8297514a6666b09f68a23bfe",
+        "job_id": "61ceea2f63ab1c977f18a509251fd7c976b6b9eb958dbfdfc3d34ca6cba5c3e8",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "5a245858e8bc8ee7e50dcbccaad71d8cb5a2648067f3d86e818ce67dd8713337",
+            "sha256": "88cf58d94042c73d09e921f5a343cfa28aed84b1d8c9f683de4a12bed7a5e699",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "2b08bb382cfb43ff4ed309f3759ead3ca183e4ce678b8b931de929cd4774c89a",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "c335928cd00f60b7622f6df49faa3b22e6b7cad30a2d6120514ecb2a2fdfdbf9",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "65433d038fa05b704c6d70e16a2041330a5abdfefa84326d709dd8d2d5b1e58d",
+        "job_id": "61f67940e3d4ac024feac0857abba005e5e078d601c62f69b0d5f000ba215253",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "25f757741895a8bd6064bc008fc94f9a9ae71cc63e8f14bdc5de8fdb16b396ed",
+            "sha256": "0e67f7154e20906c8b2d85d44b58d0887e267068023d76d754078ef5ce7e6d74",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "c262aad706b35128265fe865c6737512571a5058cdfe81e9946dfc855f63d2b9",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "08e4a3580b1b8102b737acc18fed9c332144cf4a345746872e28eaa23119e44e",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "f0a8547e6309c6fefdaec418e81dc676b3c5bb35997e9f51d195750e424a7148",
+        "job_id": "635f4a6770d49f785150ac43da60418fa1cc2323d667a1a878622a25d8d929e7",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "f3c4a919d85c57e3e4097c406d9a02e26f05ae3fb134e883478049518b6d390d",
+            "sha256": "dd41d92166b6a1d077d18485a0f84f4eb671ac020b4a89a84caa6e12901d8b96",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "e1bf7c43aa9cf1a9e91bf594462ddf6d378b211f6a42d84ff31e7ffc821f1045",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "8c2e66b3079e621dfbd48646ae87e67c4479fd554e77077c29ed171d34264ee8",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "4a4d387fe1b67b828e019df84353da297cab6796824eea24117b2dae1e520229",
+        "job_id": "64373fc28cd58f3a63de86b3e063568d7040345c9ef229785b28d4d9342991bb",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "6469dbff516b907b2174e9f2eaf1bb7d319728f07514e1ed6271826e92667cca",
+            "sha256": "e74825531caaf0088d7cdfc267e6d89e54f262fa4f7077e948e09382647da47e",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "3258c23f94aa311978ee29f46bd3cec083b8509d7a8a7b17006caef53343e58d",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "25d6b65c36425484e3c9fdad5ffbb925198674ce6422fb7a1846f4d6bdda4f45",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "00b023d0403cd08e8768b20260922b2144027799a130a6f0a0a03fc971d066b7",
+        "job_id": "672f0f702a75625786e5fd8560d5316d5b254440661a7fc4eca06b7c3d0e06fb",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "c2e0c354394d161e95e1219ea406680d70f455a62e51441231a4e5dfd9fc59f0",
+            "sha256": "05b88a6c4c66fd652008857a10de41c11a898c88fab06ac2375d00434af218b3",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "c8389655067b9839800db0954827e61e70215a47f5f05e3732105d5b796510d7",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "0931895947c4add493579f1b67bbbe554e20413c9db91275da4685d6e1064640",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "501d5c07e95420e327451ffc671a4dd06824874f5e7f882b1f129913d4750cb4",
+        "job_id": "727400edfae11a5d44215bd2773d343cdbdfb64590a95152d3e9f15edb949977",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "eb8e22c33d772b8743af4b37a09d844a96e07d497c79aab76d8e4cb61a8defc3",
+            "sha256": "89e57687018bcc23edff42bd34ef56860db09e71ce65afae5f063c964ce47e03",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "093c664cb88582b1e74c123f18570c3d4421a6c642f50c8d176ac35fb6b121e4",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "fc2a69f85409f1458f100a0d0d6ecae6f531e9d683c871b193a3b9604863b8f9",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "65e643884568857474e2b5c68f941edb0ffdb8fda4de710d1168996aeec0f9ae",
+        "job_id": "79c611f0816e14a0eae169ecfcb61f608efe8368d08b2338441b4ecb046cd7d4",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "6e66d9dad505ddc4d4c3200a6b9988bf8726a0d610087ad6a752e04678ea23a6",
+            "sha256": "d816fdde07813850045faf19f5fc0fde3a294c428c4b0988e04670b7b06d3455",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "d304f45cd8bb199eb733eb12f81bc184331695ee27e23afd80a49f5a3e2ff0c7",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "0d5b941bbf0bf8050a4ed19d4bfccc5879afaabdcf4ae25e65b03e42e4a3f800",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "fcea2fdc00f4f297d3a647e6da8ee95e0d5c1f8e6eea475433fcc5812b01db6f",
+        "job_id": "7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "09a1190ea7c8cdfe9ef9d83ec86a70ce8c92d943740a42407d68214b722044dc",
+            "sha256": "e6df4acb21c62bb373b68db9bd7fdb4b3e273f2617b0469286ed2e3400b3c55c",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "54e56137695436e5da0e917e33f3237637f5fbc7a91c87ff0fcf50a709a55cb3",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "dcc2cb85f88cd434b87e5157b2d8547331db3fb5d8cb31cb49993262d0ffb737",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "50078b02aa41141819d5c72ef9529250452315b78a864fbf4a9a0e52e3588965",
+        "job_id": "7d8fe58b917300fae663e00d2976608279444347fb27d21e61a8bd4a9ef1d97c",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "5f90c434e7c759e7eff4b4478ce80ea19ac9cbf48c9ad69d5fb42cd5fe7fd10e",
+            "sha256": "c2ab8fa8454597e1acacc64d3dd48d29e17992c9aabcb9fd9789d286533a3425",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "fe5f95db16fd5f434b97c87f0523a4d7ea4484834a1e43c3a43393ced9195574",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "d907cbd6c8d25e6a69ad81ba3b8ffc69a241d47c392ed6b221a4fd01ee2b166c",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "51605d7ab545f1e8e730fa7182c5cf47c1857b477da544028a5d5e957ebefc7b",
+        "job_id": "7e5de0606affa65f403daebf7f350111090b1d92903766d9ad0928eedc36a690",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "c370299ca2babac17eca5a3240e12db5c0930a5ee8cc87be8b336c44e148b713",
+            "sha256": "8496f8f893cc35aec791dc79c658b99158663194b79322a4755fd03aa77f5226",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "18b4c6f52c59b756ceec5241d8362f40cdf9007a39be15de94d3792cd09923ed",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "ff86ebecbec722f1cae4b79344ab7deba76514b11b8c60263d2f06b3db00b88e",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "d24f8e2b2f590b6696fd865ccb270fb64ce043731faa2d9dd1b57ee2b8eb60f5",
+        "job_id": "7f6c84905ba676bfa517c0b72ee7a1cecf7b460bfbaac9d039647b159d4ae47e",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "901ac1a3c69f7271f1c8227d3f8df6d6549f6d48494bc06dbcdb6bb4176138dc",
+            "sha256": "704413d48475070ea8c16fc4cf55b19e98e1514ceda7dfeae32d51178265b66d",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "caddb70ee499805afa61a2027a5aa96f8e694061a8df33ec91828fa2c2364ba2",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "2f7906b639fa78067471a15881177d2810b3a99c176d9852c0498aa057069cf5",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "3cefec3e9f902d0151027bbe38072f6961a992a6312cae58a546f6b010e66a4e",
+        "job_id": "8093f9dfba6104da80b7966cfcdc5967b5d2226513ab0df5876db5ca3827a674",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "bc94300be97aefa5d155276a4264e8066c230813e40c24f2f3a58ccae9942572",
+            "sha256": "cb91d1d074e39a0a197b25ad3b396df2494f329d404081f01987331bcff28e09",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "1088caaa819e7d01970ac6be86a4bf2f99e888088de67e443510625d040d7834",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "16b5dc3560ddea3c06cb5be75cdb3b499c89926ce0b231a2a90eaf481a11498e",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "2202e3c87e3b7f56aa4d9884c11d732253421e94f2363917299a86d9a5f87f0f",
+        "job_id": "87658f653c09c4b22c202d639ac3c78f71345f06a07a0f33cadb0569ffa3e445",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "768cf795d47d67b91da074e3948e789c5d034a5caedd386ff04104e8ae67a067",
+            "sha256": "d81b8f5def0abd227f2d63600dc5fb87f0bbdea7a1be2a79f46bd48652d81e31",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "506833db4ee083d1d85f97a498d5c55748ec0f4218e3da765f09d137ad12c640",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "fbd56f0ae7cf34041914d324c1cfe738ee85b53aac57aef260d3285d5c32fcdb",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "db5c41342037762951ae94a298a65b6561ec4523a33090fc7896291e6b6ab184",
+        "job_id": "87b501142c1747c418fa6273742dab9ab042b81e5734ce6eb6e07926cacd0c1e",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "b22d013dc4f5dc814716d7875b40d2f48c51b8263f6bfb0439345477eda8044b",
+            "sha256": "b74878e141c70465e4af20a31bcf96e1923859de717718e26b7142fa1b344052",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "157d75cf789fb4f17eab5b3762f986b1edb891ddcf57dfe9d271055ac185d8ba",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "1bdf3bfeca98c46ff0fde88bedb205a9e2575a85fab554f542bab1164f059b67",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "013abab297b65b035aa21b26c2908f87bd6f0d13bd7af1986e066a692eea9233",
+        "job_id": "880c84e22443efa43a37c3e9fc90ffb1a0d8fca8e09897c5dff35d593b006ac1",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "466e0448c26dffb80fa4b370d31f65c41b59db6b7da8b985feff257389997762",
+            "sha256": "e980c25957d2235b5fd14e3a8bcacbf20530444c0e19a814dd69493f7fdf6660",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "df4d8c8414aa71ea393ffe7e360b003f1db110166d78587985096374a0b819e1",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "cae10f83666db1c2e034126f275041af1e50c1e46233854fdb83c1d15a92ed13",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "302af46118df06490f2cf1df58687bf7648a606be81367fbfc76ff748802168c",
+        "job_id": "8ccc30269094ed78fe83bc8c9c97aff8daa3236a6b0e8d4b90fe295ebb3a1e02",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "baa39b43623cd15bfa6dcc2e2c25415c196491e85248693ef7685de070761d83",
+            "sha256": "c71235bec382f50da833f4982debcaf4dd61e8c6198bd5e2d59e20034b16a80f",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "d3f0e6512c93bade92f6339949d7d437033442304d7bc95c35f994ffa8f40d5b",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "f884b25cefe2f232d14d2221666181a77578efeabae043fa348613b1bda22d7f",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "82f4a7248a1d8030bad65ee8f320387783b7d1e2256a068621034b31547894f3",
+        "job_id": "8d36d3f1b06b9b367b642b34ba36578ddf737a1d0215d3e73fdfe142988ce6ed",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "faa7b86d503ed9173a65ee588736bbd93a9cbd0283f4892c87bd0d16c05473cc",
+            "sha256": "3e571ac1dd2241e7e34a2563c0a128825e7537e2ee77178c6187d33ec9aa0eef",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "a932644373aef3e15604e3382cc6359734889808ed5689b8d1cb6502be29dd5f",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "8b993ec8b15fe89bd112d0c9c23d2226b2351c4b3e9a162bdb65634d65b4b23d",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "e6629da3d50c71d9f9b91faa7f534af4d5a9415e0dbe0f23ea12f37516bf5b7d",
+        "job_id": "8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "d26e16034640ba1de71ebfd7efe307e3f257135248b3cc0a156755b5ce2361ce",
+            "sha256": "0bc41ad469b4f93b65cde51b06ec387adc36cb8551aaf71acb2e042e7b2fe0a7",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "e311c8f91e41f61ebc243b5729c37086063279627659fe35887a341621476127",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "e7e41049c13a21783e0c05f56b37c7b17e9d15143e3fd0c99ff2ffdb3be22918",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "505f14a9bdbafb2002fa1568ba444adfbbbaedb6f2694b6c98e4a2dd02074793",
+        "job_id": "900281a83d9e96814f04d8917a03c1c24e902c82d35694f1f9b8ddd8548bfa83",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "ba716c740929d2dfa12ea8320b63c89848f46acf43a2d030afa232b9e67acfd4",
+            "sha256": "fe92e0dce9317128380a1e9d31bc4f5cadfec7296d6702bffb3cb70d465eab51",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "68ad5add4d43e59f74a7231d457ceb3b8231acd0bbfbc7c5e1e40d301db89b40",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "eefea4670b9a0f7ff08ab0ef6d71877a2bee690bcd4291bd901c6f2c3e1dafad",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "8823bd0e40a91585b413efc3ce6f2d2f44b3f30b6ab9c7159065a1fcc6b41aa1",
+        "job_id": "921402abe67684653cd24f3f13ba19ecbf5d374d1dcb5ec9139095b023b6f62b",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "189273ea4385d6133c905d1f6a7e4f8a0967dccb4edfd04d7ef367fcc5778ed6",
+            "sha256": "516e4c2e9eb78dbecb040cdad4c9e394600486b6585dc33266e2ebabd0906e20",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "5eefb7f237cf1acb0be9161da03edd16a01bef0b17c500928ae8010d353119a5",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "000704af38837828a4b9db2bf9895f2282d8a60662fb071e2ceb511481e24cb7",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "26c74ae664d7a0843cc8d5ed09f354e7e2deb3b4a941a870607cd728ca5659a5",
+        "job_id": "92bfb8b05679a7bd4f5761e98420aef859a496de3c912d93c56838855a920bec",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "d1b1884dfc46b8cea2a9038eb75c8c5c3c72dae301d0be3f65fdea9785d222c5",
+            "sha256": "f9d51a809d324cc459c9246a7178698ce1c0d653ca0c6efba931886641db71e6",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "77a9bee529af208dee70dbb620b8e5dbe31c10ee93035bd3ac73fe9a43f188f3",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "32f54b182c30b78193662085b14c5056f6342e112b85f61ae60692b0a4c22507",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "9058f3558693cf2cf983bfb57404f648de53b8b4e7341ce5434043c3fa4242ff",
+        "job_id": "9467b8c3ceaa6c13d8e1bdaf6f04ad5fcc60ad11c4b9c761889f1e38794fdf6d",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "352e35a4a7630dfbc1bf9a7d2b92af4e6e63bc3a215e7e2b2e6e6b62a2a00eb4",
+            "sha256": "c3079eb901311f8e44f47b7be1eb42ceeadbbeb7b54010cf59a1220f74491ef0",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "cbdf5cf72852e50552740d2d2011b837162bf2c36b7f71ab338b068397908b09",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "d0c2e394854be170d6f8fb8266abde4649c5bea8918778b26292a1c03490684f",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "227e1bcd0027a366ae1208f79ce8c344b14f5b60f41b31a58225784b598aeb4c",
+        "job_id": "94fb28450e9133dcfddbe5c474dd76dd9f84865ab2b2c2c5ac2aef70254da819",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "79942a4aefc418a649b965637955d34024630a5b1f31d019ee9a32054b1bb5e0",
+            "sha256": "5f1630ad5ef24d5b3d24837d02399d6eaa22221433c5bc7737a1d95b7a5f985f",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "0ae9fa3b36d976341f900a87ebcf0a0d05e1d0394d1f2a728bf305ef25b502ff",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "8e87cd4632dab33b0606a4f0020d6334b83274e81961d0c3b8d94b4d37f23e5e",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "2a9aeb8be7638dbe4b0ca8bb6b5b613e898abfdaf760edf28038f8cc5566bff9",
+        "job_id": "99071173148ab6b5c2ddbc14712111ba64bac226f00a1b2ccf77a16de4565bfd",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "498c740e5a6ca614747426ec37ea644b51bd357a4352811b83b891b04ecfd312",
+            "sha256": "6ea2888449e6a9b200f62fbc6756c11b393a8ca80e1b2c8e2aa5a2e58acaa0a4",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "b52162be5d1eb8eeb43d30f8fbbb172427a637b0dd66576217492603ee923e4b",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "96f982b70210d591bd8defd489be256021faf79d2aad60458475f4d4d996fcba",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "a809be41ebf86fd187f52e9fe3bd3906c1ca165443879a151301bdca1ca73ed5",
+        "job_id": "9928a91ff0183ebb00d31b305cf10d522230727c74730340af35515129006a49",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "303ff0e37aab8f2b0465c4e114cc30cc927f1a0cf0ab4c1e719e7803d62d12e6",
+            "sha256": "9ee985c84766e2891ce2fba15f590721945548c83019ae38bb583549e9b09711",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "ed7216754b8674e2c048c176b7b5d762d11bead9e5ae3668293007edf9ce7352",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "bed0dc87e532546070a16609628b7183025c00045f0fe7157196fa6ffece6483",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "322ed2ef80db3d639470990f2d9a47b6979c529c62d0f27a37ba592ddf9098b0",
+        "job_id": "999d1dea84e25e803e1a20d4ef990bde8e7af336750ba3733a74cbdedf7499b7",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "2e8dc156449b558a6f28fe8adfee62029cfdaa89d202e6b1863dab3d2bc055f4",
+            "sha256": "7691901f36f8ee2f14bd3c242499e7c640d29c18a20de49806f8870b9ba68a41",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "59bdddf94b96edd819fa08502bf4d964f68ffe6c5a4915820328cf1bad43c427",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "1e5ae56c0d01ed8dda0ca1ab1f1061364535243d417f84a21f77e61026a33529",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "da6d6ff744c52b61a7a602e828db801e00adb71b6367679f1420d4a4500c2729",
+        "job_id": "9b750117af5ce0f6f654feda57a93ac21c1f0b5b90781b3cb9dd0d96b0f1ff9e",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "5618a7e75990a05731afb291355c2d43618f5aa0f1f11b7105e6ff3bdb8926c3",
+            "sha256": "8fa5c16e1a02026df988b49879c2583fe6a71dfa33fc31f37fc81e94e424ea86",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "553c6e3a0d178c07554ceefd8787537b75414741769f33f3ee7063b0a686ecfa",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "c86a868f8317287f5dd33b889bbf821c16304229725988e7da4396c15cb5e688",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "5232744f4c19606b09f191f3619fde73228658b34ad104e456ed672423a21d6c",
+        "job_id": "9cb56431c1fdbd491a02d7ef39464a80e9d5eb580dd8cd99ecde3e358d25ae0f",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "ab30f433d94e8662ae94429c9720acef8ecf4d5bfbfd6d78af694049bb3a7aa4",
+            "sha256": "e0fb1692ec3b9aff71e9317d8eaedbe2a15206733b4367702567fca3b2dbf980",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "9ca6660fad8d6a69976f648fc0d7ab06077fc2070cd7013b051f5403ce11db92",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "1ab5f32a0c245858b871c8f46be52ebd775f7951b4d2c0d4602bcac9e8777193",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "f7244e52ecabb729c322107b627f6fabcc235d5c8e2db107c9d460a5e72ec55e",
+        "job_id": "9d5d981a16cdd8f490a7ca2a1ae0ceff90950a14010647bbaeb5c00bce0562a1",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "823babcdd50ecec23dbc778b3b3418097218716b976458354c4f7cf3bdfc65df",
+            "sha256": "48940760f4437ec382a45f2d10b9939aa60916d177e1f82a71400fbf71ae4cab",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "9ad140c41bd998a3c8d99b6f5365f09ce22b5c4cd947b019af5a0a7572f1a658",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "d4e2460ceff9dc539f13ad3100fce06d03f95dabe0ca14966e6fcf108f786d3f",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "6ca071bff41df1249641119f6e566c1832a33286f8671441406b2e040da0bf17",
+        "job_id": "9df9653dcaafd1acf28aaa47385ec82b1f5ed793b46dfe6e2f340fa07c0f0143",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "41e77cccea65947d43342e11556afc73e7d7fed7a06bf5b049f12fb521d40002",
+            "sha256": "99aa59c21fa674509543a5d688f5d96289ad17c88d018633d5f555c8022b5b03",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "b821cbcba23222544de27d45c4c4e172e5be8bfc8e30242ae28616c7b02370a4",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "ed1832ff6b7c07ca5686472dfc62567ea76d146cf74272dc6488506be7fc639d",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "99d5ddc5863a573e0444f31dbf94365b9d6f29c0511c049a16ed13fb15cda199",
+        "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "4fc59ffafb3458c1ab0789f8fff342b4d5b5c346d95a3962a1ef82ca86edfa47",
+            "sha256": "a46ded51a3aa923d33c9d6c34d41ee15593c228bc163f6555b1383804453be20",
+            "source": "http://mock:8090/ats/example/jobs",
+            "source_job_id": "employer-B",
+            "source_url": "http://mock:8090/ats/example/jobs"
+          }
+        ],
+        "source_copies_sha256": "927f6fab1c61fd20ee4e4f638fd6d31a3e2621fa695c1ba312fd806a010881f9",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "d02c98da252bf2d1db0ac9757acc2fa75db366e53644b04afb65ac31fb0adde0",
+        "job_id": "a25fd081aa9a746fafe56283577e50d9d565fd15c2ce847e183a425d7ef28f58",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "6de94d22623f82bbea8a30308957141833fce5296b8ce036881391b4c99d32bf",
+            "sha256": "1a48fe98258cff208fbeda3a4dead9da420e950a1c22aab137164b681f92589f",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "582dde661ee08862e574e8f9537fa774f83ecc1ef7a4112bd2b5ea898d9a6caf",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "2175784e304eec30542d40d576da95937cfc8797a8cfe77c739fa346b92e31cd",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "67ebd3ca4aa2882e492ea83dc54c43951fa03b3cfa1ca04e82adbde3e026f7d0",
+        "job_id": "a847acf94ed0eed14ac32493b80a11a6c14b7ea3a244584f450231a47ff3af83",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "272d1a4564ff51ce9c1454695a870ca18c2d94111639693f26fca90fb0c630e0",
+            "sha256": "861ed2eed9dac541b8ad81aae9ba541f6cddd6f5bc90277241a6a9a98766d58f",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "095b6750a4b995c399b74c138c2f539d43663714246339626bd6c27361cfd5a3",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "651138cafe390725530fc9d36c0159b6a34f404c8e516e10f2cc30e0beb8e6b8",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "2a7706b0308f65354e6c1526909df5be65117bed633d7bbdafe560279e1ef056",
+        "job_id": "acdd3bcb64444fb1b72731218c38a475bfbdc052735731cfac85b219427e35f9",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "c61b35680ba7fa4b182a5f10b70a6070314e4fb0d5532c4c897486f2fda588be",
+            "sha256": "fcabc919d434eabcf177c730cc7f3709d6605d3eb977b5d34147f2821cfc7311",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "20753cf2e8eb4197d59f690675434dce489b49769a6c05955d86cfee5a91cbc9",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "fcf3846410520d143a3f4350d9f2cd6794cb3fea1cb9f60c8c14dd013527cbb5",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "ee8943309401ff632df78caf9e674defb5f5300deaff8bfc8bb727a7288d566b",
+        "job_id": "af929caec33a29252817a8231272793c4869079c9997f4d8cb226bf9b14d1b12",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "96491b2200c66c76f1e32d89e763a16e046148f218e64ef49b5150a0f7e583b2",
+            "sha256": "9f2a4617f4764b9fa4dbb95ade813238e93366681e3c849b86cd483bd945ec71",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "b33924452da1db1fbef2536154c647538381923b1d0daf6e4e9e1cdc536d9ac9",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "7712a1e0aa7ec9c424c01d867552f7b3338571bf717215dba0ec805ebea23647",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "ea60c5eab507115580bfac0a114c4fd2d952bfadc54d91c73bcc7e98639f24d2",
+        "job_id": "b25f45521728162c678901e7cb661076d78dc485b8c1699eb22c5250f9a93d81",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "0491fe7d88be97cae3bfcce409eafe8dc46965721f44f1e298741e436b7fcb37",
+            "sha256": "d9337c0a64348818775fca483f695aeaac1ed7fa22d5722fbd0da73e47911a85",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "65a253cf2fb30955da6d2441ae7bb80be7b4b35136980bc0e830a16dcf2f9d49",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "7f2c04ebdd6b51c86fa18cfd9416e88298007f36680b7bdb0e8fe78896258893",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "7b558e7afbdf5620bf3f157f759eb323a1c63063c7420404effc604504bfb2f4",
+        "job_id": "b4458d15a2ba02840a6380889a40047d19b1fd6dab65a39db98097fd1610a238",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "36b1596bf486b5f965e14767ed90bc74e6124742ab58afd4805c4d04538b553b",
+            "sha256": "6a958a6829164210beb6a486b064f40ee10234a690bfbfbcd98547f1d38f0c40",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "0b4fd645baab5f8063775b48b6aca902001eb20513f591c170f3e0569fd47297",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "ed9d2d5e572ee24f4bbb763d8581bae0b95a713c1899c79c41e4cffc94925a75",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "850e124b7397988203b27eb137281c84f5ab9806f9dd94260ba45925dbe89174",
+        "job_id": "b6a91e329fb65ac98360c7587570b5e2be79bd8b34e2e32685d7e36f5db0d74f",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "f2eb878319eaa08b74108820a8dee64c72d8b87b73d5338a016c6ca0d0d975db",
+            "sha256": "79ddf9e5faa15310446641e3a8eda499d2160681c70028fa7c91a77933f71582",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "cee6eccbd4ef30ef040261503226b14224832610aacf3e358ba88501573ae808",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "9a5097aa2c6ef1e60bf16970665704d69ec6e90f68e7ae5e6723e48a64ce8402",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "8e9fe8ad197e761a38bb51c6f72a3d2a5cdb934ba629fc639ac00c5877b6e2c9",
+        "job_id": "b83e5f4c942d53c242d87b9775587e8b5eb054a601dbda5de1991f10f80d084f",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "f2cd0beb9f80f1b47e1ce46f8d7f0f36177815a0962279af33a74201006cd641",
+            "sha256": "4b5ccac252b94a9ff907174afd02d5b4e01c54fc5d6cca33d4eedccdbbfbe66a",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "707456db8e31d03d768f58e2f9db208c236a87bc048bad7b1691e400825af121",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "2f7cb7bc7c7b137b1b48f0c477ac6e97c4fc4b5eaf50c890f3a3f2b29406a3f2",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "3bbb024c3a78c94a63afd445864713dca0a19dc9566e7d104dfd46ea72d721d5",
+        "job_id": "bc0594f5d98b9f268382c95c0fbd930cdb25c3742875286230d85f89005f726a",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "0eb37956287d712d6d7b6c1ac9c3834be04a73656074664006ec47521d3212a4",
+            "sha256": "274cb96042b64626d303ff2a151bbaa07be8c7a3f5a3be11cfa7a6d2eb604ab7",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "5618b5736c19121bde0a4507689fd3506f75de3682b18d25cd77f3390e87f0a0",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "bb3f507d86a7844a9d426608437f3d38c203eb37e8bddec3f9a1c89b9143925f",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "6e29ad3dcbb4ed15f9f8d72383eed9d86d4004cd5536426aab78d317d88153bc",
+        "job_id": "bd722b8173a6f096c3bf84504135c0d774a6054bf460b295f2070eec30c1f193",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "4dae9f2852945719e66b5a19cf744588ccc9a0f11943cce41d08e0e6d2a644b9",
+            "sha256": "d298724f5df5509f6f4d278ff2426702d760850fe3d6a5181a408eb4460e8067",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "85058a9b4b28428f11df2d8b73286aa782fc305f623ff755320ae1c8208c9314",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "7fae85bfef224cf6377e0d0d2e12e211aa792220adf2beedde1b8572ad2ba3a5",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "99138178e1ec76b09e603ecaca4d24ae12cb8b6f269b3c1ab5cf5b7300adf8d6",
+        "job_id": "be96e10f8a970508a3c7dd251ca7e0ff2bb666e16fd4d760dd525e0082d4d072",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "c993dbbe100da04fc518091207be4affc056736ff0ecf1832044a316d21855d9",
+            "sha256": "381b1179c32ba503244ce37b5a590e00c2857ee27cf8b8d46ac83f23edf813a2",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "09149c4d0002418bdb3839391960b4f3833f58bc0cac2c56b475287f94842758",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "55b540c745eab42fd911972eb81bf335df99dfd21d5949588f3f92fe56504435",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "98773c9fade184ff7f02c3aaa9cac1d806ebac6089ddb4c85a977dbb377a7e1c",
+        "job_id": "bed3a8bdfce6043ea9ba33f3c904403c52d8b8601c0bc12a8c14e67898a5b362",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "7cf55f77d4bdd1260ee27936c8827e06a816605fa993cb4847be27cb3dbd6ef8",
+            "sha256": "441d8eb59e46ea0301dc4f15637b5390e45c0bb9247f6a82650de038e37f0e12",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "e54f35f333f734349cfb6b19298c258b6f6e44a61e0910cb723f1daeab083c6a",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "913555e66a4777b307e3e1c27320ec58d534b88c2ff947af1c18aeacf6b775a4",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "08d9e317892ac0aa5ec61c44ee45993bfde210bb189dbe02ad50a125353d7df7",
+        "job_id": "c2f9bc04edb7b0f40ede037c36eb6f127d461639c84d1c5177ef7a4c9f9a5da3",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "8a2d743e7a294bceb6371f9b8dc946bb3139595185ea1057c2fc3a682b387064",
+            "sha256": "4ee859c5f3362171a08cf8a8f67a52737e0886933f287b7bea7fa3efed6f8062",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "42ae1508a7e3ed93cc34f64d1b4d1697dc049dda1c31d0c0ad03af85ae32ccd7",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "8964ecd7857834ea4f2c42a4d0042d7fea967c854c2b05c0147fc084ea8682cc",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "8005c6b1f88972920367fa919c5711c0d67f8a8271946f245dc5c35052608716",
+        "job_id": "caba5c55d3a06aa9bf75e457cd61aa79c09f413f36048524ec6b30fc45d72c4e",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "65f0d40cd7f780d0a3a4ba6f2ae9687d62a825c9c7ad9aa67deb1e54f2d9d4ff",
+            "sha256": "cb007ee987e5e1c047a37a983597a747029e705999e967230f5cf61536505f20",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "0aec2a781f12bda99b35a0db7bbc7b1d2a127c9985c1cdfce08d79e3bab1ab05",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "d700ef5731cc8a338ee1818a1cb66842dcfa510771b0c034577d11aa45ec72c8",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "5b9335bc9ebe5c9ccef666f15bd4e676fc339e1da96131ee507f1572a49450d5",
+        "job_id": "cb89f841af70c5955903a1807203819fdc1eb96b97f677a2d210a948c3e1a653",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "31c9f5f2189e42ee0b2986c15d04710d008152dc1a5ac0115d9a23b5f888cdd0",
+            "sha256": "d367a33bd8332612df75bf3d100663de01c2e676388f649aeb0edd501478bd1c",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "37ed25f45d2d4e6d26ae96185cfbdb9b65a6bcb611a631cfa6ce8c34479e78f6",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "8b35953ec52d99b8d80432eb5300a9ac2e587f74b478028bb4912deeb48ad936",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "95b745ee152ee7b3fe6497b7711b3a0b89a76164855446e7a8c0adcd465ea426",
+        "job_id": "ce0addbf67f2d49f94fcebea99eab7d61fc1674fd8f85311630b9eb688cff471",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "2698a7b12e444e4e5e396074c612de906e33604cd8d8293114a02a5d7b5e1c98",
+            "sha256": "b93abff1c03abc70ca21ba72aaa57832649cc6c82097438271fc8416fe16b0a9",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "4d9e234178e2eb81547feb3d6e3888378f6f0d7fdc1eac63341a0ad87e1aaee3",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "6dba1bc2d180466dd33d75fcb9089bcaa72c37678231531106e89351def90b2a",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "b9c65e45cfbe367cdea0eafd206c4c77a7e5917e86fb432a438ae47bf5c97e07",
+        "job_id": "ce570a85babdc3f22a77eda6c7e41b2501cd1e4cc32415cbbfa8753af7021818",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "2897ee08531497c056c483e6e404dd13b3136a98e10d32b6cbd979e9f6c03b68",
+            "sha256": "00e37e4b734c6ade60eccc9dbf3a0f6fd03cbb921eae9129eb880702940719da",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "ea2cdc3e7b3a3ff105fd28ac79b94b7645ad8cf4d72f34b93094c6698a1860f6",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "b2c0325ae831dd266fc4e62b85f844b378e02fd533334b550aa5bd1c34916911",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "2f3646bd596f49c4a93c3500c39eb666d5345269857a58ad404fbfd5a4ceffd0",
+        "job_id": "ce911929d1353cad876e1f3d9d3f78d4feb05ce92fcc6890f67ebb0bc5edcc68",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "41177564c095120a51fdf43721a8cb6ba5a8138895001b25b748b97c95625d00",
+            "sha256": "0e87cc595c7a31abbcbb2d429d0d4af806036e7ba8b4506364953fd5031486d6",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "482ab085cfea7cec92d05f941448e8d4aee43bf6798b6d1c2a4d2fc39a8136cf",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "7e9cea1b5e2b46817c6b6e449a800461357027d63ef2581049ee7f43d17ff658",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "3cd6b9d159f90a84e1daeaa3fc7d5397c82fd1598ce2947732da06ced461447e",
+        "job_id": "d62f082a39362aa35695df67f56a321b87203e9afe83b9a67e00cfadf3325261",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "706ed8d157b968e7cdad91ff8bd8b2f777a7462960ca8a4d9f0e6f6e2270c399",
+            "sha256": "c15d56502758c1cea18d3243bd180b44257456e2f2e84c6e840f2ee7c6176667",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "cb18ecb5d6f6b76c4f7e2576432b4ea41c0ae0c0f407468ce464fbd00c8e1e72",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "4580413d6abb26c587fe9faa3e9a8cc2c02c2ef45e6e7c498069adcb0e5e930d",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "5ce26ea83c1cca74ed2b4442aaa256afdf1d466e4124727ab80c588476f5168b",
+        "job_id": "daf246cfeb84b935ad41a7af5d5b44f8685850da11811d7b16d6dcfc3bc2bc31",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "3117744aca329d6cf1322a921153a99de43e8056e9d49e75df4dafd1c269d781",
+            "sha256": "1a65c1f83c882a48db95c9bf3f28bf5e739d026b49996ce56ef5454be9a248d4",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "9ce2def3c802e6f0b2c87c3c5eab8e38269c03fab56c2f3d749ddc3b28758867",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "96814458591074cfffd5a7fe37493c307a60f7e345e974d0aadc47d4f1ac7880",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "7a418d072aed8115642413f483de09a5f237e092e100a70902c57d50bfafaa1a",
+        "job_id": "de322a91204e4accd2b913067654767ef8460ec5e0942fee43e3bed76f6965d5",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "8f26f7dd35273a3ce3abf1b3ee685f2ef804a6d796dbf992bd50359028f88357",
+            "sha256": "d7e9ddb446e4c7ece29f71d7698f6b5c2a4b1a63f23d60b028b77c05d03a8844",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "4977cdd64271c3deb9b5faed764de0a0945db44cb7edb96488d26bfa31a415e8",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "16f1c04e33c56429b7f178c8ed7cf4b16eed94d269d26e6f10d1d5e08e3a262f",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "7e82da582267166734f989e996663309df0ee6288c6767e6a132b8c902efed29",
+        "job_id": "de5f45463b37cb7f8bcd4196b77511c3f520f377893d7ad9aa7652974cf65bbb",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "3ce7695c55dedede89185e8296804b712f45aeb1082e84ffeaa76b314f19bbf4",
+            "sha256": "2976c9fc39b104174acfe942eefe8fe08da71681b2ae76560728e21a7d1d6479",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "8f85d10f0e6b812ec3b9747fc29db936af79cef1b220d0ce190818d41aa63665",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "86dcb07cdc6057e7c3606598615e72d9a2f43817fe176c00e704e5f5f64a33c0",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "c637fe3ac546ccd4179dce661136a148891a5b380f4d1196adc21e2f6f065249",
+        "job_id": "e0734ffbd3c30bf912cd75ca0e3d61649a123c5589e190ac3a733ea575f90842",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "5fc8373d2b760006338deaedd4723f7707abd91c5265cadeebd014b1d1702ff8",
+            "sha256": "d9ab23af54a323af712ecaa36d98c36ef5e168b022523a2239294b3bc73a0034",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "787ec64b1ffb0c419bd5abd4abcaa057dff3ddb7ee9de7e9ed1874eb6ccfa2e2",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "80e7635569c30bafd348119a3b77fd457fd29a3f20ca35e3832992f59b06fe11",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "3a2eca2e2b6df56e69c71cbcc0c8124ac4ac761ba583d8a772347c57a8e52e5a",
+        "job_id": "e1043fa451f55ae2bb039a026e964669bd332e4e4e060c8c87a30146c8045bad",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "e76eb1736e3735c0470b8e4d3492d4e773e098dcffcaadab8bfd43f7043d5f9f",
+            "sha256": "e830d149c08c973ab3a7cfaa7d2095b52f2ee7e90d5e0d2db368dc3169aca5f9",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "c9a839923536cf2d5772811429f9a9eed3808477f748a137aa2054a10b5db5d6",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "fd36b328134b1ba8b92dc15f7b435b868825f8bbb44055577eb5d84b40227901",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "68bf612e9e7546d9c7007ae0c5708bccb9dc5eb23129a444846ebdf2cc7f7cb5",
+        "job_id": "e8fd623b08e6a3db5d3e6e3d4270d6e0c704c1d9385ee89929470c512acca264",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "9eb29b6cdf257267e06aac77d255f08432585f7600f7fd1a4c68a1d679769415",
+            "sha256": "7ba5092bd6b667a775d8d585b19ec48df3f4724eb2ec197227e1c5e6f5b182ed",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "50432601ad6d9f598e3ad7d5f0d3442c9e341befcd5d97985c6be6e763dfed4a",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "097e34250bff31edd107ba363bb1ac1bcbdfddbd7ed18aad160b9f4bbb58de81",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "9014c2458eae8052566459500c9798c6c55cfa065eaf61464c612e21ef67d927",
+        "job_id": "ebcd58cd09a9604fccc3533b64ef4aec5f8fe0067df99ca279f198c7a817be7e",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "2819fdd61995f4d981bbd0a4f0aacafa4d2fc5217d509a72768b04a6183e06ee",
+            "sha256": "b73d66ee01fd849f64c297abac667d5cc68dfa5cf24c40c554d9ac0821a24549",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "dd3ea8ce0b87293dacf91c9d21054913b97a23a0883c7db1d06e979714da6322",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "1b4e7740dc2c0abdc4c190c7ad2411257b79e0c0a6dd9294beae75f13a6c5558",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "63ed823035ab19d75e803f0a5632215afa829a535d8e143898d82b5dd18834a9",
+        "job_id": "f15270e161b69e1957d6d58fd4fe8ea1b013f844486c0c50f684109d1d35039f",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "7b47d1ad6121b991a25b9660b49fc2a3e16a52a0cfe6710937e1a5ed3d71f980",
+            "sha256": "d112b19c3b92f064b657f808c9d63a0f5626148e0f9f9821b81c68f5af45fdec",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "5c1d1a5e9c85d295aae4d07369ad8fb3e4b86cacdb97c6f0674e5d92f09da00b",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "4bd12288dc26ea705377722022d3e91082250e7b57de421ed29e60029ddde64c",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "b222a4946592c497e330576fdf44dab0a63f3ac851b0038479a3176fb639bfd3",
+        "job_id": "f4b792e20b4dc2305cdb8d82dd1d7c83a253e03172fbcce326b5d46fd0319c57",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "020d5396e19b889ba3c958fc6c747740d0d08eb8afcf5fcbbaf15f60cad7a2d4",
+            "sha256": "09f795e4f7962019c5740fda85e52be830dc174b415a9bc0b1403882f9890dcc",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "20eb334ba51c677beb35ef54920a2b22ef8cf07167315d128abc7136f0d948d0",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "8cb455351c1e3982e09949180619a1ba35fe7d4115503ef2e0f72f38a883ca2a",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "d34e4a4f57784f6e5283e4ff9e25fff450781fd7121b1d2fd72db4b6bc21fd7e",
+        "job_id": "fd555eb0a76eec0e4b8828a54fb9c309435c9e7256aefa3635c043e2e2b51191",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "315e2af72c93967d427368fdd9eff1e8d946cb1b3b776ee0ddc9f7a8bb8975b7",
+            "sha256": "77d23fd3ceddba17fcf3ba08859caca2f5cb129bf68489d3c71bef4d2c4a27cf",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "f6330d8055c40f1ec30fec79683fe0a8d9afad34da410a00c7e073c8f6d82c56",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "fbeb95fad7e87ccfc5b9c092db7c26ed84af151339ec69bd0c35b377ce3cf095",
+        "source_copy_count": 1
+      },
+      {
+        "canonical_sha256": "7655917c69d5fa79d789e572c5866e7af0c80f408c0c2c97547486f4bf5d23d2",
+        "job_id": "fff9316c9cc2128fa8948e4b790a2d9032a82266219746b27a0d4eafed1e3486",
+        "route_count": 1,
+        "source_copies": [
+          {
+            "posting_id": "ff371b6966f5d4551fc6ae13f9f419cac42696051d443ebab9749219d8410a33",
+            "sha256": "669a7a0c3bd0fb6c3b0c5b3f23ee216c865ccd56addd1ebc8e6300041125bab4",
+            "source": "https://weworkremotely.com/remote-jobs.rss",
+            "source_job_id": "008d745135c0981f7739aed7642a7e5f7ca10f07f4d4571a4dfefacf6850fdaf",
+            "source_url": "https://weworkremotely.com/remote-jobs.rss"
+          }
+        ],
+        "source_copies_sha256": "21757e43af624b3e0bf400111b713795478eab81db3bf2f5da0f054bd9abf00b",
+        "source_copy_count": 1
+      }
+    ],
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+    "schema_version": 4,
+    "scope": "ALL_PERSISTED_JOBS",
+    "sha256": "4c9fb85e730f73c308a04727feed2710da57743c288efbde345176685ddbf085",
+    "snapshot_sha256": "0f43c80170f50c85f6bad9fc5a0174f3eb5a1e46846e64bcf5d1c04b2815a1d8",
+    "source_copy_count": 101
+  },
+  "local_persistence": {
+    "domains": {
+      "application_history": {
+        "count": 1,
+        "sha256": "7a001862f6a491f0cbb11976665aac0d1a184c164d9981cb7694c31ee651fcf9"
+      },
+      "company_source_catalog": {
+        "count": 51,
+        "sha256": "ce542d40516448c9cc37443871ecd6ee8f009affc4b3bb06a72fbb41efaf4946"
+      },
+      "configuration": {
+        "count": 1,
+        "sha256": "a48529605c08f5fd3c5780d8844126c0f7cf494ff8292aab708ccd03eca5c91e"
+      },
+      "cover_letters": {
+        "count": 6,
+        "sha256": "c7f6108280aeeee43b589e094a3bd308d36d541c12615cba2df05c121a922d0b"
+      },
+      "generated_resumes": {
+        "count": 6,
+        "sha256": "4c54e7fbb19a3b61ffa54be8cd993c35fdc064f63f9877f32f2e63c379bb5ab1"
+      },
+      "postgresql": {
+        "count": 1,
+        "sha256": "7386b28c99cb544bc8a0058fcc808ba57a0fb5edd8f8ae570b9cd7d52565548f"
+      },
+      "uploaded_resumes": {
+        "count": 4,
+        "sha256": "746d6c9b1df584566cec75aa8ccebc41cf6dce4a83c1bfe9aa67356302304dba"
+      }
+    },
+    "schema_version": 1
+  },
+  "monitoring_binding": {
+    "completed_operation_id": "08cc9f21da205ad83ecbca35085a4785ce4924a4bfae4ba741740544e818a66b",
+    "enabled": true,
+    "external_submission_enabled": false,
+    "failure_count": 0,
+    "last_attempt": "2026-12-05T07:47:06.468057+00:00",
+    "last_error": null,
+    "marker": "direct-company-source-v1",
+    "next_due": "2026-12-05T07:52:06.879016+00:00",
+    "operation_id": "08cc9f21da205ad83ecbca35085a4785ce4924a4bfae4ba741740544e818a66b",
+    "origin": "http://mock:8090",
+    "poll_interval": 300,
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+    "revision": 1,
+    "search_fingerprint": "e291b30c6c016fe2e0580a9143d2b618024b24925f2ad18fa5faba4769c18a69",
+    "source_id": "fdb76a1614367917cfd1cc0f07122e6bfa03fc8c88d87d4d6688125d3bc7b220",
+    "source_version": "6cb0551648a57c778bcc13a94fd01ab7892b049e630ff0d4572ad8df19ee373a",
+    "status": "HEALTHY"
+  },
+  "monitoring_context": {
+    "origin": "http://mock:8090",
+    "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+    "revision": 0,
+    "search_profile_id": "951b8972-dd8b-45ae-b7a3-670e6e20e27d",
+    "search_sha256": "ecb4d9fc908e05092197593253a9cb0fd2bec208e829f0cf71c27b7084f5482f",
+    "source_id": "fdb76a1614367917cfd1cc0f07122e6bfa03fc8c88d87d4d6688125d3bc7b220",
+    "source_last_success": "2026-12-05T07:26:45.525820+00:00",
+    "source_snapshot": {
+      "career_url": "http://mock:8090/company/careers",
+      "collection_strategy": "FIXTURE",
+      "collector_source_id": null,
+      "company_id": "af811b9b23043299bb656da6ea0c51d34fcb10b8d5f58cd098f74937d08f63ad",
+      "enabled": true,
+      "endpoint": "http://mock:8090/ats/example/jobs",
+      "id": "fdb76a1614367917cfd1cc0f07122e6bfa03fc8c88d87d4d6688125d3bc7b220",
+      "provider": "mock-ats",
+      "tenant": "example"
+    },
+    "source_version": "6cb0551648a57c778bcc13a94fd01ab7892b049e630ff0d4572ad8df19ee373a"
+  },
+  "observations": [
+    {
+      "checks": [
+        {
+          "name": "restart_scheduler_natural_operation_observed",
+          "passed": true
+        },
+        {
+          "name": "scheduler_admitted_at_persisted_due",
+          "passed": true
+        },
+        {
+          "name": "scheduler_same_profile_source",
+          "passed": true
+        },
+        {
+          "name": "scheduler_no_manual_enqueue",
+          "passed": true
+        },
+        {
+          "name": "scheduler_single_operation",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Scheduler admitted the persisted naturally due same-source task after the bound restart",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 59
+    },
+    {
+      "checks": [
+        {
+          "name": "natural_due_time_reached",
+          "passed": true
+        },
+        {
+          "name": "same_profile_direct_source_refresh_completed",
+          "passed": true
+        },
+        {
+          "name": "refresh_attempt_count_one",
+          "passed": true
+        },
+        {
+          "name": "direct_source_identity_preserved",
+          "passed": true
+        },
+        {
+          "name": "refresh_receipt_pointer_advanced",
+          "passed": true
+        },
+        {
+          "name": "next_due_advanced",
+          "passed": true
+        },
+        {
+          "name": "no_duplicate_refresh",
+          "passed": true
+        },
+        {
+          "name": "stable_seven_domains_and_job_inventory",
+          "passed": true
+        }
+      ],
+      "continuity": {
+        "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+        "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+        "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+        "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d"
+      },
+      "evidence_kind": "CONTROLLED_FIXTURE",
+      "observable_result": "Same-profile direct company monitoring completed once after restart; inventory and seven persistence domains remained stable",
+      "run_id": "mj292-protected-stripe-4a3ef6d2-v12",
+      "source_commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+      "status": "PASS",
+      "step": 60
+    }
+  ],
+  "operation_id": "bfca0bccda9c2a252f8ff5a20034198319abe7632e5802d331a104795aa0f3af",
+  "pre_due_restart_inventory": {
+    "job_inventory": {
+      "job_count": 99,
+      "jobs": [
+        {
+          "canonical_sha256": "b62dccfe29b5c7c82a9e48f4ebdac6486aa207b16dce7c4a4dce968a4735b5ff",
+          "job_id": "07befc34e99fc30a5c0164b7552a5440998d79595d964e898739e6b80e076716",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "994cacec5b5ed172364b9e091791a869b09367b257fd3319ff6b12137d189ea8",
+              "sha256": "491e49b445e71f3bed0ec3529432d0cc75d59457a94e94fa3ffa7836f6e1f41f",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "6a40ec5fe5e7abbe59750cca286c37254556e1a04e59a62ef72d2df40974b434",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "3e423a781fc1397f5372023cb47e2bfbd5149efd0b332e1d54d6fc01ea2792d9",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "5aeaf64c59fed19379c6f630aa463937d4e9e59ac3705376d8ca0b5b7e304b36",
+          "job_id": "0a60773e25ceee659ff93d6be5e8ccae4690caf3c827ea11116ab70bae34ea0b",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "1635b57b2d54b450d1a6239ea38da91c72b113285b1403fcb6008a7273503ed4",
+              "sha256": "d4d0189ad8dc9697e37d9006d94403a1c2ad15a871054cd66f8ee976dc6b304a",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "78dba79256278ffbc157d6517aa7b307e039bcb2a83fd5c332baf3728cf64ea4",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "e9f8c5667af94f34c4391938b7a2ce079a6f729b7560af87758834842f99ebf4",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "ffe910d591949c011e2c4f197d958bdf90f44b6ec325e89cb9a9ab1b24b2b7fe",
+          "job_id": "0dd9a95848d34dc4766da590a816ad8adb44763b27690bc5549ad972eb82d2a9",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "3245f82b577c3848c503de71365b0f77739ffc658c82d8be213cf39e16775839",
+              "sha256": "7c697e64290b78ff4a3fe725b4e97368ddeb4a109119be8f4508a28afc1eb958",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "7f013a50fd110e251e1532b3695b94ae3c1f28e2a607f352736004c79d653540",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "1aa1aab3bdd23299298035584a7ab1c94faa7bba4ef1fce81d5b5e5b0ac10f5d",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "8a455488b8da1c4d01961d9567670c4f8d44d960e77ef3e7604be03e885f903a",
+          "job_id": "0fd1af1ab66c2356c261ff1eaec984688411199423ab195ddaf55a51c65fee9d",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "2063af59fcc838fc6e4d0848a8782bf098a787dd4760385b943fdeb75781784f",
+              "sha256": "a3df83a0296e6b73459887c1403180277d539dc21f24db28a8887dde57b2176f",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "b47206d7a2b0cf6ff4a3713bf5cc723fd602941f8bb3199902425729d96a3667",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "c100bf08cf2c16f109800b6b8cf7f23ddd61ce9de6cade57a2160ee5e04faf60",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "d119ea17c8e3de30951f7f5791763cb015d10200d4ab382f5ff40198e8d39ed7",
+          "job_id": "16aaccaa769b206070ca4cfc3364569e5625ae9d91d2924f5de5e092ac663452",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "bc8b0bc9aa728c54f06b8cf9b1d10f54452a51372a39f227a68bb3ef41ff9cd8",
+              "sha256": "8eeffee8b99fcb441fd4daaba7eef108505577e8badb0c832ea12ba56fb2c4a7",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "7a031271afe9d436900eaf6c3ba0ebe66707f81b9f197924edcc772dff495816",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "8ff4876707de19366d3c2c224e119250bf8a50e56baea827ec5616dbcedbef81",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "e95a5b8c1f63533937b6f25d6a926d60cd10368ae8abc172eda471392a3981d6",
+          "job_id": "190fbcac1aa51fb45d5ffd8360f9e0332460fc5450255e5c71ba3092ef4f5b37",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "27e672e636d9744e807e12f3d7e052364b063dd63909f5c8f3df31cd41211804",
+              "sha256": "47e01dd2035cc8f0d2272184101027db9570d2a9cf764a759a45f0c0988bec4b",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "e10ed92ea2bc2e222d981acbe7b4d4815b3a46d3e1275297e08a4de00bb4497b",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "d79d363bdcd794bdcdc544bfe111c23e10957f304b204edbed797026e4003a46",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "48590cab388d5d356497ef36162e3aad0e75f7c89cef369add7f481ea4e456a0",
+          "job_id": "1d43ef234ce6ef972187ba60c198df06bd40f8f482e20fc69e5e70d1a10f36e0",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "6a9b5499f2fbfa3602b7a813349b33e562aca6ac0d8b2ffa54917a4bd9bec40d",
+              "sha256": "421bbfc54479c698ab2274762bd69a4515d018cda4c0a6f0e9333a1c2fd79531",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "0fc8aa2c6530a6d08604db320543416d705ee8b07589096e15e6a22842ae8950",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "eb476a389ad749a46375933f44c730c8d0b503f1954cbbf0c87e8dee94eb290e",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "a4fdbdf27ccbbc45f8b92b9fc54f5a658537c740f787ba8721bdc4702950f477",
+          "job_id": "1e660e8730359245bde45e436fe723ed79d73509d3e0bf3df5658d35537e6dd1",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "df336991f67ef67a78e38dac4a61e9b5434f99cfa327466922e9f353d7efa200",
+              "sha256": "f4da609c6202f07b2b3bb4d5a1207a2e5221619599f66d934e05ecb425a41df2",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "ce449606842b6e6cc091131218ca59fd2b79bd363c91b6af4b2737d864faa4f2",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "dfbc7917d9bfadfdfb207870674d3643b489767cc8a1875cd97316a761483384",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "9011be974266f8c7c915c7b84b374cc5a5adb346959e5295f2b7e994ac3d662a",
+          "job_id": "1ed5004758888dc877793624db77492cc16661dbff3bde26fd9b3154cf1c750f",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "ccac8e9d9ed3669e160ff4505e1eb9015acc7a69d7a1d467a9a63a7d271c86ad",
+              "sha256": "09875fce1233a74695e1bf28f0b1f6c102a02f911a16dca32e73ed8ac67bd48a",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "8e5b791ae8b11ea7aacb373058523fc7e86a67393884f9c764cce45036cc708b",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "f01ff1a5cb83bf53c5c6129a515c4755e4468daf389778902661e6948173eae2",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "4cfe51f4c152e148a0017224ea5046b0263cdd12d4ac195570e59f88b819b960",
+          "job_id": "2177fdea1b00ca760c1b8c5e50fe67afc4552b17e70f629a891ef31625ef4331",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "89d533ed465dd973c4befccb205001e890469dd7c149875767ede9a9987413a4",
+              "sha256": "477d45ed94d4ba16d5c3092faf987888469b5c6aaad0f6a56d316d1d77f9304a",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "1cd6fe35a0c437d3fc1e774b8ff990d16b8382f622171639223090ae7d299cba",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "5ebe13d543b6f7e71b92f428fe71d1b5bf845d2ba14e2f184749be820092fa81",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "6a3739cd07ef9bf41e975308ce1b0c5e73bb8deb7ec1cbfd5359fbd155908079",
+          "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+          "route_count": 2,
+          "source_copies": [
+            {
+              "posting_id": "31c681043a89858b409f72a515f7dec163506144ba099d2de40226d34ac1151b",
+              "sha256": "1138ea5d60952cc9d3862aff38af12eb08823cd8d6e2398a346e7f767e525581",
+              "source": "mock-board",
+              "source_job_id": "board-A",
+              "source_url": "mock-board"
+            },
+            {
+              "posting_id": "8918d5decb3b3c1ca555686f3176333c8fe9dae64e01285cf8f2cacf70f7f3b4",
+              "sha256": "454f82a9c8182a5927513bc82cb894354f5fe177ab8bf21e9e226c145c4f1050",
+              "source": "mock-board",
+              "source_job_id": "board-A-syndicated",
+              "source_url": "mock-board"
+            },
+            {
+              "posting_id": "a1e5b73e6ac301af583f9dd2097c11230529c93ed95c291aaad3dd5fa4f0882c",
+              "sha256": "edf917f5532df615725968e58e25691a31b307fe74410565617be7b4ef5423de",
+              "source": "http://mock:8090/ats/example/jobs",
+              "source_job_id": "employer-A",
+              "source_url": "http://mock:8090/ats/example/jobs"
+            }
+          ],
+          "source_copies_sha256": "12017c1ef936a98d47e7fdd800685f56081e984b0e60d2682e7d3aada01e6c11",
+          "source_copy_count": 3
+        },
+        {
+          "canonical_sha256": "a7cd5f7d3d1bf9321f299217db4e32c7ab7ed2be587a61ea22406a62ca0b5f22",
+          "job_id": "22fad0a7c2668b830b42cccc0572721cf51c95303823f199364870ed72c40272",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "e34777f0010b262b767b321f4d845687f7656426c9877a9cc9e16fa8ce81cc02",
+              "sha256": "5e712cee9b39a7466d244611fbc0c478b36062ae307d6b2b5ec0c36147f9d95e",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "afaed8e7808f3ada16a12613326cdb0212084cee8b9da1a799eeea9bfbd5d2bb",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "e75782d39b42f8b3dad4af4016b2192622516863ac686c583235924052ecc355",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "c955c2c309d57d7c791410ec50e558c17216e3ff57cf27f97380dc35997a4366",
+          "job_id": "27747b417418f3fc6434c6f144aaca98c180293e892f217195a9e351c6d68267",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "d7e162571ca4546d219484b778b2495b391996241271fb5bd68fa81dc8abe01d",
+              "sha256": "e37a4affe3d89ff65dd6c943f60641fc7d7ef5c010a94145aa2f850b86324292",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "fb3f19277a93f5dd373de766b0bb375362ea1565611ee3094bd7323445ebbba1",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "c4a3140ab7051a1313e439ff5bc707141b065b19d30ca5637e37f954e8826437",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "197da48f0ca7a7c5bbbc425656d739b9ca3b51ef3c3ca3943b18dd03f955f181",
+          "job_id": "28305b544ff2e04c05360830c2e91fb33289bc9840f5e80e2654f35853efe199",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "966edf4478ba5e19695ecf36b73c339b4c216144073656d340a6b6df881bb34b",
+              "sha256": "a50bfc9845988d39d9a434e4f8928828767e77650ddf748c27b610b04a525655",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "3eb32ce43c6d42d4dd5f15b32f8b3bfd6f477709cb0d841b3002533165ce86d2",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "df0f2459520d395cfb1c6f1d841ee20ae05530f949412aee278723a5567d4e5a",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "c5f3da84c0e271a1784d1969908d0a1c1b8717f98668390c5148acd71ce2a498",
+          "job_id": "2a0c7b9b9fca18715ac9235397eef127a0a5c92dbc368d190bacf2adfd0568c5",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "57787a9457acb39db49a15cadc3df067fe1e899f5b219e94d8a28736ceadf69f",
+              "sha256": "ae3db85693230ae951d8db7c29d40c9684917c84f4f9aa89532859791a95bace",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "3ff5fac2ebe1902dbec5a1984f06583a37609fe41138caf6533b086f097d2276",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "5bcf80ca5458d08ab26297f8875b82d2af5718fe6f69062f3b2131734446bbbd",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "a1404024cb080b1010414d93b47079c315aa532e907b99818eadc8b0cf196395",
+          "job_id": "2c567fcb05202cc1c1ac1c34fa2d6fa931ebd863cc54f60e6253d3ae146e75f0",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "159926e5ebc12c824227143e1ec5e9859d3081f2d1d0b47de9e5c475ffe2018d",
+              "sha256": "4084b7323be2c414859ed39538972ca1db0ed45a1e61b52a4a337cff37a6ca9f",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "7611838fce11a30b5c8573247967ad5e5b3999c6961d6eea38117ae42562ba2b",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "416030c3c41a52bea768457ebd0bacc601bde6be5b4a63b650786b31c04ddb60",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "a952d26adf555893f137e6b5a2779bc1cfc502ca755ec853b88f03cae02698a5",
+          "job_id": "302096fd7f232f166d6fb556979691173b0387e7929aa7fb5926627f8714be1a",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "a598d0faa4aaa5daa47a1674a581e7f5e643dcd7dc05705b33fdbd661ad25d49",
+              "sha256": "00f12a824f0443f1e5aec7e6bfe1ab3421de167daa9e26f59fa9203652f4fed7",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "b0ff10be56dc417d34c9a74b70e423508ff58b5864f534e5353c2c38bdea7297",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "c572d2f79b58280b6ba0492a148ab93b2c1330c4288c9cc2337883d10aba8fea",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "5086924a8dd0730e169ebbc8e8b1044f8d77a1aecab293548fb7ce934bca72ba",
+          "job_id": "302f92706611de1a60387bba3fbab0fbf91e6592fd7020744851df60edab2873",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "c92e23df4b91c058bb6fc7a3a6cac68d6bfeacb6e3a81bfbe086e44fa0ffc6ea",
+              "sha256": "29044ed6146c503d692c91c2a662c32ca37738e3f8df50aba030b5a207440e45",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "448a0da1b696e1b868c08ac8fa77ff33c60a9792e3673b67103534abb7d8002b",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "c81f1c65aa2480e7bd056c6a2045340080e405c1968f5b2255cf5afd6346ac30",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "413c8940bf160fae664a5948cb2307bd89d0ebee79368002c033de6e5bc758cb",
+          "job_id": "356b2a88f959edcd5a8d16140d556031db8d23b8a7cf11f999ec59267ff2080c",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "a65e6af0552f2f0127eb392f579442c109d1f068f89f539c32aae07c05b8fcdf",
+              "sha256": "a0b10d12e2ce73db7958ff4240438f5deaa4b1414c8b2a9751e95a9839adb990",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "ae57312b0585d3d96e39fc2ff092029e81c3b7bff72d0cad8ca3ee2cc5a7b5c1",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "4c7cfa3bb2b71d7da147cfff8ba67adb1a77f522c5fdc3e1c37164a1bd709efa",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "ddc367cca220cd487f4cf286ede03bc7ccd26a01c2b3d1970d84c47c37c56437",
+          "job_id": "358a805645c848eb28498a4c4fc8a4ae2a6fa2a7ea2ca18448d8d0a7918763a1",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "3b5c247891dc6d8bee5ea47006aecdae1bfe61752bbf3774ec6b4642bda188ae",
+              "sha256": "2fba296f865ee0b220810be29215dc4cfacb6d0155ff2bf655ef02ae90db5eee",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "10cb404ddca45ae34e8ffc2bd8d3aa560da3384a3128de56d9f1e05402c6e643",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "54009fe9f8fb83cccc446e5b84b31d55911968c222e57606fb12d4fa3138f905",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "9203633d58349675d62782ab7e89bb488c911bb970dfb8ac44ddbce920cf16f0",
+          "job_id": "3b9ae0d544b8f7d1cf8a0646344c5a5af0a43183d2bf3f5f7faea3c37aba921a",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "5c433f91e4f04be4a1950d6a53fac884da0800efb07e3d8eaaa7dbd96bd9ad73",
+              "sha256": "cebe2daf74f8f65b5bab2c4c695a7f625775564f619ac757408d0cc2d28c8ef5",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "3f9eac38159ad0ebb0cb8674ece0aebfdec80953fee1db98bb59245982f3032b",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "f8c06759e86ebdeedb83498d426fef00d44ecef2d4d7f09a10de4e5c44928cd6",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "80b09017cfe2357e511c6a022e5b3481112e904c2fa66dd1f6f8bb1f49670945",
+          "job_id": "3cf0f6923c892d99c4a4adf8a85605c445d267a0843a0108749a3ffd066f1a9b",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "6dcc511d37ae4a1d37d388bf98fa1e922f2365282cb19ad367fdd971ad1a304d",
+              "sha256": "90f8a27527f7a868a4a1a14665f62f7a6b2d07a93bb6315895ad122567e0d5f7",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "82136b27c3cf1219f4125eb2cccd0495206ec8a57684cc74bdb3324b11643f3b",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "b920f8405f22795f8a2a345bad460a1341897f1562fc93e8228cad4a02def5bc",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "a1b2893041727f345de2fa979607728751630b175e4fea406d0c59339227412a",
+          "job_id": "3e5661b159b167d087a10725a2472367176cab6ae488d3b915f48ed137ec14ab",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "a1d4b1801daa63f9e2b5afc0d25e7087afc4f1335beadd98130cb2f62c1ec9df",
+              "sha256": "07a2e06da6d43902e372b8feb8225613aba054b2fd077441c27d624e76fbe8d4",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "d214d63ce4ea291a0e2557ee72e6770d3aa3c9962970431956593fb764549e95",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "16ba004dcf82fd7f97d2650950f9b8a92ed354965da00727b726a1154e21ec3c",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "adb6932afe70857f0c9f517e3cc53c32d21722335581547842fe71ad758b201d",
+          "job_id": "3f2fc0cb58f84524901e97a0d0332691a4b56a2df8e442afb28760c18a23c5ba",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "afc8e0572dfd4f873c4890c1092a92c459a60c7f3cc433cb13c232be64735cc5",
+              "sha256": "a0214d7787d4b86f8cf5b421aca046f546ad5bcc2bfa9620f8bca94d387ef705",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "98428bfc7c84c034b32ed978a1e60c8baae5990725444aa3cba3fce00af08594",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "2a6cfe026fae7b1a09f2167350ec4f6ef401b9fb62661cac22422a88e7d828d1",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "db2345199b332a68a795f4bc2b30d3120e0a5908d369f712e430f84a13c6eea1",
+          "job_id": "41dad14104ca9a0ea0ede00c570e8c8288c57fc6432387a3ba457259a16df202",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "75b63c9992ae964e57097ec34a1fb83fcd7f2ce8e55d8e03328a75c6f6db6867",
+              "sha256": "4634d72c4223299abd27ed7b6fd0a4174ebcd6de1e3d82f51fda7352686fa356",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "98b5a77a091dcc46880b1601f0ec176d213bce99d735e8813d7c74c26cace10d",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "8ea9a570de616482f755b7a2a3ce58e8da4d9c04c8fe3e8791d37102edb2830b",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "37f598f11aef6b784eb3799800cb29ed76bb8547e81fd0332c598cb37c5e3cca",
+          "job_id": "43933b719297efd9a16c6b8215d8a7e5fff7d5297a76b1f9304dd0a7d662f0c6",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "6a2ad57529b2c5ee2aba761b32b62ea0b75e16c7d82e140c5fdc237434636504",
+              "sha256": "a78643e70c4be7acac51a3be35c73e3bcb54fcdd9eec2a26e7d65e9af7064174",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "5134a6572752e691b796d4babe9d3ad6e09428bfc5ea6088e442f4a6d486b09d",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "2816454611a23ab56652da34cf127960e923e90db5d9fe7998c27b1aa8de48bb",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "3c8b43cf42175f672ab2114f80ad8edda9eb7595653788c572a1c5930305194b",
+          "job_id": "46d1cba6cebdf140cf602cdbcbee8488da5e44157a82e199ace89beeba18c2a6",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "8792a240dc241a22b04e44a179b04af82698b2c7858d61e285ad7c84a4631178",
+              "sha256": "f158e5016a3f75918bca2e7461033412bdbde1987b62581abb0802f8bbab9e04",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "7b99e37642fd51b774a57aef471a55bc859829730842767b8393a2a75f96d409",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "c334a0365062f7b5cba9b02b3da72bfc6735b4b9f71df617b5c45b01be6da3cb",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "37f71a631eb68c32cd53c370bbc312e373198c0f8f9a6c3f24b7f5866b3a33fc",
+          "job_id": "49d52191d0fdecb82062a67b7cecfb2ce9b82fde16bae756a2a2299cee192312",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "3280bc248ce0ac69f07c2d8d0811dbe168ae21e685ec6db844145902fc1b7baf",
+              "sha256": "5c5d242e12f5f5a9932702f5bc3e887655d665ce4d7b632aaced542eda6a807f",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "486a6297243a360196ffd48bc68f74a8a94b5a3b9f071dd4fc3abdda14d052c8",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "f72abd3e485c13453c7410692de39788eddc9ba59867f28ed41fdf979b7e0543",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "490b94ebcfc6053fd40d5f2abc9ff2b44a0418d8e8674b8e9b4108d717644661",
+          "job_id": "4aaaa2502493cc78c0a1d45d8ea50a59933e22c64e252c1054977f1728c15ed6",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "5631a85019232b6fd4936743de3553e943cafc4fbaf2fa9d683b8b3ed758b6bf",
+              "sha256": "2b219d6edb9da45675f35f0277283d4ba8c4d20c21c34295e709f4c7d7247919",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "40928e7469de1a999d4d7e7bd0dbc048c1a865a242bcb1ed27fa72f44d553196",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "8c1f66acf801c22c0b0befdbd06554c3869fe3e71b056f1be386be27e17255c2",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "6bf40fdf449c8dad8b3539ca6a15a7e6ed8678c3228f27410ad9796f103345aa",
+          "job_id": "4d24024e0aaa9c437ace53080197efd85f51d67939aeeb904b77a5b4a7e58dea",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "3dd22f368947e16da0a2cc85e25ce37fe7d8da1d586e4704b8e727d03763faae",
+              "sha256": "024f3dea8fd33385bed7dee2a3cbe63f28de6385e7431ec748945b2baca09ad7",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "000e6e83e033d5c8149a8d57363780c5f983878aa17404c505f37b30439e7ad2",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "d0e1dc3ffcb518e14b27af145a988888d6a28cad60cc4b8b223167b63217842d",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "228f4cbdb99a64c616d2b68d791e604bdc4474d52f424e9aaade47053c7266bd",
+          "job_id": "4d86d3b5a310c7d8612399721e39de7a778c81848adbaf4e5208c2d951aabbbf",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "cf3ee5066857cc4953aad3c84eec7a2e1f6419d6d08d9315df991d48d9f71894",
+              "sha256": "dcda87af8e8e61bb8066222f5b1aed48c26d07b5276049f42bee539a1057dafa",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "94f91e9a9b169dc542c17c46cd88890fe82bda1e047cc1463c43c2e3cb831f9f",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "3d2d669d8c8a2d656ba063be80a50d205cce4c7b673e27f1d4cd87cf13239daa",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "1d768f372934ee2400459bb6597bc480ba6e290c0dff8d0df5875791b9a7bf99",
+          "job_id": "4df00c45af487045266496a6346579bd42b6476c8c81a7d34e2b7e23f00d9134",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "e2ce9c3c3e885b4d13a9b50b85334c375712609a6f208d2b3d311fbc52617338",
+              "sha256": "62d176d01b916d3f9109ca15df5f445ff2bac2ae81271a8e449384db4666d80f",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "4987e7197d615bc1a352908580d9b6a9bccf01e3d2621a988e0a190ed31e2ddc",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "7e4cc3bc312abb14401388aa89d01967887c8ea8633b99e5bd41d5b3ba06cb33",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "7ce2aaa1f8f42fa935404ca87318f0a8102c9c4385df08866f60e282fd2eca2d",
+          "job_id": "4ef81f1f4df0fd1da2ba153e1f7ebf8cad8cba610d6cacdd63a58f1cfd3b0804",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "2034298f7f5ed3b2429e109e9dd253732985eded76970dbf92d8c2952830e02a",
+              "sha256": "d3500cd0caa26c130343717a3c430010581833b938d610354f6ea2467cf15a77",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "add17801533e4d89c05e953655393c99a74472ab859ea2821205f6cd6da26e9e",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "854579db62e244f928cc669b59539ee9a584029e26b5e661ec5450e32db1cc84",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "e8b54eb12fcbbec58fa11b3d9ac70f8e036f3c7c569b5a907582d1f12730e926",
+          "job_id": "5943bc255ef15d818a734db18e86623222497d6ab2b4694d8c3d34810cef6993",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "4f5815a80239a114004c6d9b2b7b2b155b4452be60e04a9d986f591148ce46c8",
+              "sha256": "d0854bb4a1b4b43b22aa32daed261178e78b9217dfdca126a408875006db67fa",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "adb5ddc4a0687ff2e90bd7c5f30e2c3f28d2d7b2658738a4e518d8ef4b04afa1",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "069ec5c4fc0fcfb69a0da696ebb03480f57b44d46353103ca781b9500a0619b0",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "de61d3da2d6fd370266b7b0bf947e4276ede74913ba9a8392c8d6864a3b3af38",
+          "job_id": "5a8eb1cd907eded8a6f4f928c6b20d489d103506aee5209ded15a2ace3d4f442",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "0808aa8292e4f0f8a63887ee2b080a76ee5f38019e876e29916e7b6586edb175",
+              "sha256": "6f9692c39fa20cc55ff5acedca8c1d0e16da0e68f710448a461fffb41c0fb6da",
+              "source": "https://boards-api.greenhouse.io/v1/boards/stripe/jobs",
+              "source_job_id": "6042172",
+              "source_url": "https://boards-api.greenhouse.io/v1/boards/stripe/jobs"
+            }
+          ],
+          "source_copies_sha256": "2ff1c6238e4534fecf565592801f7801aa2f06520fdf1c9b5a5140c95c7217d7",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "cdf7e504b214a2c53a77c2900c42364de8fab5580e05999bbbaf26b6ede03e9b",
+          "job_id": "5c17a1d5972d018d7947c2399dbfdf3dd71d4c57bc62af4eee2364cb5fd6236f",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "5a0c50b0dc0a87ad0a9d9de3fc23f333643e88fdcac2869a74dc9dccd227d5bc",
+              "sha256": "7db704b9bb1c30ad9408c998036d8f4464467dfd1209140d5e117e7439f4d160",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "b131706d05aac17fa1ffaf3712c3aeb497597829bfa23c79cd3476d22bb5c538",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "df1d03bc6f132d96540648cb7d7a9f035ee7618c98f709520d71b6a8ca8bf429",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "73ef3692544a9ad67ea59efbd85043a7c4074c7e5d0b86089e475a3ed0064ddf",
+          "job_id": "5c98bd9b87f4322486551356c4b09c5f384962d2b2f344e23300089a849f9426",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "7063779214703f4bcafdfe89886c5f22ae8e0d7009bdc1710d135ed260771ff2",
+              "sha256": "d130abaf0b197978836bcca060e84b93cb5bf6702ff54c5140fa99125ebf92aa",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "7c65c7f57d5bcc11a9e3d34b76358d5e85adc5ebaf7737ccb8b6be8c86f0ccee",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "db971c7bb827a93b7b256dc3eeade60a4326ce6b3c6b178b2d4633f992cab37c",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "768d6704180e08f8dbdda39e7831490f85e5ce384d988e07d49d6f1454977e1a",
+          "job_id": "616757eb7caa923af218607a72cb416307ab285b5392c52d9e5d9e7309d981a4",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "3abe09b10e5a68a1d36af4e62fcd5b728ca6b70c521d890e47f88e28555e4fa5",
+              "sha256": "29e77ed894b5e019f9c7f3184562d93869a8b60d069c3a7cce829283da59fc75",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "a30e2431a1300d48257291180cb3d7dd13a04c631a51cb58984f10a35bbc2af2",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "e8d82e7632b67a9c60ccd6a6b3e9bbfa03dae45b9e2cc3fb0dd89fb064cc44f4",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "c0d0cea76bac4f7ebc47571588f3686f01428dfd8297514a6666b09f68a23bfe",
+          "job_id": "61ceea2f63ab1c977f18a509251fd7c976b6b9eb958dbfdfc3d34ca6cba5c3e8",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "5a245858e8bc8ee7e50dcbccaad71d8cb5a2648067f3d86e818ce67dd8713337",
+              "sha256": "88cf58d94042c73d09e921f5a343cfa28aed84b1d8c9f683de4a12bed7a5e699",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "2b08bb382cfb43ff4ed309f3759ead3ca183e4ce678b8b931de929cd4774c89a",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "c335928cd00f60b7622f6df49faa3b22e6b7cad30a2d6120514ecb2a2fdfdbf9",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "65433d038fa05b704c6d70e16a2041330a5abdfefa84326d709dd8d2d5b1e58d",
+          "job_id": "61f67940e3d4ac024feac0857abba005e5e078d601c62f69b0d5f000ba215253",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "25f757741895a8bd6064bc008fc94f9a9ae71cc63e8f14bdc5de8fdb16b396ed",
+              "sha256": "0e67f7154e20906c8b2d85d44b58d0887e267068023d76d754078ef5ce7e6d74",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "c262aad706b35128265fe865c6737512571a5058cdfe81e9946dfc855f63d2b9",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "08e4a3580b1b8102b737acc18fed9c332144cf4a345746872e28eaa23119e44e",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "f0a8547e6309c6fefdaec418e81dc676b3c5bb35997e9f51d195750e424a7148",
+          "job_id": "635f4a6770d49f785150ac43da60418fa1cc2323d667a1a878622a25d8d929e7",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "f3c4a919d85c57e3e4097c406d9a02e26f05ae3fb134e883478049518b6d390d",
+              "sha256": "dd41d92166b6a1d077d18485a0f84f4eb671ac020b4a89a84caa6e12901d8b96",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "e1bf7c43aa9cf1a9e91bf594462ddf6d378b211f6a42d84ff31e7ffc821f1045",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "8c2e66b3079e621dfbd48646ae87e67c4479fd554e77077c29ed171d34264ee8",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "4a4d387fe1b67b828e019df84353da297cab6796824eea24117b2dae1e520229",
+          "job_id": "64373fc28cd58f3a63de86b3e063568d7040345c9ef229785b28d4d9342991bb",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "6469dbff516b907b2174e9f2eaf1bb7d319728f07514e1ed6271826e92667cca",
+              "sha256": "e74825531caaf0088d7cdfc267e6d89e54f262fa4f7077e948e09382647da47e",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "3258c23f94aa311978ee29f46bd3cec083b8509d7a8a7b17006caef53343e58d",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "25d6b65c36425484e3c9fdad5ffbb925198674ce6422fb7a1846f4d6bdda4f45",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "00b023d0403cd08e8768b20260922b2144027799a130a6f0a0a03fc971d066b7",
+          "job_id": "672f0f702a75625786e5fd8560d5316d5b254440661a7fc4eca06b7c3d0e06fb",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "c2e0c354394d161e95e1219ea406680d70f455a62e51441231a4e5dfd9fc59f0",
+              "sha256": "05b88a6c4c66fd652008857a10de41c11a898c88fab06ac2375d00434af218b3",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "c8389655067b9839800db0954827e61e70215a47f5f05e3732105d5b796510d7",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "0931895947c4add493579f1b67bbbe554e20413c9db91275da4685d6e1064640",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "501d5c07e95420e327451ffc671a4dd06824874f5e7f882b1f129913d4750cb4",
+          "job_id": "727400edfae11a5d44215bd2773d343cdbdfb64590a95152d3e9f15edb949977",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "eb8e22c33d772b8743af4b37a09d844a96e07d497c79aab76d8e4cb61a8defc3",
+              "sha256": "89e57687018bcc23edff42bd34ef56860db09e71ce65afae5f063c964ce47e03",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "093c664cb88582b1e74c123f18570c3d4421a6c642f50c8d176ac35fb6b121e4",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "fc2a69f85409f1458f100a0d0d6ecae6f531e9d683c871b193a3b9604863b8f9",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "65e643884568857474e2b5c68f941edb0ffdb8fda4de710d1168996aeec0f9ae",
+          "job_id": "79c611f0816e14a0eae169ecfcb61f608efe8368d08b2338441b4ecb046cd7d4",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "6e66d9dad505ddc4d4c3200a6b9988bf8726a0d610087ad6a752e04678ea23a6",
+              "sha256": "d816fdde07813850045faf19f5fc0fde3a294c428c4b0988e04670b7b06d3455",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "d304f45cd8bb199eb733eb12f81bc184331695ee27e23afd80a49f5a3e2ff0c7",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "0d5b941bbf0bf8050a4ed19d4bfccc5879afaabdcf4ae25e65b03e42e4a3f800",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "fcea2fdc00f4f297d3a647e6da8ee95e0d5c1f8e6eea475433fcc5812b01db6f",
+          "job_id": "7c7db3ae9933f02ff7799fd70bef1412f93c46845e12f3551f7384f2e8f6d711",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "09a1190ea7c8cdfe9ef9d83ec86a70ce8c92d943740a42407d68214b722044dc",
+              "sha256": "e6df4acb21c62bb373b68db9bd7fdb4b3e273f2617b0469286ed2e3400b3c55c",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "54e56137695436e5da0e917e33f3237637f5fbc7a91c87ff0fcf50a709a55cb3",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "dcc2cb85f88cd434b87e5157b2d8547331db3fb5d8cb31cb49993262d0ffb737",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "50078b02aa41141819d5c72ef9529250452315b78a864fbf4a9a0e52e3588965",
+          "job_id": "7d8fe58b917300fae663e00d2976608279444347fb27d21e61a8bd4a9ef1d97c",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "5f90c434e7c759e7eff4b4478ce80ea19ac9cbf48c9ad69d5fb42cd5fe7fd10e",
+              "sha256": "c2ab8fa8454597e1acacc64d3dd48d29e17992c9aabcb9fd9789d286533a3425",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "fe5f95db16fd5f434b97c87f0523a4d7ea4484834a1e43c3a43393ced9195574",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "d907cbd6c8d25e6a69ad81ba3b8ffc69a241d47c392ed6b221a4fd01ee2b166c",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "51605d7ab545f1e8e730fa7182c5cf47c1857b477da544028a5d5e957ebefc7b",
+          "job_id": "7e5de0606affa65f403daebf7f350111090b1d92903766d9ad0928eedc36a690",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "c370299ca2babac17eca5a3240e12db5c0930a5ee8cc87be8b336c44e148b713",
+              "sha256": "8496f8f893cc35aec791dc79c658b99158663194b79322a4755fd03aa77f5226",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "18b4c6f52c59b756ceec5241d8362f40cdf9007a39be15de94d3792cd09923ed",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "ff86ebecbec722f1cae4b79344ab7deba76514b11b8c60263d2f06b3db00b88e",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "d24f8e2b2f590b6696fd865ccb270fb64ce043731faa2d9dd1b57ee2b8eb60f5",
+          "job_id": "7f6c84905ba676bfa517c0b72ee7a1cecf7b460bfbaac9d039647b159d4ae47e",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "901ac1a3c69f7271f1c8227d3f8df6d6549f6d48494bc06dbcdb6bb4176138dc",
+              "sha256": "704413d48475070ea8c16fc4cf55b19e98e1514ceda7dfeae32d51178265b66d",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "caddb70ee499805afa61a2027a5aa96f8e694061a8df33ec91828fa2c2364ba2",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "2f7906b639fa78067471a15881177d2810b3a99c176d9852c0498aa057069cf5",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "3cefec3e9f902d0151027bbe38072f6961a992a6312cae58a546f6b010e66a4e",
+          "job_id": "8093f9dfba6104da80b7966cfcdc5967b5d2226513ab0df5876db5ca3827a674",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "bc94300be97aefa5d155276a4264e8066c230813e40c24f2f3a58ccae9942572",
+              "sha256": "cb91d1d074e39a0a197b25ad3b396df2494f329d404081f01987331bcff28e09",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "1088caaa819e7d01970ac6be86a4bf2f99e888088de67e443510625d040d7834",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "16b5dc3560ddea3c06cb5be75cdb3b499c89926ce0b231a2a90eaf481a11498e",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "2202e3c87e3b7f56aa4d9884c11d732253421e94f2363917299a86d9a5f87f0f",
+          "job_id": "87658f653c09c4b22c202d639ac3c78f71345f06a07a0f33cadb0569ffa3e445",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "768cf795d47d67b91da074e3948e789c5d034a5caedd386ff04104e8ae67a067",
+              "sha256": "d81b8f5def0abd227f2d63600dc5fb87f0bbdea7a1be2a79f46bd48652d81e31",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "506833db4ee083d1d85f97a498d5c55748ec0f4218e3da765f09d137ad12c640",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "fbd56f0ae7cf34041914d324c1cfe738ee85b53aac57aef260d3285d5c32fcdb",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "db5c41342037762951ae94a298a65b6561ec4523a33090fc7896291e6b6ab184",
+          "job_id": "87b501142c1747c418fa6273742dab9ab042b81e5734ce6eb6e07926cacd0c1e",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "b22d013dc4f5dc814716d7875b40d2f48c51b8263f6bfb0439345477eda8044b",
+              "sha256": "b74878e141c70465e4af20a31bcf96e1923859de717718e26b7142fa1b344052",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "157d75cf789fb4f17eab5b3762f986b1edb891ddcf57dfe9d271055ac185d8ba",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "1bdf3bfeca98c46ff0fde88bedb205a9e2575a85fab554f542bab1164f059b67",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "013abab297b65b035aa21b26c2908f87bd6f0d13bd7af1986e066a692eea9233",
+          "job_id": "880c84e22443efa43a37c3e9fc90ffb1a0d8fca8e09897c5dff35d593b006ac1",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "466e0448c26dffb80fa4b370d31f65c41b59db6b7da8b985feff257389997762",
+              "sha256": "e980c25957d2235b5fd14e3a8bcacbf20530444c0e19a814dd69493f7fdf6660",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "df4d8c8414aa71ea393ffe7e360b003f1db110166d78587985096374a0b819e1",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "cae10f83666db1c2e034126f275041af1e50c1e46233854fdb83c1d15a92ed13",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "302af46118df06490f2cf1df58687bf7648a606be81367fbfc76ff748802168c",
+          "job_id": "8ccc30269094ed78fe83bc8c9c97aff8daa3236a6b0e8d4b90fe295ebb3a1e02",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "baa39b43623cd15bfa6dcc2e2c25415c196491e85248693ef7685de070761d83",
+              "sha256": "c71235bec382f50da833f4982debcaf4dd61e8c6198bd5e2d59e20034b16a80f",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "d3f0e6512c93bade92f6339949d7d437033442304d7bc95c35f994ffa8f40d5b",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "f884b25cefe2f232d14d2221666181a77578efeabae043fa348613b1bda22d7f",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "82f4a7248a1d8030bad65ee8f320387783b7d1e2256a068621034b31547894f3",
+          "job_id": "8d36d3f1b06b9b367b642b34ba36578ddf737a1d0215d3e73fdfe142988ce6ed",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "faa7b86d503ed9173a65ee588736bbd93a9cbd0283f4892c87bd0d16c05473cc",
+              "sha256": "3e571ac1dd2241e7e34a2563c0a128825e7537e2ee77178c6187d33ec9aa0eef",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "a932644373aef3e15604e3382cc6359734889808ed5689b8d1cb6502be29dd5f",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "8b993ec8b15fe89bd112d0c9c23d2226b2351c4b3e9a162bdb65634d65b4b23d",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "e6629da3d50c71d9f9b91faa7f534af4d5a9415e0dbe0f23ea12f37516bf5b7d",
+          "job_id": "8dcf8bc788b7f7006acc2c58f3cd50536518e4ffbc68f4cc57869485dfc76bee",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "d26e16034640ba1de71ebfd7efe307e3f257135248b3cc0a156755b5ce2361ce",
+              "sha256": "0bc41ad469b4f93b65cde51b06ec387adc36cb8551aaf71acb2e042e7b2fe0a7",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "e311c8f91e41f61ebc243b5729c37086063279627659fe35887a341621476127",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "e7e41049c13a21783e0c05f56b37c7b17e9d15143e3fd0c99ff2ffdb3be22918",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "505f14a9bdbafb2002fa1568ba444adfbbbaedb6f2694b6c98e4a2dd02074793",
+          "job_id": "900281a83d9e96814f04d8917a03c1c24e902c82d35694f1f9b8ddd8548bfa83",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "ba716c740929d2dfa12ea8320b63c89848f46acf43a2d030afa232b9e67acfd4",
+              "sha256": "fe92e0dce9317128380a1e9d31bc4f5cadfec7296d6702bffb3cb70d465eab51",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "68ad5add4d43e59f74a7231d457ceb3b8231acd0bbfbc7c5e1e40d301db89b40",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "eefea4670b9a0f7ff08ab0ef6d71877a2bee690bcd4291bd901c6f2c3e1dafad",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "8823bd0e40a91585b413efc3ce6f2d2f44b3f30b6ab9c7159065a1fcc6b41aa1",
+          "job_id": "921402abe67684653cd24f3f13ba19ecbf5d374d1dcb5ec9139095b023b6f62b",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "189273ea4385d6133c905d1f6a7e4f8a0967dccb4edfd04d7ef367fcc5778ed6",
+              "sha256": "516e4c2e9eb78dbecb040cdad4c9e394600486b6585dc33266e2ebabd0906e20",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "5eefb7f237cf1acb0be9161da03edd16a01bef0b17c500928ae8010d353119a5",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "000704af38837828a4b9db2bf9895f2282d8a60662fb071e2ceb511481e24cb7",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "26c74ae664d7a0843cc8d5ed09f354e7e2deb3b4a941a870607cd728ca5659a5",
+          "job_id": "92bfb8b05679a7bd4f5761e98420aef859a496de3c912d93c56838855a920bec",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "d1b1884dfc46b8cea2a9038eb75c8c5c3c72dae301d0be3f65fdea9785d222c5",
+              "sha256": "f9d51a809d324cc459c9246a7178698ce1c0d653ca0c6efba931886641db71e6",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "77a9bee529af208dee70dbb620b8e5dbe31c10ee93035bd3ac73fe9a43f188f3",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "32f54b182c30b78193662085b14c5056f6342e112b85f61ae60692b0a4c22507",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "9058f3558693cf2cf983bfb57404f648de53b8b4e7341ce5434043c3fa4242ff",
+          "job_id": "9467b8c3ceaa6c13d8e1bdaf6f04ad5fcc60ad11c4b9c761889f1e38794fdf6d",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "352e35a4a7630dfbc1bf9a7d2b92af4e6e63bc3a215e7e2b2e6e6b62a2a00eb4",
+              "sha256": "c3079eb901311f8e44f47b7be1eb42ceeadbbeb7b54010cf59a1220f74491ef0",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "cbdf5cf72852e50552740d2d2011b837162bf2c36b7f71ab338b068397908b09",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "d0c2e394854be170d6f8fb8266abde4649c5bea8918778b26292a1c03490684f",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "227e1bcd0027a366ae1208f79ce8c344b14f5b60f41b31a58225784b598aeb4c",
+          "job_id": "94fb28450e9133dcfddbe5c474dd76dd9f84865ab2b2c2c5ac2aef70254da819",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "79942a4aefc418a649b965637955d34024630a5b1f31d019ee9a32054b1bb5e0",
+              "sha256": "5f1630ad5ef24d5b3d24837d02399d6eaa22221433c5bc7737a1d95b7a5f985f",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "0ae9fa3b36d976341f900a87ebcf0a0d05e1d0394d1f2a728bf305ef25b502ff",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "8e87cd4632dab33b0606a4f0020d6334b83274e81961d0c3b8d94b4d37f23e5e",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "2a9aeb8be7638dbe4b0ca8bb6b5b613e898abfdaf760edf28038f8cc5566bff9",
+          "job_id": "99071173148ab6b5c2ddbc14712111ba64bac226f00a1b2ccf77a16de4565bfd",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "498c740e5a6ca614747426ec37ea644b51bd357a4352811b83b891b04ecfd312",
+              "sha256": "6ea2888449e6a9b200f62fbc6756c11b393a8ca80e1b2c8e2aa5a2e58acaa0a4",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "b52162be5d1eb8eeb43d30f8fbbb172427a637b0dd66576217492603ee923e4b",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "96f982b70210d591bd8defd489be256021faf79d2aad60458475f4d4d996fcba",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "a809be41ebf86fd187f52e9fe3bd3906c1ca165443879a151301bdca1ca73ed5",
+          "job_id": "9928a91ff0183ebb00d31b305cf10d522230727c74730340af35515129006a49",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "303ff0e37aab8f2b0465c4e114cc30cc927f1a0cf0ab4c1e719e7803d62d12e6",
+              "sha256": "9ee985c84766e2891ce2fba15f590721945548c83019ae38bb583549e9b09711",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "ed7216754b8674e2c048c176b7b5d762d11bead9e5ae3668293007edf9ce7352",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "bed0dc87e532546070a16609628b7183025c00045f0fe7157196fa6ffece6483",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "322ed2ef80db3d639470990f2d9a47b6979c529c62d0f27a37ba592ddf9098b0",
+          "job_id": "999d1dea84e25e803e1a20d4ef990bde8e7af336750ba3733a74cbdedf7499b7",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "2e8dc156449b558a6f28fe8adfee62029cfdaa89d202e6b1863dab3d2bc055f4",
+              "sha256": "7691901f36f8ee2f14bd3c242499e7c640d29c18a20de49806f8870b9ba68a41",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "59bdddf94b96edd819fa08502bf4d964f68ffe6c5a4915820328cf1bad43c427",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "1e5ae56c0d01ed8dda0ca1ab1f1061364535243d417f84a21f77e61026a33529",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "da6d6ff744c52b61a7a602e828db801e00adb71b6367679f1420d4a4500c2729",
+          "job_id": "9b750117af5ce0f6f654feda57a93ac21c1f0b5b90781b3cb9dd0d96b0f1ff9e",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "5618a7e75990a05731afb291355c2d43618f5aa0f1f11b7105e6ff3bdb8926c3",
+              "sha256": "8fa5c16e1a02026df988b49879c2583fe6a71dfa33fc31f37fc81e94e424ea86",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "553c6e3a0d178c07554ceefd8787537b75414741769f33f3ee7063b0a686ecfa",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "c86a868f8317287f5dd33b889bbf821c16304229725988e7da4396c15cb5e688",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "5232744f4c19606b09f191f3619fde73228658b34ad104e456ed672423a21d6c",
+          "job_id": "9cb56431c1fdbd491a02d7ef39464a80e9d5eb580dd8cd99ecde3e358d25ae0f",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "ab30f433d94e8662ae94429c9720acef8ecf4d5bfbfd6d78af694049bb3a7aa4",
+              "sha256": "e0fb1692ec3b9aff71e9317d8eaedbe2a15206733b4367702567fca3b2dbf980",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "9ca6660fad8d6a69976f648fc0d7ab06077fc2070cd7013b051f5403ce11db92",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "1ab5f32a0c245858b871c8f46be52ebd775f7951b4d2c0d4602bcac9e8777193",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "f7244e52ecabb729c322107b627f6fabcc235d5c8e2db107c9d460a5e72ec55e",
+          "job_id": "9d5d981a16cdd8f490a7ca2a1ae0ceff90950a14010647bbaeb5c00bce0562a1",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "823babcdd50ecec23dbc778b3b3418097218716b976458354c4f7cf3bdfc65df",
+              "sha256": "48940760f4437ec382a45f2d10b9939aa60916d177e1f82a71400fbf71ae4cab",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "9ad140c41bd998a3c8d99b6f5365f09ce22b5c4cd947b019af5a0a7572f1a658",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "d4e2460ceff9dc539f13ad3100fce06d03f95dabe0ca14966e6fcf108f786d3f",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "6ca071bff41df1249641119f6e566c1832a33286f8671441406b2e040da0bf17",
+          "job_id": "9df9653dcaafd1acf28aaa47385ec82b1f5ed793b46dfe6e2f340fa07c0f0143",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "41e77cccea65947d43342e11556afc73e7d7fed7a06bf5b049f12fb521d40002",
+              "sha256": "99aa59c21fa674509543a5d688f5d96289ad17c88d018633d5f555c8022b5b03",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "b821cbcba23222544de27d45c4c4e172e5be8bfc8e30242ae28616c7b02370a4",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "ed1832ff6b7c07ca5686472dfc62567ea76d146cf74272dc6488506be7fc639d",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "99d5ddc5863a573e0444f31dbf94365b9d6f29c0511c049a16ed13fb15cda199",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "4fc59ffafb3458c1ab0789f8fff342b4d5b5c346d95a3962a1ef82ca86edfa47",
+              "sha256": "a46ded51a3aa923d33c9d6c34d41ee15593c228bc163f6555b1383804453be20",
+              "source": "http://mock:8090/ats/example/jobs",
+              "source_job_id": "employer-B",
+              "source_url": "http://mock:8090/ats/example/jobs"
+            }
+          ],
+          "source_copies_sha256": "927f6fab1c61fd20ee4e4f638fd6d31a3e2621fa695c1ba312fd806a010881f9",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "d02c98da252bf2d1db0ac9757acc2fa75db366e53644b04afb65ac31fb0adde0",
+          "job_id": "a25fd081aa9a746fafe56283577e50d9d565fd15c2ce847e183a425d7ef28f58",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "6de94d22623f82bbea8a30308957141833fce5296b8ce036881391b4c99d32bf",
+              "sha256": "1a48fe98258cff208fbeda3a4dead9da420e950a1c22aab137164b681f92589f",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "582dde661ee08862e574e8f9537fa774f83ecc1ef7a4112bd2b5ea898d9a6caf",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "2175784e304eec30542d40d576da95937cfc8797a8cfe77c739fa346b92e31cd",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "67ebd3ca4aa2882e492ea83dc54c43951fa03b3cfa1ca04e82adbde3e026f7d0",
+          "job_id": "a847acf94ed0eed14ac32493b80a11a6c14b7ea3a244584f450231a47ff3af83",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "272d1a4564ff51ce9c1454695a870ca18c2d94111639693f26fca90fb0c630e0",
+              "sha256": "861ed2eed9dac541b8ad81aae9ba541f6cddd6f5bc90277241a6a9a98766d58f",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "095b6750a4b995c399b74c138c2f539d43663714246339626bd6c27361cfd5a3",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "651138cafe390725530fc9d36c0159b6a34f404c8e516e10f2cc30e0beb8e6b8",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "2a7706b0308f65354e6c1526909df5be65117bed633d7bbdafe560279e1ef056",
+          "job_id": "acdd3bcb64444fb1b72731218c38a475bfbdc052735731cfac85b219427e35f9",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "c61b35680ba7fa4b182a5f10b70a6070314e4fb0d5532c4c897486f2fda588be",
+              "sha256": "fcabc919d434eabcf177c730cc7f3709d6605d3eb977b5d34147f2821cfc7311",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "20753cf2e8eb4197d59f690675434dce489b49769a6c05955d86cfee5a91cbc9",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "fcf3846410520d143a3f4350d9f2cd6794cb3fea1cb9f60c8c14dd013527cbb5",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "ee8943309401ff632df78caf9e674defb5f5300deaff8bfc8bb727a7288d566b",
+          "job_id": "af929caec33a29252817a8231272793c4869079c9997f4d8cb226bf9b14d1b12",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "96491b2200c66c76f1e32d89e763a16e046148f218e64ef49b5150a0f7e583b2",
+              "sha256": "9f2a4617f4764b9fa4dbb95ade813238e93366681e3c849b86cd483bd945ec71",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "b33924452da1db1fbef2536154c647538381923b1d0daf6e4e9e1cdc536d9ac9",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "7712a1e0aa7ec9c424c01d867552f7b3338571bf717215dba0ec805ebea23647",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "ea60c5eab507115580bfac0a114c4fd2d952bfadc54d91c73bcc7e98639f24d2",
+          "job_id": "b25f45521728162c678901e7cb661076d78dc485b8c1699eb22c5250f9a93d81",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "0491fe7d88be97cae3bfcce409eafe8dc46965721f44f1e298741e436b7fcb37",
+              "sha256": "d9337c0a64348818775fca483f695aeaac1ed7fa22d5722fbd0da73e47911a85",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "65a253cf2fb30955da6d2441ae7bb80be7b4b35136980bc0e830a16dcf2f9d49",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "7f2c04ebdd6b51c86fa18cfd9416e88298007f36680b7bdb0e8fe78896258893",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "7b558e7afbdf5620bf3f157f759eb323a1c63063c7420404effc604504bfb2f4",
+          "job_id": "b4458d15a2ba02840a6380889a40047d19b1fd6dab65a39db98097fd1610a238",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "36b1596bf486b5f965e14767ed90bc74e6124742ab58afd4805c4d04538b553b",
+              "sha256": "6a958a6829164210beb6a486b064f40ee10234a690bfbfbcd98547f1d38f0c40",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "0b4fd645baab5f8063775b48b6aca902001eb20513f591c170f3e0569fd47297",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "ed9d2d5e572ee24f4bbb763d8581bae0b95a713c1899c79c41e4cffc94925a75",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "850e124b7397988203b27eb137281c84f5ab9806f9dd94260ba45925dbe89174",
+          "job_id": "b6a91e329fb65ac98360c7587570b5e2be79bd8b34e2e32685d7e36f5db0d74f",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "f2eb878319eaa08b74108820a8dee64c72d8b87b73d5338a016c6ca0d0d975db",
+              "sha256": "79ddf9e5faa15310446641e3a8eda499d2160681c70028fa7c91a77933f71582",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "cee6eccbd4ef30ef040261503226b14224832610aacf3e358ba88501573ae808",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "9a5097aa2c6ef1e60bf16970665704d69ec6e90f68e7ae5e6723e48a64ce8402",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "8e9fe8ad197e761a38bb51c6f72a3d2a5cdb934ba629fc639ac00c5877b6e2c9",
+          "job_id": "b83e5f4c942d53c242d87b9775587e8b5eb054a601dbda5de1991f10f80d084f",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "f2cd0beb9f80f1b47e1ce46f8d7f0f36177815a0962279af33a74201006cd641",
+              "sha256": "4b5ccac252b94a9ff907174afd02d5b4e01c54fc5d6cca33d4eedccdbbfbe66a",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "707456db8e31d03d768f58e2f9db208c236a87bc048bad7b1691e400825af121",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "2f7cb7bc7c7b137b1b48f0c477ac6e97c4fc4b5eaf50c890f3a3f2b29406a3f2",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "3bbb024c3a78c94a63afd445864713dca0a19dc9566e7d104dfd46ea72d721d5",
+          "job_id": "bc0594f5d98b9f268382c95c0fbd930cdb25c3742875286230d85f89005f726a",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "0eb37956287d712d6d7b6c1ac9c3834be04a73656074664006ec47521d3212a4",
+              "sha256": "274cb96042b64626d303ff2a151bbaa07be8c7a3f5a3be11cfa7a6d2eb604ab7",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "5618b5736c19121bde0a4507689fd3506f75de3682b18d25cd77f3390e87f0a0",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "bb3f507d86a7844a9d426608437f3d38c203eb37e8bddec3f9a1c89b9143925f",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "6e29ad3dcbb4ed15f9f8d72383eed9d86d4004cd5536426aab78d317d88153bc",
+          "job_id": "bd722b8173a6f096c3bf84504135c0d774a6054bf460b295f2070eec30c1f193",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "4dae9f2852945719e66b5a19cf744588ccc9a0f11943cce41d08e0e6d2a644b9",
+              "sha256": "d298724f5df5509f6f4d278ff2426702d760850fe3d6a5181a408eb4460e8067",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "85058a9b4b28428f11df2d8b73286aa782fc305f623ff755320ae1c8208c9314",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "7fae85bfef224cf6377e0d0d2e12e211aa792220adf2beedde1b8572ad2ba3a5",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "99138178e1ec76b09e603ecaca4d24ae12cb8b6f269b3c1ab5cf5b7300adf8d6",
+          "job_id": "be96e10f8a970508a3c7dd251ca7e0ff2bb666e16fd4d760dd525e0082d4d072",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "c993dbbe100da04fc518091207be4affc056736ff0ecf1832044a316d21855d9",
+              "sha256": "381b1179c32ba503244ce37b5a590e00c2857ee27cf8b8d46ac83f23edf813a2",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "09149c4d0002418bdb3839391960b4f3833f58bc0cac2c56b475287f94842758",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "55b540c745eab42fd911972eb81bf335df99dfd21d5949588f3f92fe56504435",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "98773c9fade184ff7f02c3aaa9cac1d806ebac6089ddb4c85a977dbb377a7e1c",
+          "job_id": "bed3a8bdfce6043ea9ba33f3c904403c52d8b8601c0bc12a8c14e67898a5b362",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "7cf55f77d4bdd1260ee27936c8827e06a816605fa993cb4847be27cb3dbd6ef8",
+              "sha256": "441d8eb59e46ea0301dc4f15637b5390e45c0bb9247f6a82650de038e37f0e12",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "e54f35f333f734349cfb6b19298c258b6f6e44a61e0910cb723f1daeab083c6a",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "913555e66a4777b307e3e1c27320ec58d534b88c2ff947af1c18aeacf6b775a4",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "08d9e317892ac0aa5ec61c44ee45993bfde210bb189dbe02ad50a125353d7df7",
+          "job_id": "c2f9bc04edb7b0f40ede037c36eb6f127d461639c84d1c5177ef7a4c9f9a5da3",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "8a2d743e7a294bceb6371f9b8dc946bb3139595185ea1057c2fc3a682b387064",
+              "sha256": "4ee859c5f3362171a08cf8a8f67a52737e0886933f287b7bea7fa3efed6f8062",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "42ae1508a7e3ed93cc34f64d1b4d1697dc049dda1c31d0c0ad03af85ae32ccd7",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "8964ecd7857834ea4f2c42a4d0042d7fea967c854c2b05c0147fc084ea8682cc",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "8005c6b1f88972920367fa919c5711c0d67f8a8271946f245dc5c35052608716",
+          "job_id": "caba5c55d3a06aa9bf75e457cd61aa79c09f413f36048524ec6b30fc45d72c4e",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "65f0d40cd7f780d0a3a4ba6f2ae9687d62a825c9c7ad9aa67deb1e54f2d9d4ff",
+              "sha256": "cb007ee987e5e1c047a37a983597a747029e705999e967230f5cf61536505f20",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "0aec2a781f12bda99b35a0db7bbc7b1d2a127c9985c1cdfce08d79e3bab1ab05",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "d700ef5731cc8a338ee1818a1cb66842dcfa510771b0c034577d11aa45ec72c8",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "5b9335bc9ebe5c9ccef666f15bd4e676fc339e1da96131ee507f1572a49450d5",
+          "job_id": "cb89f841af70c5955903a1807203819fdc1eb96b97f677a2d210a948c3e1a653",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "31c9f5f2189e42ee0b2986c15d04710d008152dc1a5ac0115d9a23b5f888cdd0",
+              "sha256": "d367a33bd8332612df75bf3d100663de01c2e676388f649aeb0edd501478bd1c",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "37ed25f45d2d4e6d26ae96185cfbdb9b65a6bcb611a631cfa6ce8c34479e78f6",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "8b35953ec52d99b8d80432eb5300a9ac2e587f74b478028bb4912deeb48ad936",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "95b745ee152ee7b3fe6497b7711b3a0b89a76164855446e7a8c0adcd465ea426",
+          "job_id": "ce0addbf67f2d49f94fcebea99eab7d61fc1674fd8f85311630b9eb688cff471",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "2698a7b12e444e4e5e396074c612de906e33604cd8d8293114a02a5d7b5e1c98",
+              "sha256": "b93abff1c03abc70ca21ba72aaa57832649cc6c82097438271fc8416fe16b0a9",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "4d9e234178e2eb81547feb3d6e3888378f6f0d7fdc1eac63341a0ad87e1aaee3",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "6dba1bc2d180466dd33d75fcb9089bcaa72c37678231531106e89351def90b2a",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "b9c65e45cfbe367cdea0eafd206c4c77a7e5917e86fb432a438ae47bf5c97e07",
+          "job_id": "ce570a85babdc3f22a77eda6c7e41b2501cd1e4cc32415cbbfa8753af7021818",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "2897ee08531497c056c483e6e404dd13b3136a98e10d32b6cbd979e9f6c03b68",
+              "sha256": "00e37e4b734c6ade60eccc9dbf3a0f6fd03cbb921eae9129eb880702940719da",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "ea2cdc3e7b3a3ff105fd28ac79b94b7645ad8cf4d72f34b93094c6698a1860f6",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "b2c0325ae831dd266fc4e62b85f844b378e02fd533334b550aa5bd1c34916911",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "2f3646bd596f49c4a93c3500c39eb666d5345269857a58ad404fbfd5a4ceffd0",
+          "job_id": "ce911929d1353cad876e1f3d9d3f78d4feb05ce92fcc6890f67ebb0bc5edcc68",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "41177564c095120a51fdf43721a8cb6ba5a8138895001b25b748b97c95625d00",
+              "sha256": "0e87cc595c7a31abbcbb2d429d0d4af806036e7ba8b4506364953fd5031486d6",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "482ab085cfea7cec92d05f941448e8d4aee43bf6798b6d1c2a4d2fc39a8136cf",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "7e9cea1b5e2b46817c6b6e449a800461357027d63ef2581049ee7f43d17ff658",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "3cd6b9d159f90a84e1daeaa3fc7d5397c82fd1598ce2947732da06ced461447e",
+          "job_id": "d62f082a39362aa35695df67f56a321b87203e9afe83b9a67e00cfadf3325261",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "706ed8d157b968e7cdad91ff8bd8b2f777a7462960ca8a4d9f0e6f6e2270c399",
+              "sha256": "c15d56502758c1cea18d3243bd180b44257456e2f2e84c6e840f2ee7c6176667",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "cb18ecb5d6f6b76c4f7e2576432b4ea41c0ae0c0f407468ce464fbd00c8e1e72",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "4580413d6abb26c587fe9faa3e9a8cc2c02c2ef45e6e7c498069adcb0e5e930d",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "5ce26ea83c1cca74ed2b4442aaa256afdf1d466e4124727ab80c588476f5168b",
+          "job_id": "daf246cfeb84b935ad41a7af5d5b44f8685850da11811d7b16d6dcfc3bc2bc31",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "3117744aca329d6cf1322a921153a99de43e8056e9d49e75df4dafd1c269d781",
+              "sha256": "1a65c1f83c882a48db95c9bf3f28bf5e739d026b49996ce56ef5454be9a248d4",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "9ce2def3c802e6f0b2c87c3c5eab8e38269c03fab56c2f3d749ddc3b28758867",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "96814458591074cfffd5a7fe37493c307a60f7e345e974d0aadc47d4f1ac7880",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "7a418d072aed8115642413f483de09a5f237e092e100a70902c57d50bfafaa1a",
+          "job_id": "de322a91204e4accd2b913067654767ef8460ec5e0942fee43e3bed76f6965d5",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "8f26f7dd35273a3ce3abf1b3ee685f2ef804a6d796dbf992bd50359028f88357",
+              "sha256": "d7e9ddb446e4c7ece29f71d7698f6b5c2a4b1a63f23d60b028b77c05d03a8844",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "4977cdd64271c3deb9b5faed764de0a0945db44cb7edb96488d26bfa31a415e8",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "16f1c04e33c56429b7f178c8ed7cf4b16eed94d269d26e6f10d1d5e08e3a262f",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "7e82da582267166734f989e996663309df0ee6288c6767e6a132b8c902efed29",
+          "job_id": "de5f45463b37cb7f8bcd4196b77511c3f520f377893d7ad9aa7652974cf65bbb",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "3ce7695c55dedede89185e8296804b712f45aeb1082e84ffeaa76b314f19bbf4",
+              "sha256": "2976c9fc39b104174acfe942eefe8fe08da71681b2ae76560728e21a7d1d6479",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "8f85d10f0e6b812ec3b9747fc29db936af79cef1b220d0ce190818d41aa63665",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "86dcb07cdc6057e7c3606598615e72d9a2f43817fe176c00e704e5f5f64a33c0",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "c637fe3ac546ccd4179dce661136a148891a5b380f4d1196adc21e2f6f065249",
+          "job_id": "e0734ffbd3c30bf912cd75ca0e3d61649a123c5589e190ac3a733ea575f90842",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "5fc8373d2b760006338deaedd4723f7707abd91c5265cadeebd014b1d1702ff8",
+              "sha256": "d9ab23af54a323af712ecaa36d98c36ef5e168b022523a2239294b3bc73a0034",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "787ec64b1ffb0c419bd5abd4abcaa057dff3ddb7ee9de7e9ed1874eb6ccfa2e2",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "80e7635569c30bafd348119a3b77fd457fd29a3f20ca35e3832992f59b06fe11",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "3a2eca2e2b6df56e69c71cbcc0c8124ac4ac761ba583d8a772347c57a8e52e5a",
+          "job_id": "e1043fa451f55ae2bb039a026e964669bd332e4e4e060c8c87a30146c8045bad",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "e76eb1736e3735c0470b8e4d3492d4e773e098dcffcaadab8bfd43f7043d5f9f",
+              "sha256": "e830d149c08c973ab3a7cfaa7d2095b52f2ee7e90d5e0d2db368dc3169aca5f9",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "c9a839923536cf2d5772811429f9a9eed3808477f748a137aa2054a10b5db5d6",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "fd36b328134b1ba8b92dc15f7b435b868825f8bbb44055577eb5d84b40227901",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "68bf612e9e7546d9c7007ae0c5708bccb9dc5eb23129a444846ebdf2cc7f7cb5",
+          "job_id": "e8fd623b08e6a3db5d3e6e3d4270d6e0c704c1d9385ee89929470c512acca264",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "9eb29b6cdf257267e06aac77d255f08432585f7600f7fd1a4c68a1d679769415",
+              "sha256": "7ba5092bd6b667a775d8d585b19ec48df3f4724eb2ec197227e1c5e6f5b182ed",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "50432601ad6d9f598e3ad7d5f0d3442c9e341befcd5d97985c6be6e763dfed4a",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "097e34250bff31edd107ba363bb1ac1bcbdfddbd7ed18aad160b9f4bbb58de81",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "9014c2458eae8052566459500c9798c6c55cfa065eaf61464c612e21ef67d927",
+          "job_id": "ebcd58cd09a9604fccc3533b64ef4aec5f8fe0067df99ca279f198c7a817be7e",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "2819fdd61995f4d981bbd0a4f0aacafa4d2fc5217d509a72768b04a6183e06ee",
+              "sha256": "b73d66ee01fd849f64c297abac667d5cc68dfa5cf24c40c554d9ac0821a24549",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "dd3ea8ce0b87293dacf91c9d21054913b97a23a0883c7db1d06e979714da6322",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "1b4e7740dc2c0abdc4c190c7ad2411257b79e0c0a6dd9294beae75f13a6c5558",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "63ed823035ab19d75e803f0a5632215afa829a535d8e143898d82b5dd18834a9",
+          "job_id": "f15270e161b69e1957d6d58fd4fe8ea1b013f844486c0c50f684109d1d35039f",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "7b47d1ad6121b991a25b9660b49fc2a3e16a52a0cfe6710937e1a5ed3d71f980",
+              "sha256": "d112b19c3b92f064b657f808c9d63a0f5626148e0f9f9821b81c68f5af45fdec",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "5c1d1a5e9c85d295aae4d07369ad8fb3e4b86cacdb97c6f0674e5d92f09da00b",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "4bd12288dc26ea705377722022d3e91082250e7b57de421ed29e60029ddde64c",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "b222a4946592c497e330576fdf44dab0a63f3ac851b0038479a3176fb639bfd3",
+          "job_id": "f4b792e20b4dc2305cdb8d82dd1d7c83a253e03172fbcce326b5d46fd0319c57",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "020d5396e19b889ba3c958fc6c747740d0d08eb8afcf5fcbbaf15f60cad7a2d4",
+              "sha256": "09f795e4f7962019c5740fda85e52be830dc174b415a9bc0b1403882f9890dcc",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "20eb334ba51c677beb35ef54920a2b22ef8cf07167315d128abc7136f0d948d0",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "8cb455351c1e3982e09949180619a1ba35fe7d4115503ef2e0f72f38a883ca2a",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "d34e4a4f57784f6e5283e4ff9e25fff450781fd7121b1d2fd72db4b6bc21fd7e",
+          "job_id": "fd555eb0a76eec0e4b8828a54fb9c309435c9e7256aefa3635c043e2e2b51191",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "315e2af72c93967d427368fdd9eff1e8d946cb1b3b776ee0ddc9f7a8bb8975b7",
+              "sha256": "77d23fd3ceddba17fcf3ba08859caca2f5cb129bf68489d3c71bef4d2c4a27cf",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "f6330d8055c40f1ec30fec79683fe0a8d9afad34da410a00c7e073c8f6d82c56",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "fbeb95fad7e87ccfc5b9c092db7c26ed84af151339ec69bd0c35b377ce3cf095",
+          "source_copy_count": 1
+        },
+        {
+          "canonical_sha256": "7655917c69d5fa79d789e572c5866e7af0c80f408c0c2c97547486f4bf5d23d2",
+          "job_id": "fff9316c9cc2128fa8948e4b790a2d9032a82266219746b27a0d4eafed1e3486",
+          "route_count": 1,
+          "source_copies": [
+            {
+              "posting_id": "ff371b6966f5d4551fc6ae13f9f419cac42696051d443ebab9749219d8410a33",
+              "sha256": "669a7a0c3bd0fb6c3b0c5b3f23ee216c865ccd56addd1ebc8e6300041125bab4",
+              "source": "https://weworkremotely.com/remote-jobs.rss",
+              "source_job_id": "008d745135c0981f7739aed7642a7e5f7ca10f07f4d4571a4dfefacf6850fdaf",
+              "source_url": "https://weworkremotely.com/remote-jobs.rss"
+            }
+          ],
+          "source_copies_sha256": "21757e43af624b3e0bf400111b713795478eab81db3bf2f5da0f054bd9abf00b",
+          "source_copy_count": 1
+        }
+      ],
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+      "schema_version": 4,
+      "scope": "ALL_PERSISTED_JOBS",
+      "sha256": "4c9fb85e730f73c308a04727feed2710da57743c288efbde345176685ddbf085",
+      "snapshot_sha256": "0f43c80170f50c85f6bad9fc5a0174f3eb5a1e46846e64bcf5d1c04b2815a1d8",
+      "source_copy_count": 101
+    },
+    "local_persistence": {
+      "domains": {
+        "application_history": {
+          "count": 1,
+          "sha256": "7a001862f6a491f0cbb11976665aac0d1a184c164d9981cb7694c31ee651fcf9"
+        },
+        "company_source_catalog": {
+          "count": 51,
+          "sha256": "ce542d40516448c9cc37443871ecd6ee8f009affc4b3bb06a72fbb41efaf4946"
+        },
+        "configuration": {
+          "count": 1,
+          "sha256": "a48529605c08f5fd3c5780d8844126c0f7cf494ff8292aab708ccd03eca5c91e"
+        },
+        "cover_letters": {
+          "count": 6,
+          "sha256": "c7f6108280aeeee43b589e094a3bd308d36d541c12615cba2df05c121a922d0b"
+        },
+        "generated_resumes": {
+          "count": 6,
+          "sha256": "4c54e7fbb19a3b61ffa54be8cd993c35fdc064f63f9877f32f2e63c379bb5ab1"
+        },
+        "postgresql": {
+          "count": 1,
+          "sha256": "7386b28c99cb544bc8a0058fcc808ba57a0fb5edd8f8ae570b9cd7d52565548f"
+        },
+        "uploaded_resumes": {
+          "count": 4,
+          "sha256": "746d6c9b1df584566cec75aa8ccebc41cf6dce4a83c1bfe9aa67356302304dba"
+        }
+      },
+      "schema_version": 1
+    }
+  },
+  "preparation_sha256": "b2d9f2d91d7cb45b64543d8d6aee9067be25e1d9c673252ffb3b7c6e3d054af3",
+  "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+  "recovery_evidence_sha256": "26e64d5d34b7a408331f57f22a32ad5b710045c01172a20f3bacb1b3fa3fc1f6",
+  "refresh_operation": {
+    "attempt_count": 1,
+    "completed_at": "2026-12-05T07:47:06.954005+00:00",
+    "entity_id": "fdb76a1614367917cfd1cc0f07122e6bfa03fc8c88d87d4d6688125d3bc7b220",
+    "id": "08cc9f21da205ad83ecbca35085a4785ce4924a4bfae4ba741740544e818a66b",
+    "kind": "COMPANY_DISCOVER",
+    "params": {
+      "fetch_mode": "FIXTURE",
+      "fixture_monitoring": "direct-company-source-v1",
+      "fixture_origin": "http://mock:8090",
+      "fixture_source_id": "fdb76a1614367917cfd1cc0f07122e6bfa03fc8c88d87d4d6688125d3bc7b220",
+      "monitoring_revision": 1,
+      "predecessor_operation_id": "2485909cc6a7f5b20f7f950d0f90695d9357ff1fc00a4ae3dbce17853f2d51a1",
+      "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+      "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+      "scheduled_for": "2026-12-05T07:46:39.030295+00:00",
+      "source_version": "6cb0551648a57c778bcc13a94fd01ab7892b049e630ff0d4572ad8df19ee373a"
+    },
+    "started_at": "2026-12-05T07:47:06.360852+00:00",
+    "state": "COMPLETED"
+  },
+  "refresh_receipt": {
+    "kind": "PUBLIC_COMPLETED_OPERATION_POINTER",
+    "operation_id": "08cc9f21da205ad83ecbca35085a4785ce4924a4bfae4ba741740544e818a66b",
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "source_id": "fdb76a1614367917cfd1cc0f07122e6bfa03fc8c88d87d4d6688125d3bc7b220"
+  },
+  "request_id": "764a6ef5-46f1-4656-8366-c816152d3e3d",
+  "result": "PARTIAL",
+  "schema_version": 1,
+  "scope": "Controlled same-journey fixture monitoring only; no whole-product acceptance claim",
+  "source": {
+    "commit": "4a3ef6d2a5aa66906a3c3486c2dbfd7f041f8a25",
+    "tree": "9938e64507595e5f1a66943ac3378a1ffb2c1fe6",
+    "working_tree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "working_tree_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "stage": "after_restart",
+  "stage_result": "PASS",
+  "timestamp": "2026-12-05T07:48:29.485441+00:00"
+}

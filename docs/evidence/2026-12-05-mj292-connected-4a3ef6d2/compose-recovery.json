@@ -1,0 +1,185 @@
+{
+  "result": "PASS",
+  "timestamp": "2026-12-05T07:44:43.219443+00:00",
+  "command": [
+    "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe",
+    "-m",
+    "cli.compose_recovery",
+    "--baseline",
+    "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\outputs\\mj292-protected-stripe-4a3ef6d2-v12\\journey\\monitoring-baseline.json",
+    "--evidence",
+    "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\outputs\\mj292-protected-stripe-4a3ef6d2-v12\\journey\\compose-recovery.json",
+    "--project-name",
+    "mjobs-fixture-0470fa4d9a43",
+    "--port",
+    "18746"
+  ],
+  "compose_target": {
+    "project_name": "mjobs-fixture-0470fa4d9a43",
+    "port": 18746,
+    "compose_files": [
+      "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\compose.yml",
+      "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\compose.dev-fixture.yml",
+      "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\compose.dev-fixture-recovery.yml",
+      "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\outputs\\mj292-protected-stripe-4a3ef6d2-v12\\fixture-networks.json"
+    ],
+    "compose_config_files_label": "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\compose.yml,C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\compose.dev-fixture.yml,C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\compose.dev-fixture-recovery.yml,C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12\\outputs\\mj292-protected-stripe-4a3ef6d2-v12\\fixture-networks.json",
+    "project_directory": "C:\\workspace\\MJ292-connected-stripe-4a3ef6d2-v12",
+    "profile": "fixture",
+    "services": [
+      "postgres",
+      "redis",
+      "mock",
+      "api",
+      "scheduler",
+      "worker",
+      "source-worker",
+      "company-discovery-worker",
+      "document-worker",
+      "ai-worker"
+    ]
+  },
+  "target": "Project-only PostgreSQL/Redis/RQ/mock persistence and outage recovery",
+  "actions": [
+    {
+      "action": "Redis disconnected; discovery persisted",
+      "result": "PASS",
+      "operation_id": "e9ccae18a3c00e8e698919129db886c525aa9cad8e8b72b1dc5763afdd351616"
+    },
+    {
+      "action": "Worker supervision and durable outbox recovered after Redis returned",
+      "result": "PASS"
+    },
+    {
+      "action": "Complete ALL_PERSISTED_JOBS catalogue, routes and every source copy matched the baseline and post-restart snapshot",
+      "result": "PASS",
+      "job_count": 99,
+      "source_copy_count": 101,
+      "sha256": "4c9fb85e730f73c308a04727feed2710da57743c288efbde345176685ddbf085"
+    },
+    {
+      "action": "All services restarted; original application, operation and independent receipt survived without another submission",
+      "result": "PASS"
+    }
+  ],
+  "application_id": "777f761229aa7222884d1eda92bfff565be3105a57c34edb65567359d25462d9",
+  "external_submission_enabled": false,
+  "local_persistence": {
+    "result": "PASS",
+    "domains": [
+      "postgresql",
+      "uploaded_resumes",
+      "generated_resumes",
+      "cover_letters",
+      "application_history",
+      "company_source_catalog",
+      "configuration"
+    ],
+    "scope": "Synthetic FIXTURE inventory only; PERSONAL runtime and complete startup command acceptance NOT_RUN",
+    "configuration": "Operator-managed local configuration retained; archive settings not applied"
+  },
+  "public_job_inventory_recovery": {
+    "result": "PASS",
+    "profile_id": "7d03f53b-2c5c-4463-8b43-6b471e6eb320",
+    "job_count": 99,
+    "source_copy_count": 101,
+    "sha256": "4c9fb85e730f73c308a04727feed2710da57743c288efbde345176685ddbf085",
+    "schema_version": 4,
+    "profile_version": "0ca18de4b82fd783a02bb3bd535ed260e01c3972e9456191aae91cda6b5c6ce6",
+    "snapshot_sha256": "0f43c80170f50c85f6bad9fc5a0174f3eb5a1e46846e64bcf5d1c04b2815a1d8",
+    "scope": "ALL_PERSISTED_JOBS: complete catalogue, routes, every posting/source-copy and immutable raw snapshot; includes hidden, not-interested and blacklisted jobs"
+  },
+  "implementation_progress": null,
+  "container_health": {
+    "before": {
+      "postgres": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "redis": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "mock": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "api": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "scheduler": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "worker": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "source-worker": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "company-discovery-worker": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "document-worker": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "ai-worker": {
+        "status": "running",
+        "health": "healthy"
+      }
+    },
+    "redis_outage": {
+      "api": {
+        "status": "running",
+        "health": "unhealthy"
+      }
+    },
+    "after": {
+      "postgres": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "redis": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "mock": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "api": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "scheduler": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "worker": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "source-worker": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "company-discovery-worker": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "document-worker": {
+        "status": "running",
+        "health": "healthy"
+      },
+      "ai-worker": {
+        "status": "running",
+        "health": "healthy"
+      }
+    }
+  }
+}
