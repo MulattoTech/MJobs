@@ -850,7 +850,13 @@ class OwnedPublicContainment:
                 and params.get("source_id") == getattr(self, "_own_source_id", None)
                 and params.get("request_id") == self._own_request_id
             )
-            if not own:
+            native = getattr(self, "_native_employer_collection", None)
+            owns_native = (native is not None and row.get("id") == native["operation_id"]
+                           and row.get("entity_id") == self.baseline["profile_id"]
+                           and params.get("source_id") == native["source_id"]
+                           and params.get("request_id") == native["request_id"]
+                           and params.get("native_posting_id") == native["posting_id"])
+            if not own and not owns_native:
                 active.append(row)
         return active
 
@@ -1470,8 +1476,97 @@ class OwnedPublicContainment:
             "lease_expires_at": self._lease_expiry.isoformat(),
         }
 
+    def _verify_stripe_source_policy(self, enabled):
+        from cli.acceptance_native_employer import POLICY, SOURCE_ID, TENANT
+
+        rows = self._provider_rows("greenhouse", TENANT)
+        if enabled is None:
+            _require(not rows, "NATIVE_EMPLOYER_SOURCE_ALREADY_PRESENT")
+        else:
+            _require(len(rows) == 1 and rows[0].get("id") == SOURCE_ID
+                     and rows[0].get("enabled") is enabled
+                     and all(rows[0].get(key) == value for key, value in POLICY.items()),
+                     "NATIVE_EMPLOYER_SOURCE_POLICY_CHANGED")
+
+    def capture_stripe_domain(self, context, profile_version):
+        """Run the exact native producer within the active owned fixture."""
+        from cli.acceptance_native_employer import JOB_ID, SAFE_ID, SOURCE_ID, _operation_id, _params, domain_view
+
+        run_id = context["acceptance_run_id"]
+        profile_id = self.baseline["profile_id"]
+        _require(self._admitted and not self._released
+                 and getattr(self, "_native_employer_collection", None) is None
+                 and all(isinstance(value, str) and SAFE_ID.fullmatch(value)
+                         for value in (profile_id, profile_version, run_id))
+                 and context["newly_created"] is True and self._source_created,
+                 "NATIVE_EMPLOYER_CONTAINMENT_REQUIRED")
+        self("read", context)
+        _require(self._disable_attempted and not self._active_discoveries(),
+                 "NATIVE_EMPLOYER_PRIMARY_CLEANUP_REQUIRED")
+        self._verify_baseline()
+        self._verify_stripe_source_policy(None)
+        started = self._now_utc()
+        lease = self._ensure_lease()
+        deadline = self.monotonic() + 150
+
+        def command(action):
+            self("read", context)
+            self._verify_stripe_source_policy(None if action == "start" else True)
+            response = json.loads(_run_docker([
+                "exec", self._api_id, "python", "-B", "-m", "cli.acceptance_native_employer",
+                action, profile_id, profile_version, run_id,
+            ], timeout=15))
+            _require(isinstance(response, dict), "NATIVE_EMPLOYER_CAPTURE_INVALID")
+            if action != "start":
+                self._verify_stripe_source_policy(action == "observe")
+            return response
+
+        # Use the one deterministic ID to reconcile a lost start response.
+        # The absent-source check prevents claiming another run's collection.
+        expected = {"state": "QUEUED", "source_id": SOURCE_ID,
+                    "operation_id": _operation_id(profile_id, profile_version, run_id),
+                    "request_id": _params(profile_version, run_id)["request_id"]}
+        self._native_employer_collection = {**expected, "posting_id": JOB_ID}
+        observed = None
+        try:
+            admitted = command("start")
+            _require(admitted == expected, "NATIVE_EMPLOYER_DISPATCH_NOT_ADMITTED")
+        except (ContainmentError, ValueError):
+            # This read checks the persisted parent plus source/profile scope.
+            # Never retry start, and retain containment if custody is uncertain.
+            observed = command("observe")
+            _require(observed.get("state") in {"PENDING", "VERIFIED"},
+                     "NATIVE_EMPLOYER_DISPATCH_NOT_ADMITTED")
+        try:
+            if observed is None:
+                observed = command("observe")
+            while observed.get("state") == "PENDING":
+                _require(self.monotonic() < deadline, "NATIVE_EMPLOYER_OBSERVATION_TIMEOUT")
+                self.sleep(1)
+                observed = command("observe")
+        finally:
+            cleanup = command("disable")
+            _require(cleanup.get("state") == "DISABLED" and cleanup.get("source_id") == SOURCE_ID,
+                     "NATIVE_EMPLOYER_CLEANUP_UNCONFIRMED")
+            self._native_employer_cleanup = cleanup
+        self("read", context)
+        self._verify_baseline()
+        _require(observed.get("state") == "VERIFIED" and isinstance(observed.get("proof"), dict),
+                 observed.get("reason", "NATIVE_EMPLOYER_PUBLIC_CORROBORATION_UNAVAILABLE"))
+        view = self._api_get("/company-sources/view?profile_id=" + quote(profile_id, safe=""))
+        readback = domain_view(view["company_sources"], observed["proof"]["native_job_link"]["source_id"])
+        self("read", context)
+        return {
+            "proof": observed["proof"], "cleanup": cleanup, "started_at": started.isoformat(),
+            "finished_at": self._now_utc().isoformat(), "domain_view": readback,
+            "owner": self.owner, "token_sha256": _digest(lease["token"]),
+            "api_container_id": self._api_id, "scheduler_container_id": self._scheduler_id,
+        }
+
     def _verify_baseline(self, *, allow_expired_lease=False):
         ready = self._verify_api(allow_expired_lease=allow_expired_lease)
+        if getattr(self, "_native_employer_cleanup", None) is not None:
+            self._verify_stripe_source_policy(False)
         profile_id = quote(self.baseline["profile_id"], safe="")
         application_id = quote(self.baseline["application_id"], safe="")
         profile = self._api_get("/profiles/" + profile_id)

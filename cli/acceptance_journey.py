@@ -1614,14 +1614,17 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
 
     @classmethod
     def create(cls, path, run_id, source, target, public_source_provider=None, monitoring=False,
-               employer_verification=False):
+               employer_verification=False, stripe_native_proof=False):
         if not isinstance(run_id, str) or not SAFE_ID.fullmatch(run_id):
             raise ValueError("Invalid journey run identity")
         if type(employer_verification) is not bool:
             raise ValueError("Employer-verification opt-in must be boolean")
         if employer_verification and public_source_provider not in {"wwr", "remotive"}:
             raise ValueError("Employer verification requires an explicitly selected public provider")
+        if type(stripe_native_proof) is not bool or (stripe_native_proof and not employer_verification):
+            raise ValueError("Stripe native proof requires employer verification")
         return cls(path, {"schema_version": 1, "requirement_id": REQUIREMENT,
+                         **({"stripe_native_proof": True} if stripe_native_proof else {}),
                          "run_id": run_id, "source": validate_clean_source(source),
                          "target": target, "started_at_utc": utc_now(), "result": "PARTIAL",
                          "review_status": "NOT_RUN", "frontend_build": {"status": "NOT_RUN"},
@@ -1632,13 +1635,16 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
                          "segments": {name: {"status": "NOT_RUN"} for name in _segment_names(public_source_provider, monitoring)},
                          "steps": [{"number": number, "status": "NOT_RUN"} for number in range(1, 61)],
                          "limitations": [
+                             *(["Stripe independently corroborates Step 25; the other employer steps retain the "
+                                "controlled journey's employer identity. A complete live employer group cannot mix "
+                                "with this separate Stripe proof."] if stripe_native_proof else []),
                              "No public-source criteria 11–14 acceptance from controlled fixtures.",
                              "Only explicit numbered producer observations receive credit.",
                              "Frontend bundle build provenance requires a separate build receipt."]})
 
     @classmethod
     def resume(cls, path, run_id, source, target, public_source_provider=None, monitoring=False,
-               employer_verification=False):
+               employer_verification=False, stripe_native_proof=False):
         if type(employer_verification) is not bool:
             raise ValueError("Employer-verification opt-in must be boolean")
         saved, _ = _read_artifact(path)
@@ -1647,7 +1653,8 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
                 or saved.get("run_id") != run_id or saved.get("source") != validate_clean_source(source)
                 or saved.get("target") != target or saved.get("public_source_provider") != public_source_provider
                 or saved.get("monitoring", False) is not monitoring
-                or saved.get("employer_verification", False) is not employer_verification):
+                or saved.get("employer_verification", False) is not employer_verification
+                or saved.get("stripe_native_proof", False) is not stripe_native_proof):
             raise ValueError("Checkpoint run, source or target identity mismatch")
         segments = saved.get("segments")
         names = _segment_names(public_source_provider, monitoring)
@@ -1656,13 +1663,13 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
         if any(segment.get("status") not in {"COMPLETE", "NOT_RUN"} for segment in segments.values()):
             raise ValueError("Cannot resume an interrupted or failed segment; reconcile and start a new run")
         restored = cls.create(path, run_id, source, target, public_source_provider, monitoring,
-                              employer_verification)
+                              employer_verification, stripe_native_proof)
         restored.binding["started_at_utc"] = saved["started_at_utc"]
         restored.binding["runtime"] = saved.get("runtime")
         restored.binding["runtime_checks"] = saved.get("runtime_checks", {})
         restored.binding["frontend_build"] = saved.get("frontend_build", {"status": "NOT_RUN"})
         restored.binding["resume_imported"] = True
-        for key in ("public_browser", "public_observations", "source_setup"):
+        for key in ("public_browser", "public_observations", "source_setup", "stripe_domain_evidence"):
             if key in saved:
                 restored.binding[key] = saved[key]
         if "startup" in saved:
@@ -1702,8 +1709,12 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
                 if recorded.get("sha256") != sha:
                     raise ValueError("Checkpoint artifact hash mismatch")
                 restored.complete_segment(name, artifact, sha, persist=False, imported=True)
+                restored_artifacts = {f"{name}.json"}
+                if name == "public":
+                    from cli.acceptance_native_employer import ARTIFACT
+                    restored_artifacts.update(("public-observations.json", "public-source-setup.json", ARTIFACT))
                 for row in restored.binding["steps"]:
-                    if row.get("verification", {}).get("evidence_artifact") in ({f"{name}.json", "public-observations.json", "public-source-setup.json"} if name == "public" else {f"{name}.json"}):
+                    if row.get("verification", {}).get("evidence_artifact") in restored_artifacts:
                         row["verification"]["resume_imported"] = True
         return restored
 
@@ -1741,6 +1752,28 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
         if row["status"] == "PASS" and self.binding["frontend_build"]["status"] != "PASS":
             report.update(status="PARTIAL", producer_status="PASS", credit_withheld="FRONTEND_BUILD_NOT_BOUND")
         self.binding["steps"][8] = report
+
+    def record_stripe_domain(self, baseline, public, public_sha):
+        from cli.acceptance_native_employer import ARTIFACT, validate_receipt
+
+        if self.binding.get("employer_observation_segment") == "public_browser":
+            raise ValueError("A complete public employer group cannot mix its Step 25 with separate Stripe proof")
+        receipt, sha = _read_artifact(self.path.parent / ARTIFACT)
+        if self.binding.get("stripe_domain_evidence") != {"artifact": ARTIFACT, "sha256": sha}:
+            raise ValueError("Stripe native proof evidence reference hash mismatch")
+        row, lineage = validate_receipt(receipt, baseline, public, public_sha,
+                                       self.binding["runtime"], self.binding["run_id"])
+        verification = {
+            "tested_commit": row["source_commit"], "run_id": row["run_id"],
+            "evidence_artifact": ARTIFACT, "evidence_sha256": sha, "evidence_kind": row["evidence_kind"],
+            "command": "cli.acceptance_native_employer (owned fixture Stripe source and acquisition readback)",
+            "observed_result": row["observable_result"], "executed_at_utc": receipt["finished_at"],
+            "job_scope": "SAME_PROFILE_BROWSED_JOB", "continuity": row["continuity"],
+            "employer_discovery_lineage": lineage,
+        }
+        self.binding["steps"][24] = {
+            "number": 25, "status": "PASS", "observation": row, "verification": verification,
+        }
 
     def begin(self, name):
         if name not in self.binding["segments"] or self.binding["segments"][name]["status"] != "NOT_RUN":
@@ -1916,6 +1949,9 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
             if 23 <= row["step"] <= 31 and "employer_discovery_lineage" in identity:
                 report_row["verification"]["employer_discovery_lineage"] = copy.deepcopy(identity["employer_discovery_lineage"])
             self.binding["steps"][row["step"] - 1] = report_row
+        if name == "public" and self.binding.get("stripe_native_proof", False):
+            public, public_sha = _read_artifact(self.path.parent / "public.json")
+            self.record_stripe_domain(original, public, public_sha)
         self.binding["segments"][name] = {"status": "COMPLETE", "artifact": f"{name}.json", "sha256": segment_sha}
         self.binding.pop("active_segment", None)
         # All 60 must actually be observed. A fixture-only run cannot satisfy 11.
@@ -1948,7 +1984,7 @@ def _invoke(producer, args, run_id, *, runtime_identity=None, **kwargs):
 
 def run(*, base_url, evidence_dir, project_name, port, run_id, resume=False, stop_after_ui=False,
         build_receipt=None, public_source_provider=None, public_source_preflight=None, monitoring=False,
-        startup_receipt=None, employer_verification=False):
+        startup_receipt=None, employer_verification=False, stripe_native_proof=False):
     """Execute the fixture flow, optionally one explicit contained public segment.
 
     Public opt-in is programmatic only. The root-owned callback enforces exclusive
@@ -1963,6 +1999,9 @@ def run(*, base_url, evidence_dir, project_name, port, run_id, resume=False, sto
     if public_source_provider is not None and (
             public_source_provider not in {"wwr", "remotive"} or not callable(public_source_preflight)):
         raise ValueError("Public source opt-in requires an explicit supported provider and ownership containment callback")
+    if type(stripe_native_proof) is not bool or (stripe_native_proof and (
+            not employer_verification or not callable(getattr(public_source_preflight, "capture_stripe_domain", None)))):
+        raise ValueError("Stripe native proof requires guarded employer-verification ownership")
     public_module = _public_source_module() if public_source_provider else None
     browser_module = _public_browser_module() if public_source_provider else None
     if type(monitoring) is not bool:
@@ -1978,9 +2017,9 @@ def run(*, base_url, evidence_dir, project_name, port, run_id, resume=False, sto
     if not resume and directory.exists() and any(directory.iterdir()):
         raise ValueError("New journey requires an empty evidence directory")
     checkpoint = (JourneyCheckpoint.resume(path, run_id, source, target, public_source_provider, monitoring,
-                                          employer_verification) if resume
+                                          employer_verification, stripe_native_proof) if resume
                   else JourneyCheckpoint.create(path, run_id, source, target, public_source_provider, monitoring,
-                                                employer_verification))
+                                                employer_verification, stripe_native_proof))
     runtime = preflight(target, source)
     previous = checkpoint.binding.get("runtime")
     if previous is not None and _runtime_identity(previous) != _runtime_identity(runtime):
@@ -2060,10 +2099,32 @@ def run(*, base_url, evidence_dir, project_name, port, run_id, resume=False, sto
                     _, joined_sha = _read_artifact(joined_path)
                     checkpoint.binding["public_browser"] = {"artifact": browser_path.name, "sha256": browser_sha}
                     checkpoint.binding["public_observations"] = {"artifact": joined_path.name, "sha256": joined_sha}
+                from cli.acceptance_public_source import child_containment_context
+                public_context = {"provider": public_source_provider, "base_url": target["base_url"],
+                    "acceptance_run_id": run_id, "cleanup_status": public["cleanup"]["status"],
+                    "newly_created": public["cleanup"]["status"] == "RESTORED_DISABLED",
+                    **child_containment_context(public),
+                    **{key: public[key] for key in ("collection_operation_id", "collection_request_id",
+                                                   "source_id", "source_policy_sha256")}}
+                if stripe_native_proof:
+                    from cli.acceptance_native_employer import ARTIFACT, build_receipt, validate_receipt
+
+                    stripe_path = directory / ARTIFACT
+                    if stripe_path.exists():
+                        raise ValueError("Refusing to replace Stripe native proof evidence")
+                    captured = public_source_preflight.capture_stripe_domain(public_context, public["profile_version"])
+                    stripe_receipt = build_receipt(captured, baseline, public, public_sha, latest, run_id)
+                    validate_receipt(stripe_receipt, baseline, public, public_sha, latest, run_id)
+                    JourneyCheckpoint(stripe_path, stripe_receipt).persist()
+                    _, stripe_sha = _read_artifact(stripe_path)
+                    checkpoint.binding["stripe_domain_evidence"] = {"artifact": ARTIFACT, "sha256": stripe_sha}
                 updated = recapture_public_baseline(baseline, public, target)
                 _validate_recaptured_baseline(baseline, updated)
                 inventory_ids = {row["job_id"] for row in updated["job_inventory"]["jobs"]}
-                if not set(public["observed_real_job_ids"]).issubset(inventory_ids):
+                expected_inventory_ids = set(public["observed_real_job_ids"])
+                if stripe_native_proof:
+                    expected_inventory_ids.add(stripe_receipt["proof"]["job_id"])
+                if not expected_inventory_ids.issubset(inventory_ids):
                     raise ValueError("Recaptured inventory is missing observed public jobs")
                 updated["baseline_lineage"] = {"ui_sha256": ui_sha, "public_sha256": public_sha}
                 derived_path = directory / "recovery-baseline.json"
@@ -2072,14 +2133,7 @@ def run(*, base_url, evidence_dir, project_name, port, run_id, resume=False, sto
                 JourneyCheckpoint(derived_path, updated).persist()
                 _, derived_sha = _read_artifact(derived_path)
                 checkpoint.binding["derived_baseline"] = {"artifact": derived_path.name, "sha256": derived_sha}
-                from cli.acceptance_public_source import child_containment_context
-                public_source_preflight("release", {"provider": public_source_provider,
-                    "base_url": target["base_url"], "acceptance_run_id": run_id,
-                    "cleanup_status": public["cleanup"]["status"],
-                    "newly_created": public["cleanup"]["status"] == "RESTORED_DISABLED",
-                    **child_containment_context(public),
-                    **{key: public[key] for key in ("collection_operation_id", "collection_request_id",
-                                                   "source_id", "source_policy_sha256")}})
+                public_source_preflight("release", public_context)
                 setup_path = directory / "public-source-setup.json"
                 if setup_path.exists():
                     setup, setup_sha = _read_artifact(setup_path)

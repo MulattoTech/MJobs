@@ -183,7 +183,8 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
                         source_setup_schema_version: int = 2,
                         include_source_setup_reference: bool = True,
                         include_public_segment_reference: bool = True,
-                        source_binding=None, source_file_map=None, archive_sha256="1" * 64) -> None:
+                        source_binding=None, source_file_map=None, archive_sha256="1" * 64,
+                        stripe_native=False) -> None:
     """Create typed local fixture evidence; this does not claim real execution."""
     from copy import deepcopy
 
@@ -525,6 +526,9 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
             "cleanup": {"status": "RESTORED_DISABLED"},
             "acceptance_observations": segments["public"],
         }
+        if stripe_native:
+            public_artifact["profile_version"] = "e" * 64
+            public_artifact["containment"] = {"owner": "owner", "token_sha256": "f" * 64}
         public_path = run_root / "public.json"
         public_sha, _ = _write_json_lf(public_path, public_artifact)
     else:
@@ -536,6 +540,63 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
                "frontend_assets": {"index.html": "c" * 64}}
     target = {"project_name": "mjobs-fixture-123456789abc", "port": 18777,
               "base_url": "http://127.0.0.1:18777"}
+    stripe_ref = None
+    if stripe_native:
+        from cli import acceptance_native_employer as stripe
+        from packages.persistence.store import identity as stable_id
+
+        runtime["containers"]["api"] = "api-container-fixture"
+        profile_version = public_artifact["profile_version"]
+        params = stripe._params(profile_version, run_id)
+        operation = stripe._operation_id("profile-1", profile_version, run_id)
+        stripe_job_id = stable_id(stripe.COMPANY_ID, 'greenhouse', stripe.TENANT, str(stripe.JOB_ID))
+        request_id, child_id = "stripe-domain-request", "stripe-domain-operation"
+        link = dict(website=stripe.EMPLOYER_URL, title=stripe.TITLE, tenant=stripe.TENANT,
+                    provider="greenhouse", endpoint=stripe.BOARD_ENDPOINT, source_id="stripe-source",
+                    collector_source_id=stripe.SOURCE_ID, candidate_id="native-candidate",
+                    snapshot_id="native-snapshot", snapshot_sha256="b" * 64,
+                    quality_observation_id="native-quality", native_job_id=str(stripe.JOB_ID),
+                    profile_id="profile-1", profile_version=profile_version)
+        domain_id = stable_id(stripe.COMPANY_ID, stripe.DOMAIN)
+        domain = dict(id=domain_id, company_id=stripe.COMPANY_ID, domain=stripe.DOMAIN,
+                      verification_method="FIRST_PARTY_JOB_LINK", evidence=[
+                          "Native ATS job URL reciprocally corroborated by employer job page.",
+                          json.dumps(dict(request_id=request_id, **link), sort_keys=True),
+                          "Employer response SHA256: " + "c" * 64,
+                          "Employer apply response SHA256: " + "d" * 64])
+        acquisition = dict(id="stripe-acquisition-audit", entity_id=stripe.COMPANY_ID,
+                           timestamp=timestamp, action="COMPANY_DOMAIN_ACQUIRED", payload=dict(
+                               method="FIRST_PARTY_JOB_LINK", request_id=request_id, snapshot_sha256="b" * 64,
+                               response_sha256="c" * 64, apply_response_sha256="d" * 64))
+        collection = dict(id="stripe-collection-audit", entity_id=stripe.SOURCE_ID,
+                          timestamp=timestamp, action="SOURCE_COLLECTION_COMPLETE", payload=dict(
+                              jobs_seen=1, rejected=0, provider="greenhouse", observation_id="native-quality",
+                              native_posting_id=stripe.JOB_ID, parent_operation_id=operation, parent_operation_attempt=1))
+        proof = dict(collection_operation_id=operation, collection_request_id=params["request_id"],
+                     collection_attempt=1, collection_audit_id=collection["id"], collection_audit=collection,
+                     collection_audit_sha256=stripe.canonical_digest(collection),
+                     posting_id=stable_id(stripe.SOURCE_ID, str(stripe.JOB_ID)), job_id=stripe_job_id,
+                     company_id=stripe.COMPANY_ID, discovery_operation_id=child_id,
+                     discovery_request_id=request_id, discovery_request_revision=2, discovery_attempt=1,
+                     discovery_state="COMPLETED", authority=stripe.VERIFIED, native_job_link=link,
+                     domain=stripe.DOMAIN, domain_id=domain_id,
+                     domain_sha256=hashlib.sha256(json.dumps(domain, sort_keys=True, ensure_ascii=False).encode()).hexdigest(),
+                     acquisition_method="FIRST_PARTY_JOB_LINK", audit_id=acquisition["id"],
+                     audit_sha256=stripe.canonical_digest(acquisition), acquisition_audit=acquisition,
+                     acquired_at=timestamp, employer_response_sha256="c" * 64, apply_response_sha256="d" * 64)
+        capture = dict(proof=proof, cleanup=dict(state="DISABLED", source_id=stripe.SOURCE_ID,
+                                                 company_source_ids=["stripe-source"]),
+                       domain_view=dict(id="stripe-source", profile_id="profile-1", profile_company_associated=True,
+                                        company_id=stripe.COMPANY_ID, company_name=stripe.EMPLOYER,
+                                        official_domain=stripe.DOMAIN, provider="greenhouse", tenant=stripe.TENANT,
+                                        enabled=False, domain_method="FIRST_PARTY_JOB_LINK"),
+                       started_at=timestamp, finished_at=timestamp, owner="owner", token_sha256="f" * 64,
+                       api_container_id="api-container-fixture", scheduler_container_id="scheduler-container-fixture")
+        native_receipt = stripe.build_receipt(capture, ui_baseline, public_artifact, public_sha, runtime, run_id)
+        stripe_row, stripe_lineage = stripe.validate_receipt(
+            native_receipt, ui_baseline, public_artifact, public_sha, runtime, run_id)
+        stripe_sha, _ = _write_json_lf(run_root / stripe.ARTIFACT, native_receipt)
+        stripe_ref = {"artifact": stripe.ARTIFACT, "sha256": stripe_sha}
     source_setup_ref = None
     source_setup_observation = None
     if source_setup_needed:
@@ -644,7 +705,7 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
     monitoring_source_baseline = ui_payload
     if public_artifact is not None and any(54 <= number <= 58 for number in step_numbers):
         derived = deepcopy(ui_payload)
-        derived["job_inventory"] = inventory(["mock-job-1", "real-job-1"])
+        derived["job_inventory"] = inventory(["mock-job-1", "real-job-1"] + ([stripe_job_id] if stripe_native else []))
         derived["baseline_lineage"] = {"ui_sha256": ui_sha, "public_sha256": public_sha}
         derived["baseline_recaptured_at_utc"] = timestamp
         derived_path = run_root / "recovery-baseline.json"
@@ -773,14 +834,16 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
     observation_by_step.update({row["step"]: row for row in joined_public_rows})
     for number in step_numbers:
         segment = ("startup" if number == 1 else "source_setup" if number == 9 and source_setup_ref
+                   else "stripe_domain" if number == 25 and stripe_native
                    else "public_browser" if number in {11, 16}
                    else "recovery" if 54 <= number <= 58
                    else "monitor_after" if number in {59, 60} else "ui")
         observation = (startup_observation if number == 1 else
                       source_setup_observation if segment == "source_setup" else
-                      observation_by_step[number])
+                      stripe_row if segment == "stripe_domain" else observation_by_step[number])
         evidence_ref = (startup_ref if segment == "startup" else
                         source_setup_ref if segment == "source_setup" else
+                        stripe_ref if segment == "stripe_domain" else
                         public_observations_ref if segment == "public_browser" else
                         segment_refs[segment])
         verification = {
@@ -797,7 +860,8 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
         if 36 <= number <= 53:
             verification["stage_lineage"] = next(row for row in stage_lineage if row["step"] == number)
         if 23 <= number <= 31:
-            verification["employer_discovery_lineage"] = ui_baseline["employer_discovery_lineage"]
+            verification["employer_discovery_lineage"] = (stripe_lineage if segment == "stripe_domain"
+                                                          else ui_baseline["employer_discovery_lineage"])
         journey_steps[number - 1] = {
             "number": number, "status": "PASS", "observation": observation,
             "verification": verification,
@@ -845,17 +909,21 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
         report["public_observations"] = public_observations_ref
     if source_setup_ref is not None and include_source_setup_reference:
         report["source_setup"] = source_setup_ref
+    if stripe_native:
+        report.update(stripe_native_proof=True, employer_verification=True, stripe_domain_evidence=stripe_ref)
     report_sha, _ = _write_json_lf(report_path, report)
     report_relative = report_path.relative_to(root).as_posix()
     data["journey_report"] = {"artifact": report_relative, "sha256": report_sha}
     for number in step_numbers:
         step = data["steps"][number - 1]
         segment = ("startup" if number == 1 else "source_setup" if number == 9 and source_setup_ref
+                   else "stripe_domain" if number == 25 and stripe_native
                    else "public_browser" if number in {11, 16}
                    else "recovery" if 54 <= number <= 58
                    else "monitor_after" if number in {59, 60} else "ui")
         evidence_ref = (startup_ref if segment == "startup" else
                         source_setup_ref if segment == "source_setup" else
+                        stripe_ref if segment == "stripe_domain" else
                         public_observations_ref if segment == "public_browser" else
                         segment_refs[segment])
         step["status"] = "PASS"
@@ -1521,6 +1589,44 @@ def test_runtime_evidence_requires_source_setup_reference_for_credited_step_9(tm
     verified = ledger.validate_ledger(data, root, require_runtime_evidence=True)
     assert any("step 9" in error and "source setup" in error.lower()
                for error in verified.errors), verified.errors
+
+
+def test_runtime_evidence_requires_replayable_exact_native_stripe_proof(tmp_path, monkeypatch):
+    from cli import acceptance_journey as journey
+    from cli.acceptance_native_employer import ARTIFACT
+
+    root = prepare_root(tmp_path)
+    data = make_ledger(root)
+    steps = [number for number in range(1, 61) if number != 9]
+    build_runtime_proof(root, data, steps, monkeypatch, stripe_native=True)
+    validated = ledger.validate_ledger(data, root, require_runtime_evidence=True)
+    assert validated.errors == []
+    assert validated.counts["PASS"] == 59
+
+    report_path = root / data["journey_report"]["artifact"]
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    bundle = report_path.parent
+    public_path = bundle / "public.json"
+    public, public_sha = journey._read_artifact(public_path)
+    ui, _ = journey._read_artifact(bundle / "ui.json")
+    observer = journey.JourneyCheckpoint(report_path, deepcopy(report))
+    observer.record_stripe_domain(ui, public, public_sha)
+    assert observer.binding["steps"][24]["observation"] == report["steps"][24]["observation"]
+    assert observer.binding["steps"][25] == report["steps"][25]
+    observer.binding["employer_observation_segment"] = "public_browser"
+    with pytest.raises(ValueError, match="complete public employer group cannot mix"):
+        observer.record_stripe_domain(ui, public, public_sha)
+    observer.binding.pop("employer_observation_segment")
+    replace_runtime_report(root, data, {**report, "employer_observation_segment": "public_browser"})
+    mixed = ledger.validate_ledger(data, root, require_runtime_evidence=True)
+    assert "journey cannot mix a complete public employer group with separate Stripe proof" in mixed.errors
+    replace_runtime_report(root, data, report)
+    proof_path = bundle / ARTIFACT
+    proof_path.write_bytes(proof_path.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="reference hash mismatch"):
+        observer.record_stripe_domain(ui, public, public_sha)
+    refused = ledger.validate_ledger(data, root, require_runtime_evidence=True)
+    assert any("stripe_domain_evidence" in error and "SHA-256" in error for error in refused.errors)
 
 
 def test_runtime_evidence_rejects_legacy_source_setup_schema(tmp_path, monkeypatch):

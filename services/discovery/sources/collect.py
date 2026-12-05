@@ -532,12 +532,14 @@ def _collection_parent_lineage(connection, source_id, profile, operation_id, att
 def collect_source(store, source_id, profile_id, profile_version=None, check=None, transport=None,
                    *, refresh_matches=True, import_guard=None, registry=None,
                    collection_contract=None, parent_operation_id=None, parent_operation_attempt=None,
-                   collection_operation=None):
+                   collection_operation=None, native_posting_id=None):
     """Capture source values, optionally deferring profile scoring to the caller.
 
     Saved-search workers defer scoring until persisted criteria admit candidates.
     The profile still supplies discovery-request ownership during capture.
     A supplied parent pair identifies only that live source-collection attempt.
+    Native posting selection observes one posting from a fresh, unbound Greenhouse
+    collector. It neither reconciles the board inventory nor updates withdrawals.
     """
     check = check or (lambda: None)
     profile = store.profile(profile_id, profile_version) if profile_id is not None else None
@@ -564,6 +566,11 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
         capabilities = _approved_source_capabilities(source, adapter)
         if isinstance(adapter, Greenhouse):
             adapter.set_authoritative_tenant_binding(bound is not None)
+        if native_posting_id is not None and (
+                type(native_posting_id) is not int or native_posting_id <= 0
+                or not isinstance(adapter, Greenhouse) or bound is not None
+                or parent_operation_id is None or profile is None):
+            raise SourceError("SOURCE_CHANGED")
         connection.execute(update(m.job_sources).where(m.job_sources.c.id == source_id).values(last_attempt=timestamp, health_status="COLLECTING"))
     available = None
     observed_endpoint = None
@@ -575,7 +582,8 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
                 raise SourceCollectionContractError("PAGE_BUDGET_REQUIRED")
             if not isinstance(collection_contract, CollectionContract):
                 raise SourceCollectionContractError("COLLECTION_CONTRACT_REQUIRED")
-        batch = adapter.search()
+        batch = (adapter.search() if native_posting_id is None
+                 else adapter.search_posting(native_posting_id))
         observed_endpoint = batch.endpoint
         available = True
         collection_result = None
@@ -834,6 +842,11 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
                     new_company_ids=new_companies,
                     **({'aggregator_bootstrap_candidates': bootstrap, **parent_lineage} if bootstrap else {}))
             completion = {"jobs_seen": len(normalized), "rejected": rejected, "provider": source["provider"]}
+            if native_posting_id is not None:
+                completion.update(
+                    native_posting_id=native_posting_id, observation_id=observation_id,
+                    parent_operation_id=parent_operation_id, parent_operation_attempt=parent_operation_attempt,
+                )
             if collection_operation is not None:
                 from services.discovery.source_collection_receipts import build_native_inventory
                 completion['native_inventory'] = build_native_inventory(
