@@ -2109,8 +2109,11 @@ def run(base_url, evidence_path, onboarding=False, acceptance_run_id=None,
                     version = first_application_readback["document_version"]
                     review = page.get_by_role("region", name="Application review", exact=True)
                     expect(review.get_by_text(re.compile(rf"^Saved version {version} · "))).to_be_visible()
-                    expect(review.get_by_text(
-                        f"Validated saved preview · version {version}", exact=True)).to_be_visible()
+                    preview = review.get_by_label("Saved cover letter preview", exact=True)
+                    expect(preview).to_be_visible()
+                    expect(review.get_by_role("definition").filter(
+                        has_text=re.compile(rf"^Validated saved preview · version {version}(?!\d)")
+                    )).to_be_visible()
                     expect(page.get_by_text(re.compile(rf"^Document revision {version} · "))).to_be_visible()
                     for kind, document_id in document_pair.items():
                         history = page.get_by_role("region", name=f"{kind} version {version}", exact=True)
