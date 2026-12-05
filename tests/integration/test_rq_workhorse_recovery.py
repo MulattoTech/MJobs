@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import datetime
 from contextlib import contextmanager
 import asyncio
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -24,6 +25,7 @@ from uuid import uuid4
 
 from fastapi.responses import Response, StreamingResponse
 from fastapi.testclient import TestClient
+import h11
 import httpx
 import pytest
 from redis import Redis
@@ -32,6 +34,8 @@ from rq.exceptions import InvalidJobOperation
 from rq.job import Job
 from rq.registry import DeferredJobRegistry, ScheduledJobRegistry, StartedJobRegistry
 from sqlalchemy import select
+import uvicorn
+from uvicorn.protocols.http.h11_impl import H11Protocol, RequestResponseCycle
 
 from apps.api.main import create_app
 from fixtures.mock_server import create_mock_app, fixture_server
@@ -56,7 +60,46 @@ def browser_timeout_receipt(request, record_property):
     request.instance.record_browser_timeout_receipt = record_property
 
 
+class MockResponseCompletionProtocol(H11Protocol):
+    def on_response_complete(self):
+        # Uvicorn can return normally from an ASGI send after a disconnect.
+        # Its h11 cycle calls this hook only after writing EndOfMessage.
+        # Read the current scope before the base method can handle a new request.
+        complete = self.scope.get("mjobs_test_response_completed")
+        if complete is not None:
+            complete()
+        super().on_response_complete()
+
+
 class WorkhorseFixtureAdmissionTests(unittest.TestCase):
+    def test_held_mock_response_completion_excludes_a_silently_dropped_final_send(self):
+        async def exercise():
+            for disconnected in (False, True):
+                with self.subTest(disconnected=disconnected):
+                    finished = Mock()
+                    scope = {"headers": [], "method": "GET", "mjobs_test_response_completed": finished}
+                    protocol = MockResponseCompletionProtocol.__new__(MockResponseCompletionProtocol)
+                    protocol.scope = scope
+                    conn = h11.Connection(h11.SERVER)
+                    conn.receive_data(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                    conn.next_event()  # Request
+                    conn.next_event()  # EndOfMessage
+                    cycle = RequestResponseCycle(
+                        scope=scope, conn=conn, transport=Mock(), flow=SimpleNamespace(write_paused=False),
+                        logger=Mock(), access_logger=Mock(), access_log=False, default_headers=[],
+                        message_event=asyncio.Event(), on_response=protocol.on_response_complete,
+                    )
+                    await cycle.send({"type": "http.response.start", "status": 200})
+                    await cycle.send({"type": "http.response.body", "body": b"held", "more_body": True})
+                    finished.assert_not_called()
+                    cycle.disconnected = disconnected
+                    with patch.object(H11Protocol, "on_response_complete"):
+                        await cycle.send({"type": "http.response.body", "more_body": False})
+                    self.assertEqual(cycle.response_complete, not disconnected)
+                    self.assertEqual(finished.call_count, int(not disconnected))
+
+        asyncio.run(exercise())
+
     def test_redelivery_budget_uses_natural_registry_pttl_without_mutation(self):
         redis = Mock()
         job = SimpleNamespace(execution_registry=SimpleNamespace(key="rq:executions:owned-job"))
@@ -706,22 +749,16 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                     browser_ready.set()
                 return Response(status_code=204)
 
-        async def observe_response(scope, receive, send):
-            async def send_with_completion(message):
-                await send(message)
-                if (hard_monitor and scope.get("rq_held_document") and message["type"] == "http.response.body"
-                        and not message.get("more_body", False)):
-                    with gate_lock:
-                        now = time.monotonic()
-                        if shutdown.is_set() or gate["state"] != "RELEASED":
-                            gate["state"] = "ABORTED"
-                        elif now >= gate["deadline"]:
-                            gate["state"] = "EXPIRED"
-                        else:
-                            gate["response_completed_at"] = now
-                            response_completed.set()
-
-            await app(scope, receive, send_with_completion)
+        def complete_held_response():
+            with gate_lock:
+                now = time.monotonic()
+                if shutdown.is_set() or gate["state"] != "RELEASED":
+                    gate["state"] = "ABORTED"
+                elif now >= gate["deadline"]:
+                    gate["state"] = "EXPIRED"
+                else:
+                    gate["response_completed_at"] = now
+                    response_completed.set()
 
         @app.middleware("http")
         async def hold_browser_navigation(request, call_next):
@@ -731,7 +768,8 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                     or response.status_code != 200):
                 return response
 
-            request.scope["rq_held_document"] = True
+            if hard_monitor:
+                request.scope["mjobs_test_response_completed"] = complete_held_response
 
             async def held_document():
                 with gate_lock:
@@ -773,7 +811,10 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
 
             return StreamingResponse(held_document(), media_type="text/html")
 
-        with patch("fixtures.mock_server.create_mock_app", return_value=observe_response), fixture_server() as origin:
+        server = SimpleNamespace(Server=uvicorn.Server, Config=partial(
+            uvicorn.Config, http=MockResponseCompletionProtocol if hard_monitor else "auto"))
+        with (patch("fixtures.mock_server.uvicorn", server),
+              patch("fixtures.mock_server.create_mock_app", return_value=app), fixture_server() as origin):
             self.store.save_profile(dict(PROFILE))
             discover(self.store, origin, PROFILE["id"])
             application = prepare(self.store, self.store.jobs(PROFILE["id"])[0]["id"],
