@@ -24,7 +24,8 @@ import httpx
 
 
 ENDPOINTS = {'wwr': 'https://weworkremotely.com/remote-jobs.rss',
-             'remotive': 'https://remotive.com/api/remote-jobs'}
+             'remotive': 'https://remotive.com/api/remote-jobs',
+             'yubhub': 'https://api.yubhub.co/search?q=Backend+Engineer&perPage=10&country=US&arrangement=remote'}
 POLICY_FIELDS = ('provider', 'tenant', 'enabled', 'poll_interval', 'concurrency',
                  'request_timeout', 'rate_limit', 'jitter_seconds')
 FINGERPRINT_FIELDS = ('id', *POLICY_FIELDS, 'strategy', 'capabilities')
@@ -264,10 +265,10 @@ def _observe_selection(request, baseline, evidence, phase, initial=None):
         raise
 
 
-def _source_copy_identity(job, posting, provider, source_id, endpoint):
-    """Normalize immutable source data without assuming it wins canonical values."""
+def _source_copy_proof(job, posting, provider, source_id, endpoint):
+    """Bind a durable source copy to its adapter normalization and native ID."""
     from packages.persistence.store import identity
-    from services.discovery.sources import remotive, wwr
+    from services.discovery.sources import remotive, wwr, yubhub
     from services.discovery.sources.collect import _legacy_company_label
     from services.discovery.sources.errors import SourceError
 
@@ -276,9 +277,16 @@ def _source_copy_identity(job, posting, provider, source_id, endpoint):
         'PUBLIC_JOB_PROVENANCE_INVALID')
     raw = posting.get('raw')
     try:
-        adapter = {'wwr': wwr.WeWorkRemotely, 'remotive': remotive.Remotive}[provider]()
+        adapter = {'wwr': wwr.WeWorkRemotely, 'remotive': remotive.Remotive,
+                   'yubhub': yubhub.YubHub}[provider]()
         normalized = adapter.normalize(raw)
-        _, company_id = _legacy_company_label(provider, raw)
+        if provider == 'yubhub':
+            company = yubhub.company_identity(raw)
+            company_id = identity(*company.identity_parts)
+            _require(company_id and company.name == normalized['attributes'].get('company_name'),
+                     'PUBLIC_JOB_PROVENANCE_INVALID')
+        else:
+            _, company_id = _legacy_company_label(provider, raw)
     except (SourceError, ValueError, TypeError, KeyError):
         raise ObservationError('PUBLIC_JOB_PROVENANCE_INVALID') from None
     native_id = normalized['attributes']['native_posting_id']
@@ -290,7 +298,12 @@ def _source_copy_identity(job, posting, provider, source_id, endpoint):
         and posting.get('job_id') == job.get('id')
         and posting.get('source') == endpoint and posting.get('source_job_id') == storage_id
         and posting.get('id') == identity(source_id, storage_id), 'PUBLIC_JOB_PROVENANCE_INVALID')
-    return native_id
+    return native_id, _digest(normalized)
+
+
+def _source_copy_identity(job, posting, provider, source_id, endpoint):
+    """Compatibility projection for callers that need only the native ID."""
+    return _source_copy_proof(job, posting, provider, source_id, endpoint)[0]
 
 
 def _public_job_rows(request, source_id, profile_id):
@@ -358,14 +371,19 @@ def _public_jobs(request, source, operation, selection, profile_id, endpoint):
             if (posting.get('fetched_at') != source.get('last_attempt')
                     or _timestamp(posting['fetched_at']) < _timestamp(operation['started_at'])):
                 continue
-            native_ids.append(_source_copy_identity(job, posting, source['provider'], source['id'], endpoint))
+            native_id, normalized_sha = _source_copy_proof(
+                job, posting, source['provider'], source['id'], endpoint)
+            native_ids.append(native_id)
             raw_hash = _digest(posting.get('raw'))
             snapshots = [item for item in posting.get('snapshots', []) if item.get('sha256') == raw_hash]
             if not snapshots or not isinstance(posting.get('raw'), dict):
                 continue
-            proofs.append(dict(posting_id=posting['id'], fetched_at=posting['fetched_at'],
+            proof = dict(posting_id=posting['id'], fetched_at=posting['fetched_at'],
                 raw_sha256=raw_hash, snapshots=[{key: item[key] for key in ('id', 'sha256', 'retrieved_at')}
-                                             for item in snapshots]))
+                                             for item in snapshots])
+            if source['provider'] == 'yubhub':
+                proof['normalized_sha256'] = normalized_sha
+            proofs.append(proof)
         _require(proofs and native_ids and all(value == native_ids[0] for value in native_ids),
             'PUBLIC_JOB_PROVENANCE_INVALID')
         observed.append(dict(job_id=job['id'], native_posting_id=native_ids[0],

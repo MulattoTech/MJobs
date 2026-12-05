@@ -713,7 +713,11 @@ def _read_reference(directory, reference):
 
 
 def validate_public_artifact(artifact, baseline, provider, run_id):
-    if (artifact.get("result") != "PASS" or artifact.get("provider") != provider
+    from cli.acceptance_public_source import ENDPOINTS
+    if (provider not in ENDPOINTS
+            or (provider == "yubhub" and artifact.get("endpoint") != ENDPOINTS.get(provider))
+            or (artifact.get("endpoint") is not None and artifact.get("endpoint") != ENDPOINTS.get(provider))
+            or artifact.get("result") != "PASS" or artifact.get("provider") != provider
             or artifact.get("execution_scope") != "LIVE_PUBLIC_READ_ONLY"
             or artifact.get("external_submission_enabled") is not False
             or artifact.get("source") != baseline["source"]
@@ -721,6 +725,15 @@ def validate_public_artifact(artifact, baseline, provider, run_id):
             or any(artifact.get(key) != baseline[key] for key in IDENTIFIERS)
             or artifact.get("cleanup", {}).get("status") not in {"RESTORED_DISABLED", "NOT_REQUIRED"}):
         raise ValueError("Same-profile public observation or safe cleanup did not complete")
+    if provider == "yubhub":
+        for row in artifact.get("observations", []):
+            postings = row.get("postings") if isinstance(row, dict) else None
+            if (not isinstance(postings, list) or not postings
+                    or any(not isinstance(posting, dict)
+                           or not isinstance(posting.get("normalized_sha256"), str)
+                           or re.fullmatch(r"[a-f0-9]{64}", posting["normalized_sha256"]) is None
+                           for posting in postings)):
+                raise ValueError("YubHub public receipt lacks normalized durable posting hashes")
     observed = artifact.get("observed_real_job_ids")
     selected = artifact.get("selected_application_job_id")
     if (not isinstance(observed, list) or not 1 <= len(observed) <= public_job_proof_limit(artifact)
@@ -827,6 +840,15 @@ def _public_job_list_titles(public, browser):
                 or any(not isinstance(posting, dict) for posting in postings)):
             raise ValueError("Public job list card or source provenance mismatch")
         posting_ids = _bounded_identity_ids([posting.get("posting_id") for posting in postings], 20, "public job posting")
+        if provider == "yubhub":
+            source_normalized = {posting.get("posting_id"): posting.get("normalized_sha256")
+                                 for posting in postings}
+            browser_normalized = card.get("normalized_posting_sha256s")
+            if (len(source_normalized) != len(postings)
+                    or any(not isinstance(value, str) or re.fullmatch(r"[a-f0-9]{64}", value) is None
+                           for value in source_normalized.values())
+                    or browser_normalized != source_normalized):
+                raise ValueError("YubHub browser proof differs from normalized source receipt")
         if card.get("selected_job_api_readback_sha256") != _public_browser_digest({
                 "id": job_id, "title": title, "company": company,
                 "native_posting_id": native, "source_posting_ids": posting_ids}):
@@ -1625,6 +1647,8 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
             raise ValueError("Invalid journey run identity")
         if type(employer_verification) is not bool:
             raise ValueError("Employer-verification opt-in must be boolean")
+        if public_source_provider is not None and public_source_provider not in {"wwr", "remotive", "yubhub"}:
+            raise ValueError("Unsupported public source provider")
         if employer_verification and public_source_provider not in {"wwr", "remotive"}:
             raise ValueError("Employer verification requires an explicitly selected public provider")
         if type(stripe_native_proof) is not bool or (stripe_native_proof and not employer_verification):
@@ -1989,7 +2013,7 @@ def run(*, base_url, evidence_dir, project_name, port, run_id, resume=False, sto
     if employer_verification and public_source_provider not in {"wwr", "remotive"}:
         raise ValueError("Employer verification requires an explicitly selected public provider")
     if public_source_provider is not None and (
-            public_source_provider not in {"wwr", "remotive"} or not callable(public_source_preflight)):
+            public_source_provider not in {"wwr", "remotive", "yubhub"} or not callable(public_source_preflight)):
         raise ValueError("Public source opt-in requires an explicit supported provider and ownership containment callback")
     if type(stripe_native_proof) is not bool or (stripe_native_proof and (
             not employer_verification or not callable(getattr(public_source_preflight, "capture_stripe_domain", None)))):

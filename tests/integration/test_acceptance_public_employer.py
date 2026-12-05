@@ -1,5 +1,6 @@
 """Read-only same-employer evidence over the actual controlled worker and API."""
 from copy import deepcopy
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -12,21 +13,46 @@ from packages.persistence import models as m
 from packages.persistence.store import now
 
 
-@pytest.fixture
-def employer():
+def employer_context(provider):
+    from services.discovery.sources.collect import collect_source, configure_source
+    from services.discovery.sources.yubhub import API_URL as YUBHUB_ENDPOINT
+    from services.company_discovery.public_client import PublicCompanyClient
+    import httpx
     from cli.acceptance_public_employer import begin
     from tests.integration.test_aggregator_bootstrap_collection import AggregatorBootstrapCollectionTests
     from tests.integration.test_aggregator_bootstrap_worker import AggregatorBootstrapWorkerTests
     original = AggregatorBootstrapCollectionTests.parent_operation
     initial = {}
     def parent(case, *args, **kwargs):
+        if provider == 'yubhub':
+            case.source_id = configure_source(case.store, 'default', provider='yubhub', rate_limit=5)
         with TestClient(create_app(case.store, 'http://127.0.0.1:9', Path('.'), operation_mode='FIXTURE')) as api:
             initial.update(begin(reader(api), 'fixture', case.store.profile('fixture')['version']))
         return original(case, *args, **kwargs)
+    def collect_yubhub(case, profile_id='fixture', check=None, **lineage):
+        base = case.rows[0]
+        job = {
+            'id': 'job_325efb42-19c', 'title': base['title'], 'company': base['company_name'],
+            'location': 'United States (Remote)', 'work_arrangement': 'remote',
+            'source_url': 'https://job-boards.greenhouse.io/acme/jobs/1001',
+        }
+        unsupported = dict(job, id='job_13d6142e-ab8', company='Other',
+                           source_url='https://jobs.lever.co/other/valid-path')
+        def feed(request):
+            assert str(request.url) == YUBHUB_ENDPOINT
+            return httpx.Response(200, json={'data': {'jobs': [unsupported, job]}})
+        with patch.object(PublicCompanyClient, '_request_once',
+                          side_effect=AssertionError('No employer network in parent collection')):
+            return collect_source(case.store, case.source_id, profile_id,
+                                  check=check, transport=httpx.MockTransport(feed), **lineage)
+
     fixture = AggregatorBootstrapWorkerTests()
-    with patch.object(AggregatorBootstrapCollectionTests, 'parent_operation', parent):
-        fixture.setUp()
     try:
+        with ExitStack() as patches:
+            patches.enter_context(patch.object(AggregatorBootstrapCollectionTests, 'parent_operation', parent))
+            if provider == 'yubhub':
+                patches.enter_context(patch.object(AggregatorBootstrapCollectionTests, 'collect', collect_yubhub))
+            fixture.setUp()
         with fixture.case.store.engine.begin() as connection:
             connection.execute(update(m.operations).where(m.operations.c.id ==
                 fixture.parent_lineage['parent_operation_id']).values(state='COMPLETED', completed_at=now()))
@@ -47,7 +73,7 @@ def employer():
             children = read('GET', prefix + '/children', params={'attempt': 1})
             operation = read('GET', '/operations/' + children['parent_operation_id'])
             evidence = dict(profile_id='fixture', profile_version=initial['profile_version'],
-                source_id=source['id'], endpoint='https://remotive.com/api/remote-jobs',
+                source_id=source['id'], endpoint=(YUBHUB_ENDPOINT if provider == 'yubhub' else 'https://remotive.com/api/remote-jobs'),
                 collection_operation_id=children['parent_operation_id'], collection_operation_attempt=1,
                 collection_request_id=children['parent_request_id'], execution_scope='CONTROLLED_TRANSPORT',
                 collection_started_at=operation['started_at'],
@@ -60,6 +86,16 @@ def employer():
             yield fixture, read, source, initial, evidence
     finally:
         fixture.doCleanups()
+
+
+@pytest.fixture
+def employer():
+    yield from employer_context('remotive')
+
+
+@pytest.fixture
+def yubhub_employer():
+    yield from employer_context('yubhub')
 
 
 def reader(api):
@@ -84,6 +120,26 @@ def test_real_same_employer_chain_is_captured_without_live_credit(employer):
     assert result['selected']['inventory']['accepted_count'] == 2
     assert result['detail_reads'] <= 16
     assert fixture.case.store.profile('fixture') == before
+
+
+def test_yubhub_source_reaches_one_complete_corroborated_employer_group(yubhub_employer):
+    from cli.acceptance_public_employer import capture, validate
+    from cli.acceptance_public_source import _source_copy_identity
+
+    fixture, read, source, initial, evidence = yubhub_employer
+    result = capture(read, evidence, source, initial)
+    validate(result, evidence)
+    assert result['status'] == 'COMPLETE'
+    selection = result['selected']
+    assert selection['domain']['native']['job_id'] == '1001'
+    assert selection['trigger_job']['id'] == fixture.request['trigger_job_id']
+    assert selection['inventory']['accepted_count'] == 2
+    assert selection['native_only_job']['id'] != fixture.request['trigger_job_id']
+    trigger = read('GET', '/jobs/' + selection['trigger_job']['id'], params={'profile_id': 'fixture'})
+    publisher = next(row for row in trigger['postings'] if row['source'] == evidence['endpoint'])
+    assert _source_copy_identity(trigger, publisher, 'yubhub', source['id'], evidence['endpoint']) == 'job_325efb42-19c'
+    assert selection['domain']['execution_scope'] == 'CONTROLLED_TRANSPORT'
+    assert result['public_acceptance'] == 'NOT_RUN'
 
 
 def test_employer_only_job_must_be_absent_from_original_inventory(employer):

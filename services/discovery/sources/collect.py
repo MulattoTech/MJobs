@@ -94,7 +94,7 @@ _LEGACY_COMPANY_SNAPSHOT_LIMIT = 64
 
 def _legacy_company_label(provider, raw):
     # Recover the full adapter label, never the 200-character display attribute.
-    from services.discovery.sources import arbeitnow, remoteok, remotive, usajobs, wwr
+    from services.discovery.sources import arbeitnow, remoteok, remotive, usajobs, wwr, yubhub
     if type(raw) is not dict:
         raise SourceError("SOURCE_COMPANY_IDENTITY_REVIEW_REQUIRED")
     adapter = {"wwr": wwr, "remoteok": remoteok, "remotive": remotive}.get(provider)
@@ -104,8 +104,8 @@ def _legacy_company_label(provider, raw):
         label = remoteok.plain_text(raw.get("company") or "Unknown Company")
     elif provider == "remotive":
         label = remotive.plain_text(raw.get("company_name") or "Unknown Company")
-    elif provider in {"arbeitnow", "usajobs"}:
-        module = arbeitnow if provider == "arbeitnow" else usajobs
+    elif provider in {"arbeitnow", "usajobs", "yubhub"}:
+        module = {"arbeitnow": arbeitnow, "usajobs": usajobs, "yubhub": yubhub}[provider]
         company = module.company_identity(raw)
         return company.name, identity(*company.identity_parts)
     else:
@@ -388,7 +388,7 @@ def _terminal_bootstrap_heads(connection, source, profile, company_ids):
 
 def _prepare_aggregator_bootstrap_hints(store, source, profile, normalized, check):
     """Parse at most two untrusted pointers without holding a DB transaction."""
-    if (not profile or source['provider'] not in {'wwr', 'remotive'}
+    if (not profile or source['provider'] not in {'wwr', 'remotive', 'yubhub'}
             or source['tenant'] != 'default' or not normalized):
         return {}
     policy = (profile.get('preferences') or {}).get('company_discovery') or {}
@@ -402,6 +402,17 @@ def _prepare_aggregator_bootstrap_hints(store, source, profile, normalized, chec
     from services.company_discovery.public_client import PublicFetchError
     from services.discovery.matching import build_explanation
 
+    # YubHub supplies the exact outbound link in its bounded response.
+    # Skip unsupported ATS links before allocating the same two child slots.
+    if source['provider'] == 'yubhub':
+        admitted = []
+        for item, job in normalized:
+            check()
+            if extract_bootstrap_hint(item.raw, job) is not None:
+                admitted.append((item, job))
+        normalized = admitted
+        if not normalized:
+            return {}
     planned = []
     attempted_companies = set()
     with store.engine.connect() as connection:
@@ -476,8 +487,10 @@ def _aggregator_bootstrap_candidates(connection, profile, candidate_ids, new_com
                              snapshot.c.posting_id == candidate.c.posting_id))
         .outerjoin(m.matches, and_(m.matches.c.job_id == m.jobs.c.id,
             m.matches.c.profile_id == profile['id'], m.matches.c.profile_version == profile['version']))
-    ).where(candidate.c.id.in_(sorted(candidate_ids)), candidate.c.application_url.in_(
-        [hint['listing_url'] for hint in prepared.values()]))).mappings()
+    ).where(candidate.c.id.in_(sorted(candidate_ids)), candidate.c.application_url.in_([
+        hint['candidate_url'] if hint['provider'] == 'yubhub' else hint['listing_url']
+        for hint in prepared.values()
+    ]))).mappings()
     ordered = sorted(rows, key=lambda row: (-(row['score'] or 0), row['company_id'], row['id']))
     hints = {}
     for row in ordered:
@@ -670,7 +683,9 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
                 raise
             bound = fresh_bound
             first_party_ats = source["provider"] in {"greenhouse", "lever"}
-            aggregator_identity = not bound and source["provider"] in {"wwr", "remoteok", "remotive", "arbeitnow", "usajobs"}
+            aggregator_identity = not bound and source["provider"] in {
+                "wwr", "remoteok", "remotive", "arbeitnow", "usajobs", "yubhub",
+            }
             def company_identity(company):
                 return bound['company_id'] if bound else identity(*company.identity_parts)
             check()

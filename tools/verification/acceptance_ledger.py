@@ -543,7 +543,7 @@ def _validate_journey_result(report: dict, counts: dict[str, int], segments: dic
                 < datetime.fromisoformat(report["started_at_utc"].replace("Z", "+00:00"))):
             errors.append("journey report failed segment predates its run")
         provider, monitoring = report.get("public_source_provider"), report.get("monitoring", False)
-        if provider not in (None, "wwr", "remotive") or type(monitoring) is not bool:
+        if provider not in (None, "wwr", "remotive", "yubhub") or type(monitoring) is not bool:
             errors.append("journey report failure has invalid producer options")
             return
         names = journey._segment_names(provider, monitoring)
