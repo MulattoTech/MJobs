@@ -958,20 +958,21 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                     terminal_since_launch = None
                     stopped_horse_witness = None
                     first_runnable = None
+                    first_horse_exit = None
                     observation_error = None
                     survivor_grace_started = None
                     observation_limit = job.timeout + 60 + worker.worker.job_monitoring_interval + 10
 
                     def outcome():
                         nonlocal terminal_after_seconds, terminal_since_launch, stopped_horse_witness
-                        nonlocal first_runnable
+                        nonlocal first_runnable, first_horse_exit
                         self.assertIsNone(worker.process.poll(), "Production RQ monitor exited")
                         status = job.get_status(refresh=True)
                         horse = workhorse_fixture.process_snapshot(worker.horse)
                         if hard_monitor:
-                            first_runnable = workhorse_fixture.observe_hard_monitor_transition(
+                            first_runnable, first_horse_exit = workhorse_fixture.observe_hard_monitor_transition(
                                 horse, time.monotonic(), worker_launch_started + job.timeout + 60,
-                                stopped_horse_witness is not None, first_runnable,
+                                stopped_horse_witness is not None, first_runnable, first_horse_exit,
                             )
                             if horse["alive"] and horse["state"] in {"T", "t"}:
                                 if time.time() - job_started_at >= job.timeout + 1 and stopped_horse_witness is None:
@@ -1069,6 +1070,8 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                                 worker_kill_logged=monitor_kill_logged,
                                 first_runnable_since_prelaunch_seconds=(round(first_runnable - worker_launch_started, 3)
                                                                         if first_runnable is not None else None),
+                                first_horse_exit_since_prelaunch_seconds=(round(first_horse_exit - worker_launch_started, 3)
+                                                                          if first_horse_exit is not None else None),
                                 unexpected_horse_failure_marker="Work-horse terminated unexpectedly" in exception,
                                 sql_role="diagnostic-only")
                         encoded = record(receipt)

@@ -110,13 +110,18 @@ class BrowserTimeoutFixtureTests(unittest.TestCase):
         running = {"alive": True, "state": "R"}
         stopped = {"alive": True, "state": "T"}
         exited = {"alive": False, "state": "EXITED"}
-        self.assertIsNone(observe(stopped, 89, 90, True, None))
-        self.assertEqual(observe(running, 90, 90, True, None), 90)
-        self.assertEqual(observe(exited, 91, 90, True, 90), 90)
+        self.assertEqual(observe(stopped, 89, 90, True, None, None), (None, None))
+        self.assertEqual(observe(running, 90, 90, True, None, None), (90, None))
+        self.assertEqual(observe(exited, 91, 90, True, 90, None), (90, 91))
+        # Redis can still report started after the observed process exit.
+        self.assertEqual(observe(exited, 95, 90, True, 90, 91), (90, 91))
         for horse, at, witnessed, first in ((running, 89, True, None), (running, 90, False, None),
-                                           (running, 93, True, 90), (stopped, 91, True, 90)):
+                                           (running, 93, True, 90), (exited, 93, True, 90),
+                                           (stopped, 91, True, 90)):
             with self.subTest(horse=horse, at=at, witnessed=witnessed, first=first), self.assertRaises(AssertionError):
-                observe(horse, at, 90, witnessed, first)
+                observe(horse, at, 90, witnessed, first, None)
+        with self.assertRaisesRegex(AssertionError, "alive after exit"):
+            observe(running, 92, 90, True, 90, 91)
 
     def test_monitor_kill_log_matches_the_owned_worker_and_original_horse(self):
         self.worker.worker = SimpleNamespace(name="owned-test-worker")

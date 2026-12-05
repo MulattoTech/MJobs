@@ -243,19 +243,25 @@ def process_snapshot(owned):
     return value
 
 
-def observe_hard_monitor_transition(horse, observed_at, earliest_kill, witnessed_stop, first_runnable):
+def observe_hard_monitor_transition(horse, observed_at, earliest_kill, witnessed_stop, first_runnable, first_exit):
     """Allow a brief fatal-signal wake-up only inside the monitor window."""
+    if first_exit is not None:
+        if horse["alive"]:
+            raise AssertionError("Original horse appeared alive after exit")
+        return first_runnable, first_exit
     if first_runnable is not None:
         if observed_at - first_runnable > 2:
             raise AssertionError("Runnable horse did not settle within two seconds")
         if horse["alive"] and horse["state"] != "R":
             raise AssertionError("Horse changed state after becoming runnable")
-        return first_runnable
-    if not horse["alive"] or horse["state"] in {"T", "t"}:
-        return None
+        return first_runnable, None if horse["alive"] else observed_at
+    if not horse["alive"]:
+        return None, observed_at
+    if horse["state"] in {"T", "t"}:
+        return None, None
     if horse["state"] != "R" or not witnessed_stop or observed_at < earliest_kill:
         raise AssertionError("Original horse resumed outside the qualified monitor window")
-    return observed_at
+    return observed_at, None
 
 
 def process_command(owned, *, proc=Path("/proc")):
