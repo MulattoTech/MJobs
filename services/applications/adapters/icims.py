@@ -50,19 +50,15 @@ class ICIMSApplicationAdapter:
         if (not isinstance(provider, str) or not provider.isascii()
                 or provider.casefold() != self.provider
                 or not isinstance(url, str) or not url or len(url) > 2048
-                or not url.isascii() or url != url.strip() or "\\" in url
+                or not url.isascii() or url != url.strip() or "\\" in url or "#" in url
                 or any(ord(char) < 32 for char in url)):
             return None
         try:
             parsed = urlsplit(url)
-            port = parsed.port
         except ValueError:
             return None
-        host = parsed.hostname.casefold() if parsed.hostname else ""
-        match = _HOST.fullmatch(host)
-        if (parsed.scheme.casefold() != "https" or match is None
-                or parsed.username is not None or parsed.password is not None
-                or port is not None or parsed.fragment):
+        match = _HOST.fullmatch(parsed.netloc.casefold())
+        if parsed.scheme.casefold() != "https" or match is None:
             return None
         tenant = match.group(1)
         parts = parsed.path.split("/")
