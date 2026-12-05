@@ -25,6 +25,16 @@ _MEDICAL = re.compile(
     r"(?:your|my)\s+(?:own\s+)?blood\s+pressure|"
     r"diagnos\w*|illness\w*|disease\w*|medication\w*|treatment\w*)\b", re.IGNORECASE,
 )
+# Recognize an applicant's stated condition without treating a condition used
+# to describe patients, software, or professional work as personal disclosure.
+_PERSONAL_HEALTH_CONTEXT = re.compile(
+    r"\b(?:(?:your|my)\s+(?:own\s+)?|"
+    r"(?:do you (?:currently\s+)?(?:have|live with)|"
+    r"have you (?:ever\s+)?(?:had|experienced|been treated for))\s+)"
+    r"(?:asthma|diabetes|migraines?|seizures?|symptoms?)\b"
+    r"(?=\s*(?:$|[?.,!;:])|\s+(?:and|or|during|since|using|with|without)\b)",
+    re.IGNORECASE,
+)
 _LEGAL_OR_PRIVATE = re.compile(
     r"\b(?:social security(?: number)?|ssn|national id|arrest\w*|"
     r"expected salary|expected compensation|salary requirements?|"
@@ -43,6 +53,7 @@ def is_review_sensitive_question(question):
     """Recognize known private, demographic and legal wording without inference."""
     return isinstance(question, str) and bool(
         _SENSITIVE_TERMS.search(question) or _MEDICAL.search(question)
+        or _PERSONAL_HEALTH_CONTEXT.search(question)
         or _LEGAL_OR_PRIVATE.search(question)
         or classify_sensitive_category(question) is not None
     )

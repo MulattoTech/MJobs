@@ -41,15 +41,25 @@ class AnswerReuseSensitiveBoundaryTests(unittest.TestCase):
             with self.subTest(requested=requested, saved=saved):
                 self.assertIsNone(match_answer_question(requested, saved))
 
-    def test_medical_software_use_with_personal_blood_pressure_requires_review(self):
-        ordinary = "Which medical software do you use to monitor patient blood pressure?"
-        personal = "Which medical software do you use to monitor your blood pressure?"
-        self.assertEqual(match_answer_question(ordinary, ordinary), {
-            "method": "EXACT_NORMALIZATION", "score": 1.0,
-        })
-        for requested, saved in ((personal, personal), (ordinary, personal), (personal, ordinary)):
-            with self.subTest(requested=requested, saved=saved):
-                self.assertIsNone(match_answer_question(requested, saved))
+    def test_explicit_personal_health_context_requires_review_on_either_side(self):
+        for ordinary, personal in (
+            ("Do you research asthma?", "Do you have asthma?"),
+            ("Which medical software do you use to manage patient diabetes?",
+             "Which medical software do you use to manage your diabetes?"),
+            ("Which medical software do you use to monitor patient blood pressure?",
+             "Which medical software do you use to monitor your blood pressure?"),
+            ("Do you have 5+ years of Python experience and have you treated patients for asthma?",
+             "Do you have 5+ years of Python experience and have you been treated for asthma?"),
+            ("Which medical software do you use to track your migraine patients?",
+             "Which medical software do you use to track your migraines during the day?"),
+        ):
+            with self.subTest(ordinary=ordinary):
+                self.assertEqual(match_answer_question(ordinary, ordinary), {
+                    "method": "EXACT_NORMALIZATION", "score": 1.0,
+                })
+            for requested, saved in ((personal, personal), (ordinary, personal), (personal, ordinary)):
+                with self.subTest(requested=requested, saved=saved):
+                    self.assertIsNone(match_answer_question(requested, saved))
 
     def test_ordinary_terms_and_numeric_context_keep_exact_reuse(self):
         for question in (
