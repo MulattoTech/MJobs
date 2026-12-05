@@ -26,7 +26,7 @@ import httpx
 from cli import compose_recovery as recovery
 from cli import local_persistence_acceptance as persistence
 from cli import ui_e2e
-from cli.acceptance_public_source import PUBLIC_JOB_PROOF_LIMIT, public_job_proof_limit
+from cli.acceptance_public_source import ENDPOINTS, PUBLIC_JOB_PROOF_LIMIT, public_job_proof_limit
 from fixtures.company_monitoring_stack import source_files
 
 
@@ -713,7 +713,6 @@ def _read_reference(directory, reference):
 
 
 def validate_public_artifact(artifact, baseline, provider, run_id):
-    from cli.acceptance_public_source import ENDPOINTS
     if (provider not in ENDPOINTS
             or (provider == "yubhub" and artifact.get("endpoint") != ENDPOINTS.get(provider))
             or (artifact.get("endpoint") is not None and artifact.get("endpoint") != ENDPOINTS.get(provider))
@@ -800,7 +799,6 @@ def _public_browser_digest(value):
 
 def _public_job_list_titles(public, browser):
     """Recover the titles sealed with the earlier selected-card readbacks."""
-    from cli.acceptance_public_source import ENDPOINTS
 
     limit = public_job_proof_limit(public)
     admitted = _bounded_identity_ids(public.get("observed_real_job_ids"), limit, "public job list identity")
@@ -1647,9 +1645,9 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
             raise ValueError("Invalid journey run identity")
         if type(employer_verification) is not bool:
             raise ValueError("Employer-verification opt-in must be boolean")
-        if public_source_provider is not None and public_source_provider not in {"wwr", "remotive", "yubhub"}:
+        if public_source_provider is not None and public_source_provider not in ENDPOINTS:
             raise ValueError("Unsupported public source provider")
-        if employer_verification and public_source_provider not in {"wwr", "remotive"}:
+        if employer_verification and public_source_provider not in ENDPOINTS:
             raise ValueError("Employer verification requires an explicitly selected public provider")
         if type(stripe_native_proof) is not bool or (stripe_native_proof and not employer_verification):
             raise ValueError("Stripe native proof requires employer verification")
@@ -2010,10 +2008,10 @@ def run(*, base_url, evidence_dir, project_name, port, run_id, resume=False, sto
     """
     if type(employer_verification) is not bool:
         raise ValueError("Employer-verification opt-in must be boolean")
-    if employer_verification and public_source_provider not in {"wwr", "remotive"}:
+    if employer_verification and public_source_provider not in ENDPOINTS:
         raise ValueError("Employer verification requires an explicitly selected public provider")
     if public_source_provider is not None and (
-            public_source_provider not in {"wwr", "remotive", "yubhub"} or not callable(public_source_preflight)):
+            public_source_provider not in ENDPOINTS or not callable(public_source_preflight)):
         raise ValueError("Public source opt-in requires an explicit supported provider and ownership containment callback")
     if type(stripe_native_proof) is not bool or (stripe_native_proof and (
             not employer_verification or not callable(getattr(public_source_preflight, "capture_stripe_domain", None)))):

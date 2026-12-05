@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import pytest
 
-from cli import acceptance_campaign
+from cli import acceptance_campaign, acceptance_journey
 from cli.acceptance_public_browser import _restriction
 from cli.acceptance_public_source import ENDPOINTS, _source_copy_proof
 from cli.acceptance_source_setup import source_setup_extra_provider
@@ -20,6 +20,27 @@ def test_yubhub_endpoint_and_campaign_selection_are_exact():
     ])
     assert parsed.public_source_provider == "yubhub"
     assert source_setup_extra_provider("yubhub") == "wwr"
+
+
+def test_yubhub_employer_opt_in_reaches_the_guarded_runner(tmp_path):
+    with patch.object(acceptance_journey, "validate_target", side_effect=LookupError("guard entered")):
+        with pytest.raises(LookupError, match="guard entered"):
+            acceptance_journey.run(
+                base_url="http://127.0.0.1:18747", evidence_dir=tmp_path,
+                project_name="mjobs-fixture-abc", port=18747, run_id="mj292-yubhub",
+                public_source_provider="yubhub", public_source_preflight=lambda *_: None,
+                employer_verification=True,
+            )
+
+    source = {"commit": "a" * 40, "tree": "b" * 40,
+              "working_tree_diff_sha256": acceptance_journey.EMPTY_HASH,
+              "working_tree_status_sha256": acceptance_journey.EMPTY_HASH}
+    checkpoint = acceptance_journey.JourneyCheckpoint.create(
+        tmp_path / "journey.json", "mj292-yubhub", source, {},
+        public_source_provider="yubhub", employer_verification=True,
+    )
+    assert checkpoint.binding["public_source_provider"] == "yubhub"
+    assert checkpoint.binding["employer_verification"] is True
 
 
 @pytest.mark.parametrize("location", [
