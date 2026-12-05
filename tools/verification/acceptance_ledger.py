@@ -57,6 +57,14 @@ VERIFICATION_KEYS = {
 VERIFICATION_OPTIONAL_KEYS = {
     "job_scope", "resume_imported", "stage_lineage", "employer_discovery_lineage",
 }
+VERIFICATION_PRODUCER_RECEIPTS = {
+    8: "saved_it_search_reload",
+    34: "generated_resume_comparison",
+    36: "prepared_document_pair",
+    53: "application_audit_trace",
+}
+PUBLIC_JOB_LIST_VERIFICATION_STEPS = {12, 13, 14}
+PREPROFILE_STEPS = {1, 2}
 REVIEW_OPTIONAL_KEYS = {"evidence_sha256"}
 MERGE_OPTIONAL_KEYS = {"evidence_artifact", "evidence_sha256"}
 REQUIRED_PROTECTED_CONTEXTS = {
@@ -200,7 +208,7 @@ def _validate_pass(step: dict, root: Path, label: str, errors: list[str]) -> Non
         return
     for key in ("tested_commit", "command", "observed_result", "executed_at_utc", "run_id",
                 "evidence_kind", "continuity", "evidence_artifact", "evidence_sha256"):
-        if (key == "continuity" and step.get("number") == 1
+        if (key == "continuity" and step.get("number") in PREPROFILE_STEPS
                 and verification.get(key) == {}):
             continue
         if verification.get(key) in (None, "", {}):
@@ -230,7 +238,7 @@ def _validate_pass(step: dict, root: Path, label: str, errors: list[str]) -> Non
         errors.append(f"{label} requires PUBLIC_READ_ONLY evidence; a controlled fixture is insufficient")
     continuity = verification.get("continuity")
     if (not isinstance(continuity, dict)
-            or step.get("number") != 1 and not continuity):
+            or step.get("number") not in PREPROFILE_STEPS and not continuity):
         errors.append(f"{label} PASS requires nonempty continuity metadata")
     if step.get("missing_behavior"):
         errors.append(f"{label} PASS cannot retain missing_behavior")
@@ -731,7 +739,7 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
     if employer_public and not callable(getattr(journey, "public_employer_identity", None)):
         errors.append("public employer evidence requires the current identity join validator")
         return False
-    public_job_list = {number for number in (12, 13, 14)
+    public_job_list = {number for number in PUBLIC_JOB_LIST_VERIFICATION_STEPS
                        if isinstance(by_number[number].get("verification"), dict)
                        and by_number[number]["verification"].get("evidence_artifact") == "public-observations.json"}
     relevant_segments = {_segment_for_step(step["number"], employer_public=employer_public,
@@ -1150,6 +1158,12 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
             if (not isinstance(lineage, dict) or report_verification.get("public_job_list_lineage") != lineage
                     or verification.get("public_job_list_lineage") != lineage):
                 errors.append(f"{label} public job list lineage differs from the source/browser join")
+        receipt_field = VERIFICATION_PRODUCER_RECEIPTS.get(number)
+        if receipt_field:
+            producer_receipt = ui_data[0].get(receipt_field)
+            if (verification.get(receipt_field) != producer_receipt
+                    or report_verification.get(receipt_field) != producer_receipt):
+                errors.append(f"{label} {receipt_field} differs from the exact producer receipt")
         if 36 <= number <= 53:
             expected_lineage = report_lineage.get(number)
             ui_stage_lineage = ui_data[0].get("stage_lineage")
@@ -1276,9 +1290,14 @@ def validate_ledger(data: Any, root: Path, *,
         else:
             counts[status] += 1
         verification = step.get("verification")
+        optional_verification = set(VERIFICATION_OPTIONAL_KEYS)
+        if number in VERIFICATION_PRODUCER_RECEIPTS:
+            optional_verification.add(VERIFICATION_PRODUCER_RECEIPTS[number])
+        if number in PUBLIC_JOB_LIST_VERIFICATION_STEPS:
+            optional_verification.add("public_job_list_lineage")
         if _is_object(verification, VERIFICATION_KEYS,
                       f"step {number}.verification", errors,
-                      optional=VERIFICATION_OPTIONAL_KEYS):
+                      optional=optional_verification):
             for key in ("tested_commit", "evidence_artifact", "evidence_sha256", "command",
                         "observed_result", "executed_at_utc", "run_id", "evidence_kind"):
                 if (key == "command" and number == 1 and isinstance(verification.get(key), list)):

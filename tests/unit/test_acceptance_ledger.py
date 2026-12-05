@@ -464,6 +464,8 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
     ]
 
     def continuity(number):
+        if number == 2:
+            return {}
         if 23 <= number <= 31:
             return {"profile_id": "profile-1", "operation_id": "employer-operation-1",
                     "request_id": "employer-request-1", "job_id": "browse-job-1"}
@@ -860,6 +862,9 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
             **({"job_scope": "SAME_PROFILE_BROWSED_JOB"} if 17 <= number <= 22 else {}),
             **({"job_scope": "SELECTED_APPLICATION_JOB"} if 32 <= number <= 53 else {}),
         }
+        receipt_field = ledger.VERIFICATION_PRODUCER_RECEIPTS.get(number)
+        if receipt_field and receipt_field in ui_payload:
+            verification[receipt_field] = deepcopy(ui_payload[receipt_field])
         if 36 <= number <= 53:
             verification["stage_lineage"] = next(row for row in stage_lineage if row["step"] == number)
         if 23 <= number <= 31:
@@ -1362,6 +1367,43 @@ def test_runtime_evidence_mode_joins_one_pass_to_report_segment_review_and_merge
     assert verified.errors == []
     assert verified.runtime_evidence_validated is True
     assert verified.counts["PASS"] == 1
+
+
+@pytest.mark.parametrize(("number", "field"), [
+    (8, "saved_it_search_reload"),
+    (34, "generated_resume_comparison"),
+    (36, "prepared_document_pair"),
+    (53, "application_audit_trace"),
+])
+def test_runtime_evidence_rejects_matching_copies_that_differ_from_the_emitted_receipt(
+        tmp_path, monkeypatch, number, field):
+    root = prepare_root(tmp_path)
+    data = make_ledger(root)
+    build_runtime_proof(root, data, [number], monkeypatch)
+    verified = ledger.validate_ledger(data, root, require_runtime_evidence=True)
+    assert verified.errors == [], verified.errors
+    report_path = root / data["journey_report"]["artifact"]
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    substituted = {"receipt": "unrelated-receipt"}
+    data["steps"][number - 1]["verification"][field] = substituted
+    report["steps"][number - 1]["verification"][field] = substituted
+    replace_runtime_report(root, data, report)
+
+    validated = ledger.validate_ledger(data, root, require_runtime_evidence=True)
+    assert f"step {number} {field} differs from the exact producer receipt" in validated.errors
+
+
+@pytest.mark.parametrize(("number", "allowed"), [(11, False), (12, True), (13, True), (14, True), (15, False)])
+def test_public_job_list_lineage_is_only_recognized_on_its_numbered_observations(
+        tmp_path, number, allowed):
+    root = prepare_root(tmp_path)
+    data = make_ledger(root)
+    data["steps"][number - 1]["verification"]["public_job_list_lineage"] = {}
+    result = ledger.validate_ledger(data, root)
+    if allowed:
+        assert result.errors == []
+    else:
+        assert any("public_job_list_lineage" in error for error in result.errors)
 
 
 def test_runtime_evidence_uses_real_monitoring_baseline_helper_and_validators(tmp_path, monkeypatch):
