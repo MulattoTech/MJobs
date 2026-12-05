@@ -21,14 +21,17 @@ from services.documents.sensitive_answer_policy import classify_sensitive_catego
 
 
 _MEDICAL = re.compile(
-    r"\b(?:medical\w*|health(?:care)?\s+(?:condition|status|history)|"
+    r"\b(?:medical(?!\s+software\b)\w*|health(?:care)?\s+(?:condition|status|history)|"
     r"diagnos\w*|illness\w*|disease\w*|medication\w*|treatment\w*)\b", re.IGNORECASE,
 )
 _LEGAL_OR_PRIVATE = re.compile(
     r"\b(?:social security(?: number)?|ssn|national id|arrest\w*|"
     r"expected salary|expected compensation|salary requirements?|"
     r"restrictive covenants?|legal certifications?|"
-    r"(?:at least |over |under )?\d{1,3}\s*(?:years?\s*(?:of age|old|or older)|\+\s*years?)|"
+    r"(?:at least |over |under )?\d{1,3}\s*(?:"
+    # Explicit age qualifiers still count when experience appears elsewhere.
+    r"\+?\s*years?\s*(?:of age|old|or older)|"
+    r"\+\s*years?\b(?!\s+(?:experience|of\s+(?:[\w.+#/-]+\s+)*experience)\b))|"
     r"permi(?:tted|ssion) to work|allow\w* to work)\b", re.IGNORECASE,
 )
 _BINDING_FIELDS = ("id", "question", "text", "source", "confidence", "verified",

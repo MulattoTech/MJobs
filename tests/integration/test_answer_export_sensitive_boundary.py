@@ -24,6 +24,8 @@ PARAPHRASES = (
     "Do you have restrictive covenants?",
     "What legal certifications do you hold?",
     "Are you at least 18 years old?",
+    "Are you 18+ years old?",
+    "Which medical software have you used to track your own medical condition?",
 )
 
 
@@ -146,15 +148,47 @@ class AnswerExportSensitiveBoundaryTests(unittest.TestCase):
                 self.assertEqual(self._snapshot(), before)
 
     def test_sensitive_saved_or_requested_wording_blocks_high_overlap_reuse(self):
-        ordinary = "How many years of cloud service experience do you have?"
-        sensitive = "How many years of military service experience do you have?"
-        self._save_answers([approved_answer("ordinary", ordinary), approved_answer("sensitive", sensitive)])
+        pairs = (
+            ("How many years of cloud service experience do you have?",
+             "How many years of military service experience do you have?"),
+            ("Do you have 5+ years of Python experience?",
+             "Do you have 5+ years of Python experience and are you 18+ years old?"),
+            ("Which medical software have you used?",
+             "Which medical software have you used to track your own medical condition?"),
+        )
+        self._save_answers([approved_answer(f"{kind}-{index}", question)
+                            for index, pair in enumerate(pairs)
+                            for kind, question in zip(("ordinary", "sensitive"), pair)])
         before = self._snapshot()
-        for requested, answer_id in ((ordinary, "sensitive"), (sensitive, "ordinary")):
-            with self.subTest(requested=requested, answer_id=answer_id):
-                result = self._export(requested, "SYNTHETIC_SAVED_ANSWER", answer_id)
-                self.assertEqual(result.status_code, 422, result.text)
-                self.assertEqual(self._snapshot(), before)
+        for index, (ordinary, sensitive) in enumerate(pairs):
+            for requested, answer_id in ((ordinary, f"sensitive-{index}"), (sensitive, f"ordinary-{index}")):
+                with self.subTest(requested=requested, answer_id=answer_id):
+                    result = self._export(requested, "SYNTHETIC_SAVED_ANSWER", answer_id)
+                    self.assertEqual(result.status_code, 422, result.text)
+                    self.assertIn("Sensitive or legal questions require", result.json()["detail"])
+                    self.assertEqual(self._snapshot(), before)
+
+    def test_ordinary_experience_and_medical_software_allow_reviewed_reuse(self):
+        questions = (
+            "Do you have 5+ years of Python experience?",
+            "Which medical software have you used?",
+        )
+        self._save_answers([approved_answer(f"ordinary-{index}", question)
+                            for index, question in enumerate(questions)])
+        for index, question in enumerate(questions):
+            answer_id = f"ordinary-{index}"
+            with self.subTest(question=question, route="match"):
+                matched = self.client.post(self.base + "/answers/match", json={"question": question})
+                self.assertEqual(matched.status_code, 200, matched.text)
+                self.assertEqual(matched.json()["candidates"][0]["answer_id"], answer_id)
+            with self.subTest(question=question, route="export"):
+                exported = self._export(question, "SYNTHETIC_SAVED_ANSWER", answer_id)
+                self.assertEqual(exported.status_code, 201, exported.text)
+                self.assertEqual(exported.json()["external_submission"], "OFF")
+                record = self._download(exported.json()["document_id"], "SYNTHETIC_SAVED_ANSWER")
+                item = record["generation_context"]["items"][0]
+                self.assertEqual(item["answer_mode"], "REVIEWED_REUSE")
+                self.assertEqual(item["answer_id"], answer_id)
 
     def test_explicit_policy_modes_do_not_authorize_sensitive_bank_id_reuse(self):
         question = PARAPHRASES[0]

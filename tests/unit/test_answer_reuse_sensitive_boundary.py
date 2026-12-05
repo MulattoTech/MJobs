@@ -20,11 +20,13 @@ class AnswerReuseSensitiveBoundaryTests(unittest.TestCase):
             "Will you require sponsorship?",
             "Have you ever been arrested?",
             "Are you at least 18 years old?",
+            "Are you 18+ years old?",
             "Do you have conflicts of interest?",
             "What legal certifications do you hold?",
             "What is your expected salary?",
             "Do you have restrictive covenants?",
             "What is your medical history?",
+            "Which medical software have you used to track your own medical condition?",
             "What is your social security number?",
         )
         for question in questions:
@@ -47,6 +49,9 @@ class AnswerReuseSensitiveBoundaryTests(unittest.TestCase):
             "Which tools have you used for orchestration service monitoring?",
             "Have you built permission controls for internal services?",
             "How did you maintain 18 servers during the migration?",
+            "Do you have 5+ years of Python experience?",
+            "Do you have 5+ years experience in Python?",
+            "Which medical software have you used?",
         ):
             with self.subTest(question=question):
                 self.assertEqual(match_answer_question(question, question), {
