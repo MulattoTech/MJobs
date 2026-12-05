@@ -105,6 +105,28 @@ class BrowserTimeoutFixtureTests(unittest.TestCase):
             self.assertFalse(result["alive"])
             self.assertEqual(result["state"], "PID_REUSED")
 
+    def test_runnable_horse_needs_prior_stop_and_prompt_monitor_settlement(self):
+        observe = fixture.observe_hard_monitor_transition
+        running = {"alive": True, "state": "R"}
+        stopped = {"alive": True, "state": "T"}
+        exited = {"alive": False, "state": "EXITED"}
+        self.assertIsNone(observe(stopped, 89, 90, True, None))
+        self.assertEqual(observe(running, 90, 90, True, None), 90)
+        self.assertEqual(observe(exited, 91, 90, True, 90), 90)
+        for horse, at, witnessed, first in ((running, 89, True, None), (running, 90, False, None),
+                                           (running, 93, True, 90), (stopped, 91, True, 90)):
+            with self.subTest(horse=horse, at=at, witnessed=witnessed, first=first), self.assertRaises(AssertionError):
+                observe(horse, at, 90, witnessed, first)
+
+    def test_monitor_kill_log_matches_the_owned_worker_and_original_horse(self):
+        self.worker.worker = SimpleNamespace(name="owned-test-worker")
+        self.worker.log_path.write_text("Worker another: killed horse pid 101\n"
+                                        "Worker owned-test-worker: killed horse pid 1010\n")
+        self.assertFalse(self.worker.monitor_kill_logged())
+        with self.worker.log_path.open("a", encoding="utf-8") as log:
+            log.write("12:00:00 Worker owned-test-worker: killed horse pid 101\n")
+        self.assertTrue(self.worker.monitor_kill_logged())
+
     def write_proc_children(self, parent, children):
         path = self.root / str(parent.pid) / "task" / str(parent.pid) / "children"
         path.parent.mkdir(parents=True, exist_ok=True)

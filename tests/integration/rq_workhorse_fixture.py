@@ -243,6 +243,21 @@ def process_snapshot(owned):
     return value
 
 
+def observe_hard_monitor_transition(horse, observed_at, earliest_kill, witnessed_stop, first_runnable):
+    """Allow a brief fatal-signal wake-up only inside the monitor window."""
+    if first_runnable is not None:
+        if observed_at - first_runnable > 2:
+            raise AssertionError("Runnable horse did not settle within two seconds")
+        if horse["alive"] and horse["state"] != "R":
+            raise AssertionError("Horse changed state after becoming runnable")
+        return first_runnable
+    if not horse["alive"] or horse["state"] in {"T", "t"}:
+        return None
+    if horse["state"] != "R" or not witnessed_stop or observed_at < earliest_kill:
+        raise AssertionError("Original horse resumed outside the qualified monitor window")
+    return observed_at
+
+
 def process_command(owned, *, proc=Path("/proc")):
     """Read bounded metadata only for an unchanged, still-parented descendant."""
     expected = (owned.pid, owned.parent, owned.group, owned.session, owned.started)
@@ -267,11 +282,12 @@ def process_command(owned, *, proc=Path("/proc")):
 class OwnedWorker:
     """Actual production entry point, with signals limited to verified PIDs."""
 
-    def __init__(self, store, redis, redis_url, origin, root, suffix, *, queue="mjobs-discovery"):
+    def __init__(self, store, redis, redis_url, origin, root, suffix, *, queue="mjobs-discovery", log_level="WARNING"):
         self.store, self.redis = store, redis
         self.redis_url, self.origin, self.root = redis_url, origin, root
         self.log_path = root / f"worker-{suffix}.log"
         self.queue = queue
+        self.log_level = log_level
         self.process = None
         self.identity = None
         self.horse = None
@@ -348,6 +364,7 @@ class OwnedWorker:
                            MJOBS_OUTPUT_DIR=str(self.root),
                            MJOBS_OPERATION_MODE="FIXTURE",
                            MJOBS_WORKER_QUEUE=self.queue,
+                           MJOBS_WORKER_LOG_LEVEL=self.log_level,
                            MJOBS_OPERATION_TIMEOUT="30", PYTHONUNBUFFERED="1")
         self.log = self.log_path.open("w")
         try:
@@ -487,6 +504,13 @@ class OwnedWorker:
             raise RuntimeError("Workhorse exited before the stopped-horse fault was established")
         companions()
         return self.horse
+
+    def monitor_kill_logged(self):
+        """Check the owned worker's bounded log for RQ's successful kill call."""
+        marker = f"Worker {self.worker.name}: killed horse pid {self.horse.pid}".encode()
+        with self.log_path.open("rb") as log:
+            log.seek(max(0, log.seek(0, os.SEEK_END) - 65536))
+            return any(line.endswith(marker) for line in log.read(65536).splitlines())
 
     def abandon(self):
         if self.horse is None:

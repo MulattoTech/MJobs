@@ -563,8 +563,9 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
             print("OWNED_RQ_RECOVERY " + json.dumps(snapshots, sort_keys=True))
             raise
 
-    def worker(self, origin, suffix, *, queue="mjobs-discovery"):
-        worker = OwnedWorker(self.store, self.redis, self.redis_url, origin, self.root, suffix, queue=queue)
+    def worker(self, origin, suffix, *, queue="mjobs-discovery", log_level="WARNING"):
+        worker = OwnedWorker(self.store, self.redis, self.redis_url, origin, self.root, suffix,
+                             queue=queue, log_level=log_level)
         self.workers.append(worker)
         return worker
 
@@ -837,7 +838,8 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
             # RQ sets its parent and child started_at values independently.
             worker_launch_started = time.monotonic()
             worker_label = "horse-timeout" if hard_monitor else "browser-timeout"
-            with self.worker(origin, worker_label, queue="mjobs-application") as worker:
+            with self.worker(origin, worker_label, queue="mjobs-application",
+                             log_level="INFO" if hard_monitor else "WARNING") as worker:
                 try:
                     try:
                         until(entered.is_set, "Production browser did not reach loopback ATS", seconds=25)
@@ -955,18 +957,23 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                     terminal_after_seconds = None
                     terminal_since_launch = None
                     stopped_horse_witness = None
+                    first_runnable = None
                     observation_error = None
                     survivor_grace_started = None
                     observation_limit = job.timeout + 60 + worker.worker.job_monitoring_interval + 10
 
                     def outcome():
                         nonlocal terminal_after_seconds, terminal_since_launch, stopped_horse_witness
+                        nonlocal first_runnable
                         self.assertIsNone(worker.process.poll(), "Production RQ monitor exited")
                         status = job.get_status(refresh=True)
                         horse = workhorse_fixture.process_snapshot(worker.horse)
                         if hard_monitor:
-                            if horse["alive"]:
-                                self.assertIn(horse["state"], {"T", "t"}, "Original horse resumed without admission")
+                            first_runnable = workhorse_fixture.observe_hard_monitor_transition(
+                                horse, time.monotonic(), worker_launch_started + job.timeout + 60,
+                                stopped_horse_witness is not None, first_runnable,
+                            )
+                            if horse["alive"] and horse["state"] in {"T", "t"}:
                                 if time.time() - job_started_at >= job.timeout + 1 and stopped_horse_witness is None:
                                     stopped_horse_witness = {
                                         "after_job_start_seconds": round(time.time() - job_started_at, 3),
@@ -1013,9 +1020,11 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                         elapsed = time.time() - job_started_at
                         exception = job.exc_info or ""
                         if hard_monitor:
+                            monitor_kill_logged = worker.monitor_kill_logged()
                             monitor_compatible = (
                                 job.get_status(refresh=True) == "failed"
                                 and "Work-horse terminated unexpectedly" in exception
+                                and monitor_kill_logged
                                 and stopped_horse_witness is not None
                                 and terminal_since_launch is not None
                                 and terminal_since_launch >= job.timeout + 60)
@@ -1057,6 +1066,9 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                                                                  if terminal_since_launch is not None else None),
                                 conservative_prelaunch_lower_bound_seconds=job.timeout + 60,
                                 monitor_start_timestamp_observed=False,
+                                worker_kill_logged=monitor_kill_logged,
+                                first_runnable_since_prelaunch_seconds=(round(first_runnable - worker_launch_started, 3)
+                                                                        if first_runnable is not None else None),
                                 unexpected_horse_failure_marker="Work-horse terminated unexpectedly" in exception,
                                 sql_role="diagnostic-only")
                         encoded = record(receipt)
@@ -1067,6 +1079,7 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                     if hard_monitor:
                         self.assertIsNotNone(stopped_horse_witness, encoded)
                         self.assertEqual(receipt["rq_status"], "failed", encoded)
+                        self.assertTrue(receipt["worker_kill_logged"], encoded)
                         self.assertTrue(receipt["unexpected_horse_failure_marker"], encoded)
                         self.assertGreaterEqual(terminal_since_launch, job.timeout + 60, encoded)
                         parent = next(value for value in receipt["processes"] if value["pid"] == worker.identity.pid)
