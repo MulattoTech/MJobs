@@ -6,7 +6,6 @@ This adapter never submits applications or follows response-selected URLs.
 """
 from __future__ import annotations
 
-from datetime import datetime
 import ipaddress
 import json
 import math
@@ -33,7 +32,14 @@ from services.discovery.sources.structured_text import structured_text
 API_URL = "https://api.yubhub.co/search?q=Backend+Engineer&perPage=10&country=US&arrangement=remote"
 ATTRIBUTION_URL = "https://yubhub.co"
 MAX_RESPONSE_BYTES = 1_500_000
+MAX_DETAIL_RESPONSE_BYTES = 256 * 1024
 MAX_PAGE_ITEMS = 10
+MAX_DETAIL_ITEMS = 10
+_DETAIL_STOP_CODES = frozenset({
+    "SOURCE_TIME_LIMIT", "SOURCE_TIMEOUT", "SOURCE_NETWORK_ERROR",
+    "SOURCE_SERVER_ERROR", "SOURCE_UNAVAILABLE", "SOURCE_RATE_LIMITED",
+    "SOURCE_PAYLOAD_LIMIT", "SOURCE_REDIRECT_BLOCKED",
+})
 POLL_INTERVAL = 0.05
 _JOB_ID = re.compile(r"job_[A-Za-z0-9-]{1,80}\Z")
 _COMPANY_KEY = re.compile(r"[^a-z0-9]+")
@@ -63,6 +69,18 @@ def _optional_text(value, *, limit=1000):
     if not isinstance(value, str):
         return ""
     return " ".join(structured_text(value[:limit]).split())
+
+
+def _skill_list(value):
+    if not isinstance(value, list):
+        return []
+    skills = []
+    for item in value[:100]:
+        if isinstance(item, str) and item.strip() and len(item) <= 200:
+            cleaned = " ".join(structured_text(item).split())
+            if cleaned and cleaned not in skills:
+                skills.append(cleaned)
+    return skills
 
 
 def _native_id(raw):
@@ -117,16 +135,37 @@ def listing_url(raw):
     return f"https://api.yubhub.co/stats/job/{_native_id(raw)}"
 
 
-def _timestamp(value):
-    if not isinstance(value, str) or len(value) > 128:
-        return None
+def _supports_detail(raw):
+    """Allow detail reads for any safe published application URL."""
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        return None
-    return parsed.isoformat()
+        _safe_application_url(raw)
+    except (SourceError, ValueError):
+        return False
+    return True
+
+
+def _detail_record(payload):
+    if not isinstance(payload, dict):
+        raise SourceError("SOURCE_PAYLOAD_INVALID")
+    data = payload.get("data")
+    if not isinstance(data, dict):
+        raise SourceError("SOURCE_PAYLOAD_INVALID")
+    record = data.get("job", data)
+    if not isinstance(record, dict):
+        raise SourceError("SOURCE_PAYLOAD_INVALID")
+    return record
+
+
+def _verified_detail(search_row, payload):
+    detail = _detail_record(payload)
+    # Every identity element must match byte-for-byte before detail can enrich
+    # a search result. No normalized-name matching is permitted here.
+    for key in ("id", "company", "title", "source_url"):
+        if (not isinstance(search_row.get(key), str)
+                or not isinstance(detail.get(key), str)
+                or detail[key] != search_row[key]):
+            raise SourceError("SOURCE_DETAIL_IDENTITY_MISMATCH")
+    return detail
 
 
 class YubHub:
@@ -180,7 +219,20 @@ class YubHub:
                 return
             time.sleep(min(delay, POLL_INTERVAL))
 
-    def _request(self):
+    def _request(self, url=API_URL, *, max_response_bytes=MAX_RESPONSE_BYTES):
+        try:
+            parsed_target = urlsplit(url)
+            allowed_path = (url == API_URL or (
+                parsed_target.scheme == "https" and parsed_target.hostname == "api.yubhub.co"
+                and parsed_target.port is None and parsed_target.username is None
+                and parsed_target.password is None
+                and re.fullmatch(r"/stats/job/job_[A-Za-z0-9-]{1,80}", parsed_target.path)
+                and not parsed_target.query and not parsed_target.fragment
+            ))
+        except ValueError:
+            allowed_path = False
+        if not allowed_path:
+            raise SourceError("SOURCE_REDIRECT_BLOCKED")
         self.check()
         while not self._request_slots.acquire(timeout=POLL_INTERVAL):
             self.check()
@@ -206,7 +258,7 @@ class YubHub:
                                   "Accept": "application/json",
                               }) as client:
                 bounded_check()
-                with client.stream("GET", API_URL) as response:
+                with client.stream("GET", url) as response:
                     bounded_check()
                     if response.is_redirect:
                         raise SourceError("SOURCE_REDIRECT_BLOCKED")
@@ -224,7 +276,7 @@ class YubHub:
                     content = bytearray()
                     for chunk in response.iter_bytes(chunk_size=None):
                         bounded_check()
-                        if len(content) + len(chunk) > MAX_RESPONSE_BYTES:
+                        if len(content) + len(chunk) > max_response_bytes:
                             raise SourceError("SOURCE_PAYLOAD_LIMIT")
                         content.extend(chunk)
                     bounded_check()
@@ -262,6 +314,40 @@ class YubHub:
                 company = company_identity(raw)
                 _safe_application_url(raw)
                 items.append(SourceItem(raw, company))
+            # Detail enrichment is deliberately bounded and deterministic.
+            # Every safe published application URL is eligible, while all
+            # requests remain on YubHub's API origin and the cap is ten.
+            detail_count = 0
+            stop_details = False
+            enriched_items = []
+            for item in items:
+                self.check()
+                if not stop_details and detail_count < MAX_DETAIL_ITEMS and _supports_detail(item.raw):
+                    detail_count += 1
+                    detail_raw = None
+                    try:
+                        detail_raw = _verified_detail(
+                            item.raw, self._request(
+                                listing_url(item.raw),
+                                max_response_bytes=MAX_DETAIL_RESPONSE_BYTES,
+                            ))
+                    except SourceError as failure:
+                        if failure.code in _DETAIL_STOP_CODES:
+                            stop_details = True
+                        # Keep the search fields intact and mark their limited
+                        # scope instead of treating an unverified detail as fact.
+                        detail_raw = None
+                    raw = dict(item.raw)
+                    raw["yubhub_detail"] = (
+                        detail_raw if detail_raw is not None else {
+                            "scope": "search_metadata_only",
+                            "status": "UNAVAILABLE_OR_UNVERIFIED",
+                        }
+                    )
+                    enriched_items.append(SourceItem(raw, item.company))
+                else:
+                    enriched_items.append(item)
+            items = enriched_items
             self.check()
         except SourceError as failure:
             self._set_status(failure.code)
@@ -284,10 +370,15 @@ class YubHub:
         category = _optional_text(raw.get("category"), limit=200)
         industry = _optional_text(raw.get("industry"), limit=200)
         salary_range = _optional_text(raw.get("salary_range"), limit=500)
-        description_value = raw.get("description")
+        detail = raw.get("yubhub_detail")
+        if isinstance(detail, dict) and detail.get("id") is not None:
+            detail = _verified_detail(raw, {"data": {"job": detail}})
+        else:
+            detail = None
+        description_value = (detail.get("description") if detail else None) or raw.get("description")
         if isinstance(description_value, str) and description_value.strip():
             description = structured_text(description_value)[:50000]
-            description_scope = "provider_full_description"
+            description_scope = "provider_detail_description" if detail else "provider_full_description"
         else:
             details = [f"{label}: {value}" for label, value in (
                 ("Employer", company.name), ("Location", location),
@@ -300,11 +391,17 @@ class YubHub:
         title_info = normalize_title(title)
         experience = normalize_experience_level(experience_raw or title)
         salary = parse_salary(salary_range, "SOURCE_PROVIDED")
+        required_skills = _skill_list(detail.get("required_skills")) if detail else []
+        preferred_skills = _skill_list(detail.get("preferred_skills")) if detail else []
+        if detail and isinstance(detail.get("skills"), dict):
+            required_skills = required_skills or _skill_list(detail["skills"].get("required"))
+            preferred_skills = preferred_skills or _skill_list(detail["skills"].get("preferred"))
+        all_skills = list(dict.fromkeys(required_skills + preferred_skills))
         return {
             "requisition": native_id,
             "title": title,
             "description": description,
-            "skills": [],
+            "skills": all_skills,
             "location": location,
             "remote_type": location_facts["remote_type"],
             "application_url": application_url,
@@ -323,6 +420,8 @@ class YubHub:
                 },
                 "lifecycle_claim": "POSSIBLY_ACTIVE",
                 "description_scope": description_scope,
+                "required_skills": required_skills,
+                "preferred_skills": preferred_skills,
                 "work_arrangement_raw": arrangement,
                 "experience_level_raw": experience_raw,
                 "experience_level": experience["level"],
@@ -336,8 +435,9 @@ class YubHub:
                 "salary_currency": salary["currency"],
                 "salary_source": salary["salary_source"],
                 "salary_raw": salary_range or None,
-                "reported_posted_at": _timestamp(raw.get("enriched_at")),
-                "reported_posted_at_raw": raw.get("enriched_at"),
+                "reported_posted_at": None,
+                "reported_posted_at_raw": None,
+                "provider_enriched_at_raw": raw.get("enriched_at"),
                 "remote_regions": location_facts["remote_regions"],
                 "country": location_facts["country"],
                 "state": location_facts["state"],

@@ -82,6 +82,12 @@ DOMAIN_UNAVAILABLE_REASONS = {'DISCOVERY_OPERATION_UNAVAILABLE', 'DOMAIN_CORROBO
     'DOMAIN_ACQUISITION_AUDIT_UNAVAILABLE'}
 
 
+def primary_source_rate_limit(provider):
+    # One page and up to ten publisher details fit below YubHub's documented
+    # public allocation of thirty requests per minute.
+    return 15 if provider == 'yubhub' else PRIMARY_SOURCE_RATE_LIMIT
+
+
 class ObservationError(ValueError):
     pass
 
@@ -818,7 +824,8 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
             if source is None:
                 _require(_source(read, provider) is None, 'SOURCE_APPEARED_DURING_PREFLIGHT')
                 policy = dict(provider=provider, tenant='default', enabled=True, poll_interval=604800,
-                    concurrency=1, request_timeout=10, rate_limit=PRIMARY_SOURCE_RATE_LIMIT, jitter_seconds=0)
+                    concurrency=1, request_timeout=10, rate_limit=primary_source_rate_limit(provider),
+                    jitter_seconds=0)
                 from services.discovery.sources.registry import source_adapter
                 capabilities = source_adapter(policy).capabilities()
                 contained('enable')
@@ -890,10 +897,6 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
             evidence['source_record_sha256'] = _digest(source)
             phase = 'after_collection'
             _observe_selection(read, baseline, evidence, phase, initial_selection)
-            phase = 'public_jobs'
-            evidence['observations'] = _public_jobs(read, source, operation, initial_selection,
-                baseline['profile_id'], ENDPOINTS[provider])
-            evidence['observed_real_job_ids'] = sorted(row['job_id'] for row in evidence['observations'])
             phase = 'child_discovery'
             _observe_children(read, evidence, initial_selection, source, timeout_seconds=child_timeout_seconds,
                               poll_interval=poll_interval, monotonic=monotonic, sleep=sleep)
@@ -902,6 +905,13 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                     or not evidence['child_discovery']['children']):
                 from cli.acceptance_public_employer import capture as capture_employer
                 evidence['employer_observation'] = capture_employer(read, evidence, source, employer_initial)
+            # The native import can attach a source copy and update ranks. Read
+            # public cards after the bound children settle so the UI sees this
+            # same canonical state while remaining scoped to the parent feed.
+            phase = 'public_jobs'
+            evidence['observations'] = _public_jobs(read, source, operation, initial_selection,
+                baseline['profile_id'], ENDPOINTS[provider])
+            evidence['observed_real_job_ids'] = sorted(row['job_id'] for row in evidence['observations'])
             phase = 'finalize'
             _require(read('GET', '/health').get('external_submission_enabled') is False,
                      'EXTERNAL_SUBMISSION_SETTING_CHANGED')

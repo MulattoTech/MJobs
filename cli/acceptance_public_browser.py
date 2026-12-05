@@ -274,6 +274,14 @@ def _job_list_readback(page, origin, parameters, action):
     return rows
 
 
+def _scope_public_cards(page, origin, receipt):
+    source = page.get_by_label("Job source", exact=True)
+    source_id = receipt["source_id"]
+    parameters = {"profile_id": receipt["profile_id"], "job_source_id": source_id,
+                  "q": "", "title": "", "sort": "score"}
+    return _job_list_readback(page, origin, parameters, lambda: source.select_option(source_id))
+
+
 def _observe_job_list(page, origin, receipt, jobs):
     """Exercise the public list; keep only canonical IDs admitted by collection."""
     profile = page.get_by_label("Active profile", exact=True)
@@ -477,6 +485,9 @@ def run(base_url: str, baseline: dict, public_artifact: dict, *,
             open_jobs_page(page)
             profile_select = page.get_by_label("Active profile", exact=True)
             expect(page.locator(".job-list")).to_be_visible()
+            scoped_rows = _scope_public_cards(page, origin, receipt)
+            _require(set(job_ids).issubset({row["id"] for row in scoped_rows}),
+                     "PUBLIC_BROWSER_SOURCE_SCOPED_JOB_MISSING")
 
             for job_id in job_ids:
                 job_record = jobs[job_id]

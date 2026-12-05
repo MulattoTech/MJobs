@@ -39,8 +39,14 @@ def employer_context(provider):
         unsupported = dict(job, id='job_13d6142e-ab8', company='Other',
                            source_url='https://jobs.lever.co/other/valid-path')
         def feed(request):
-            assert str(request.url) == YUBHUB_ENDPOINT
-            return httpx.Response(200, json={'data': {'jobs': [unsupported, job]}})
+            if str(request.url) == YUBHUB_ENDPOINT:
+                return httpx.Response(200, json={'data': {'jobs': [unsupported, job]}})
+            if str(request.url) == 'https://api.yubhub.co/stats/job/job_13d6142e-ab8':
+                return httpx.Response(404)
+            assert str(request.url) == 'https://api.yubhub.co/stats/job/job_325efb42-19c'
+            detail = dict(job, description='Build Python and SQL backend services.',
+                          status='enriched', is_stale=False, skills={'required': ['Python'], 'preferred': ['SQL']})
+            return httpx.Response(200, json={'data': detail})
         with patch.object(PublicCompanyClient, '_request_once',
                           side_effect=AssertionError('No employer network in parent collection')):
             return collect_source(case.store, case.source_id, profile_id,

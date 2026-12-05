@@ -5,7 +5,7 @@ import pytest
 
 from cli import acceptance_campaign, acceptance_journey
 from cli.acceptance_public_browser import _restriction
-from cli.acceptance_public_source import ENDPOINTS, _source_copy_proof
+from cli.acceptance_public_source import ENDPOINTS, _source_copy_proof, primary_source_rate_limit
 from cli.acceptance_source_setup import source_setup_extra_provider
 from packages.persistence.store import identity
 
@@ -20,6 +20,12 @@ def test_yubhub_endpoint_and_campaign_selection_are_exact():
     ])
     assert parsed.public_source_provider == "yubhub"
     assert source_setup_extra_provider("yubhub") == "wwr"
+
+
+def test_yubhub_public_detail_budget_leaves_other_provider_policies_intact():
+    assert {provider: primary_source_rate_limit(provider) for provider in ENDPOINTS} == {
+        "yubhub": 15, "remotive": 5, "wwr": 5,
+    }
 
 
 def test_yubhub_employer_opt_in_reaches_the_guarded_runner(tmp_path):

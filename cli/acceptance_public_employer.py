@@ -20,6 +20,7 @@ from services.company_discovery.aggregator_bootstrap import source_policy_projec
 from services.discovery.source_collection_receipts import MAX_BYTES, MAX_ENTRIES, CAPACITY_REASON
 
 MAX_DETAIL_READS = 16
+RANKED_SOURCE_JOB_LIMIT = 500
 MAX_SOURCE_ROWS = 10_000
 SOURCE_FIELDS = ('id', 'company_id', 'company_name', 'profile_id', 'profile_company_associated',
     'official_domain', 'career_url', 'provider', 'tenant', 'collection_strategy', 'enabled',
@@ -352,6 +353,69 @@ def _choose(initial, evidence, inventory, sources, jobs):
     return None
 
 
+def _detail_read_shortlist(initial, evidence, inventory, read):
+    """Choose bounded detail reads from exact manifests and same-profile rankings.
+
+    Small manifests retain the original deterministic order. Large native
+    inventories query the existing read-only source-scoped, score-ranked jobs
+    list; only IDs present in the verified manifest can enter the detail set.
+    Trigger jobs stay first so their exact postings can be verified.
+    """
+    triggers = []
+    candidate_ids = {}
+    for row in inventory['observations']:
+        proof = row['proof']
+        if not proof or not proof['inventory_complete']:
+            continue
+        trigger_id = row['child']['trigger_job_id']
+        source_id = proof['collector_source_id']
+        if trigger_id not in triggers:
+            triggers.append(trigger_id)
+        source_candidates = candidate_ids.setdefault(source_id, set())
+        for item in proof['manifest']:
+            identifier = item['canonical_job_id']
+            if identifier != trigger_id and identifier not in initial['baseline_job_ids']:
+                source_candidates.add(identifier)
+
+    capacity = max(0, MAX_DETAIL_READS - len(triggers))
+    if sum(len(values) for values in candidate_ids.values()) <= capacity:
+        ordered = []
+        for row in inventory['observations']:
+            proof = row['proof']
+            if not proof or not proof['inventory_complete']:
+                continue
+            ordered.append(row['child']['trigger_job_id'])
+            ordered.extend(item['canonical_job_id'] for item in proof['manifest'])
+        return list(dict.fromkeys(ordered))[:MAX_DETAIL_READS]
+
+    # The list endpoint applies the profile's persisted match ranking and exact
+    # collector-source scope. It is only a shortlist: `_choose` later rereads
+    # each candidate detail and validates its profile/version/score and manifest
+    # posting before any result can be selected.
+    _require(len(candidate_ids) <= 2, 'EMPLOYER_NATIVE_SOURCE_CHANGED')
+    ranked_scores = {}
+    for source_id, source_candidate_ids in candidate_ids.items():
+        response = read('GET', '/jobs', params={
+            'profile_id': evidence['profile_id'],
+            'job_source_id': source_id,
+            'sort': 'score', 'limit': RANKED_SOURCE_JOB_LIMIT,
+        })
+        rows = response.get('jobs') if isinstance(response, dict) else None
+        _require(isinstance(rows, list) and len(rows) <= RANKED_SOURCE_JOB_LIMIT
+            and all(isinstance(row, dict) for row in rows), 'EMPLOYER_RANKED_SOURCE_LIST_INVALID')
+        seen = set()
+        for row in rows:
+            identifier = _id(row.get('id'))
+            _require(identifier not in seen, 'EMPLOYER_RANKED_SOURCE_LIST_INVALID')
+            seen.add(identifier)
+            score = row.get('match_score')
+            if (identifier in source_candidate_ids and type(score) in (int, float)
+                    and 0 < score <= 100):
+                ranked_scores[identifier] = max(score, ranked_scores.get(identifier, 0))
+    ranked_ids = sorted(ranked_scores, key=lambda identifier: (-ranked_scores[identifier], identifier))
+    return list(dict.fromkeys(triggers + ranked_ids[:capacity]))[:MAX_DETAIL_READS]
+
+
 def capture(read, evidence, source, initial):
     """Capture under the caller's containment lease, before source cleanup."""
     _check_seal(initial)
@@ -364,14 +428,7 @@ def capture(read, evidence, source, initial):
     inventory = read('GET', prefix + '/inventory-proofs', params={'attempt': evidence['collection_operation_attempt']})
     _inventory(inventory, evidence, source)
     sources = [{key: row[key] for key in SOURCE_FIELDS} for row in _sources(read, evidence['profile_id'])]
-    ids = []
-    for row in inventory['observations']:
-        proof = row['proof']
-        if not proof or not proof['inventory_complete']:
-            continue
-        ids.append(row['child']['trigger_job_id'])
-        ids.extend(item['canonical_job_id'] for item in proof['manifest'])
-    ids = list(dict.fromkeys(ids))[:MAX_DETAIL_READS]
+    ids = _detail_read_shortlist(initial, evidence, inventory, read)
     jobs = {}
     for identifier in ids:
         detail = read('GET', '/jobs/' + quote(identifier, safe=''), params={'profile_id': evidence['profile_id']})
@@ -470,6 +527,38 @@ def browser_projection(result):
         checks={next(iter(names)): True for names in REQUIRED_CHECKS_BY_STEP.values()}))
 
 
+def _job_source_scope(selected, evidence, expected):
+    """Bind each browser card lookup to its exact observed collection source."""
+    identifier = _id(expected.get('id'))
+    if identifier == selected['trigger_job']['id']:
+        return _id(evidence['source_id'])
+    if identifier == selected['native_only_job']['id']:
+        return _id(selected['inventory']['collector_source_id'])
+    _require(False, 'EMPLOYER_SELECTED_JOB_NOT_IN_CAPTURE')
+
+
+def _verify_job_list_scope(read, profile_id, source_id, expected):
+    """Require the exact job in the bounded same-profile/source list readback."""
+    response = read('GET', '/jobs', params={
+        'profile_id': profile_id, 'job_source_id': source_id,
+        'q': '', 'title': expected['title'], 'company': expected['company'],
+        'sort': 'score', 'limit': RANKED_SOURCE_JOB_LIMIT,
+    })
+    rows = response.get('jobs') if isinstance(response, dict) else None
+    _require(isinstance(rows, list) and len(rows) <= RANKED_SOURCE_JOB_LIMIT
+        and all(isinstance(row, dict) for row in rows), 'EMPLOYER_JOB_SCOPE_INVALID')
+    identifiers = [_id(row.get('id')) for row in rows]
+    _require(len(identifiers) == len(set(identifiers)), 'EMPLOYER_JOB_SCOPE_INVALID')
+    matches = [row for row in rows if row['id'] == expected['id']]
+    _require(len(matches) == 1, 'EMPLOYER_SELECTED_JOB_NOT_SOURCE_SCOPED')
+    row = matches[0]
+    expected_score = expected['match']['score']
+    score_matches = (row.get('match_score') is None if expected_score is None else
+        type(row.get('match_score')) in (int, float) and row['match_score'] == expected_score)
+    _require(row.get('title') == expected['title'] and row.get('company') == expected['company']
+        and score_matches, 'EMPLOYER_SELECTED_JOB_NOT_SOURCE_SCOPED')
+
+
 def observe_browser(page, read, result, evidence):
     """Exercise actual source and job views in the caller's GET/HEAD-only context.
 
@@ -515,10 +604,16 @@ def observe_browser(page, read, result, evidence):
         path = '/jobs/' + quote(expected['id'], safe='')
         current_job = read('GET', path, params={'profile_id': profile_id})
         _require(_job_projection(current_job) == expected, 'EMPLOYER_JOB_CHANGED')
+        source_id = _job_source_scope(selected, evidence, expected)
+        _verify_job_list_scope(read, profile_id, source_id, expected)
+        page.get_by_label('Job source', exact=True).select_option(source_id)
         page.get_by_label('Job title', exact=True).fill(expected['title'])
-        job_card = page.get_by_role('button', name=expected['company'] + ' ' + expected['title'], exact=True)
+        page.get_by_label('Company', exact=True).fill(expected['company'])
+        job_card = page.locator('.job-card[data-job-id="' + expected['id'] + '"]')
         expect(job_card).to_have_count(1)
         expect(job_card).to_be_visible()
+        expect(job_card.locator('.job-card-title')).to_have_text(expected['title'])
+        expect(job_card.locator('.eyebrow')).to_have_text(expected['company'])
         def response_matches(response):
             url = urlsplit(response.url)
             return (response.request.method == 'GET' and url.netloc == origin and url.path == path

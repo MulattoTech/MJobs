@@ -8,7 +8,8 @@ import pytest
 from services.discovery.sources.contract import CollectionStrategy, SourceCapability
 from services.discovery.sources.errors import SourceError
 from services.discovery.sources.yubhub import (
-    API_URL, MAX_PAGE_ITEMS, MAX_RESPONSE_BYTES, YubHub, company_identity,
+    API_URL, MAX_DETAIL_ITEMS, MAX_DETAIL_RESPONSE_BYTES, MAX_PAGE_ITEMS,
+    MAX_RESPONSE_BYTES, YubHub, company_identity,
     listing_url,
 )
 
@@ -33,6 +34,36 @@ def row(**overrides):
     return result
 
 
+def detail_for(source_row, **overrides):
+    detail = {
+        key: source_row[key] for key in ("id", "company", "title", "source_url")
+    }
+    detail.update({
+        "description": "Build reliable backend services using Python and PostgreSQL.",
+        "required_skills": ["Python", "PostgreSQL"],
+        "preferred_skills": ["Kubernetes"],
+    })
+    detail.update(overrides)
+    return {"data": {"job": detail}}
+
+
+def detail_transport(rows, requests, *, detail_mutations=None, detail_status=None):
+    detail_mutations = detail_mutations or {}
+    detail_status = detail_status or {}
+
+    def respond(request):
+        requests.append(request)
+        if request.url.path == "/search":
+            return httpx.Response(200, json={"data": {"jobs": rows}})
+        native_id = request.url.path.rsplit("/", 1)[-1]
+        if native_id in detail_status:
+            return httpx.Response(detail_status[native_id])
+        source_row = next(item for item in rows if item["id"] == native_id)
+        return httpx.Response(200, json=detail_for(source_row, **detail_mutations.get(native_id, {})))
+
+    return httpx.MockTransport(respond)
+
+
 def adapter_for(payload, requests=None, **kwargs):
     requests = [] if requests is None else requests
 
@@ -47,19 +78,30 @@ def test_search_makes_one_fixed_get_and_preserves_raw_provider_rows():
     payload = {"data": {"jobs": [row()]}, "links": {"next": "http://127.0.0.1/"}}
     original = deepcopy(payload)
     requests = []
-    adapter = adapter_for(payload, requests)
+
+    def respond(request):
+        requests.append(request)
+        if request.url.path == "/search":
+            return httpx.Response(200, json=payload)
+        return httpx.Response(200, json=detail_for(payload["data"]["jobs"][0]))
+
+    adapter = YubHub(transport=httpx.MockTransport(respond))
 
     batch = adapter.search()
 
-    assert len(requests) == 1
+    assert len(requests) == 2
     assert requests[0].method == "GET"
     assert str(requests[0].url) == API_URL
+    assert requests[1].method == "GET"
+    assert str(requests[1].url) == "https://api.yubhub.co/stats/job/job_325efb42-19c"
+    assert all(request.url.host == "api.yubhub.co" for request in requests)
     assert requests[0].headers["accept"] == "application/json"
     assert "authorization" not in requests[0].headers
     assert batch.endpoint == API_URL
     assert batch.complete_inventory is False
     assert batch.source_company is None
-    assert batch.items[0].raw == original["data"]["jobs"][0]
+    assert {key: batch.items[0].raw[key] for key in original["data"]["jobs"][0]} == original["data"]["jobs"][0]
+    assert batch.items[0].raw["yubhub_detail"]["id"] == original["data"]["jobs"][0]["id"]
     assert payload == original
     assert adapter.health() == "HEALTHY"
 
@@ -96,6 +138,114 @@ def test_optional_full_description_is_cleaned_and_marked_as_full():
     result = YubHub().normalize(row(description="<p>Build <b>safe</b> APIs.</p>"))
     assert result["description"] == "Build safe APIs."
     assert result["attributes"]["description_scope"] == "provider_full_description"
+
+
+def test_search_enriches_all_safe_application_hosts_within_ten_detail_cap():
+    hosts = [
+        "job-boards.greenhouse.io", "www.lifeatspotify.com", "clickhouse.com",
+        "careers.example.org", "jobs.example.net", "hiring.example.com",
+        "apply.example.org", "talent.example.net", "work.example.com",
+        "jobs.example.org",
+    ]
+    rows = [row(
+        id=f"job_row-{index}",
+        title=f"Backend Engineer {index}",
+        source_url=f"https://{host}/company/jobs/{6000 + index}",
+    ) for index, host in enumerate(hosts, start=1)]
+    originals = deepcopy(rows)
+    requests = []
+    adapter = YubHub(transport=detail_transport(rows, requests))
+
+    batch = adapter.search()
+
+    assert MAX_DETAIL_ITEMS == 10
+    assert len(requests) == MAX_DETAIL_ITEMS + 1
+    assert all(request.url.host == "api.yubhub.co" for request in requests)
+    assert [request.url.path for request in requests] == [
+        "/search", *(f"/stats/job/{item['id']}" for item in originals),
+    ]
+    assert [item.raw["id"] for item in batch.items] == [item["id"] for item in originals]
+    for index in range(MAX_DETAIL_ITEMS):
+        item = batch.items[index]
+        detail = item.raw["yubhub_detail"]
+        assert {key: item.raw[key] for key in originals[index]} == originals[index]
+        assert {key: detail[key] for key in ("id", "company", "title", "source_url")} == {
+            key: originals[index][key] for key in ("id", "company", "title", "source_url")
+        }
+        normalized = adapter.normalize(item.raw)
+        assert normalized["description"] == detail["description"]
+        assert normalized["skills"] == ["Python", "PostgreSQL", "Kubernetes"]
+        assert normalized["attributes"]["required_skills"] == ["Python", "PostgreSQL"]
+        assert normalized["attributes"]["preferred_skills"] == ["Kubernetes"]
+        assert normalized["attributes"]["description_scope"] == "provider_detail_description"
+        assert normalized["attributes"]["reported_posted_at"] is None
+    assert rows == originals
+
+
+def test_mismatched_detail_keeps_qualified_search_summary():
+    source_row = row(id="job_gh-1")
+    requests = []
+    transport = detail_transport([source_row], requests, detail_mutations={
+        source_row["id"]: {"title": "Different title"},
+    })
+    adapter = YubHub(transport=transport)
+
+    item = adapter.search().items[0]
+    normalized = adapter.normalize(item.raw)
+
+    assert item.raw["yubhub_detail"] == {
+        "scope": "search_metadata_only",
+        "status": "UNAVAILABLE_OR_UNVERIFIED",
+    }
+    assert normalized["title"] == source_row["title"]
+    assert normalized["skills"] == []
+    assert normalized["attributes"]["description_scope"] == "provider_listing_metadata_summary"
+    assert [request.url.path for request in requests] == [
+        "/search", "/stats/job/job_gh-1",
+    ]
+
+
+def test_failed_detail_request_keeps_summary_and_does_not_retry():
+    source_rows = [row(id="job_gh-1"), row(id="job_gh-2")]
+    requests = []
+    adapter = YubHub(transport=detail_transport(
+        source_rows, requests, detail_status={source_rows[0]["id"]: 429},
+    ))
+    items = adapter.search().items
+
+    assert items[0].raw["yubhub_detail"]["scope"] == "search_metadata_only"
+    assert "yubhub_detail" not in items[1].raw
+    assert [request.url.path for request in requests] == [
+        "/search", "/stats/job/job_gh-1",
+    ]
+
+
+def test_detail_cancellation_propagates_and_stops_later_reads():
+    class Cancelled(RuntimeError):
+        pass
+
+    rows = [row(id=f"job_gh-{index}") for index in (1, 2)]
+    requests = []
+    cancelled = [False]
+
+    def check():
+        if cancelled[0]:
+            raise Cancelled("operation cancelled")
+
+    def respond(request):
+        requests.append(request)
+        if request.url.path == "/search":
+            return httpx.Response(200, json={"data": {"jobs": rows}})
+        native_id = request.url.path.rsplit("/", 1)[-1]
+        cancelled[0] = True
+        source_row = next(item for item in rows if item["id"] == native_id)
+        return httpx.Response(200, json=detail_for(source_row))
+
+    with pytest.raises(Cancelled, match="operation cancelled"):
+        YubHub(transport=httpx.MockTransport(respond), check=check).search()
+    assert [request.url.path for request in requests] == [
+        "/search", "/stats/job/job_gh-1",
+    ]
 
 
 def test_identity_uses_publisher_name_and_never_claims_official_company_domain():
@@ -205,6 +355,24 @@ def test_response_size_and_content_type_are_checked():
     html = httpx.MockTransport(lambda request: httpx.Response(200, text="{}"))
     with pytest.raises(SourceError, match="^SOURCE_PAYLOAD_INVALID$"):
         YubHub(transport=html).search()
+
+
+def test_detail_response_is_limited_to_256_kib_and_stops_further_attempts():
+    rows = [row(id="job_gh-1"), row(id="job_gh-2")]
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        if request.url.path == "/search":
+            return httpx.Response(200, json={"data": {"jobs": rows}})
+        return httpx.Response(200, json=detail_for(rows[0], description="x" * MAX_DETAIL_RESPONSE_BYTES))
+
+    items = YubHub(transport=httpx.MockTransport(respond)).search().items
+    assert requests[0].url.path == "/search"
+    assert requests[1].url.path == "/stats/job/job_gh-1"
+    assert len(requests) == 2
+    assert items[0].raw["yubhub_detail"]["scope"] == "search_metadata_only"
+    assert "yubhub_detail" not in items[1].raw
 
 
 def test_bad_json_is_rejected():
