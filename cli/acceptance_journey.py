@@ -1631,7 +1631,7 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
                          "trust_boundary": "Reviewed exact-source producers and operator-owned local artifacts; observed PASS is not independent review or ledger acceptance.",
                          "public_source_provider": public_source_provider,
                          "monitoring": monitoring,
-                         "employer_verification": employer_verification,
+                         "employer_verification": employer_verification is True,
                          "segments": {name: {"status": "NOT_RUN"} for name in _segment_names(public_source_provider, monitoring)},
                          "steps": [{"number": number, "status": "NOT_RUN"} for number in range(1, 61)],
                          "limitations": [
