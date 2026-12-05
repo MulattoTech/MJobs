@@ -239,4 +239,3 @@ def test_unavailable_or_invalid_receipt_response_cannot_confirm(receipt_client, 
     reply["failure"] = failure
 
     assert _receipt(client, APPLICATION, REQUISITION) is None
-
