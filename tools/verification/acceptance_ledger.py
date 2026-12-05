@@ -72,7 +72,7 @@ JOURNEY_BUNDLE_ARTIFACTS = frozenset({
     "monitor_after.json", "recovery-baseline.json", "monitoring-baseline.json",
     "compose-recovery.json", "startup.json", "startup-receipt.json",
     "public-browser.json", "public-observations.json",
-    "public-source-setup.json",
+    "public-source-setup.json", "stripe-native-domain.json",
 })
 JOURNEY_SEGMENT_ARTIFACTS = {
     "ui": "ui.json", "public": "public.json",
@@ -708,6 +708,15 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
     loaded_segments: dict[str, tuple[dict, Path, str, dict[int, dict]]] = {}
     target_base_url = target.get("base_url") if isinstance(target, dict) else None
     employer_public = report.get("employer_observation_segment") == "public_browser"
+    stripe_native = report.get("stripe_native_proof", False)
+    if type(stripe_native) is not bool or (not stripe_native and "stripe_domain_evidence" in report):
+        errors.append("journey Stripe native proof selection is invalid")
+        return False
+    if stripe_native and report.get("employer_verification") is not True:
+        errors.append("journey Stripe native proof requires employer verification")
+    if stripe_native and employer_public:
+        errors.append("journey cannot mix a complete public employer group with separate Stripe proof")
+    native_employer_lineage = None
     if report.get("employer_observation_segment") not in {None, "public_browser"}:
         errors.append("journey employer observation segment is invalid")
     if employer_public and not callable(getattr(journey, "public_employer_identity", None)):
@@ -728,7 +737,7 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
                         if segment in JOURNEY_SEGMENT_ARTIFACTS}
     if "public_browser" in relevant_segments:
         segments_to_load.add("public")
-    if any(step["number"] == 9 for step in pass_steps):
+    if any(step["number"] == 9 for step in pass_steps) or stripe_native:
         segments_to_load.add("public")
     if "monitor_after" in relevant_segments:
         segments_to_load.add("monitor_prepare")
@@ -792,6 +801,8 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
                 continue
             if segment == "ui" and number == 9 and any(
                     step["number"] == 9 for step in pass_steps):
+                continue
+            if segment == "ui" and number == 25 and stripe_native:
                 continue
             result_row = by_number[number]
             if result_row.get("observation") != observation:
@@ -1033,6 +1044,27 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
             except (AttributeError, KeyError, TypeError, ValueError) as exc:
                 errors.append(f"journey public browser evidence is invalid: {exc}")
 
+    if stripe_native:
+        from cli.acceptance_native_employer import ARTIFACT, validate_receipt
+
+        stripe_loaded = _load_bundle_reference(
+            root, report_path, report.get("stripe_domain_evidence"),
+            "journey_report.stripe_domain_evidence", errors, allowed_names={ARTIFACT})
+        public_data = loaded_segments.get("public")
+        if stripe_loaded is not None and public_data is not None:
+            receipt, receipt_path, receipt_sha = stripe_loaded
+            try:
+                observation, native_employer_lineage = validate_receipt(
+                    receipt, ui_baseline, public_data[0], public_data[2], runtime, run_id)
+                job_id = observation["continuity"]["job_id"]
+                if (by_number[25].get("observation") != observation or by_number[25].get("status") != "PASS"
+                        or not derived_baseline or not any(
+                            row.get("job_id") == job_id for row in derived_baseline["job_inventory"]["jobs"])):
+                    raise ValueError("Stripe observation differs from the report or its same-run inventory")
+                loaded_segments["stripe_domain"] = (receipt, receipt_path, receipt_sha, {25: observation})
+            except (AttributeError, KeyError, TypeError, ValueError) as exc:
+                errors.append(f"journey Stripe native evidence is invalid: {exc}")
+
     if report.get("employer_discovery_lineage") != expected_employer_lineage:
         errors.append("journey employer discovery lineage differs from validated producer readback")
 
@@ -1046,7 +1078,12 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
     for step in pass_steps:
         number = step["number"]
         label = f"step {number}"
-        segment = "source_setup" if number == 9 else _segment_for_step(number, employer_public=employer_public)
+        if number == 9:
+            segment = "source_setup"
+        elif number == 25 and stripe_native:
+            segment = "stripe_domain"
+        else:
+            segment = _segment_for_step(number, employer_public=employer_public)
         segment_data = loaded_segments.get(segment)
         report_row = by_number[number]
         observation = report_row.get("observation")
@@ -1090,7 +1127,8 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
                     or ui_stage_lineage.count(expected_lineage) != 1):
                 errors.append(f"{label} PASS lacks exact same-run application stage lineage")
         if 23 <= number <= 31:
-            employer_lineage = report.get("employer_discovery_lineage")
+            employer_lineage = (native_employer_lineage if number == 25 and stripe_native
+                                else report.get("employer_discovery_lineage"))
             if (not isinstance(employer_lineage, dict)
                     or report_verification.get("employer_discovery_lineage") != employer_lineage
                     or verification.get("employer_discovery_lineage") != employer_lineage):

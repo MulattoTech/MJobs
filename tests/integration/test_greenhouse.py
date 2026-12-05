@@ -94,6 +94,35 @@ class GreenhouseTests(unittest.TestCase):
         self.assertEqual(adapter.capabilities().strategy, CollectionStrategy.API)
         self.assertFalse(adapter.capabilities().supports(SourceCapability.DIRECT_APPLICATION))
 
+    def test_exact_posting_is_a_bounded_snapshot_and_does_not_claim_full_inventory(self):
+        raw = dict(RAW, company_name="Example Public Employer")
+        def get(request):
+            self.requests.append(request)
+            self.assertEqual(request.method, "GET")
+            self.assertEqual(str(request.url),
+                "https://boards-api.greenhouse.io/v1/boards/example/jobs/1234?pay_transparency=true")
+            return httpx.Response(200, json=raw)
+
+        batch = Greenhouse("example", transport=httpx.MockTransport(get)).search_posting(1234)
+
+        self.assertEqual(len(self.requests), 1)
+        self.assertEqual(batch.endpoint, "https://boards-api.greenhouse.io/v1/boards/example/jobs")
+        self.assertFalse(batch.complete_inventory)
+        self.assertEqual([item.raw for item in batch.items], [raw])
+        self.assertEqual(batch.items[0].company.name, "Example Public Employer")
+        self.assertEqual(batch.items[0].company.identity_parts, ("greenhouse", "example"))
+
+    def test_exact_posting_rejects_incomplete_or_mismatched_provider_data(self):
+        for raw, reason in (
+            (dict(RAW, company_name=""), "SOURCE_INVALID_JOB"),
+            (dict(RAW, id=1235, company_name="Example Public Employer",
+                  absolute_url="https://job-boards.greenhouse.io/example/jobs/1235"), "SOURCE_JOB_ID_MISMATCH"),
+        ):
+            with self.subTest(reason=reason):
+                transport = httpx.MockTransport(lambda request: httpx.Response(200, json=raw))
+                with self.assertRaisesRegex(SourceError, reason):
+                    Greenhouse("example", transport=transport).search_posting(1234)
+
     def test_http_request_timeout_is_capped_by_remaining_worker_budget(self):
         observed_timeouts = []
         check = lambda: None
