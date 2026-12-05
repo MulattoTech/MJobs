@@ -78,6 +78,33 @@ class VerifiedNativeDetailTests(unittest.TestCase):
             with self.subTest(altered=altered):
                 self.assertIsNone(_verified_greenhouse_detail(original, altered, adapter))
 
+    def test_exact_employer_locator_can_supply_match_evidence_but_no_application_route(self):
+        adapter = Greenhouse("example")
+        adapter.set_authoritative_tenant_binding(True)
+        original = {
+            **item(42, "Data Scientist").raw,
+            "absolute_url": "https://example.com/jobs/search?gh_jid=42",
+        }
+        detail = {**original, "content": "<p>Work in Python and SQL.</p>"}
+        result = _verified_greenhouse_detail(
+            original, detail, adapter, career_url="https://example.com/jobs")
+        self.assertIsNotNone(result)
+        persisted, normalized = result
+        self.assertEqual(persisted["absolute_url"], original["absolute_url"])
+        self.assertEqual(adapter.normalize(normalized)["application_url"], "")
+        self.assertEqual(set(adapter.normalize(normalized)["skills"]), {"Python", "SQL"})
+        self.assertEqual(persisted[_GREENHOUSE_DETAIL_NAMESPACE]["original_application_url"], "")
+        for bad_url in (
+            "https://example.com/jobs/search?gh_jid=43",
+            "https://example.com/jobs/search?gh_jid=42&gh_jid=42",
+            "https://other.example/jobs/search?gh_jid=42",
+        ):
+            with self.subTest(bad_url=bad_url):
+                self.assertIsNone(_verified_greenhouse_detail(
+                    {**original, "absolute_url": bad_url},
+                    {**detail, "absolute_url": bad_url},
+                    adapter, career_url="https://example.com/jobs"))
+
 
 if __name__ == "__main__":
     unittest.main()

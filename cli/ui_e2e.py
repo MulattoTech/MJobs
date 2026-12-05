@@ -1565,10 +1565,11 @@ def run(base_url, evidence_path, onboarding=False, acceptance_run_id=None,
                     # facts below have been explicitly reviewed.
                     desired_roles = ["Data Scientist"]
                     page.get_by_label("Desired roles (one per line)", exact=True).fill("\n".join(desired_roles))
+                    save_profile()
+                    role_profile = request("/profiles/" + profile_id)
+                    assert role_profile["preferences"]["desired_roles"] == desired_roles
                     witness = observe_employer_verification_opt_in(page, request, save_profile, profile_id)
-                    saved_profile = request("/profiles/" + profile_id)
-                    assert saved_profile["version"] == witness["saved_profile_version"]
-                    assert saved_profile["preferences"]["desired_roles"] == desired_roles
+                    assert witness["before_profile_version"] == role_profile["version"]
                     journal.binding["employer_verification_opt_in"] = {**witness,
                         "source": journal.binding["source"], "acceptance_run_id": acceptance_run_id,
                         "target_origin": journal.binding["target_origin"]}

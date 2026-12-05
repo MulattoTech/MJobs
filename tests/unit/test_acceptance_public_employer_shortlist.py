@@ -25,6 +25,20 @@ def test_small_manifest_keeps_legacy_order_without_ranked_list_read():
     ]
 
 
+def test_baseline_heavy_manifest_filters_old_jobs_before_the_detail_cap():
+    baseline = [f"baseline-{index:02}" for index in range(20)]
+    initial = {"baseline_job_ids": baseline}
+    evidence = {"profile_id": "profile-1"}
+    inventory = {"observations": [_row("trigger-1", baseline + ["new-native-1"])]}
+
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("baseline-heavy small path must not need match ranking")
+
+    assert _detail_read_shortlist(initial, evidence, inventory, forbidden) == [
+        "trigger-1", "new-native-1",
+    ]
+
+
 def test_large_manifest_uses_profile_and_source_scoped_score_order_only_for_exact_candidates():
     initial = {"baseline_job_ids": ["baseline-job"]}
     evidence = {"profile_id": "profile-1"}

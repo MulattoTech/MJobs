@@ -135,7 +135,7 @@ def _greenhouse_detail_candidates(normalized, profile, limit=_GREENHOUSE_DETAIL_
     return [entry[3] for entry in selected[:max(0, min(_GREENHOUSE_DETAIL_LIMIT, int(limit)))]]
 
 
-def _verified_greenhouse_detail(original, detail, adapter):
+def _verified_greenhouse_detail(original, detail, adapter, *, career_url=None):
     """Return a namespaced audit row and safe normalization input, or None."""
     if not isinstance(original, dict) or not isinstance(detail, dict):
         return None
@@ -150,8 +150,27 @@ def _verified_greenhouse_detail(original, detail, adapter):
         detail_url = adapter._application_url(detail)
     except SourceError:
         return None
-    if not original_url or detail_url != original_url:
+    if detail_url != original_url:
         return None
+    if not original_url:
+        # A verified board may publish an employer search URL instead of a
+        # provider route. Use detail for matching only when both responses give
+        # the same employer-owned URL with the exact native posting ID.
+        fallback = original.get("absolute_url")
+        if not isinstance(fallback, str) or detail.get("absolute_url") != fallback or not career_url:
+            return None
+        try:
+            location = urlsplit(fallback)
+            employer = urlsplit(career_url)
+            exact_employer_job = (
+                location.scheme == "https" and not location.username and not location.password
+                and location.hostname == employer.hostname and location.port in (None, 443)
+                and not location.fragment and location.query == f"gh_jid={original_id}"
+            )
+        except ValueError:
+            return None
+        if not exact_employer_job:
+            return None
     merged = dict(original)
     for key in ("content", "pay_input_ranges", "first_published_at", "published_at", "updated_at"):
         if not merged.get(key) and detail.get(key):
@@ -726,7 +745,8 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
                         continue
                     if not detail.get('content'):
                         continue
-                    verified = _verified_greenhouse_detail(item.raw, detail, adapter)
+                    verified = _verified_greenhouse_detail(
+                        item.raw, detail, adapter, career_url=bound["career_url"])
                     if verified is None:
                         continue
                     persisted_raw, normalized_raw = verified

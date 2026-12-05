@@ -386,7 +386,23 @@ def _detail_read_shortlist(initial, evidence, inventory, read):
                 continue
             ordered.append(row['child']['trigger_job_id'])
             ordered.extend(item['canonical_job_id'] for item in proof['manifest'])
-        return list(dict.fromkeys(ordered))[:MAX_DETAIL_READS]
+        ordered = list(dict.fromkeys(ordered))
+        # Preserve the legacy small-manifest read set exactly. On a larger
+        # board, remove baseline duplicates before applying the detail cap so
+        # old jobs cannot crowd out the only newly admitted native opening.
+        if len(ordered) <= MAX_DETAIL_READS:
+            return ordered
+        eligible = []
+        for row in inventory['observations']:
+            proof = row['proof']
+            if not proof or not proof['inventory_complete']:
+                continue
+            trigger_id = row['child']['trigger_job_id']
+            eligible.append(trigger_id)
+            eligible.extend(item['canonical_job_id'] for item in proof['manifest']
+                if item['canonical_job_id'] != trigger_id
+                and item['canonical_job_id'] not in initial['baseline_job_ids'])
+        return list(dict.fromkeys(eligible))[:MAX_DETAIL_READS]
 
     # The list endpoint applies the profile's persisted match ranking and exact
     # collector-source scope. It is only a shortlist: `_choose` later rereads
