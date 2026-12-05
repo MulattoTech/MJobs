@@ -1579,7 +1579,7 @@ class OwnedPublicContainment:
         self._verify_baseline()
         _require(observed.get("state") == "VERIFIED" and isinstance(observed.get("proof"), dict),
                  observed.get("reason", "NATIVE_EMPLOYER_PUBLIC_CORROBORATION_UNAVAILABLE"))
-        view = self._api_get("/company-sources/view?profile_id=" + quote(profile_id, safe=""))
+        view = self.request("GET", "/company-sources/view", params={"profile_id": profile_id})
         readback = domain_view(view["company_sources"], observed["proof"]["native_job_link"]["source_id"])
         read_containment("read", context)
         return {

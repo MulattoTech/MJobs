@@ -1838,9 +1838,10 @@ def test_stripe_guard_reconciles_admission_without_redispatch(monkeypatch, admis
         def _active_discoveries(self):
             return []
 
-        def _api_get(self, path):
-            assert path == "/company-sources/view?profile_id=profile-1"
-            return {"company_sources": [domain_readback]}
+        def _request_json(self, method, path, **kwargs):
+            assert method == "GET" and path == "/company-sources/view"
+            assert kwargs == {"params": {"profile_id": profile_id}}
+            return 200, {"company_sources": [domain_readback]}
 
     guard = Guard()
 
