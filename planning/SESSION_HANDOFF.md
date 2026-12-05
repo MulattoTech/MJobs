@@ -1,5 +1,6 @@
 ## Local scoped evidence candidate — 2026-12-05
 
+- Draft #1116 local refresh includes [merged MJ-REQ-004 timeout evidence](../docs/evidence/2026-12-05-mj-req-004-merged-rq-timeouts-518060e2.md). Protected base `518060e21cf6dd0753ca8d9406f22b3d91eb4f76` has the same tree as the tested #1026 proposed merge. The scoped result leaves MJ-REQ-004 `PARTIAL`; the refresh awaits separate exact validation, review and release.
 - Tested protected `main` is `96434b410a592a435c8380b79ef7bb1a6520a655`. [Scoped evidence and limits](../docs/evidence/2026-12-05-protected-main-scoped-acceptance-96434b41.md) cover source policy, configured caps, duplicate prevention, owned mock intervention, journal and RQ recovery, and mocked provider failure continuity.
 - Local candidate checks passed for catalogue, progress, dashboard, repository policy, agent skills and strict offline MJ-REQ-292 ledger replay (60/60). Product tests are attributed to the validator runs in the evidence record.
 - Awaiting independent review and publication scheduling by the integration coordinator. Full requirement acceptance remains unestablished. The source-policy revocation gap, actual Codex and physical host interruptions, and live provider/ATS continuity remain open. Real external application submission is off.
