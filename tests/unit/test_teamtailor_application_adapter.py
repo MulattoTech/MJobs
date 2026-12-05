@@ -182,8 +182,11 @@ class TeamtailorApplicationAdapterTests(unittest.TestCase):
             def __init__(self, selector):
                 self.selector = selector
 
+            def locator(self, selector):
+                return Locator(selector)
+
             def count(self):
-                return 0
+                return int(self.selector == "input, select, textarea")
 
             def evaluate(self, script, arg=None, *, timeout=None):
                 evaluations.append((self.selector, timeout))
@@ -239,8 +242,11 @@ class TeamtailorApplicationAdapterTests(unittest.TestCase):
                     def __init__(self, selector):
                         self.selector = selector
 
+                    def locator(self, selector):
+                        return Locator(selector)
+
                     def count(self):
-                        return 0
+                        return int(self.selector == "input, select, textarea")
 
                     def evaluate(self, script, arg=None, *, timeout=None):
                         return [state]
@@ -352,8 +358,11 @@ class TeamtailorApplicationAdapterTests(unittest.TestCase):
                         self.selector = selector
                         self.script = None
 
+                    def locator(self, selector):
+                        return Locator(selector)
+
                     def count(self):
-                        return 0
+                        return int(self.selector == "input, select, textarea")
 
                     def evaluate(self, script, arg=None, *, timeout=None):
                         self.script = script

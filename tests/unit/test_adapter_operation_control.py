@@ -52,6 +52,9 @@ class ProbeLocator:
         if self.selector == "form":
             self.page.read("form_count")
             return 1
+        if self.selector == "input, select, textarea":
+            self.page.read("control_count")
+            return 1
         self.page.read("challenge_count")
         return 0
 
@@ -69,12 +72,15 @@ CASES = (
     ("shared_count", "shared", "form_count", "UNKNOWN", "DOM_ANALYSIS_FAILED"),
     ("shared_metadata", "shared", "form_evaluate", "UNKNOWN", "DOM_ANALYSIS_FAILED"),
     ("breezy_states", "breezy", "control_states", "PASS", None),
+    ("breezy_control_count", "breezy", "control_count", "PASS", None),
     ("breezy_labels", "breezy", "form_evaluate", "UNKNOWN", "DOM_ANALYSIS_FAILED"),
     ("smartrecruiters_challenge", "smartrecruiters", "challenge_count",
      "UNKNOWN", "CHALLENGE_CHECK_UNAVAILABLE"),
     ("teamtailor_challenge", "teamtailor", "challenge_count",
      "UNKNOWN", "CHALLENGE_DETECTION_UNAVAILABLE"),
     ("teamtailor_states", "teamtailor", "control_states",
+     "UNKNOWN", "CONTROL_STATE_UNAVAILABLE"),
+    ("teamtailor_control_count", "teamtailor", "control_count",
      "UNKNOWN", "CONTROL_STATE_UNAVAILABLE"),
     ("workable_challenge", "workable", "challenge_count",
      "UNKNOWN", "CHALLENGE_CHECK_UNAVAILABLE"),
@@ -151,7 +157,7 @@ def test_ordinary_dom_failure_keeps_existing_value_free_fallback(case, with_chec
     assert result["status"] == case[3]
     assert result.get("reason") == case[4]
     assert "SYNTHETIC_PRIVATE_FORM_TEXT" not in repr(result)
-    if case[0] == "breezy_states":
+    if case[0] in {"breezy_states", "breezy_control_count"}:
         assert result["fields"]
         assert all("user_visible" not in field and "user_editable" not in field
                    for field in result["fields"])

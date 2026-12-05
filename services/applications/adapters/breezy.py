@@ -476,6 +476,10 @@ class BreezyApplicationAdapter:
             )
             if check is not None:
                 check()
+            # Playwright locators also count controls inside open shadow roots.
+            control_count = forms.locator("input, select, textarea").count()
+            if check is not None:
+                check()
         except (OperationCancelled, OperationTimedOut, OperationControlUnavailable):
             # Preserve durable stop/control failures instead of returning form metadata.
             raise
@@ -484,7 +488,8 @@ class BreezyApplicationAdapter:
                 check()
             return analysis
         fields = analysis["fields"]
-        if not isinstance(states, list) or len(states) != len(fields):
+        if (control_count != len(fields) or not isinstance(states, list)
+                or len(states) != len(fields)):
             return analysis
         evidence = []
         for index, (field, state) in enumerate(zip(fields, states)):

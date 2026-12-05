@@ -161,6 +161,30 @@ class ApplicationAdapterBudgetBrowserTests(unittest.TestCase):
                     self.assertTrue(adapter.requires_human_review(analysis))
         self.assertEqual(self.requests, [])
 
+    def test_open_shadow_root_controls_require_review(self):
+        self._contact_form()
+        self.page.evaluate("""() => {
+            const host = document.querySelector('form').appendChild(document.createElement('div'));
+            const input = document.createElement('input');
+            input.name = 'additional_contact';
+            input.value = 'synthetic-shadow-value';
+            host.attachShadow({mode: 'open'}).appendChild(input);
+        }""")
+        for adapter in (TeamtailorApplicationAdapter(), BreezyApplicationAdapter()):
+            for budgeted in (False, True):
+                with self.subTest(provider=adapter.provider, budgeted=budgeted):
+                    check = _OperationBudget() if budgeted else None
+                    analysis = adapter.analyze_page(self.page, check=check)
+                    self.assertTrue(adapter.requires_human_review(analysis))
+                    self.assertFalse(any(field.get("user_visible") is True
+                                         for field in analysis.get("fields", [])))
+                    self.assertNotIn("synthetic-shadow-value", json.dumps(analysis))
+        self.assertEqual(self.page.locator('[name="additional_contact"]').input_value(),
+                         "synthetic-shadow-value")
+        self.assertEqual(self.page.evaluate("window.fixtureActions"),
+                         {"input": 0, "change": 0, "submit": 0})
+        self.assertEqual(self.requests, [])
+
     def _assert_changed_form_is_reviewed(self, mutation):
         for module, adapter in (
             (teamtailor, TeamtailorApplicationAdapter()),

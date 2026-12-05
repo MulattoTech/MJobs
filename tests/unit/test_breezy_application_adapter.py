@@ -146,6 +146,9 @@ class BreezyApplicationAdapterTests(unittest.TestCase):
                 return 3.5
 
         class Controls:
+            def count(self):
+                return 1
+
             def evaluate_all(self, script):
                 return [{
                     "user_visible": True, "hit_test_visible": True, "user_editable": True,
@@ -249,6 +252,9 @@ class BreezyApplicationAdapterTests(unittest.TestCase):
                 evaluations = []
 
                 class ControlLocator:
+                    def count(self):
+                        return 1
+
                     def evaluate_all(self, script):
                         return [state]
 
