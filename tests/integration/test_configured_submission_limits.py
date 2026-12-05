@@ -5,18 +5,22 @@ from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import tempfile
+from threading import Barrier
 import unittest
 from unittest.mock import patch
 
+from fastapi.testclient import TestClient
+import httpx
 from sqlalchemy import func, select, update
 
-from fixtures.mock_server import fixture_server
+from fixtures.mock_server import create_mock_app
 from packages.domain.safety import Policy
 from packages.persistence import models as m
-from packages.persistence.store import Store
+from packages.persistence.store import Store, upsert
 from services.applications.mock_adapter import _authorize
-from services.applications.submission_admission import authorize_submission
-from services.discovery.pipeline import discover
+from services.applications import submission_admission
+from services.applications.submission_admission import ROUTE_CHECKED, authorize_submission
+from services.discovery import pipeline
 from services.documents.generate import prepare
 from tests.integration.test_spine import PROFILE
 
@@ -39,8 +43,17 @@ class ConfiguredSubmissionLimitTests(unittest.TestCase):
         self.addCleanup(self.store.engine.dispose)
         self.store.bind_workspace_mode("FIXTURE")
         self.store.save_profile(dict(PROFILE))
-        with fixture_server() as origin:
-            discover(self.store, origin, "fixture")
+        origin = "http://127.0.0.1:18741"
+        with TestClient(create_mock_app(), base_url=origin) as fixture:
+            def fixture_get(request):
+                self.assertEqual(request.method, "GET")
+                self.assertEqual(str(request.url.copy_with(path="/", query=None)), origin + "/")
+                response = fixture.get(str(request.url), follow_redirects=False)
+                return httpx.Response(response.status_code, headers=dict(response.headers),
+                                      content=response.content)
+
+            with patch.object(pipeline, "SourceTransport", return_value=httpx.MockTransport(fixture_get)):
+                pipeline.discover(self.store, origin, "fixture")
         self.applications = []
         for job in self.store.jobs("fixture")[:2]:
             identifier = prepare(self.store, job["id"], "fixture", self.root)
@@ -61,17 +74,74 @@ class ConfiguredSubmissionLimitTests(unittest.TestCase):
                 m.audit.c.action == "SUBMITTING")).scalar_one(), 0)
 
     def test_configured_hourly_cap_serializes_two_distinct_application_admissions(self):
-        with patch.dict(os.environ, dict(zip(KEYS, ("1", "10000", "10000")))):
+        self._assert_concurrent_admissions(KEYS[0], "HOURLY_LIMIT_REACHED")
+
+    def test_configured_daily_cap_serializes_admissions_across_companies(self):
+        self._assert_concurrent_admissions(KEYS[1], "DAILY_LIMIT_REACHED", distinct_companies=True)
+
+    def test_configured_company_cap_serializes_distinct_jobs_at_one_company(self):
+        self._assert_concurrent_admissions(KEYS[2], "COMPANY_LIMIT_REACHED")
+
+    def _assert_concurrent_admissions(self, limit_key, expected_reason, *, distinct_companies=False):
+        applications = [self.store.application(identifier) for identifier in self.applications]
+        self.assertEqual({row["profile_id"] for row in applications}, {"fixture"})
+        self.assertEqual({row["target"] for row in applications}, {"MOCK"})
+        self.assertEqual({row["state"] for row in applications}, {"READY_TO_SUBMIT"})
+        job_ids = {row["job_id"] for row in applications}
+        self.assertEqual(len(job_ids), 2)
+        with self.store.engine.begin() as connection:
+            if distinct_companies:
+                upsert(connection, m.companies, {
+                    "id": "second-fixture-company",
+                    "name": "Second Fictional Company",
+                    "domain": "http://second.fixture.test",
+                })
+                connection.execute(update(m.jobs).where(
+                    m.jobs.c.id == applications[1]["job_id"]
+                ).values(company_id="second-fixture-company"))
+            company_ids = set(connection.execute(select(m.jobs.c.company_id).where(
+                m.jobs.c.id.in_(job_ids))).scalars())
+        self.assertNotIn(None, company_ids)
+        self.assertEqual(len(company_ids), 2 if distinct_companies else 1)
+
+        start = Barrier(2, timeout=5)
+
+        def contend(identifier):
+            start.wait()
+            return authorize_submission(self.store, identifier, 100)
+
+        limits = {**dict.fromkeys(KEYS, "10000"), limit_key: "1"}
+        with (
+            patch.dict(os.environ, limits),
+            patch.object(submission_admission, "resolve_aggregator_redirect",
+                         side_effect=AssertionError("Unexpected route check")) as route_check,
+            patch.object(httpx.Client, "send",
+                         side_effect=AssertionError("Unexpected HTTP request")) as http_send,
+            patch("socket.socket", side_effect=AssertionError("Unexpected Python socket")) as socket_open,
+        ):
             with ThreadPoolExecutor(max_workers=2) as pool:
-                results = list(pool.map(lambda identifier: authorize_submission(
-                    self.store, identifier, 100), self.applications))
-        self.assertEqual(sum(result.allowed for result in results), 1)
-        denied = next(result for result in results if not result.allowed)
-        self.assertEqual(denied.reasons, ("HOURLY_LIMIT_REACHED",))
+                contenders = {identifier: pool.submit(contend, identifier) for identifier in self.applications}
+                decisions = {identifier: future.result(timeout=30) for identifier, future in contenders.items()}
+            route_check.assert_not_called()
+            http_send.assert_not_called()
+            socket_open.assert_not_called()
+
+        self.assertEqual(sum(decision.allowed for decision in decisions.values()), 1)
+        winner = next(identifier for identifier, decision in decisions.items() if decision.allowed)
+        loser = next(identifier for identifier, decision in decisions.items() if not decision.allowed)
+        self.assertEqual(decisions[loser].reasons, (expected_reason,))
         reopened = Store(self.store.url)
         try:
-            states = [reopened.application(identifier)["state"] for identifier in self.applications]
-            self.assertCountEqual(states, ["SUBMITTING", "READY_TO_SUBMIT"])
+            claimed = reopened.application(winner)
+            denied = reopened.application(loser)
+            self.assertEqual(claimed["state"], "SUBMITTING")
+            self.assertIsNotNone(claimed["submitted_at"])
+            self.assertEqual(denied["state"], "READY_TO_SUBMIT")
+            self.assertIsNone(denied["submitted_at"])
+            with reopened.engine.connect() as connection:
+                admission_events = connection.execute(select(m.audit.c.entity_id, m.audit.c.action).where(
+                    m.audit.c.action.in_(("SUBMITTING", ROUTE_CHECKED)))).all()
+            self.assertEqual(admission_events, [(winner, "SUBMITTING")])
         finally:
             reopened.engine.dispose()
 
