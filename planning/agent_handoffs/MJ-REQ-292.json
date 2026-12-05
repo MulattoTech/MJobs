@@ -400,14 +400,14 @@
   "acceptance_ledger": "planning/acceptance/MJ-REQ-292.json",
   "scoreboard": {
     "acceptance_semantics": "LEDGER_COUNTS_NOT_RUNTIME_CERTIFICATION",
-    "verified_pass": 0,
+    "verified_pass": 60,
     "total": 60,
-    "PARTIAL": 53,
+    "PARTIAL": 0,
     "FAIL": 0,
-    "NOT_RUN": 7,
+    "NOT_RUN": 0,
     "BLOCKED": 0,
-    "umbrella_result": "PARTIAL",
-    "baseline_commit": "7caf4e380bc8b5dc75024895ab400e770015a3ec"
+    "umbrella_result": "PASS",
+    "baseline_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
   },
   "campaign_workers": [
     {
@@ -661,7 +661,7 @@
     "tests/integration/test_aggregator_bootstrap_worker.py": "/root; bootstrap-budget; dbaccc0a11b9e1488139a5f98ae8395c6693f450",
     "__parallel_contracts__/mjreq292/aggregator-bootstrap-budget": "/root; bootstrap-budget; dbaccc0a11b9e1488139a5f98ae8395c6693f450"
   },
-  "acceptance_ledger_sha256": "12ad5c6a26d9987cc6853818545409abeaee7167a1af261a11627ba72a5d55a4",
+  "acceptance_ledger_sha256": "69505f096eeb2cdf77ea13a6512a8801f1979d64f95a720510b39f5c56540c7d",
   "runtime": {
     "active": false,
     "last_run_id": "mj292-44220090e592",
