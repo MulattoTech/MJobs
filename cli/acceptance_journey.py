@@ -1641,9 +1641,8 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
                          "segments": {name: {"status": "NOT_RUN"} for name in _segment_names(public_source_provider, monitoring)},
                          "steps": [{"number": number, "status": "NOT_RUN"} for number in range(1, 61)],
                          "limitations": [
-                             *(["Stripe independently corroborates Step 25; the other employer steps retain the "
-                                "controlled journey's employer identity. A complete live employer group cannot mix "
-                                "with this separate Stripe proof."] if stripe_native_proof else []),
+                             *(["The separate Stripe receipt is supplemental. Steps 23–31 are credited only "
+                                "from one connected employer observation group."] if stripe_native_proof else []),
                              "No public-source criteria 11–14 acceptance from controlled fixtures.",
                              "Only explicit numbered producer observations receive credit.",
                              "Frontend bundle build provenance requires a separate build receipt."]})
@@ -1759,27 +1758,14 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
             report.update(status="PARTIAL", producer_status="PASS", credit_withheld="FRONTEND_BUILD_NOT_BOUND")
         self.binding["steps"][8] = report
 
-    def record_stripe_domain(self, baseline, public, public_sha):
+    def verify_supplemental_stripe_domain(self, baseline, public, public_sha):
         from cli.acceptance_native_employer import ARTIFACT, validate_receipt
 
-        if self.binding.get("employer_observation_segment") == "public_browser":
-            raise ValueError("A complete public employer group cannot mix its Step 25 with separate Stripe proof")
         receipt, sha = _read_artifact(self.path.parent / ARTIFACT)
         if self.binding.get("stripe_domain_evidence") != {"artifact": ARTIFACT, "sha256": sha}:
             raise ValueError("Stripe native proof evidence reference hash mismatch")
-        row, lineage = validate_receipt(receipt, baseline, public, public_sha,
-                                       self.binding["runtime"], self.binding["run_id"])
-        verification = {
-            "tested_commit": row["source_commit"], "run_id": row["run_id"],
-            "evidence_artifact": ARTIFACT, "evidence_sha256": sha, "evidence_kind": row["evidence_kind"],
-            "command": "cli.acceptance_native_employer (owned fixture Stripe source and acquisition readback)",
-            "observed_result": row["observable_result"], "executed_at_utc": receipt["finished_at"],
-            "job_scope": "SAME_PROFILE_BROWSED_JOB", "continuity": row["continuity"],
-            "employer_discovery_lineage": lineage,
-        }
-        self.binding["steps"][24] = {
-            "number": 25, "status": "PASS", "observation": row, "verification": verification,
-        }
+        validate_receipt(receipt, baseline, public, public_sha,
+                         self.binding["runtime"], self.binding["run_id"])
 
     def begin(self, name):
         if name not in self.binding["segments"] or self.binding["segments"][name]["status"] != "NOT_RUN":
@@ -1957,7 +1943,7 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
             self.binding["steps"][row["step"] - 1] = report_row
         if name == "public" and self.binding.get("stripe_native_proof", False):
             public, public_sha = _read_artifact(self.path.parent / "public.json")
-            self.record_stripe_domain(original, public, public_sha)
+            self.verify_supplemental_stripe_domain(original, public, public_sha)
         self.binding["segments"][name] = {"status": "COMPLETE", "artifact": f"{name}.json", "sha256": segment_sha}
         self.binding.pop("active_segment", None)
         # All 60 must actually be observed. A fixture-only run cannot satisfy 11.

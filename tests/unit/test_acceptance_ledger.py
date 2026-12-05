@@ -1603,13 +1603,24 @@ def test_runtime_evidence_requires_source_setup_reference_for_credited_step_9(tm
                for error in verified.errors), verified.errors
 
 
-def test_runtime_evidence_requires_replayable_exact_native_stripe_proof(tmp_path, monkeypatch):
+def test_runtime_evidence_refuses_60_step_claim_with_separate_stripe_employer(tmp_path, monkeypatch):
+    root = prepare_root(tmp_path)
+    data = make_ledger(root)
+    build_runtime_proof(root, data, list(range(1, 61)), monkeypatch, stripe_native=True)
+
+    refused = ledger.validate_ledger(data, root, require_runtime_evidence=True)
+    assert not refused.runtime_evidence_validated
+    assert any("separate Stripe proof cannot replace connected employer Step 25" in error
+               for error in refused.errors), refused.errors
+
+
+def test_runtime_evidence_replays_stripe_as_supplemental_proof(tmp_path, monkeypatch):
     from cli import acceptance_journey as journey
     from cli.acceptance_native_employer import ARTIFACT
 
     root = prepare_root(tmp_path)
     data = make_ledger(root)
-    steps = [number for number in range(1, 61) if number != 9]
+    steps = [number for number in range(1, 61) if number != 25]
     build_runtime_proof(root, data, steps, monkeypatch, stripe_native=True)
     validated = ledger.validate_ledger(data, root, require_runtime_evidence=True)
     assert validated.errors == []
@@ -1618,25 +1629,19 @@ def test_runtime_evidence_requires_replayable_exact_native_stripe_proof(tmp_path
     report_path = root / data["journey_report"]["artifact"]
     report = json.loads(report_path.read_text(encoding="utf-8"))
     bundle = report_path.parent
-    public_path = bundle / "public.json"
-    public, public_sha = journey._read_artifact(public_path)
+    public, public_sha = journey._read_artifact(bundle / "public.json")
     ui, _ = journey._read_artifact(bundle / "ui.json")
     observer = journey.JourneyCheckpoint(report_path, deepcopy(report))
-    observer.record_stripe_domain(ui, public, public_sha)
-    assert observer.binding["steps"][24]["observation"] == report["steps"][24]["observation"]
-    assert observer.binding["steps"][25] == report["steps"][25]
+    observer.verify_supplemental_stripe_domain(ui, public, public_sha)
+    assert observer.binding["steps"] == report["steps"]
     observer.binding["employer_observation_segment"] = "public_browser"
-    with pytest.raises(ValueError, match="complete public employer group cannot mix"):
-        observer.record_stripe_domain(ui, public, public_sha)
-    observer.binding.pop("employer_observation_segment")
-    replace_runtime_report(root, data, {**report, "employer_observation_segment": "public_browser"})
-    mixed = ledger.validate_ledger(data, root, require_runtime_evidence=True)
-    assert "journey cannot mix a complete public employer group with separate Stripe proof" in mixed.errors
-    replace_runtime_report(root, data, report)
+    observer.verify_supplemental_stripe_domain(ui, public, public_sha)
+    assert observer.binding["steps"] == report["steps"]
+
     proof_path = bundle / ARTIFACT
     proof_path.write_bytes(proof_path.read_bytes() + b" ")
     with pytest.raises(ValueError, match="reference hash mismatch"):
-        observer.record_stripe_domain(ui, public, public_sha)
+        observer.verify_supplemental_stripe_domain(ui, public, public_sha)
     refused = ledger.validate_ledger(data, root, require_runtime_evidence=True)
     assert any("stripe_domain_evidence" in error and "SHA-256" in error for error in refused.errors)
 

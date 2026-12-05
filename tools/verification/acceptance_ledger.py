@@ -726,9 +726,6 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
         return False
     if stripe_native and report.get("employer_verification") is not True:
         errors.append("journey Stripe native proof requires employer verification")
-    if stripe_native and employer_public:
-        errors.append("journey cannot mix a complete public employer group with separate Stripe proof")
-    native_employer_lineage = None
     if report.get("employer_observation_segment") not in {None, "public_browser"}:
         errors.append("journey employer observation segment is invalid")
     if employer_public and not callable(getattr(journey, "public_employer_identity", None)):
@@ -823,8 +820,6 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
                 continue
             if segment == "ui" and number == 9 and any(
                     step["number"] == 9 for step in pass_steps):
-                continue
-            if segment == "ui" and number == 25 and stripe_native:
                 continue
             if (segment == "ui" and isinstance(report.get("public_observations"), dict)
                     and _segment_for_step(number, employer_public=employer_public,
@@ -1085,16 +1080,17 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
             "journey_report.stripe_domain_evidence", errors, allowed_names={ARTIFACT})
         public_data = loaded_segments.get("public")
         if stripe_loaded is not None and public_data is not None:
-            receipt, receipt_path, receipt_sha = stripe_loaded
+            receipt, _, _ = stripe_loaded
             try:
-                observation, native_employer_lineage = validate_receipt(
+                observation, _ = validate_receipt(
                     receipt, ui_baseline, public_data[0], public_data[2], runtime, run_id)
                 job_id = observation["continuity"]["job_id"]
-                if (by_number[25].get("observation") != observation or by_number[25].get("status") != "PASS"
-                        or not derived_baseline or not any(
-                            row.get("job_id") == job_id for row in derived_baseline["job_inventory"]["jobs"])):
-                    raise ValueError("Stripe observation differs from the report or its same-run inventory")
-                loaded_segments["stripe_domain"] = (receipt, receipt_path, receipt_sha, {25: observation})
+                if not derived_baseline or not any(
+                        row.get("job_id") == job_id for row in derived_baseline["job_inventory"]["jobs"]):
+                    raise ValueError("Stripe observation is missing from its same-run inventory")
+                verification = by_number[25].get("verification") or {}
+                if verification.get("evidence_artifact") == ARTIFACT:
+                    raise ValueError("The separate Stripe proof cannot replace connected employer Step 25")
             except (AttributeError, KeyError, TypeError, ValueError) as exc:
                 errors.append(f"journey Stripe native evidence is invalid: {exc}")
 
@@ -1113,8 +1109,6 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
         label = f"step {number}"
         if number == 9:
             segment = "source_setup"
-        elif number == 25 and stripe_native:
-            segment = "stripe_domain"
         else:
             segment = _segment_for_step(number, employer_public=employer_public,
                                         public_job_list=public_job_list)
@@ -1166,8 +1160,7 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
                     or ui_stage_lineage.count(expected_lineage) != 1):
                 errors.append(f"{label} PASS lacks exact same-run application stage lineage")
         if 23 <= number <= 31:
-            employer_lineage = (native_employer_lineage if number == 25 and stripe_native
-                                else report.get("employer_discovery_lineage"))
+            employer_lineage = report.get("employer_discovery_lineage")
             if (not isinstance(employer_lineage, dict)
                     or report_verification.get("employer_discovery_lineage") != employer_lineage
                     or verification.get("employer_discovery_lineage") != employer_lineage):
