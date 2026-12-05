@@ -507,6 +507,9 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
                 observation["checks"] = [{"name": "same_profile_public_readonly_jobs_observed",
                                           "passed": True}]
                 segments["public"].append(observation)
+            else:
+                # The UI can record its own controlled witness before the public join.
+                segments["ui"].append(observation)
             continue
         segment = ("recovery" if 54 <= number <= 58
                    else "monitor_after" if number in {59, 60} else "ui")
@@ -1472,6 +1475,15 @@ def test_runtime_manifest_rejects_wrong_digest_and_archive_digest(tmp_path, monk
     replace_runtime_report(root, data, report)
     verified = ledger.validate_ledger(data, root, require_runtime_evidence=True)
     assert any("exact tested commit file manifest" in error for error in verified.errors)
+
+
+@pytest.mark.parametrize(("file", "directory"), [
+    (r"C:\fixture\checkout\compose.yml", r"C:\fixture\checkout"),
+    ("/fixture/checkout/compose.yml", "/fixture/checkout"),
+])
+def test_replay_recovers_the_recorded_native_compose_directory(file, directory):
+    assert str(ledger._recorded_compose_directory([file])) == directory
+    assert ledger._recorded_compose_directory(["compose.yml"]) is None
 
 
 def test_runtime_evidence_mode_can_validate_all_60_and_remove_permanent_pass_block(tmp_path, monkeypatch):
