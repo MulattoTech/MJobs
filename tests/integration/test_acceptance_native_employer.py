@@ -102,11 +102,28 @@ def test_native_domain_proof_binds_one_posting_and_same_run(monkeypatch, tmp_pat
         before = now()
         admission = stripe.start(store, profile["id"], profile["version"], run_id)
         assert admission["state"] == "QUEUED"
+        assert stripe.child_binding(store, profile["id"], profile["version"], run_id) == {"state": "ABSENT"}
         assert execute_operation(admission["operation_id"])["status"] == "COMPLETED"
         waiting = stripe.observe(store, profile["id"], profile["version"], run_id)
         assert waiting["state"] == "PENDING"
+        binding = stripe.child_binding(store, profile["id"], profile["version"], run_id)
+        with store.engine.connect() as connection:
+            params = connection.execute(select(m.operations.c.params).where(
+                m.operations.c.id == waiting["discovery_operation_id"])).scalar_one()
+        assert binding == {"state": "BOUND", "operation_id": waiting["discovery_operation_id"],
+                           "params_sha256": stripe.canonical_digest(params)}
+        with store.engine.begin() as connection:
+            parent_audit = stripe._exact_event(connection, "SOURCE_COLLECTION_COMPLETE", stripe.SOURCE_ID,
+                                               "parent_operation_id", admission["operation_id"])
+            event = update(m.audit).where(m.audit.c.id == parent_audit["id"])
+            connection.execute(event.values(payload={**parent_audit["payload"], "observation_id": "0" * 32}))
+        with pytest.raises(ValueError, match="NATIVE_EMPLOYER_CHILD_SCOPE_CHANGED"):
+            stripe.child_binding(store, profile["id"], profile["version"], run_id)
+        with store.engine.begin() as connection:
+            connection.execute(event.values(payload=parent_audit["payload"]))
         discovery = execute_operation(waiting["discovery_operation_id"])
         assert discovery["status"] == "COMPLETED", (discovery, observed_http)
+        assert stripe.child_binding(store, profile["id"], profile["version"], run_id) == binding
         observed = stripe.observe(store, profile["id"], profile["version"], run_id)
         assert observed["state"] == "VERIFIED"
         assert observed["proof"]["domain"] == "stripe.com"

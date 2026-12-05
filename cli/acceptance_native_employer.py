@@ -117,6 +117,58 @@ def _native_request(connection, profile_id, profile_version):
     return request
 
 
+def _collection_parent(connection, profile_id, profile_version, run_id):
+    _require(_row(connection, m.profiles, profile_id)['version'] == profile_version,
+             'NATIVE_EMPLOYER_PROFILE_CHANGED')
+    parent = _row(connection, m.operations, _operation_id(profile_id, profile_version, run_id))
+    _require(parent['kind'] == 'DISCOVER' and parent['params'] == _params(profile_version, run_id)
+             and parent['entity_id'] == profile_id and parent['attempt_count'] <= 1,
+             'NATIVE_EMPLOYER_COLLECTION_SCOPE_CHANGED')
+    return parent
+
+
+def _bound_child(connection, parent, request):
+    child = _row(connection, m.operations, request['operation_id'])
+    params = child['params']
+    link = params.get('native_job_link') or {}
+    source_event = _exact_event(connection, 'SOURCE_COLLECTION_COMPLETE', SOURCE_ID,
+                                'parent_operation_id', parent['id'])['payload']
+    _require(child['kind'] == 'COMPANY_DISCOVER' and child['entity_id'] == COMPANY_ID
+             and child['attempt_count'] <= 1 and child['retry_count'] == 0 and not child['cancel_requested']
+             and params.get('discovery_request_id') == request['id']
+             and params.get('discovery_request_revision') == request['revision']
+             and params.get('profile_id') == request['profile_id']
+             and params.get('profile_version') == request['profile_version']
+             and params.get('fixture_native_acquisition') == FIXTURE_NATIVE_ACQUISITION
+             and params.get('fetch_mode') == 'PUBLIC_HTTPS'
+             and request['trigger_job_id'] == identity(COMPANY_ID, 'greenhouse', TENANT, str(JOB_ID))
+             and link.get('candidate_id') == request['candidate_id']
+             and link.get('source_id') == request['company_source_id']
+             and link.get('collector_source_id') == SOURCE_ID
+             and link.get('provider') == 'greenhouse' and link.get('tenant') == TENANT
+             and link.get('endpoint') == BOARD_ENDPOINT and link.get('website') == EMPLOYER_URL
+             and link.get('native_job_id') == str(JOB_ID)
+             and re.fullmatch(r'[a-f0-9]{32}', str(link.get('quality_observation_id')))
+             and source_event.get('observation_id') == link.get('quality_observation_id')
+             and source_event.get('native_posting_id') == JOB_ID
+             and source_event.get('parent_operation_attempt') == parent['attempt_count'] == 1,
+             'NATIVE_EMPLOYER_CHILD_SCOPE_CHANGED')
+    return child
+
+
+def child_binding(store, profile_id, profile_version, run_id):
+    """Attest the immutable operation identity for the composed source guard."""
+    with store.read_snapshot() as connection:
+        _owned_source(connection, enabled=True)
+        parent = _collection_parent(connection, profile_id, profile_version, run_id)
+        request = _native_request(connection, profile_id, profile_version)
+        child = _bound_child(connection, parent, request) if request else None
+        _active_are_owned(connection, {parent['id'], child['id']} if child else {parent['id']})
+        if child is None:
+            return {'state': 'ABSENT'}
+        return {'state': 'BOUND', 'operation_id': child['id'], 'params_sha256': canonical_digest(child['params'])}
+
+
 def _read_proof(connection, parent, request, child):
     candidate = _row(connection, m.posting_value_candidates, request['candidate_id'])
     posting = _row(connection, m.postings, candidate['posting_id'])
@@ -179,25 +231,10 @@ def _read_proof(connection, parent, request, child):
 def observe(store, profile_id, profile_version, run_id):
     with store.read_snapshot() as connection:
         _owned_source(connection, enabled=True)
-        _require(_row(connection, m.profiles, profile_id)['version'] == profile_version,
-                 'NATIVE_EMPLOYER_PROFILE_CHANGED')
-        parent = _row(connection, m.operations, _operation_id(profile_id, profile_version, run_id))
-        _require(parent['kind'] == 'DISCOVER' and parent['params'] == _params(profile_version, run_id)
-                 and parent['entity_id'] == profile_id and parent['attempt_count'] <= 1,
-                 'NATIVE_EMPLOYER_COLLECTION_SCOPE_CHANGED')
+        parent = _collection_parent(connection, profile_id, profile_version, run_id)
         request = _native_request(connection, profile_id, profile_version)
-        child = _row(connection, m.operations, request['operation_id']) if request else None
-        allowed = {parent['id']}
-        if child:
-            allowed.add(child['id'])
-            _require(child['kind'] == 'COMPANY_DISCOVER' and child['entity_id'] == COMPANY_ID
-                     and child['params'].get('discovery_request_id') == request['id']
-                     and child['params'].get('discovery_request_revision') == request['revision']
-                     and child['params'].get('fixture_native_acquisition') == FIXTURE_NATIVE_ACQUISITION
-                     and child['params'].get('fetch_mode') == 'PUBLIC_HTTPS'
-                     and child['attempt_count'] <= 1,
-                     'NATIVE_EMPLOYER_CHILD_SCOPE_CHANGED')
-        _active_are_owned(connection, allowed)
+        child = _bound_child(connection, parent, request) if request else None
+        _active_are_owned(connection, {parent['id'], child['id']} if child else {parent['id']})
         if parent['state'] in ACTIVE or child and child['state'] in ACTIVE:
             return {'state': 'PENDING', 'discovery_operation_id': child['id'] if child else None}
         _require(parent['state'] == 'COMPLETED' and child and child['state'] == 'COMPLETED'
@@ -373,7 +410,8 @@ def validate_receipt(receipt, baseline, public, public_sha, runtime, run_id):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('start', 'observe', 'disable'))
+    commands = {'start': start, 'observe': observe, 'disable': disable, 'child-binding': child_binding}
+    parser.add_argument('action', choices=commands)
     parser.add_argument('profile_id')
     parser.add_argument('profile_version')
     parser.add_argument('run_id')
@@ -392,8 +430,7 @@ def main():
     store = Store(database_url)
     try:
         store.assert_workspace_mode('FIXTURE')
-        result = {'start': start, 'observe': observe, 'disable': disable}[args.action](
-            store, args.profile_id, args.profile_version, args.run_id)
+        result = commands[args.action](store, args.profile_id, args.profile_version, args.run_id)
         print(json.dumps(result, sort_keys=True))
     except ValueError as error:
         code = str(error)
