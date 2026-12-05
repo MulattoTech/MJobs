@@ -1,13 +1,101 @@
+import hashlib
 import json
 import unittest
 from pathlib import Path
 import tempfile
 from unittest.mock import patch
 
-from cli import ui_e2e
+from cli import acceptance_onboarding, ui_e2e
 
 
 class UIE2EOnboardingGuardTests(unittest.TestCase):
+    def test_synthetic_originals_and_pdf_correction_source(self):
+        from services.career_profile.extraction import extract_resume
+
+        pdf = ui_e2e._onboarding_fixture_pdf()
+        docx = ui_e2e._onboarding_fixture_docx()
+        self.assertNotEqual(pdf, docx)
+        extracted = extract_resume(pdf, "pdf", "Synthetic proof")
+        self.assertEqual(extracted["status"], "READY_FOR_REVIEW")
+        self.assertEqual({(fact["kind"], fact["text"]) for fact in extracted["facts"]}, {
+            ("skill", "Pythno"), ("summary", "Fictional onboarding summary for extraction review only."),
+        })
+        self.assertTrue(all(not fact["verified"] and not fact["user_approved"]
+                            for fact in extracted["facts"]))
+        for format, original in (("pdf", pdf), ("docx", docx)):
+            with self.subTest(format=format):
+                filename = f"synthetic-onboarding.{format}"
+                digest = hashlib.sha256(original).hexdigest()
+                row = {"id": f"resume-{format}", "profile_id": "profile-a", "filename": filename,
+                       "format": format, "sha256": digest, "revision_id": f"revision-{format}",
+                       "series_id": f"series-{format}", "version": 1}
+                args = dict(profile_id="profile-a", filename=filename, format=format, original=original)
+                self.assertEqual(ui_e2e.resume_original_receipt(row, row, **args, download=original), {
+                    "format": format, "profile_id": "profile-a", "resume_id": row["id"],
+                    "revision_id": row["revision_id"], "series_id": row["series_id"], "version": 1,
+                    "input_sha256": digest, "download_sha256": digest,
+                })
+                with self.assertRaises(AssertionError):
+                    ui_e2e.resume_original_receipt(row, row, **args, download=original[:-1])
+                with self.assertRaises(AssertionError):
+                    ui_e2e.resume_original_receipt(
+                        row, {**row, "profile_id": "profile-b"}, **args, download=original)
+                for key, value in (("revision_id", "other-revision"), ("series_id", "other-series"),
+                                   ("version", 2)):
+                    with self.subTest(mismatched_pin=key), self.assertRaisesRegex(AssertionError, "revision changed"):
+                        ui_e2e.resume_original_receipt(row, {**row, key: value}, **args, download=original)
+
+    def test_all_visible_resume_suggestions_must_match_and_be_unchecked(self):
+        durable = [{"kind": "skill", "text": "Pythno"}, {"kind": "summary", "text": "Source summary"}]
+        visible = [{**row, "checked": False} for row in durable]
+        ui_e2e.assert_visible_resume_suggestions(durable, visible[::-1])
+        for changes in ({"text": "Wrong summary"}, {"kind": "skill"}, {"checked": True}):
+            with self.subTest(changes=changes), self.assertRaises(AssertionError):
+                ui_e2e.assert_visible_resume_suggestions(durable, [visible[0], {**visible[1], **changes}])
+        with self.assertRaises(AssertionError):
+            ui_e2e.assert_visible_resume_suggestions(durable, [visible[0], visible[0]])
+
+    def test_correction_preserves_fact_identity_flags_and_unrelated_facts(self):
+        wrong = {"fact_id": "skill-1", "kind": "skill", "text": "Pythno", "verified": False,
+                 "user_approved": False, "confidence": 90}
+        unrelated = {"fact_id": "summary-1", "kind": "summary", "text": "Unrelated summary",
+                     "verified": False, "user_approved": False}
+        before = {"id": "profile-a", "facts": [wrong, unrelated]}
+        corrected = {**wrong, "text": "Python", "version": "pending-profile-version"}
+        pending = {"id": "profile-a", "facts": [unrelated, corrected]}
+        ui_e2e.assert_onboarding_fact_revision(before, pending, "skill-1", text="Python")
+        approved = {**corrected, "verified": True, "user_approved": True, "confidence": 100}
+        changes = dict(verified=True, user_approved=True, confidence=100)
+        ui_e2e.assert_onboarding_fact_revision(
+            pending, {"id": "profile-a", "facts": [approved, unrelated]}, "skill-1", **changes)
+        for changed in (
+            {"id": "profile-b", "facts": [approved, unrelated]},
+            {"id": "profile-a", "facts": [approved, {**unrelated, "user_approved": True}]},
+            {"id": "profile-a", "facts": [approved, approved, unrelated]},
+            {"id": "profile-a", "facts": [{**approved, "fact_id": "skill-2"}, unrelated]},
+            {"id": "profile-a", "facts": [{**approved, "verified": False}, unrelated]},
+        ):
+            with self.assertRaises(AssertionError):
+                ui_e2e.assert_onboarding_fact_revision(pending, changed, "skill-1", **changes)
+
+    def test_first_run_search_binds_historical_profile_version_after_later_edit(self):
+        searched = "a" * 64
+        current = "b" * 64
+        binding = acceptance_onboarding.assert_first_run_search_profile_version(
+            {"params": {"profile_version": searched}}, searched, current)
+        self.assertEqual(binding, {
+            "search_profile_version": searched,
+            "operation_profile_version": searched,
+            "current_profile_version": current,
+            "current_profile_advanced": True,
+        })
+        with self.assertRaisesRegex(ValueError, "FIRST_RUN_SEARCH_PROFILE_VERSION_MISMATCH"):
+            acceptance_onboarding.assert_first_run_search_profile_version(
+                {"params": {"profile_version": searched}}, current, current)
+        with self.assertRaisesRegex(ValueError, "FIRST_RUN_SEARCH_PROFILE_VERSION_INVALID"):
+            acceptance_onboarding.assert_first_run_search_profile_version(
+                {"params": {"profile_version": "not-a-version"}}, "not-a-version", current)
+
     def test_terminal_application_readback_requires_exact_profile_and_application(self):
         current = {
             "id": "application-1",
@@ -443,9 +531,12 @@ class UIE2EOnboardingGuardTests(unittest.TestCase):
             ("POST", "/profiles/p1/applications/a1/mock-run"),
             ("POST", "/profiles/p1/applications/a1/uploaded-resume-comparison/operations"),
             ("POST", "/profiles/p1/applications/a1/uploaded-resume-comparison/operations/op1/cancel"),
+            ("PUT", "/profiles/p1/applications/a1/tracking/status"),
         )
         blocked = (
             ("PUT", "/profiles/p1/applications/a1/reprepare"),
+            ("POST", "/profiles/p1/applications/a1/tracking/status"),
+            ("PUT", "/profiles/p1/applications/a1/tracking/notes"),
             ("GET", "/profiles/p1/applications/a1/uploaded-resume-comparison/operations"),
             ("POST", "/profiles/p1/applications/a1/uploaded-resume-comparison/operations/op1/cancel/extra"),
             ("POST", "/profiles/p1/applications/a1/submit"),
@@ -464,6 +555,11 @@ class UIE2EOnboardingGuardTests(unittest.TestCase):
         comparison = "http://127.0.0.1:18700/profiles/private-profile/applications/private-app/" \
                     "uploaded-resume-comparison/operations?request_id=private-query"
         self.assertTrue(ui_e2e.is_allowed_onboarding_request("POST", comparison, origin))
+        tracking_status = "http://127.0.0.1:18700/profiles/private-profile/applications/private-app/tracking/status"
+        self.assertTrue(ui_e2e.is_allowed_onboarding_request("PUT", tracking_status, origin))
+        self.assertFalse(ui_e2e.is_allowed_onboarding_request("PUT", tracking_status, "employer.example"))
+        self.assertFalse(ui_e2e.is_allowed_onboarding_request(
+            "PUT", tracking_status.replace("/tracking/status", "/tracking/notes"), origin))
         self.assertFalse(ui_e2e.is_allowed_onboarding_request(
             "POST", comparison, "employer.example"))
         self.assertFalse(ui_e2e.is_allowed_onboarding_request(
@@ -600,6 +696,45 @@ class UIE2EOnboardingGuardTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "unexpected approved facts"):
             ui_e2e.assert_onboarding_profile_facts(corrupted, {"imported-summary"})
 
+    def test_profile_readback_preserves_explicitly_unapproved_skill_before_reapproval(self):
+        profile = {"facts": [
+            {"fact_id": "python-entry", "kind": "skill", "text": "Python", "verified": True,
+             "user_approved": True},
+            {"fact_id": "sql-entry", "kind": "skill", "text": "SQL", "verified": True,
+             "user_approved": False},
+            {"fact_id": "imported-summary", "kind": "summary", "text": "Synthetic imported summary",
+             "verified": False, "user_approved": False},
+        ]}
+
+        approved = ui_e2e.assert_onboarding_profile_facts(
+            profile, {"imported-summary"}, expected_approved_fact_texts={"Python"},
+            expected_unapproved_fact_texts={"SQL"})
+
+        self.assertEqual(approved, {"Python": "python-entry"})
+
+    def test_onboarding_inventory_capture_requires_complete_v4_for_same_profile(self):
+        inventory = {
+            "schema_version": 4, "scope": "ALL_PERSISTED_JOBS", "profile_id": "profile-1",
+            "profile_version": "a" * 64, "job_count": 1, "source_copy_count": 2,
+            "snapshot_sha256": "b" * 64, "sha256": "c" * 64,
+            "jobs": [{"job_id": "job-1", "canonical_sha256": "d" * 64,
+                      "route_count": 1, "source_copy_count": 2,
+                      "source_copies": [{"source": "fixture"}],
+                      "source_copies_sha256": "e" * 64}],
+        }
+        with patch.object(ui_e2e, "collect_persisted_job_inventory", return_value=inventory) as collect:
+            captured = ui_e2e.collect_onboarding_job_inventory(lambda path: None, "profile-1")
+        self.assertIs(captured, inventory)
+        collect.assert_called_once()
+
+        for key, value in (("schema_version", 3), ("scope", "VISIBLE_JOBS"),
+                           ("profile_id", "other-profile")):
+            with self.subTest(key=key), patch.object(
+                    ui_e2e, "collect_persisted_job_inventory",
+                    return_value={**inventory, key: value}):
+                with self.assertRaisesRegex(ValueError, "complete v4 inventory for this profile"):
+                    ui_e2e.collect_onboarding_job_inventory(lambda path: None, "profile-1")
+
     def test_documents_must_exclude_imported_pending_facts(self):
         ui_e2e.assert_no_pending_facts_in_documents([
             {"fact_ids": ["python-entry"], "facts_used": [
@@ -620,6 +755,18 @@ class UIE2EOnboardingGuardTests(unittest.TestCase):
                      "user_approved": True},
                 ]},
             ], {"imported-summary"}, {"python-entry", "sql-entry"})
+
+    def test_only_exact_profile_version_conflict_allows_explicit_fact_reload(self):
+        conflict = {"detail": {"code": "FACT_REJECTION_VERSION_CHANGED"}}
+        self.assertTrue(ui_e2e.is_fact_rejection_version_conflict(409, conflict))
+        for status, body in (
+            (409, {"detail": {"code": "FACT_REJECTION_CONTENT_CHANGED"}}),
+            (409, {"detail": {"code": "FACT_REJECTION_REQUIRES_PENDING_FACT"}}),
+            (200, conflict),
+            (409, {"detail": "Conflict"}),
+        ):
+            with self.subTest(status=status, body=body):
+                self.assertFalse(ui_e2e.is_fact_rejection_version_conflict(status, body))
 
 
 if __name__ == "__main__":
