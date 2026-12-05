@@ -26,6 +26,7 @@ import httpx
 from cli import compose_recovery as recovery
 from cli import local_persistence_acceptance as persistence
 from cli import ui_e2e
+from cli.acceptance_public_source import PUBLIC_JOB_PROOF_LIMIT, public_job_proof_limit
 from fixtures.company_monitoring_stack import source_files
 
 
@@ -722,7 +723,7 @@ def validate_public_artifact(artifact, baseline, provider, run_id):
         raise ValueError("Same-profile public observation or safe cleanup did not complete")
     observed = artifact.get("observed_real_job_ids")
     selected = artifact.get("selected_application_job_id")
-    if (not isinstance(observed, list) or not 1 <= len(observed) <= 5
+    if (not isinstance(observed, list) or not 1 <= len(observed) <= public_job_proof_limit(artifact)
             or any(not isinstance(value, str) or not SAFE_ID.fullmatch(value) for value in observed)
             or len(set(observed)) != len(observed)
             or not isinstance(selected, str) or not SAFE_ID.fullmatch(selected) or selected in observed
@@ -788,7 +789,8 @@ def _public_job_list_titles(public, browser):
     """Recover the titles sealed with the earlier selected-card readbacks."""
     from cli.acceptance_public_source import ENDPOINTS
 
-    admitted = _bounded_identity_ids(public.get("observed_real_job_ids"), 5, "public job list identity")
+    limit = public_job_proof_limit(public)
+    admitted = _bounded_identity_ids(public.get("observed_real_job_ids"), limit, "public job list identity")
     provider = public.get("provider")
     endpoint = ENDPOINTS.get(provider) if isinstance(provider, str) else None
     if not endpoint or public.get("endpoint") != endpoint or browser.get("endpoint") != endpoint:
@@ -797,7 +799,7 @@ def _public_job_list_titles(public, browser):
     def indexed(rows):
         if not isinstance(rows, list) or len(rows) != len(admitted) or any(not isinstance(row, dict) for row in rows):
             raise ValueError("Public job list requires one posting and browser witness per selected job")
-        ids = _bounded_identity_ids([row.get("job_id") for row in rows], 5, "public job list witness")
+        ids = _bounded_identity_ids([row.get("job_id") for row in rows], limit, "public job list witness")
         if set(ids) != set(admitted):
             raise ValueError("Public job list witness cohort mismatch")
         return dict(zip(ids, rows))
@@ -928,7 +930,10 @@ def _join_public_job_list(baseline, public, browser, step11_pass):
         # The public collector admitted its bounded cohort from the default
         # profile-scoped match sort. Cross-check its order, not sorted IDs.
         ordered = rank_ids == list(titles) and order == sorted(order, reverse=True)
+        source_scores = {row["job_id"]: row["ranked_match_score"] for row in public["observations"]
+                         if "ranked_match_score" in row}
         return {"match_sort_order": full_cohort and before == after and ordered
+                and (not source_scores or source_scores == after)
                 and len({score for score in scores if score is not None}) >= 2}
 
     lineage = {"profile_id": public["profile_id"], "operation_id": public["collection_operation_id"],
@@ -1526,7 +1531,8 @@ def numbered_observations(artifact, *, segment, run_id, source, identity):
                     or list_lineage["profile_id"] != identity.get("profile_id")
                     or any(not isinstance(list_lineage[key], str) or not SAFE_ID.fullmatch(list_lineage[key])
                            for key in ("operation_id", "request_id", "source_id"))
-                    or identity.get("job_id") in _bounded_identity_ids(list_lineage["job_ids"], 5, "public job list")):
+                    or identity.get("job_id") in _bounded_identity_ids(
+                        list_lineage["job_ids"], PUBLIC_JOB_PROOF_LIMIT, "public job list")):
                 raise ValueError("Public job list observations require the complete collection lineage group")
         employer_rows = [row for row in rows if isinstance(row, dict) and type(row.get("step")) is int and 23 <= row["step"] <= 31]
         if employer_rows and (len(employer_rows) != 9 or {row["step"] for row in employer_rows} != set(range(23, 32))

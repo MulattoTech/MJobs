@@ -1003,6 +1003,65 @@ class PublicSourceObservationTests(unittest.TestCase):
         self.assertEqual(result['result'], 'PASS', result)
         self.assertEqual(result['observed_real_job_ids'], sorted(jobs))
 
+    def test_tied_initial_public_jobs_include_first_distinct_score(self):
+        original = self.api.request
+        from packages.persistence.store import identity
+
+        jobs = {}
+        for number, score in enumerate((100, 100, 100, 100, 100, 66.67, 50)):
+            job_id = f'real-job-{number}'
+            job = dict(deepcopy(self.api.public), id=job_id, match_score=score)
+            native = 'provider-job-' + str(number)
+            posting = job['postings'][0]
+            posting['job_id'] = job_id
+            posting['raw'].update(guid='https://weworkremotely.com/remote-jobs/' + native,
+                link='https://weworkremotely.com/remote-jobs/' + native)
+            posting['source_job_id'] = identity(job['company_id'], native)
+            posting['id'] = identity(self.api.public['attributes']['source_id'], posting['source_job_id'])
+            posting['snapshots'][0]['sha256'] = _digest(posting['raw'])
+            job['attributes']['native_posting_id'] = native
+            jobs[job_id] = job
+
+        limits = []
+
+        def read(method, path, **kwargs):
+            if method == 'GET' and path.removeprefix('/jobs/') in jobs:
+                return jobs[path.removeprefix('/jobs/')]
+            if path == '/jobs':
+                limit = kwargs['params']['limit']
+                limits.append(limit)
+                return {'jobs': list(jobs.values())[:limit]}
+            return original(method, path, **kwargs)
+
+        self.api.request = read
+        result = self.observe()
+        self.assertEqual(result['result'], 'PASS', result)
+        self.assertEqual(limits, [5, 12])
+        self.assertEqual(result['observed_real_job_ids'], list(jobs)[:6])
+        self.assertEqual([row['ranked_match_score'] for row in result['observations']], [100] * 5 + [66.67])
+        from cli.acceptance_public_source import public_job_proof_limit
+        self.assertEqual(public_job_proof_limit(result), 12)
+        del result['observations'][-1]['ranked_match_score']
+        self.assertEqual(public_job_proof_limit(result), 5)
+
+    def test_expanded_tied_public_jobs_require_the_same_ranked_prefix(self):
+        from cli.acceptance_public_source import ObservationError, _public_job_rows
+
+        tied = [{'id': f'job-{index}', 'match_score': 100} for index in range(5)]
+        for replacement, should_fail in ((tied, False), (list(reversed(tied)), True)):
+            with self.subTest(should_fail=should_fail):
+                def read(method, path, *, params):
+                    self.assertEqual((method, path), ('GET', '/jobs'))
+                    self.assertEqual(params['profile_id'], 'profile')
+                    self.assertEqual(params['job_source_id'], 'source')
+                    return {'jobs': tied if params['limit'] == 5 else replacement}
+
+                if should_fail:
+                    with self.assertRaisesRegex(ObservationError, 'PUBLIC_JOB_COHORT_CHANGED'):
+                        _public_job_rows(read, 'source', 'profile')
+                else:
+                    self.assertEqual(_public_job_rows(read, 'source', 'profile'), tied)
+
     def test_missing_containment_blocks_before_any_write(self):
         result = self.observe(containment_preflight=lambda *_: {'scheduler_contained': False})
         self.assertEqual(result['error_code'], 'SCHEDULER_CONTAINMENT_REQUIRED')

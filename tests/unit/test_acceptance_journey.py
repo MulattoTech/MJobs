@@ -1511,7 +1511,7 @@ def _seal_browser(value):
     return value
 
 
-def public_job_list_artifacts(state, provider="wwr", scope="LIVE_PUBLIC_READ_ONLY", *, extra_titles=False):
+def public_job_list_artifacts(state, provider="wwr", scope="LIVE_PUBLIC_READ_ONLY", *, extra_titles=False, expanded=False):
     public = public_artifact(provider)
     source = public["source_id"]
     first, second = "real-job-1", "real-job-2"
@@ -1521,12 +1521,18 @@ def public_job_list_artifacts(state, provider="wwr", scope="LIVE_PUBLIC_READ_ONL
     selected = [(second, "Support Engineer", 2, 91), (first, title, 1, 60)]
     if extra_titles:
         selected[1:1] = [("real-job-3", "Platform Strategist", 3, 82), ("real-job-4", "Data Analyst", 4, 70)]
+    if expanded:
+        selected = [(f"real-job-{index}", f"Support Engineer {index}", index, 100) for index in range(2, 7)]
+        selected.append((first, title, 1, 66.67))
     admitted = sorted(job_id for job_id, _, _, _ in selected)
     public.update(endpoint=endpoint, observed_real_job_ids=admitted, execution_scope=scope,
                   profile_version="c" * 64)
     public["observations"] = [{"job_id": job_id, "source_id": source, "source_endpoint": endpoint,
         "fictional": False, "native_posting_id": native if provider == "remotive" else f"post-{native}",
         "postings": [{"posting_id": f"posting-{native}"}]} for job_id, _, native, _ in selected]
+    if expanded:
+        for proof, (_, _, _, match_score) in zip(public["observations"], selected, strict=True):
+            proof["ranked_match_score"] = match_score
     browser = public_browser_artifact(state, public)
     browser["endpoint"] = endpoint
     browser["observations"] = []
@@ -1610,6 +1616,21 @@ def test_public_sort_cannot_manufacture_distinct_scores_from_a_tied_title_baseli
     sort.update(status="PARTIAL", checks={"match_sort_order": False})
     joined = journey.join_public_browser(state, public, _seal_browser(browser), "a" * 64, "b" * 64, RUNTIME)
     assert next(row for row in joined["acceptance_observations"] if row["step"] == 14)["status"] == "PARTIAL"
+
+
+def test_expanded_public_sort_requires_equal_source_and_browser_score_witnesses():
+    state = baseline()
+    public, browser = public_job_list_artifacts(state, expanded=True)
+    joined = journey.join_public_browser(state, public, browser, "a" * 64, "b" * 64, RUNTIME)
+    assert next(row for row in joined["acceptance_observations"] if row["step"] == 14)["status"] == "PASS"
+
+    public["observations"][-1]["ranked_match_score"] = 50
+    with pytest.raises(ValueError, match="contradicts its bound evidence"):
+        journey.join_public_browser(state, public, browser, "a" * 64, "b" * 64, RUNTIME)
+
+    del public["observations"][-1]["ranked_match_score"]
+    with pytest.raises(ValueError, match="Real public jobs must remain distinct"):
+        journey.join_public_browser(state, public, browser, "a" * 64, "b" * 64, RUNTIME)
 
 
 @pytest.mark.parametrize("change", ["source-id", "endpoint", "profile", "profile-version", "inventory-version",
