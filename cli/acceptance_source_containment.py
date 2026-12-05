@@ -78,6 +78,8 @@ class OwnedPublicSourceContainment(OwnedPublicContainment):
         self._initial_all_sources = None
         self._initial_company_sources = None
         self._initial_company_operation_ids = None
+        self._stripe_child_binding = None
+        self._stripe_child_progress = None
         self._child_cleanup_rows = {}
         self._child_cleanup_record_path = self.run_dir / "child-source-cleanup.json"
 
@@ -661,7 +663,8 @@ class OwnedPublicSourceContainment(OwnedPublicContainment):
         _require(parent is not None and parent.get("state") == "COMPLETED",
                  "CHILD_PARENT_OPERATION_CHANGED")
         child_rows = {row["operation_id"]: row for row in self._child_frozen["children"] if row["operation_id"]}
-        self._reject_unowned_company_operations(operations, set(child_rows))
+        native_id = self._frozen_stripe_child(operations, set(child_rows))
+        self._reject_unowned_company_operations(operations, set(child_rows) | ({native_id} if native_id else set()))
         linked_resources = {
             value
             for item in self._child_frozen["enrolled_sources"]
@@ -691,7 +694,7 @@ class OwnedPublicSourceContainment(OwnedPublicContainment):
                              and params.get("profile_id") == child["profile_id"]
                              and params.get("profile_version") == child["profile_version"],
                              "CHILD_OPERATION_CHANGED")
-                elif operation.get("state") in ACTIVE_COLLECTION_STATES:
+                elif operation.get("id") != native_id and operation.get("state") in ACTIVE_COLLECTION_STATES:
                     raise ContainmentError("UNOWNED_COMPANY_DISCOVERY_EXISTS")
         for operation_id, child in child_rows.items():
             matches = [row for row in operations if row.get("id") == operation_id]
@@ -701,6 +704,44 @@ class OwnedPublicSourceContainment(OwnedPublicContainment):
                      "CHILD_OPERATION_CHANGED")
         _require(self._children_terminal(self._child_frozen["children"]), "CHILD_OPERATION_ACTIVE")
         _require(not super()._active_discoveries(), "ACTIVE_COLLECTION_EXISTS")
+
+    def _frozen_stripe_child(self, operations, primary_child_ids):
+        if getattr(self, "_native_employer_collection", None) is None:
+            return None
+        from cli.acceptance_native_employer import COMPANY_ID
+
+        prior_ids = primary_child_ids | (self._initial_company_operation_ids or set())
+        binding = self._stripe_child_binding
+        if binding is None:
+            if not any(row.get("kind") == "COMPANY_DISCOVER" and row.get("entity_id") == COMPANY_ID
+                       and row.get("id") not in prior_ids for row in operations):
+                return None
+            binding = self._read_stripe_child_binding()
+            _require(set(binding) == {"state", "operation_id", "params_sha256"}
+                     and binding.get("state") == "BOUND"
+                     and SHA256.fullmatch(str(binding.get("operation_id")))
+                     and SHA256.fullmatch(str(binding.get("params_sha256"))),
+                     "NATIVE_EMPLOYER_CHILD_SCOPE_CHANGED")
+        child_id = binding["operation_id"]
+        rows = [row for row in operations if row.get("id") == child_id]
+        _require(child_id not in prior_ids and len(rows) == 1, "NATIVE_EMPLOYER_CHILD_SCOPE_CHANGED")
+        row = rows[0]
+        _require(row.get("kind") == "COMPANY_DISCOVER" and row.get("entity_id") == COMPANY_ID
+                 and isinstance(row.get("params"), dict)
+                 and _canonical_digest(row["params"]) == binding["params_sha256"]
+                 and type(row.get("attempt_count")) is int and 0 <= row["attempt_count"] <= 1
+                 and row.get("retry_count") == 0 and row.get("cancel_requested") is False
+                 and row.get("state") in ACTIVE_COLLECTION_STATES | CHILD_TERMINAL,
+                 "NATIVE_EMPLOYER_CHILD_SCOPE_CHANGED")
+        if getattr(self, "_native_employer_cleanup", None) is not None:
+            _require(row["state"] == "COMPLETED" and row["attempt_count"] == 1,
+                     "NATIVE_EMPLOYER_CHILD_SCOPE_CHANGED")
+        progress = (row["state"], row["attempt_count"])
+        if self._stripe_child_progress is not None:
+            self._forward_child_state(*self._stripe_child_progress, *progress)
+        self._stripe_child_binding = binding
+        self._stripe_child_progress = progress
+        return child_id
 
     def _send_owned_write(self, method, path, body):
         self._validate_api_path(path)
@@ -846,6 +887,10 @@ class OwnedPublicSourceContainment(OwnedPublicContainment):
         if self._child_frozen is not None:
             self._validate_child_context(context, self._child_frozen)
         if stage == "release":
+            if getattr(self, "_native_employer_collection", None) is not None:
+                _require(self._stripe_child_binding is not None
+                         and getattr(self, "_native_employer_cleanup", None) is not None,
+                         "NATIVE_EMPLOYER_CLEANUP_UNCONFIRMED")
             # Prove child cleanup before the parent releases its scheduler or
             # deletes its lease. A failed readback therefore fails closed.
             self.cleanup_owned_child_sources(context)

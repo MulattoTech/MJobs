@@ -1488,6 +1488,23 @@ class OwnedPublicContainment:
                      and all(rows[0].get(key) == value for key, value in POLICY.items()),
                      "NATIVE_EMPLOYER_SOURCE_POLICY_CHANGED")
 
+    def _read_stripe_child_binding(self):
+        self._verify_targets()
+        self._ensure_lease()
+        self._verify_api()
+        self._verify_stripe_source_policy(True)
+        binding = self._stripe_command("child-binding")
+        self._ensure_lease()
+        return binding
+
+    def _stripe_command(self, action):
+        response = json.loads(_run_docker([
+            "exec", self._api_id, "python", "-B", "-m", "cli.acceptance_native_employer",
+            action, *self._native_employer_arguments,
+        ], timeout=15))
+        _require(isinstance(response, dict), "NATIVE_EMPLOYER_CAPTURE_INVALID")
+        return response
+
     def capture_stripe_domain(self, context, profile_version, *, read_containment):
         """Run the exact native producer within the active composed source lease."""
         from cli.acceptance_native_employer import JOB_ID, SAFE_ID, SOURCE_ID, _operation_id, _params, domain_view
@@ -1512,11 +1529,7 @@ class OwnedPublicContainment:
         def command(action):
             read_containment("read", context)
             self._verify_stripe_source_policy(None if action == "start" else True)
-            response = json.loads(_run_docker([
-                "exec", self._api_id, "python", "-B", "-m", "cli.acceptance_native_employer",
-                action, profile_id, profile_version, run_id,
-            ], timeout=15))
-            _require(isinstance(response, dict), "NATIVE_EMPLOYER_CAPTURE_INVALID")
+            response = self._stripe_command(action)
             if action != "start":
                 self._verify_stripe_source_policy(action == "observe")
             return response
@@ -1526,6 +1539,7 @@ class OwnedPublicContainment:
         expected = {"state": "QUEUED", "source_id": SOURCE_ID,
                     "operation_id": _operation_id(profile_id, profile_version, run_id),
                     "request_id": _params(profile_version, run_id)["request_id"]}
+        self._native_employer_arguments = (profile_id, profile_version, run_id)
         self._native_employer_collection = {**expected, "posting_id": JOB_ID}
         observed = None
         start_error = None
@@ -1565,7 +1579,7 @@ class OwnedPublicContainment:
         self._verify_baseline()
         _require(observed.get("state") == "VERIFIED" and isinstance(observed.get("proof"), dict),
                  observed.get("reason", "NATIVE_EMPLOYER_PUBLIC_CORROBORATION_UNAVAILABLE"))
-        view = self._api_get("/company-sources/view?profile_id=" + quote(profile_id, safe=""))
+        view = self.request("GET", "/company-sources/view", params={"profile_id": profile_id})
         readback = domain_view(view["company_sources"], observed["proof"]["native_job_link"]["source_id"])
         read_containment("read", context)
         return {

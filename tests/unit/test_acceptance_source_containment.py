@@ -949,6 +949,40 @@ class OwnedSnapshotReconciliationTests(_PublicSourceFixture, unittest.TestCase):
         with self.assertRaisesRegex(ContainmentError, "CHILD_OPERATION_CHANGED"):
             self.snapshot()
 
+    def test_frozen_primary_allows_only_the_read_back_stripe_child(self):
+        from cli.acceptance_native_employer import COMPANY_ID, canonical_digest
+
+        parent = deepcopy(self.api.operations[0])
+        parent["state"] = "COMPLETED"
+        native = {"id": "e" * 64, "kind": "COMPANY_DISCOVER", "entity_id": COMPANY_ID,
+                  "state": "RUNNING", "attempt_count": 1, "retry_count": 0, "cancel_requested": False,
+                  "params": {"discovery_request_revision": 2, "discovery_request_id": "stripe-request"}}
+        binding = {"state": "BOUND", "operation_id": native["id"],
+                   "params_sha256": canonical_digest(native["params"])}
+        self.owner._child_frozen = {"children": [], "enrolled_sources": []}
+        self.owner._native_employer_collection = {"operation_id": "stripe-collection"}
+        inventory = [parent, native]
+        with (patch.object(self.owner, "_operations", return_value=inventory),
+              patch.object(self.owner, "_read_stripe_child_binding", return_value=binding, create=True) as read,
+              patch.object(containment_fixtures.OwnedPublicContainment, "_active_discoveries", return_value=[])):
+            self.owner._assert_frozen_operations()
+            read.assert_called_once_with()
+            native["state"] = "COMPLETED"
+            self.owner._native_employer_cleanup = {"state": "DISABLED"}
+            self.owner._assert_frozen_operations()
+            read.assert_called_once_with()
+            inventory.append({**native, "id": "second-stripe-operation", "state": "COMPLETED"})
+            with self.assertRaisesRegex(ContainmentError, "UNOWNED_COMPANY_DISCOVERY_EXISTS"):
+                self.owner._assert_frozen_operations()
+            inventory.pop()
+            native["params"]["discovery_request_revision"] = 3
+            with self.assertRaisesRegex(ContainmentError, "NATIVE_EMPLOYER_CHILD_SCOPE_CHANGED"):
+                self.owner._assert_frozen_operations()
+            native["params"]["discovery_request_revision"] = 2
+            native["state"] = "RUNNING"
+            with self.assertRaisesRegex(ContainmentError, "NATIVE_EMPLOYER_CHILD_SCOPE_CHANGED"):
+                self.owner._assert_frozen_operations()
+
     def test_complete_family_cannot_gain_a_foreign_company_operation_between_snapshots(self):
         def foreign(path, _):
             if path.endswith("/children"):

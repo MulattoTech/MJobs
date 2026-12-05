@@ -10,9 +10,9 @@ from urllib.parse import parse_qs, quote, urlsplit
 import httpx
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
+from cli.acceptance_public_source import public_job_proof_limit
 
 _SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-_MAX_JOBS = 5
 _JOB_CARDS = ".job-card"
 _ENDPOINTS = {
     "wwr": "https://weworkremotely.com/remote-jobs.rss",
@@ -110,7 +110,7 @@ def _public_inputs(base_url: str, baseline: dict, public_artifact: dict,
                  "PUBLIC_BROWSER_SELECTED_JOB_CHANGED")
     jobs = public_artifact.get("observed_real_job_ids")
     observations = public_artifact.get("observations")
-    _require(isinstance(jobs, list) and 1 <= len(jobs) <= _MAX_JOBS
+    _require(isinstance(jobs, list) and 1 <= len(jobs) <= public_job_proof_limit(public_artifact)
              and all(isinstance(value, str) and _SAFE_ID.fullmatch(value) for value in jobs)
              and len(set(jobs)) == len(jobs) and selected_job not in jobs
              and isinstance(observations, list) and len(observations) == len(jobs),
@@ -358,8 +358,11 @@ def _observe_job_list(page, origin, receipt, jobs):
     numeric_scores = {score for score in score_values if score >= 0}
     before_scores = {row["job_id"]: row["match_score"] for row in title_sorted}
     after_scores = {row["job_id"]: row["match_score"] for row in ranked}
+    source_scores = {job_id: row["ranked_match_score"] for job_id, row in jobs.items()
+                     if "ranked_match_score" in row}
     score_order = (set(before_scores) == set(after_scores) == set(baseline_ids)
                    and before_scores == after_scores
+                   and (not source_scores or source_scores == after_scores)
                    and len(numeric_scores) >= 2 and score_values == sorted(score_values, reverse=True))
     read("job_source_id", "", lambda: source.select_option(""))
     expect(profile).to_have_value(receipt["profile_id"])
@@ -391,7 +394,7 @@ def run(base_url: str, baseline: dict, public_artifact: dict, *,
     """Open collected jobs in the local UI without making or enabling writes.
 
     The browser only visits the loopback app and permits GET/HEAD traffic.
-    All output is bounded to the source receipt's five-job cap and contains
+    All output is bounded to the source receipt's job cap and contains
     field visibility booleans plus hashes, not profile content or posting text.
     """
     origin, job_ids, receipt = _public_inputs(base_url, baseline, public_artifact,
@@ -425,6 +428,8 @@ def run(base_url: str, baseline: dict, public_artifact: dict, *,
                      "PUBLIC_BROWSER_JOB_READBACK_INVALID")
             joined = _join_postings(job, evidence, receipt["provider"])
             jobs[job_id] = {"detail": job, "source_postings": joined}
+            if "ranked_match_score" in evidence:
+                jobs[job_id]["ranked_match_score"] = evidence["ranked_match_score"]
 
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)

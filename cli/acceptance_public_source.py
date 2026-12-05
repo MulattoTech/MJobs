@@ -34,6 +34,8 @@ API_TIMEOUT_SECONDS = 15
 # The listing-first reciprocal proof needs one source interval plus six seconds
 # inside its unchanged 30-second budget. Only newly owned primaries use this cap.
 PRIMARY_SOURCE_RATE_LIMIT = 5
+PUBLIC_JOB_PROOF_LIMIT = 12
+_INITIAL_PUBLIC_JOB_LIMIT = 5
 LEASE_CONTINUITY_MAX_CHECKS = 128
 LEASE_CONTINUITY_MAX_RECORDS = 16
 SAFE_CONTAINMENT_ERROR_CODES = frozenset({
@@ -291,10 +293,53 @@ def _source_copy_identity(job, posting, provider, source_id, endpoint):
     return native_id
 
 
+def _public_job_rows(request, source_id, profile_id):
+    def read(limit):
+        rows = request('GET', '/jobs', params={'profile_id': profile_id,
+            'job_source_id': source_id, 'limit': limit})['jobs']
+        _require(isinstance(rows, list) and len(rows) <= limit
+                 and all(isinstance(row, dict) and isinstance(row.get('id'), str) for row in rows),
+                 'PUBLIC_JOB_RESPONSE_INVALID')
+        return rows
+
+    rows = read(_INITIAL_PUBLIC_JOB_LIMIT)
+    if len(rows) != _INITIAL_PUBLIC_JOB_LIMIT:
+        return rows
+    score = rows[0].get('match_score')
+    if (type(score) not in (int, float) or not 0 <= score <= 100
+            or not all(type(row.get('match_score')) in (int, float) and row['match_score'] == score
+                       for row in rows)):
+        return rows
+
+    # A tied top five cannot show that the UI orders distinct scores.
+    # Extend the same ranked prefix only through its first lower score.
+    expanded = read(PUBLIC_JOB_PROOF_LIMIT)
+    expected = [(row['id'], row['match_score']) for row in rows]
+    _require([(row['id'], row.get('match_score')) for row in expanded[:len(rows)]] == expected,
+             'PUBLIC_JOB_COHORT_CHANGED')
+    for index, row in enumerate(expanded[len(rows):], start=len(rows)):
+        match_score = row.get('match_score')
+        if type(match_score) in (int, float) and 0 <= match_score < score:
+            if all(type(value.get('match_score')) in (int, float) and value['match_score'] == score
+                   for value in expanded[len(rows):index]):
+                return expanded[:index + 1]
+            break
+    return rows
+
+
+def public_job_proof_limit(receipt):
+    """Permit the expanded prefix only when the source receipt records the score witness."""
+    rows = receipt.get('observations')
+    if isinstance(rows, list) and _INITIAL_PUBLIC_JOB_LIMIT < len(rows) <= PUBLIC_JOB_PROOF_LIMIT:
+        scores = [row.get('ranked_match_score') if isinstance(row, dict) else None for row in rows]
+        if (all(type(score) in (int, float) and 0 <= score <= 100 for score in scores)
+                and all(score == scores[0] for score in scores[:-1]) and scores[-1] < scores[0]):
+            return PUBLIC_JOB_PROOF_LIMIT
+    return _INITIAL_PUBLIC_JOB_LIMIT
+
+
 def _public_jobs(request, source, operation, selection, profile_id, endpoint):
-    rows = request('GET', '/jobs', params={'profile_id': profile_id,
-        'job_source_id': source['id'], 'limit': 5})['jobs']
-    _require(isinstance(rows, list) and len(rows) <= 5, 'PUBLIC_JOB_RESPONSE_INVALID')
+    rows = _public_job_rows(request, source['id'], profile_id)
     _require(rows, 'PUBLIC_JOBS_NOT_OBSERVED')
     seen, observed = set(), []
     for row in rows:
@@ -326,6 +371,8 @@ def _public_jobs(request, source, operation, selection, profile_id, endpoint):
         observed.append(dict(job_id=job['id'], native_posting_id=native_ids[0],
             primary_source_id=attrs.get('source_id'), primary_provider=attrs.get('provider'),
             source_id=source['id'], source_endpoint=endpoint, fictional=False, postings=proofs))
+        if len(rows) > _INITIAL_PUBLIC_JOB_LIMIT:
+            observed[-1]['ranked_match_score'] = row['match_score']
         seen.add(job['id'])
     return observed
 
@@ -434,7 +481,7 @@ def _observe_children(read, evidence, selection, source, *, timeout_seconds, pol
         enrolled = current_sources
         if identity is None:
             # The child can come from any of this collection's jobs, not just
-            # the at-most-five public cards sampled earlier by this helper.
+            # the bounded public cards sampled earlier by this helper.
             for row in ordered:
                 job = read('GET', '/jobs/' + quote(row['trigger_job_id'], safe=''),
                            params={'profile_id': evidence['profile_id']})
