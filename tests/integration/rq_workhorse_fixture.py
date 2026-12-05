@@ -165,7 +165,11 @@ def freeze_process(owned):
     return until(stopped, "Owned process did not stop before tree inventory", seconds=2) == "STOPPED"
 
 
-def descendants(parent, *, proc=Path("/proc")):
+class IncompleteInventory(RuntimeError):
+    """A process exited during inventory; retry without trusting its PID."""
+
+
+def descendants(parent, *, proc=Path("/proc"), retain=None):
     """Admit a complete snapshot only while every captured parent stays owned."""
     if not isinstance(parent, ProcessIdentity):
         raise TypeError("Descendant inventory requires a captured process identity")
@@ -188,7 +192,7 @@ def descendants(parent, *, proc=Path("/proc")):
     while pending:
         expected = pending.pop()
         if not live(expected):
-            raise RuntimeError("Process disappeared during descendant inventory; snapshot incomplete")
+            raise IncompleteInventory("Process disappeared during descendant inventory; snapshot incomplete")
         children = set()
         for path in (proc / str(expected.pid) / "task").glob("*/children"):
             try:
@@ -196,7 +200,7 @@ def descendants(parent, *, proc=Path("/proc")):
             except FileNotFoundError:
                 continue  # A thread may exit; its owning process is rechecked.
         if not live(expected):
-            raise RuntimeError("Process disappeared during descendant inventory; snapshot incomplete")
+            raise IncompleteInventory("Process disappeared during descendant inventory; snapshot incomplete")
         candidates = []
         for pid in sorted(children):
             try:
@@ -208,15 +212,18 @@ def descendants(parent, *, proc=Path("/proc")):
             if child.state not in {"Z", "X"}:
                 candidates.append(child)
         if not live(expected):
-            raise RuntimeError("Process disappeared during descendant inventory; snapshot incomplete")
-        # Nothing reaches the caller's remembered cleanup identities until all
-        # branches and all traversed parents pass the final identity fence.
+            raise IncompleteInventory("Process disappeared during descendant inventory; snapshot incomplete")
+        # Direct children are already ancestry-checked against this original
+        # parent. Keep them for teardown even if a later branch exits. Only
+        # the full snapshot may be used for fault admission.
+        if retain is not None:
+            retain(candidates)
         found.extend(candidates)
         pending.extend(candidates)
         traversed.append(expected)
     for expected in traversed:
         if not live(expected):
-            raise RuntimeError("Process disappeared during descendant inventory; snapshot incomplete")
+            raise IncompleteInventory("Process disappeared during descendant inventory; snapshot incomplete")
     return found
 
 
@@ -290,6 +297,14 @@ class OwnedWorker:
         if not freeze_process(self.identity):
             raise RuntimeError("Worker exited before its complete tree could be verified")
         frozen = {(self.identity.pid, self.identity.started)}
+        seen = {owned.pid: owned.started for owned in self.owned.values()}
+
+        def retain(identities):
+            for owned in identities:
+                if seen.setdefault(owned.pid, owned.started) != owned.started:
+                    raise RuntimeError("Process identity changed during teardown inventory")
+                self.remember([owned])
+
         # The root cannot fork while stopped. Freeze each discovered descendant
         # and rescan until every descendant is stopped too. Retain identities
         # before signals, including pre-capture and replacement-worker paths.
@@ -298,16 +313,18 @@ class OwnedWorker:
             # A horse may normally exit between inventory and SIGSTOP. Its
             # retained children can then be orphaned. Rescan every retained
             # live identity, including those no longer beneath the root.
-            found = []
+            incomplete = False
             for owned in list(self.owned.values()):
                 if running(owned):
-                    found.extend(descendants(owned))
-            self.remember(found)
+                    try:
+                        descendants(owned, retain=retain)
+                    except IncompleteInventory:
+                        incomplete = True
             # Retained orphans themselves must stop too, not just the children
             # found beneath them. Rescan only after every retained identity is
             # settled, so none can fork between the final inventory and kill.
             new = [owned for owned in self.owned.values() if (owned.pid, owned.started) not in frozen]
-            if not new:
+            if not new and not incomplete:
                 self.tree_sealed = True
                 return
             for owned in new:

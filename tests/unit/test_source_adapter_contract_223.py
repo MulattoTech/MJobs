@@ -52,6 +52,8 @@ FIXTURES = {
             'pubDate': 'Tue, 20 Oct 2026 12:00:00 +0000',
             'guid': 'https://weworkremotely.com/remote-jobs/acme-platform-engineer',
             'link': 'https://weworkremotely.com/remote-jobs/acme-platform-engineer'},
+    'yubhub': {'id': 'job_101', 'company': 'Acme', 'title': 'Platform Engineer',
+               'description': DESCRIPTION, 'source_url': 'https://acme.example/jobs/101'},
 }
 MINIMAL_FIELDS = {
     'usajobs': ('metadata', 'announcement_text'),
@@ -62,6 +64,7 @@ MINIMAL_FIELDS = {
     'remoteok': ('id', 'position'),
     'testedrecruits': ('id', 'title', 'company_name'),
     'wwr': ('title', 'guid'),
+    'yubhub': ('id', 'company', 'title', 'source_url'),
 }
 
 
@@ -80,6 +83,8 @@ def adapter(provider, requests):
             payload = {'jobs': [raw]} if request.url.path.endswith('/jobs') else {'name': 'Acme'}
         elif provider == 'remotive':
             payload = {'jobs': [raw]}
+        elif provider == 'yubhub':
+            payload = {'data': {'jobs': [raw]}} if request.url.path == '/search' else {'data': {'job': raw}}
         elif provider == 'testedrecruits':
             body = '''<html><head><title>Acme Jobs &amp; Careers</title></head><body>
               <p>Current Job Postings: 1</p><table><tr>
@@ -96,7 +101,7 @@ def adapter(provider, requests):
                                   headers={'content-type': 'application/rss+xml'})
         return httpx.Response(200, json=payload)
 
-    tenant = ('default' if provider in {'arbeitnow', 'usajobs'} else
+    tenant = ('default' if provider in {'arbeitnow', 'usajobs', 'yubhub'} else
               '7/acme-company' if provider == 'testedrecruits' else
               'global:acme' if provider == 'lever' else 'acme')
     result = source_adapter({'provider': provider, 'tenant': tenant},
@@ -133,7 +138,7 @@ def test_source_search_returns_stable_jobs_and_valid_normalized_fields(provider)
         assert url.username is None and url.password is None
         assert job['attributes']['provider'] == provider
         posted = job['attributes']['reported_posted_at']
-        if provider in {'lever', 'usajobs', 'testedrecruits'}:
+        if provider in {'lever', 'usajobs', 'testedrecruits', 'yubhub'}:
             # These sources provide no exact posting instant; do not invent one.
             assert posted is None
         else:
@@ -168,6 +173,9 @@ def test_missing_optional_source_fields_preserve_identity_without_inventing_valu
         # only native identity/title/series and that required text section.
         assert job['description'] == 'Summary\nBuild Python systems.'
         assert 'Python' in job['skills']
+    elif provider == 'yubhub':
+        assert job['description'] == 'Employer: Acme'
+        assert job['skills'] == []
     else:
         assert job['description'] == ''
         assert job['skills'] == []

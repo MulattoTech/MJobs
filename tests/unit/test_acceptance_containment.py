@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
+import pytest
 
 from cli.acceptance_containment import (
     API_TIMEOUT_SECONDS,
@@ -1787,3 +1788,98 @@ class OwnedPublicContainmentTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+@pytest.mark.parametrize("admission_failure", ["lost-reply", "transport-failure", "runtime-database"])
+def test_stripe_guard_reconciles_admission_without_redispatch(monkeypatch, admission_failure):
+    from cli import acceptance_native_employer as stripe
+
+    profile_id, profile_version, run_id = "profile-1", "profile-version-1", "mj292-stripe-guard"
+    expected_id = stripe._operation_id(profile_id, profile_version, run_id)
+    actions = []
+    domain_readback = {
+        "id": "native-source", "profile_id": profile_id, "profile_company_associated": True,
+        "company_id": stripe.COMPANY_ID, "company_name": stripe.EMPLOYER,
+        "official_domain": stripe.DOMAIN, "provider": "greenhouse", "tenant": stripe.TENANT,
+        "enabled": False, "provenance": {"domain_method": "FIRST_PARTY_JOB_LINK"},
+    }
+
+    class Guard(OwnedPublicContainment):
+        _admitted = True
+        _released = False
+        _source_created = True
+        _disable_attempted = True
+        _api_id = "api-container"
+        _scheduler_id = "scheduler-container"
+        baseline = {"profile_id": profile_id}
+        owner = "operator"
+
+        def __init__(self):
+            self.rows = []
+            self.monotonic = lambda: 1
+            self.sleep = lambda _: None
+
+        def __call__(self, stage, context):
+            assert stage == "read" and context["acceptance_run_id"] == run_id
+            assert context["additional_source"] == {"provider": "remotive", "enabled": False}
+
+        def _provider_rows(self, provider, tenant):
+            assert (provider, tenant) == ("greenhouse", stripe.TENANT)
+            return self.rows
+
+        def _verify_baseline(self):
+            return None
+
+        def _now_utc(self):
+            return STAMP
+
+        def _ensure_lease(self):
+            return {"token": "test-token"}
+
+        def _active_discoveries(self):
+            return []
+
+        def _request_json(self, method, path, **kwargs):
+            assert method == "GET" and path == "/company-sources/view"
+            assert kwargs == {"params": {"profile_id": profile_id}}
+            return 200, {"company_sources": [domain_readback]}
+
+    guard = Guard()
+
+    def docker(arguments, *, timeout):
+        assert arguments[:6] == ["exec", "api-container", "python", "-B", "-m", "cli.acceptance_native_employer"]
+        action = arguments[6]
+        assert arguments[7:] == [profile_id, profile_version, run_id]
+        assert guard._native_employer_collection["operation_id"] == expected_id
+        actions.append(action)
+        if action == "start":
+            if admission_failure == "runtime-database":
+                return json.dumps({"state": "UNAVAILABLE", "reason": "NATIVE_EMPLOYER_RUNTIME_DATABASE_UNAVAILABLE"})
+            if admission_failure == "transport-failure":
+                raise ContainmentError("DOCKER_COMMAND_FAILED")
+            guard.rows = [{**stripe.POLICY, "id": stripe.SOURCE_ID, "enabled": True}]
+            raise ContainmentError("DOCKER_COMMAND_UNAVAILABLE")
+        if action == "observe":
+            return json.dumps({"state": "VERIFIED", "proof": {"native_job_link": {"source_id": "native-source"}}})
+        assert action == "disable"
+        guard.rows[0]["enabled"] = False
+        return json.dumps({"state": "DISABLED", "source_id": stripe.SOURCE_ID})
+
+    monkeypatch.setattr("cli.acceptance_containment._run_docker", docker)
+    def composed_read(stage, context):
+        return guard(stage, {**context, "additional_source": {"provider": "remotive", "enabled": False}})
+
+    if admission_failure != "lost-reply":
+        expected = {"transport-failure": "DOCKER_COMMAND_FAILED",
+                    "runtime-database": "NATIVE_EMPLOYER_RUNTIME_DATABASE_UNAVAILABLE"}
+        with pytest.raises(ContainmentError, match=f"^{expected[admission_failure]}$"):
+            guard.capture_stripe_domain({"acceptance_run_id": run_id, "newly_created": True},
+                                        profile_version, read_containment=composed_read)
+        assert actions == ["start"]
+        assert guard.rows == []
+        return
+
+    receipt = guard.capture_stripe_domain(
+        {"acceptance_run_id": run_id, "newly_created": True}, profile_version, read_containment=composed_read)
+    assert actions == ["start", "observe", "disable"]
+    assert receipt["domain_view"]["official_domain"] == "stripe.com"
+    assert guard.rows[0]["enabled"] is False

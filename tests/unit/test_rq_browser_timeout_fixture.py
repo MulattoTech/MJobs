@@ -188,6 +188,43 @@ class BrowserTimeoutFixtureTests(unittest.TestCase):
                 self.assertEqual(fixture.descendants(root, proc=self.root), [])
             inventory.assert_not_called()
 
+    def test_teardown_retains_and_freezes_a_stable_sibling_when_inventory_races_exit(self):
+        root, sibling = self.worker.horse, self.driver
+        transient = replace(self.renderer, parent=root.pid)
+        self.write_proc_children(root, [sibling, transient])
+        transient_children = self.write_proc_children(transient, [])
+        live = {owned.pid: owned for owned in (root, sibling, transient)}
+        read_text = Path.read_text
+
+        def identity(pid):
+            if pid not in live:
+                raise FileNotFoundError
+            return live[pid]
+
+        def read(path, *args, **kwargs):
+            value = read_text(path, *args, **kwargs)
+            if path == transient_children:
+                live.pop(transient.pid)
+            return value
+
+        def freeze(owned):
+            if owned.pid in live:
+                live[owned.pid] = replace(owned, state="T")
+                return True
+            return False
+
+        self.worker.identity, self.worker.horse = root, None
+        inventory = fixture.descendants
+        with patch.object(fixture, "process_identity", side_effect=identity), patch.object(
+                Path, "read_text", autospec=True, side_effect=read), patch.object(
+                fixture, "descendants", side_effect=lambda owned, **options: inventory(owned, proc=self.root, **options)
+        ), patch.object(fixture, "freeze_process", side_effect=freeze):
+            self.worker.freeze_tree()
+
+        self.assertTrue(self.worker.tree_sealed)
+        self.assertIn((sibling.pid, sibling.started), self.worker.owned)
+        self.assertEqual(live[sibling.pid].state, "T")
+
     def test_retained_original_orphan_can_own_new_children_without_matching_old_ppid(self):
         self.write_proc_children(self.browser, [self.renderer])
         self.write_proc_children(self.renderer, [])

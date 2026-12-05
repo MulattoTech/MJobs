@@ -357,10 +357,12 @@ class WorkhorseFixtureAdmissionTests(unittest.TestCase):
                 raise FileNotFoundError
             return live[pid]
 
-        def inventory(parent):
+        def inventory(parent, *, retain=None):
             found = [owned for owned in live.values() if owned.parent == parent.pid]
             for child in list(found):
                 found.extend(inventory(child))
+            if retain is not None:
+                retain(found)
             return found
 
         fixture.identity, fixture.log = parent, Mock()
@@ -704,6 +706,23 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                     browser_ready.set()
                 return Response(status_code=204)
 
+        async def observe_response(scope, receive, send):
+            async def send_with_completion(message):
+                await send(message)
+                if (hard_monitor and scope.get("rq_held_document") and message["type"] == "http.response.body"
+                        and not message.get("more_body", False)):
+                    with gate_lock:
+                        now = time.monotonic()
+                        if shutdown.is_set() or gate["state"] != "RELEASED":
+                            gate["state"] = "ABORTED"
+                        elif now >= gate["deadline"]:
+                            gate["state"] = "EXPIRED"
+                        else:
+                            gate["response_completed_at"] = now
+                            response_completed.set()
+
+            await app(scope, receive, send_with_completion)
+
         @app.middleware("http")
         async def hold_browser_navigation(request, call_next):
             response = await call_next(request)
@@ -711,6 +730,8 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                     or request.headers.get("sec-fetch-dest") != "document"
                     or response.status_code != 200):
                 return response
+
+            request.scope["rq_held_document"] = True
 
             async def held_document():
                 with gate_lock:
@@ -744,26 +765,15 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                         await asyncio.sleep(.1)
                     async for chunk in response.body_iterator:
                         yield chunk
-                    if hard_monitor:
-                        with gate_lock:
-                            now = time.monotonic()
-                            if shutdown.is_set() or gate["state"] != "RELEASED":
-                                gate["state"] = "ABORTED"
-                            elif now >= gate["deadline"]:
-                                gate["state"] = "EXPIRED"
-                            else:
-                                gate["response_completed_at"] = now
-                                response_completed.set()
                 finally:
                     with gate_lock:
-                        if (gate["state"] == "HELD" or (hard_monitor and gate["state"] == "RELEASED"
-                                                       and not response_completed.is_set())):
+                        if gate["state"] == "HELD":
                             gate["state"] = "ABORTED"
                         gate["active"] = False
 
             return StreamingResponse(held_document(), media_type="text/html")
 
-        with patch("fixtures.mock_server.create_mock_app", return_value=app), fixture_server() as origin:
+        with patch("fixtures.mock_server.create_mock_app", return_value=observe_response), fixture_server() as origin:
             self.store.save_profile(dict(PROFILE))
             discover(self.store, origin, PROFILE["id"])
             application = prepare(self.store, self.store.jobs(PROFILE["id"])[0]["id"],
@@ -1022,6 +1032,7 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                         self.assertTrue(parent["alive"] and parent["state"] not in {"T", "t"}, encoded)
                         self.assertIsNone(worker.process.poll(), encoded)
                     else:
+                        self.assertEqual(mechanism, "rq-timeout-exception", encoded)
                         self.assertIn(row["state"], {"FAILED", "BLOCKED", "DEAD_LETTERED"}, encoded)
                         self.assertEqual(row["attempt_count"], 1, encoded)
                     self.assertEqual(httpx.get(origin + "/_test/request-counts", timeout=3,
