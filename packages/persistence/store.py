@@ -388,11 +388,17 @@ class Store:
         self.profile(profile_id)
         if not isinstance(selections, dict):
             raise ValueError("AI_TASK_CONFIG_INVALID")
-        timestamp = now()
         with self.engine.begin() as connection:
             insert = {"postgresql": postgres_insert, "sqlite": sqlite_insert}.get(connection.dialect.name)
             if insert is None:
                 raise ValueError("Unsupported persistence backend")
+            if connection.dialect.name == "postgresql":
+                # Lock the profile before reading settings: a first save has no
+                # setting rows to lock and concurrent inserts share both keys.
+                # NO KEY UPDATE serializes saves without blocking FK readers.
+                connection.execute(select(m.profiles.c.id).where(
+                    m.profiles.c.id == profile_id).with_for_update(key_share=True)).scalar_one()
+            timestamp = now()
             current_rows = connection.execute(
                 select(m.ai_task_settings.c.task, m.ai_task_settings.c.provider,
                        m.ai_task_settings.c.model)

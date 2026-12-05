@@ -4,6 +4,7 @@ import copy
 import os
 import tempfile
 import threading
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -11,7 +12,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, event, select, text
 from sqlalchemy.exc import IntegrityError
 
 from apps.api.main import create_app
@@ -225,6 +226,60 @@ class RestoredAITaskSettingsSQLiteTests(_TaskSettingsIdentityContract, unittest.
 @unittest.skipUnless(os.environ.get("MJOBS_TEST_POSTGRES_URL"),
                      "Requires disposable loopback MJOBS_TEST_POSTGRES_URL")
 class RestoredAITaskSettingsPostgreSQLTests(_TaskSettingsIdentityContract, unittest.TestCase):
+    def test_identical_concurrent_first_saves_audit_once(self):
+        fresh = copy.deepcopy(PROFILE)
+        fresh["id"] = "same-first-save"
+        self.store.save_profile(fresh)
+        profile_id = fresh["id"]
+        selections = _selections("identical")
+        first_store, second_store = Store(self.database_url), Store(self.database_url)
+        self.addCleanup(first_store.engine.dispose)
+        self.addCleanup(second_store.engine.dispose)
+        first_read, second_entered, release_first = (threading.Event() for _ in range(3))
+        backends = {}
+        blocked_by_first = False
+
+        @event.listens_for(first_store.engine, "after_cursor_execute")
+        def pause_after_read(connection, _cursor, statement, *_args):
+            if "FROM profile_ai_task_settings" in statement and not first_read.is_set():
+                backends["first"] = connection.connection.driver_connection.info.backend_pid
+                first_read.set()
+                if not release_first.wait(timeout=15):
+                    raise AssertionError("First save was not released within the fixture bound")
+
+        @event.listens_for(second_store.engine, "before_cursor_execute")
+        def identify_second_save(connection, _cursor, statement, *_args):
+            if not second_entered.is_set() and (
+                "FROM profile_ai_task_settings" in statement or "FOR NO KEY UPDATE" in statement
+            ):
+                backends["second"] = connection.connection.driver_connection.info.backend_pid
+                second_entered.set()
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            first = executor.submit(first_store.save_ai_task_settings, profile_id, selections)
+            try:
+                self.assertTrue(first_read.wait(timeout=5), "First save did not read settings")
+                second = executor.submit(second_store.save_ai_task_settings, profile_id, selections)
+                self.assertTrue(second_entered.wait(timeout=5), "Second save did not enter settings transaction")
+                deadline = time.monotonic() + 4
+                with self.admin.connect() as observer:
+                    while not second.done():
+                        blockers = observer.execute(text("SELECT pg_blocking_pids(:pid)"),
+                                                    {"pid": backends["second"]}).scalar_one()
+                        if backends["first"] in blockers:
+                            blocked_by_first = True
+                            break
+                        self.assertLess(time.monotonic(), deadline, "Second save neither finished nor waited for first")
+                        time.sleep(.02)
+            finally:
+                release_first.set()
+            self.assertEqual(first.result(timeout=10), selections)
+            self.assertEqual(second.result(timeout=10), selections)
+
+        self.assertEqual(self.store.ai_task_settings(profile_id), selections)
+        self.assertEqual(len(self.setting_events(profile_id)), 1, "Identical saves must emit one change event")
+        self.assertTrue(blocked_by_first, "Second save must wait for the first settings transaction")
+
     def setUp(self):
         url = _disposable_postgres_url(os.environ["MJOBS_TEST_POSTGRES_URL"])
         directory = tempfile.TemporaryDirectory(prefix="mjobs-ai-settings-postgres-")
