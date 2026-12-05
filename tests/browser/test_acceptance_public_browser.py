@@ -38,7 +38,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class PublicJobListObservationTests(unittest.TestCase):
     def observe(self, *, scope="LIVE_PUBLIC_READ_ONLY", tied=False, wrong_order=False,
-                extra_card=None, search_case=None, score_change=False, missing_baseline_score=False):
+                extra_card=None, search_case=None, score_change=False, missing_baseline_score=False,
+                decimal_scores=False):
         origin = "http://127.0.0.1:18100"
         rows = [
             {"id": "public-a", "title": "Data Analyst", "match_score": 50},
@@ -47,6 +48,9 @@ class PublicJobListObservationTests(unittest.TestCase):
             {"id": "not-admitted", "title": "Data Engineer", "match_score": 100},
             {"id": "selected-fixture", "title": "Fixture Job", "match_score": 1},
         ]
+        if decimal_scores:
+            rows[0]["match_score"] = 50.0
+            rows[1]["match_score"] = 95.25
         if search_case == "missing_title_hit":
             rows[1]["title"] = "Platform Analyst"
         elif search_case == "description_hit":
@@ -162,6 +166,15 @@ class PublicJobListObservationTests(unittest.TestCase):
         receipt = self.observe(scope="CONTROLLED_TRANSPORT")
         self.assertEqual([row["status"] for row in receipt["observations"]], ["NOT_RUN"] * 3)
         self.assertTrue(all(all(row["checks"].values()) for row in receipt["observations"]))
+
+    def test_database_decimal_scores_preserve_visible_values_and_order(self):
+        evidence = self.observe(decimal_scores=True)
+        self.assertEqual([row["status"] for row in evidence["observations"]], ["PASS"] * 3)
+        self.assertEqual(evidence["observations"][2]["ranked_jobs"], [
+            {"job_id": "public-b", "match_score": 95.25},
+            {"job_id": "public-a", "match_score": 50},
+            {"job_id": "public-c", "match_score": None},
+        ])
 
     def test_only_tied_scores_cannot_prove_match_sort(self):
         receipt = self.observe(tied=True)
