@@ -139,7 +139,7 @@ def _integer(value: object) -> int:
     return value if type(value) is int and value >= 0 else 0
 
 
-def sanitize_summary(value: object) -> dict:
+def sanitize_summary(value: object, *, preview: bool = False) -> dict:
     """Return only the documented, path-free retention summary fields."""
     if not isinstance(value, Mapping):
         return _failure("INVALID_ENGINE_RESULT")
@@ -177,10 +177,17 @@ def sanitize_summary(value: object) -> dict:
     output["by_rule"] = rules
     raw_categories = value.get("by_category", {})
     categories = {}
+    partial_preview = preview and status == "PARTIAL"
     if isinstance(raw_categories, Mapping):
         for category in sorted(_CATEGORIES):
             values = raw_categories.get(category, {})
             values = values if isinstance(values, Mapping) else {}
+            if partial_preview and any(
+                type(count) is not int or count < 0
+                for count in (values.get("candidate_count"), values.get("candidate_bytes"))
+            ):
+                # Partial previews only report categories with observed counts.
+                continue
             categories[category] = {
                 field: _integer(values.get(field)) for field in _RESULT_FIELDS
             }
@@ -426,7 +433,7 @@ def preview_with_config(
         )
     except Exception:
         return _failure("PREVIEW_FAILED")
-    return sanitize_summary(result)
+    return sanitize_summary(result, preview=True)
 
 
 def read_saved_summary(config: str | Mapping) -> dict | None:

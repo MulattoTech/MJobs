@@ -40,10 +40,10 @@ class RetentionTransparencyTests(unittest.TestCase):
         self.environment = {CONFIG_ENV: json.dumps(self.config)}
         self.client = self._client(self.store)
 
-    def _client(self, store):
+    def _client(self, store, *, engine=None):
         app = FastAPI()
         app.include_router(create_transient_retention_router(
-            store=store, environ=self.environment,
+            store=store, environ=self.environment, engine=engine,
         ))
         return TestClient(app)
 
@@ -190,6 +190,42 @@ class RetentionTransparencyTests(unittest.TestCase):
             "source": "PERSISTED_POLICY", "state": "DISABLED", "policy_revision": 2,
         })
         self.assertEqual(result["last_sweep"], sweep)
+
+    def test_partial_preview_preserves_only_observed_category_counts(self):
+        self._save(True)
+        original = self.artifact.read_bytes()
+        with self.store.engine.connect() as connection:
+            audit_before = connection.execute(select(m.audit)).all()
+        observed_zero = {"candidate_count": 0, "candidate_bytes": 0}
+        for categories, expected in (
+            ({}, None),
+            ({"DEBUG_SCREENSHOT": {"candidate_count": 0}}, None),
+            ({"DEBUG_SCREENSHOT": {"candidate_count": False, "candidate_bytes": 0}}, None),
+            ({"DEBUG_SCREENSHOT": observed_zero}, observed_zero),
+        ):
+            with self.subTest(categories=categories):
+                def engine(_root, _rules, *, allowed_roots, dry_run):
+                    self.assertTrue(dry_run)
+                    self.assertEqual(allowed_roots, [str(self.root)])
+                    return {"status": "PARTIAL", "dry_run": dry_run, "by_category": categories,
+                            "errors": ["SCAN_FAILED", "private scan failure detail"]}
+
+                with self._client(self.store, engine=engine) as client:
+                    result = self._preview(client)
+                self.assertEqual(result["cleanup_control"]["state"], "ALLOWED")
+                preview = result["preview"]
+                self.assertEqual(preview["status"], "PARTIAL")
+                self.assertEqual(preview["errors"], ["SCAN_FAILED"])
+                if expected is None:
+                    self.assertNotIn("DEBUG_SCREENSHOT", preview["by_category"])
+                else:
+                    row = preview["by_category"]["DEBUG_SCREENSHOT"]
+                    self.assertEqual({field: row[field] for field in expected}, expected)
+
+        self.assertEqual(self.artifact.read_bytes(), original)
+        self.assertFalse(self.receipt.exists())
+        with self.store.engine.connect() as connection:
+            self.assertEqual(connection.execute(select(m.audit)).all(), audit_before)
 
     def test_invalid_config_returns_safe_error_instead_of_a_cleanup_permission(self):
         self.environment[CONFIG_ENV] = "private-config-sentinel"
