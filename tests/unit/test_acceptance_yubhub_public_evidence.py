@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import pytest
 
-from cli import acceptance_campaign, acceptance_journey
+from cli import acceptance_campaign, acceptance_journey, acceptance_public_source
 from cli.acceptance_public_browser import _restriction
 from cli.acceptance_public_source import ENDPOINTS, _source_copy_proof, primary_source_rate_limit
 from cli.acceptance_source_setup import source_setup_extra_provider
@@ -26,6 +26,24 @@ def test_yubhub_public_detail_budget_leaves_other_provider_policies_intact():
     assert {provider: primary_source_rate_limit(provider) for provider in ENDPOINTS} == {
         "yubhub": 15, "remotive": 5, "wwr": 5,
     }
+
+
+@pytest.mark.parametrize(
+    "provider,verified,seconds,accepted",
+    [("yubhub", True, 210, True), ("yubhub", True, 211, False),
+     ("yubhub", False, 121, False), ("wwr", True, 121, False)],
+)
+def test_longer_child_wait_applies_only_to_verified_yubhub(tmp_path, provider, verified, seconds, accepted):
+    baseline = {key: "fixture" for key in ("profile_id", "application_id", "operation_id", "request_id")}
+    baseline.update(external_submission_enabled=False, source={"commit": "a" * 40})
+    with patch.object(acceptance_public_source, "_evidence_destination", side_effect=LookupError("valid input")):
+        expected = LookupError if accepted else ValueError
+        with pytest.raises(expected, match="valid input" if accepted else "PUBLIC_OBSERVATION_CONFIGURATION_INVALID"):
+            acceptance_public_source.run(
+                "http://127.0.0.1:18747", baseline, tmp_path / "public.json",
+                acceptance_run_id="candidate", containment_preflight=lambda *_: None,
+                provider=provider, employer_verification=verified, child_timeout_seconds=seconds,
+            )
 
 
 def test_yubhub_employer_opt_in_reaches_the_guarded_runner(tmp_path):

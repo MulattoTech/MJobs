@@ -39,6 +39,7 @@ PUBLIC_JOB_PROOF_LIMIT = 12
 _INITIAL_PUBLIC_JOB_LIMIT = 5
 LEASE_CONTINUITY_MAX_CHECKS = 128
 LEASE_CONTINUITY_MAX_RECORDS = 16
+YUBHUB_EMPLOYER_CHILD_SECONDS = 210
 SAFE_CONTAINMENT_ERROR_CODES = frozenset({
     'CHILD_READBACK_PARENT_STATE_INVALID', 'CHILD_READBACK_NOT_FINAL',
     'CHILD_PARENT_OPERATION_MISSING', 'CHILD_PARENT_OPERATION_CHANGED',
@@ -660,7 +661,7 @@ def _observe_domain_proofs(read, evidence, source):
 def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
         containment_preflight, request=None, execution_scope='LIVE_PUBLIC_READ_ONLY',
         employer_verification=False,
-        timeout_seconds=90, child_timeout_seconds=90, poll_interval=.25, monotonic=time.monotonic, sleep=time.sleep,
+        timeout_seconds=90, child_timeout_seconds=None, poll_interval=.25, monotonic=time.monotonic, sleep=time.sleep,
         utc_now=lambda: datetime.now(timezone.utc)):
     """Return and save a truthful receipt; never retry a collection or submit forms.
 
@@ -683,13 +684,20 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
     operator-owned directory kept stable throughout this run.
     """
     url = urlsplit(base_url)
+    # The YubHub qualification reads a complete employer inventory. Allow the
+    # single bound child attempt to finish (a live 750-row board took 148 s).
+    extended_child_wait = provider == 'yubhub' and employer_verification is True
+    child_timeout_limit = YUBHUB_EMPLOYER_CHILD_SECONDS if extended_child_wait else 120
+    if child_timeout_seconds is None:
+        child_timeout_seconds = child_timeout_limit if extended_child_wait else 90
     if (url.scheme != 'http' or url.hostname not in {'localhost', '127.0.0.1', '::1'}
             or url.username is not None or url.password is not None or url.query or url.fragment
             or url.path not in ('', '/') or provider not in ENDPOINTS
             or execution_scope not in {'LIVE_PUBLIC_READ_ONLY', 'CONTROLLED_TRANSPORT'}
             or type(employer_verification) is not bool
             or not callable(containment_preflight) or not 2 <= timeout_seconds <= 120
-            or type(child_timeout_seconds) not in (int, float) or not 2 <= child_timeout_seconds <= 120
+            or type(child_timeout_seconds) not in (int, float)
+            or not 2 <= child_timeout_seconds <= child_timeout_limit
             or not .05 <= poll_interval <= 2):
         raise ValueError('PUBLIC_OBSERVATION_CONFIGURATION_INVALID')
     if request is not None and execution_scope != 'CONTROLLED_TRANSPORT':
@@ -899,7 +907,8 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
             _observe_selection(read, baseline, evidence, phase, initial_selection)
             phase = 'child_discovery'
             _observe_children(read, evidence, initial_selection, source, timeout_seconds=child_timeout_seconds,
-                              poll_interval=poll_interval, monotonic=monotonic, sleep=sleep)
+                              poll_interval=2 if child_timeout_seconds > 120 else poll_interval,
+                              monotonic=monotonic, sleep=sleep)
             _observe_domain_proofs(read, evidence, source)
             if employer_verification and (evidence['domain_proof_readback']['status'] == 'CAPTURED'
                     or not evidence['child_discovery']['children']):

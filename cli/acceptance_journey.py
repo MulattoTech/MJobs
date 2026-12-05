@@ -1638,6 +1638,10 @@ def numbered_observations(artifact, *, segment, run_id, source, identity):
 class JourneyCheckpoint(ui_e2e.EvidenceJournal):
     """Reuse the existing fsync + replace journal for bounded resumable state."""
 
+    # Derived recovery baselines retain the entire verified job/source inventory.
+    # Use the same artifact limit as reload and strict evidence verification.
+    MAX_BYTES = MAX_ARTIFACT_BYTES
+
     @classmethod
     def create(cls, path, run_id, source, target, public_source_provider=None, monitoring=False,
                employer_verification=False, stripe_native_proof=False):
