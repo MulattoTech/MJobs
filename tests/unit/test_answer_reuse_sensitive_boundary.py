@@ -44,8 +44,12 @@ class AnswerReuseSensitiveBoundaryTests(unittest.TestCase):
     def test_explicit_personal_health_context_requires_review_on_either_side(self):
         for ordinary, personal in (
             ("Do you research asthma?", "Do you have asthma?"),
+            ("Do you have asthma patients that you monitor at work?",
+             "Do you have asthma that affects your work?"),
             ("Which medical software do you use to manage patient diabetes?",
              "Which medical software do you use to manage your diabetes?"),
+            ("Which medical software do you use to manage your diabetes registry while traveling?",
+             "Which medical software do you use to manage your diabetes while traveling?"),
             ("Which medical software do you use to monitor patient blood pressure?",
              "Which medical software do you use to monitor your blood pressure?"),
             ("Do you have 5+ years of Python experience and have you treated patients for asthma?",

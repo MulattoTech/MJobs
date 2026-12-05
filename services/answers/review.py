@@ -32,7 +32,7 @@ _PERSONAL_HEALTH_CONTEXT = re.compile(
     r"(?:do you (?:currently\s+)?(?:have|live with)|"
     r"have you (?:ever\s+)?(?:had|experienced|been treated for))\s+)"
     r"(?:asthma|diabetes|migraines?|seizures?|symptoms?)\b"
-    r"(?=\s*(?:$|[?.,!;:])|\s+(?:and|or|during|since|using|with|without)\b)",
+    r"(?!\s+(?:patients?|clients?|registr(?:y|ies)|research|(?:management\s+)?software)\b)",
     re.IGNORECASE,
 )
 _LEGAL_OR_PRIVATE = re.compile(
