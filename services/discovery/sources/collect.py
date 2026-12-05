@@ -25,7 +25,8 @@ from services.company_discovery.requests import record_discovery_requests
 from services.dedupe.source_values import lock_candidate_job, record_candidate, resolve_job_values
 from services.dedupe.ingestion_identity import canonical_ingestion_job, lock_company_ingestion
 from services.discovery.sources.contract import (
-    CollectionStrategy, SourceAdapter, SourceCapabilities, SourceCapability,
+    CollectionStrategy, QuarantinedSearchBatch, SourceAdapter, SourceCapabilities, SourceCapability,
+    SourceItem,
 )
 from services.discovery.sources.greenhouse import Greenhouse, SourceError, tenant_identifier
 from services.discovery.sources.registry import source_adapter
@@ -64,6 +65,10 @@ _SAFE_LEGACY_SOURCE_CODES = frozenset({
     "SOURCE_JOB_ID_MISMATCH",
     "SOURCE_JOB_LIMIT",
     "SOURCE_JOB_NOT_FOUND",
+    "SOURCE_JOIN_CONFLICT",
+    "SOURCE_JOIN_MISMATCH",
+    "SOURCE_JOIN_MISSING",
+    "SOURCE_ALIAS_CONFLICT",
     "SOURCE_NO_VALID_JOBS",
     "SOURCE_PAYLOAD_INVALID",
     "SOURCE_PAYLOAD_LIMIT",
@@ -86,11 +91,108 @@ def _company_label(name):
 
 _COMPANY_LABEL_ACTION = "AGGREGATOR_COMPANY_LABEL_BOUND"
 _LEGACY_COMPANY_SNAPSHOT_LIMIT = 64
+_GREENHOUSE_DETAIL_NAMESPACE = "_mjobs_verified_native_detail_v1"
+_GREENHOUSE_DETAIL_LIMIT = 3
+
+
+def _greenhouse_detail_candidates(normalized, profile, limit=_GREENHOUSE_DETAIL_LIMIT):
+    """Choose a tiny deterministic set of metadata-only jobs matching stored roles."""
+    preferences = profile.get("preferences") if isinstance(profile, dict) else None
+    preferences = preferences if isinstance(preferences, dict) else {}
+    desired = preferences.get("desired_roles")
+    if not isinstance(desired, list):
+        desired = preferences.get("desired_titles")
+    if not isinstance(desired, list):
+        return []
+    from services.discovery.search_semantics import normalize_title
+
+    role_titles = []
+    for value in desired:
+        if isinstance(value, str) and value.strip():
+            role_titles.append((" ".join(value.split()).casefold(), normalize_title(value)))
+    if not role_titles:
+        return []
+    selected = []
+    for item, job in normalized:
+        if job.get("attributes", {}).get("description_status") != "UNAVAILABLE":
+            continue
+        title = job.get("title")
+        if not isinstance(title, str) or not title.strip():
+            continue
+        title_info = normalize_title(title)
+        literal_title = " ".join(title.split()).casefold()
+        exact = any(literal_title == role_title for role_title, _ in role_titles)
+        family = (not exact and title_info.get("title_family") is not None
+                  and any(title_info["title_family"] == role.get("title_family")
+                          or (title_info["normalized_title"].casefold()
+                              == role["normalized_title"].casefold())
+                          for _, role in role_titles))
+        if exact or family:
+            raw_id = item.raw.get("id")
+            if type(raw_id) is int and raw_id > 0:
+                selected.append((0 if exact else 1, title_info["normalized_title"].casefold(), raw_id, item))
+    selected.sort(key=lambda entry: entry[:3])
+    return [entry[3] for entry in selected[:max(0, min(_GREENHOUSE_DETAIL_LIMIT, int(limit)))]]
+
+
+def _verified_greenhouse_detail(original, detail, adapter, *, career_url=None):
+    """Return a namespaced audit row and safe normalization input, or None."""
+    if not isinstance(original, dict) or not isinstance(detail, dict):
+        return None
+    original_id = original.get("id")
+    if (type(original_id) is not int or original_id <= 0
+            or type(detail.get("id")) is not int or detail["id"] != original_id):
+        return None
+    if not isinstance(detail.get("title"), str) or detail["title"].strip() != str(original.get("title") or "").strip():
+        return None
+    original_url = adapter._application_url(original)
+    try:
+        detail_url = adapter._application_url(detail)
+    except SourceError:
+        return None
+    if detail_url != original_url:
+        return None
+    if not original_url:
+        # A verified board may publish an employer search URL instead of a
+        # provider route. Use detail for matching only when both responses give
+        # the same employer-owned URL with the exact native posting ID.
+        fallback = original.get("absolute_url")
+        if not isinstance(fallback, str) or detail.get("absolute_url") != fallback or not career_url:
+            return None
+        try:
+            location = urlsplit(fallback)
+            employer = urlsplit(career_url)
+            exact_employer_job = (
+                location.scheme == "https" and not location.username and not location.password
+                and location.hostname == employer.hostname and location.port in (None, 443)
+                and not location.fragment and location.query == f"gh_jid={original_id}"
+            )
+        except ValueError:
+            return None
+        if not exact_employer_job:
+            return None
+    merged = dict(original)
+    for key in ("content", "pay_input_ranges", "first_published_at", "published_at", "updated_at"):
+        if not merged.get(key) and detail.get(key):
+            merged[key] = detail[key]
+    persisted = dict(original)
+    persisted[_GREENHOUSE_DETAIL_NAMESPACE] = {
+        "version": 1,
+        "provider": "greenhouse",
+        "tenant": adapter.tenant,
+        "native_job_id": original_id,
+        "source_endpoint": adapter._request_url("/jobs/" + str(original_id)) + "?pay_transparency=true",
+        "fetched_at": now(),
+        "original_title": original["title"],
+        "original_application_url": original_url,
+        "detail": detail,
+    }
+    return persisted, merged
 
 
 def _legacy_company_label(provider, raw):
     # Recover the full adapter label, never the 200-character display attribute.
-    from services.discovery.sources import arbeitnow, remoteok, remotive, wwr
+    from services.discovery.sources import arbeitnow, remoteok, remotive, usajobs, wwr, yubhub
     if type(raw) is not dict:
         raise SourceError("SOURCE_COMPANY_IDENTITY_REVIEW_REQUIRED")
     adapter = {"wwr": wwr, "remoteok": remoteok, "remotive": remotive}.get(provider)
@@ -100,8 +202,9 @@ def _legacy_company_label(provider, raw):
         label = remoteok.plain_text(raw.get("company") or "Unknown Company")
     elif provider == "remotive":
         label = remotive.plain_text(raw.get("company_name") or "Unknown Company")
-    elif provider == "arbeitnow":
-        company = arbeitnow.company_identity(raw)
+    elif provider in {"arbeitnow", "usajobs", "yubhub"}:
+        module = {"arbeitnow": arbeitnow, "usajobs": usajobs, "yubhub": yubhub}[provider]
+        company = module.company_identity(raw)
         return company.name, identity(*company.identity_parts)
     else:
         raise SourceError("SOURCE_COMPANY_IDENTITY_REVIEW_REQUIRED")
@@ -239,11 +342,16 @@ def _public_collection_failure(failure):
     return public_failure, category
 
 
+_USE_PROVIDER_DEFAULT_RATE = object()
+
+
 def configure_source(store, tenant, provider="greenhouse", enabled=True, poll_interval=300, concurrency=1,
-                     request_timeout=10, rate_limit=60, jitter_seconds=30, *, connection=None,
+                     request_timeout=10, rate_limit=_USE_PROVIDER_DEFAULT_RATE, jitter_seconds=30, *, connection=None,
                      preserve_existing=False, registry=None):
     if provider == "remote_ok":
         provider = "remoteok"
+    if rate_limit is _USE_PROVIDER_DEFAULT_RATE:
+        rate_limit = 30 if provider == "yubhub" else 60
     if provider == "greenhouse":
         tenant = tenant_identifier(tenant)
     elif provider == "lever":
@@ -363,13 +471,191 @@ def _approved_source_capabilities(source, adapter):
     return capabilities
 
 
+def _terminal_bootstrap_heads(connection, source, profile, company_ids):
+    """Prefilter consumed attempts, never authorize a new request or retry."""
+    request, operation, bound = m.company_discovery_requests, m.operations, m.company_sources
+    rows = connection.execute(select(request.c.company_id, operation).select_from(
+        request.join(operation, operation.c.id == request.c.operation_id)
+        .join(bound, bound.c.id == request.c.company_source_id)).where(
+            request.c.company_id.in_(sorted(company_ids)),
+            request.c.profile_id == profile['id'], request.c.profile_version == profile['version'],
+            request.c.authorization.in_({'AGGREGATOR_BOOTSTRAP_PENDING', 'AGGREGATOR_BOOTSTRAP_VERIFIED'}),
+            bound.c.collector_source_id == source['id'], bound.c.provider == source['provider'],
+            bound.c.tenant == source['tenant'], operation.c.kind == 'COMPANY_DISCOVER',
+            operation.c.state.in_({'BLOCKED', 'FAILED', 'DEAD_LETTERED', 'COMPLETED'}),
+            operation.c.attempt_count > 0, operation.c.completed_at.is_not(None),
+            operation.c.next_attempt_at.is_(None), operation.c.lease_expires_at.is_(None),
+            operation.c.cancel_requested.is_(False))).mappings()
+    return {row['company_id']: {key: row[key] for key in operation.c.keys()} for row in rows}
+
+
+def _prepare_aggregator_bootstrap_hints(store, source, profile, normalized, check):
+    """Parse at most two untrusted pointers without holding a DB transaction."""
+    if (not profile or source['provider'] not in {'wwr', 'remotive', 'yubhub'}
+            or source['tenant'] != 'default' or not normalized):
+        return {}
+    policy = (profile.get('preferences') or {}).get('company_discovery') or {}
+    if policy.get('company_discovery_enabled', True) is not True:
+        return {}
+    company_ids = {identity(*item.company.identity_parts) for item, _ in normalized}
+    from services.company_discovery.aggregator_bootstrap import (
+        canonical_digest, extract_bootstrap_hint, normalized_projection,
+    )
+    from services.company_discovery.requests import _authorize_discovery_request
+    from services.company_discovery.public_client import PublicFetchError
+    from services.discovery.matching import build_explanation
+
+    # YubHub supplies the exact outbound link in its bounded response.
+    # Skip unsupported ATS links before allocating the same two child slots.
+    if source['provider'] == 'yubhub':
+        admitted = []
+        for item, job in normalized:
+            check()
+            if extract_bootstrap_hint(item.raw, job) is not None:
+                admitted.append((item, job))
+        normalized = admitted
+        if not normalized:
+            return {}
+    planned = []
+    attempted_companies = set()
+    with store.engine.connect() as connection:
+        if connection.execute(select(m.profiles.c.version).where(
+                m.profiles.c.id == profile['id'])).scalar_one_or_none() != profile['version']:
+            return {}
+        existing = set(connection.execute(select(m.companies.c.id).where(
+            m.companies.c.id.in_(sorted(company_ids)))).scalars())
+        terminal = _terminal_bootstrap_heads(connection, source, profile, company_ids)
+        consumed = {}
+        for item, job in normalized:
+            check()
+            if len(attempted_companies) >= 2:
+                break
+            company_id = identity(*item.company.identity_parts)
+            if company_id in attempted_companies or job['attributes'].get('fictional'):
+                continue
+            if company_id in existing and build_explanation(job, profile)['score'] < policy.get(
+                    'minimum_match_for_discovery', 60):
+                continue
+            if company_id in terminal and company_id not in consumed:
+                try:
+                    # Reuse the canonical observational validator, without its
+                    # write-lock path. Validate only terminal heads encountered
+                    # before the fresh budget fills; malformed/stale authority
+                    # must not let a caller steer selection past an employer.
+                    authority = _authorize_discovery_request(
+                        store, terminal[company_id], connection, lock=False)
+                    consumed[company_id] = authority['aggregator_bootstrap_pending']['binding']
+                except (PublicFetchError, AttributeError, KeyError, TypeError, ValueError):
+                    consumed[company_id] = None
+            prior = consumed.get(company_id)
+            if (prior is not None and prior['selected_requisition'] == job['requisition']
+                    and prior['raw_sha256'] == canonical_digest(item.raw)
+                    and prior['normalized_sha256'] == canonical_digest(normalized_projection(job))):
+                continue
+            attempted_companies.add(company_id)
+            planned.append((item, job))
+
+    hints = {}
+    for item, job in planned:
+        check()
+        company_id = identity(*item.company.identity_parts)
+        hint = extract_bootstrap_hint(item.raw, job)
+        check()
+        if hint is not None:
+            hints[(company_id, job['requisition'])] = hint
+    return hints
+
+
+def _aggregator_bootstrap_candidates(connection, profile, candidate_ids, new_company_ids, prepared, check):
+    """Bind generated hints to exact current winners; hints grant no authority."""
+    if not profile or not candidate_ids or not prepared:
+        return {}
+    policy = (profile.get('preferences') or {}).get('company_discovery') or {}
+    if policy.get('company_discovery_enabled', True) is not True:
+        return {}
+    if connection.execute(select(m.profiles.c.version).where(
+            m.profiles.c.id == profile['id'])).scalar_one_or_none() != profile['version']:
+        return {}
+    from services.company_discovery.aggregator_bootstrap import canonical_digest, normalized_projection
+
+    candidate = m.posting_value_candidates
+    snapshot = m.posting_snapshots
+    rows = connection.execute(select(
+        candidate.c.id, candidate.c.normalized, candidate.c.application_url,
+        snapshot.c.raw, m.jobs.c.company_id, m.jobs.c.attributes.label('job_attributes'),
+        m.matches.c.score,
+    ).select_from(candidate.join(m.postings, m.postings.c.id == candidate.c.posting_id)
+        .join(m.jobs, m.jobs.c.id == m.postings.c.job_id)
+        .join(snapshot, and_(snapshot.c.id == candidate.c.posting_snapshot_id,
+                             snapshot.c.posting_id == candidate.c.posting_id))
+        .outerjoin(m.matches, and_(m.matches.c.job_id == m.jobs.c.id,
+            m.matches.c.profile_id == profile['id'], m.matches.c.profile_version == profile['version']))
+    ).where(candidate.c.id.in_(sorted(candidate_ids)), candidate.c.application_url.in_([
+        hint['candidate_url'] if hint['provider'] == 'yubhub' else hint['listing_url']
+        for hint in prepared.values()
+    ]))).mappings()
+    ordered = sorted(rows, key=lambda row: (-(row['score'] or 0), row['company_id'], row['id']))
+    hints = {}
+    for row in ordered:
+        check()
+        attrs = row['job_attributes'] or {}
+        if ((attrs.get('source_resolution') or {}).get('selected_candidate_id') != row['id']
+                or attrs.get('fictional')):
+            continue
+        if row['company_id'] not in new_company_ids and (
+                row['score'] is None or row['score'] < policy.get('minimum_match_for_discovery', 60)):
+            continue
+        normalized = dict(row['normalized'], application_url=row['application_url'])
+        hint = prepared.get((row['company_id'], normalized['requisition']))
+        if (hint is not None and hint['raw_sha256'] == canonical_digest(row['raw'])
+                and hint['normalized_sha256'] == canonical_digest(normalized_projection(normalized))):
+            hints[row['id']] = hint
+    return hints
+
+
+def _collection_parent_lineage(connection, source_id, profile, operation_id, attempt):
+    """Bind a staged child to the currently running source-collection attempt."""
+    if operation_id is None and attempt is None:
+        return {}
+    if (not isinstance(operation_id, str) or not operation_id or len(operation_id) > 128
+            or type(attempt) is not int or attempt < 1 or profile is None):
+        raise SourceError('SOURCE_CHANGED')
+    operation = connection.execute(select(m.operations).where(
+        m.operations.c.id == operation_id)).mappings().one_or_none()
+    if (operation is None or operation['kind'] != 'DISCOVER'
+            or operation['state'] != 'RUNNING' or operation['cancel_requested']
+            or operation['attempt_count'] != attempt or operation['entity_id'] != profile['id']):
+        raise SourceError('SOURCE_CHANGED')
+    try:
+        lease = datetime.fromisoformat(operation['lease_expires_at'])
+        live = lease.tzinfo is not None and lease > datetime.now(timezone.utc)
+    except (TypeError, ValueError):
+        live = False
+    params = operation['params']
+    if (not live or not isinstance(params, dict) or params.get('source_id') != source_id
+            or params.get('rescore_only')
+            or ('profile_version' in params and params['profile_version'] != profile['version'])
+            or ('profile_ids' in params and (
+                not isinstance(params['profile_ids'], list) or not params['profile_ids']
+                or any(not isinstance(value, str) or not value for value in params['profile_ids'])
+                or params['profile_ids'][0] != profile['id']))
+            or connection.execute(select(m.profiles.c.version).where(
+                m.profiles.c.id == profile['id'])).scalar_one_or_none() != profile['version']):
+        raise SourceError('SOURCE_CHANGED')
+    return {'parent_operation_id': operation_id, 'parent_operation_attempt': attempt}
+
+
 def collect_source(store, source_id, profile_id, profile_version=None, check=None, transport=None,
                    *, refresh_matches=True, import_guard=None, registry=None,
-                   collection_contract=None):
+                   collection_contract=None, parent_operation_id=None, parent_operation_attempt=None,
+                   collection_operation=None, native_posting_id=None):
     """Capture source values, optionally deferring profile scoring to the caller.
 
     Saved-search workers defer scoring until persisted criteria admit candidates.
     The profile still supplies discovery-request ownership during capture.
+    A supplied parent pair identifies only that live source-collection attempt.
+    Native posting selection observes one posting from a fresh, unbound Greenhouse
+    collector. It neither reconciles the board inventory nor updates withdrawals.
     """
     check = check or (lambda: None)
     profile = store.profile(profile_id, profile_version) if profile_id is not None else None
@@ -378,6 +664,8 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
     with store.engine.begin() as connection:
         if connection.dialect.name == "sqlite":
             connection.exec_driver_sql("BEGIN IMMEDIATE")
+        _collection_parent_lineage(connection, source_id, profile,
+                                   parent_operation_id, parent_operation_attempt)
         source = dict(connection.execute(select(m.job_sources).where(m.job_sources.c.id == source_id)).mappings().one())
         from services.company_discovery.ats_enrollment import bound_company_source
         bound = bound_company_source(store, connection, source, lock=True)
@@ -394,6 +682,11 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
         capabilities = _approved_source_capabilities(source, adapter)
         if isinstance(adapter, Greenhouse):
             adapter.set_authoritative_tenant_binding(bound is not None)
+        if native_posting_id is not None and (
+                type(native_posting_id) is not int or native_posting_id <= 0
+                or not isinstance(adapter, Greenhouse) or bound is not None
+                or parent_operation_id is None or profile is None):
+            raise SourceError("SOURCE_CHANGED")
         connection.execute(update(m.job_sources).where(m.job_sources.c.id == source_id).values(last_attempt=timestamp, health_status="COLLECTING"))
     available = None
     observed_endpoint = None
@@ -405,13 +698,16 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
                 raise SourceCollectionContractError("PAGE_BUDGET_REQUIRED")
             if not isinstance(collection_contract, CollectionContract):
                 raise SourceCollectionContractError("COLLECTION_CONTRACT_REQUIRED")
-        batch = adapter.search()
+        batch = (adapter.search() if native_posting_id is None
+                 else adapter.search_posting(native_posting_id))
         observed_endpoint = batch.endpoint
         available = True
         collection_result = None
-        enumerated = len(batch.items)
+        quarantined = batch.quarantined_id_count if isinstance(batch, QuarantinedSearchBatch) else 0
+        enumerated = len(batch.items) + quarantined
+        complete_inventory = batch.complete_inventory and not quarantined
         normalized = []
-        rejected = 0
+        rejected = quarantined
         for item in batch.items:
             check()
             try:
@@ -421,13 +717,50 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
                 normalized.append((item, parsed))
             except SourceError:
                 rejected += 1
+        # Verified automatic employer collections may enrich only a few
+        # profile-relevant metadata-only rows. Revalidate the same live
+        # bootstrap lease and source binding before each bounded detail phase;
+        # ordinary Greenhouse polling keeps its original request behavior.
+        if (collection_operation is not None and isinstance(adapter, Greenhouse)
+                and bound is not None and complete_inventory and not rejected):
+            detail_candidates = _greenhouse_detail_candidates(normalized, profile)
+            if detail_candidates:
+                from services.company_discovery.bootstrap_posting_identity import authorized_native_context
+                candidate_ids = {id(item) for item in detail_candidates}
+                for index, (item, original_job) in enumerate(normalized):
+                    if id(item) not in candidate_ids:
+                        continue
+                    check()
+                    with store.engine.begin() as connection:
+                        if connection.dialect.name == 'sqlite':
+                            connection.exec_driver_sql('BEGIN IMMEDIATE')
+                        authorized_native_context(connection, store, collection_operation,
+                                                  profile, source, bound)
+                    try:
+                        detail = adapter.fetch(item.raw['id'])
+                    except (SourceError, httpx.HTTPError):
+                        # Optional enrichment must not invalidate a complete
+                        # metadata inventory. A worker stop remains authoritative.
+                        check()
+                        continue
+                    if not detail.get('content'):
+                        continue
+                    verified = _verified_greenhouse_detail(
+                        item.raw, detail, adapter, career_url=bound["career_url"])
+                    if verified is None:
+                        continue
+                    persisted_raw, normalized_raw = verified
+                    enriched = adapter.normalize(normalized_raw)
+                    enriched['attributes']['prompt_provenance'] = original_job['attributes'].get(
+                        'prompt_provenance')
+                    normalized[index] = (SourceItem(persisted_raw, item.company), enriched)
         if collection_contract is not None:
             collection_output = {
                 # Completeness anchors describe the provider batch, not only
                 # the subset that survived local normalization.
                 "items": [item.raw for item in batch.items],
             }
-            if collection_contract.count_key is not None and batch.complete_inventory:
+            if collection_contract.count_key is not None and complete_inventory:
                 # A declared complete inventory makes the enumerated batch size
                 # authoritative. Never synthesize provider count evidence from
                 # the subset that happened to normalize successfully.
@@ -464,6 +797,7 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
             raise
         strategy = capabilities.strategy.value
         direct_application = capabilities.supports(SourceCapability.DIRECT_APPLICATION)
+        prepared_bootstrap = _prepare_aggregator_bootstrap_hints(store, source, profile, normalized, check)
         with store.engine.begin() as connection:
             if connection.dialect.name == 'sqlite':
                 connection.exec_driver_sql('BEGIN IMMEDIATE')
@@ -482,12 +816,16 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
                     raise SourceError('SOURCE_CHANGED')
                 if (fresh_bound or {}).get('id') != (bound or {}).get('id'):
                     raise SourceError('COMPANY_ATS_BINDING_REVIEW_REQUIRED')
+                _collection_parent_lineage(connection, source_id, profile,
+                                           parent_operation_id, parent_operation_attempt)
             except Exception:
                 authority_rejected = True
                 raise
             bound = fresh_bound
             first_party_ats = source["provider"] in {"greenhouse", "lever"}
-            aggregator_identity = not bound and source["provider"] in {"wwr", "remoteok", "remotive", "arbeitnow"}
+            aggregator_identity = not bound and source["provider"] in {
+                "wwr", "remoteok", "remotive", "arbeitnow", "usajobs", "yubhub",
+            }
             def company_identity(company):
                 return bound['company_id'] if bound else identity(*company.identity_parts)
             check()
@@ -552,6 +890,10 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
                 connection.execute(update(m.company_sources).where(m.company_sources.c.id == company_source['id'])
                                    .values(collector_source_id=source_id))
                 company_sources[company_id] = company_source['id']
+            receipt_candidate_id = None
+            if collection_operation is not None:
+                from services.company_discovery.bootstrap_posting_identity import receipt_native_job_id
+                receipt_candidate_id = receipt_native_job_id(connection, collection_operation)
             for item, job in sorted(normalized, key=lambda pair: (company_identity(pair[0].company), pair[1]['requisition'])):
                 company_id = company_identity(item.company)
                 native_job_id = identity(company_id, source["provider"], source["tenant"], job["requisition"])
@@ -562,6 +904,13 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
                     proposed_id=native_job_id, posting_id=posting_id, application_url=url,
                     provider=source['provider'], tenant=source['tenant'], requisition=job['requisition'],
                     batch_identities=batch_identities)
+                if (canonical is None and collection_operation is not None
+                        and str(item.raw.get('id')) == receipt_candidate_id):
+                    from services.company_discovery.bootstrap_posting_identity import bootstrap_posting_job
+                    canonical = bootstrap_posting_job(connection, store, operation=collection_operation,
+                        profile=profile, source=source, bound=bound, raw=item.raw,
+                        requisition=job['requisition'], proposed_id=native_job_id,
+                        posting_id=posting_id, source_job_id=source_job_id, batch_identities=batch_identities)
                 job_id = canonical['id'] if canonical else native_job_id
                 batch_identities.setdefault(job_id, []).append((source['provider'], source['tenant'], job['requisition']))
                 existing_attributes = connection.execute(select(m.jobs.c.attributes).where(m.jobs.c.id == job_id)).scalar_one_or_none()
@@ -619,25 +968,48 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
             connection.execute(update(m.job_sources).where(m.job_sources.c.id == source_id).values(**({"name": batch.source_company.name} if batch.source_company else {}),
                 last_success=timestamp, consecutive_failures=0, last_error=None, backoff_until=None,
                 health_status="PARTIAL" if rejected else "HEALTHY", jobs_seen=len(normalized)))
-            store._audit(connection, source_id, "SOURCE_COLLECTION_COMPLETE", {"jobs_seen": len(normalized), "rejected": rejected, "provider": source["provider"]})
             observation_at = now()
             observation_id = record_observation(connection, configured_source_id=source_id, observed_at=observation_at,
                 source_endpoint=observed_endpoint,
                 succeeded=True, available=available, enumerated=enumerated, accepted=accepted,
                 completeness_sum=completeness_sum, salary_known=salary_known)
+            generated_candidate_ids = set()
             for posting_id, company_source_id, _, values in pending_candidates:
-                record_candidate(connection, posting_id=posting_id, company_source_id=company_source_id,
-                                 observation_id=observation_id, normalized=values)
+                generated_candidate_ids.add(record_candidate(connection, posting_id=posting_id,
+                    company_source_id=company_source_id, observation_id=observation_id, normalized=values))
             for job_id in sorted({entry[2] for entry in pending_candidates}):
                 resolve_job_values(connection, job_id, at=observation_at, seen_at=timestamp,
                                    profile=profile if refresh_matches else None)
-            if batch.complete_inventory and not rejected:
+            if complete_inventory and not rejected:
                 from services.discovery.lifecycle import reconcile_inventory
                 reconcile_inventory(connection, endpoint=batch.endpoint, posting_ids=set(batch_postings),
                                     observation_id=observation_id)
             if profile is not None:
+                bootstrap = _aggregator_bootstrap_candidates(connection, profile,
+                    generated_candidate_ids, new_companies, prepared_bootstrap, check)
+                try:
+                    parent_lineage = _collection_parent_lineage(connection, source_id, profile,
+                        parent_operation_id, parent_operation_attempt)
+                except SourceError:
+                    authority_rejected = True
+                    raise
                 record_discovery_requests(connection, {entry[2] for entry in pending_candidates}, profile,
-                                          new_company_ids=new_companies)
+                    new_company_ids=new_companies,
+                    **({'aggregator_bootstrap_candidates': bootstrap, **parent_lineage} if bootstrap else {}))
+            completion = {"jobs_seen": len(normalized), "rejected": rejected, "provider": source["provider"]}
+            if native_posting_id is not None:
+                completion.update(
+                    native_posting_id=native_posting_id, observation_id=observation_id,
+                    parent_operation_id=parent_operation_id, parent_operation_attempt=parent_operation_attempt,
+                )
+            if collection_operation is not None:
+                from services.discovery.source_collection_receipts import build_native_inventory
+                completion['native_inventory'] = build_native_inventory(
+                    connection, store, collection_operation, profile, source, bound,
+                    observation_id=observation_id, started_at=timestamp,
+                    provider_complete=complete_inventory, enumerated=enumerated,
+                    accepted=accepted, rejected=rejected)
+            store._audit(connection, source_id, "SOURCE_COLLECTION_COMPLETE", completion)
         return {"source_id": source_id, "jobs_seen": len(normalized), "rejected": rejected,
                 "strategy": strategy, "direct_application": direct_application,
                 "collection_result": ({
