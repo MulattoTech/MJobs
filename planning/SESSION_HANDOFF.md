@@ -1,3 +1,9 @@
+## Local scoped evidence candidate — 2026-12-05
+
+- Tested protected `main` is `96434b410a592a435c8380b79ef7bb1a6520a655`. [Scoped evidence and limits](../docs/evidence/2026-12-05-protected-main-scoped-acceptance-96434b41.md) cover source policy, configured caps, duplicate prevention, owned mock intervention, journal and RQ recovery, and mocked provider failure continuity.
+- Local candidate checks passed for catalogue, progress, dashboard, repository policy, agent skills and strict offline MJ-REQ-292 ledger replay (60/60). Product tests are attributed to the validator runs in the evidence record.
+- Awaiting independent review and publication scheduling by the integration coordinator. Full requirement acceptance remains unestablished. The source-policy revocation gap, actual Codex and physical host interruptions, and live provider/ATS continuity remain open. Real external application submission is off.
+
 ## MJ-REQ-292 acceptance checkpoint
 
 - Protected source 7ed612ede926add62fb7107b617dab32d30d62f2 from PR #1114 passed all 60 steps in guarded run mj292-protected-yubhub-7ed612ede926-v2. The independently approved journey SHA-256 is 33214f3e261920d247ac099cd98cd36e82fcb8c1756a4cb60f74961f36ae1a36.
