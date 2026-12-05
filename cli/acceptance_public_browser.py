@@ -10,14 +10,11 @@ from urllib.parse import parse_qs, quote, urlsplit
 import httpx
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
-from cli.acceptance_public_source import public_job_proof_limit
+from cli.acceptance_public_source import ENDPOINTS as _SOURCE_ENDPOINTS, public_job_proof_limit
 
 _SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 _JOB_CARDS = ".job-card"
-_ENDPOINTS = {
-    "wwr": "https://weworkremotely.com/remote-jobs.rss",
-    "remotive": "https://remotive.com/api/remote-jobs",
-}
+_ENDPOINTS = dict(_SOURCE_ENDPOINTS)
 
 
 def _require(condition: bool, code: str) -> None:
@@ -182,6 +179,19 @@ def _restriction(postings: list[dict], provider: str) -> dict | None:
         if provider == "remotive":
             value = raw.get("candidate_required_location")
             field = "candidate_required_location"
+        elif provider == "yubhub":
+            value = raw.get("location")
+            field = "location"
+            if isinstance(value, str):
+                # Only credit explicit remote plus recognized country scope.
+                # The request's country=US filter and work_arrangement alone
+                # cannot establish posting eligibility.
+                match = re.search(
+                    r"(?i)(?:\bremote\s*,\s*(?:united states|canada)\b|"
+                    r"\bUS-Remote\b|\bUnited States\s*\(\s*Remote\s*\))", value)
+                if match:
+                    return {"source_field": field, "source_value": match.group(0)}
+            continue
         else:
             value = raw.get("region")
             field = "region"
@@ -219,12 +229,14 @@ def _join_postings(job: dict, observation: dict, provider: str) -> list[dict]:
             _require(actual is not None and actual.get("sha256") == expected.get("sha256")
                      and expected.get("sha256") == proof.get("raw_sha256"),
                      "PUBLIC_BROWSER_POSTING_SNAPSHOT_MISMATCH")
-        from cli.acceptance_public_source import _source_copy_identity
+        from cli.acceptance_public_source import _source_copy_proof
         try:
-            native_id = _source_copy_identity(job, posting, provider,
+            native_id, normalized_sha = _source_copy_proof(job, posting, provider,
                 observation.get('source_id'), observation.get('source_endpoint'))
         except ValueError:
             raise ValueError("PUBLIC_BROWSER_SOURCE_FIELDS_MISMATCH") from None
+        if provider == "yubhub" and proof.get("normalized_sha256") != normalized_sha:
+            raise ValueError("PUBLIC_BROWSER_NORMALIZED_POSTING_MISMATCH")
         _require(type(native_id) is type(observation.get('native_posting_id'))
             and native_id == observation['native_posting_id'], "PUBLIC_BROWSER_SOURCE_FIELDS_MISMATCH")
         joined.append(posting)
@@ -260,6 +272,14 @@ def _job_list_readback(page, origin, parameters, action):
             getComputedStyle(card).visibility === 'visible');
     }""", arg={"selector": _JOB_CARDS, "ids": ids}, timeout=10_000)
     return rows
+
+
+def _scope_public_cards(page, origin, receipt):
+    source = page.get_by_label("Job source", exact=True)
+    source_id = receipt["source_id"]
+    parameters = {"profile_id": receipt["profile_id"], "job_source_id": source_id,
+                  "q": "", "title": "", "sort": "score"}
+    return _job_list_readback(page, origin, parameters, lambda: source.select_option(source_id))
 
 
 def _observe_job_list(page, origin, receipt, jobs):
@@ -465,6 +485,9 @@ def run(base_url: str, baseline: dict, public_artifact: dict, *,
             open_jobs_page(page)
             profile_select = page.get_by_label("Active profile", exact=True)
             expect(page.locator(".job-list")).to_be_visible()
+            scoped_rows = _scope_public_cards(page, origin, receipt)
+            _require(set(job_ids).issubset({row["id"] for row in scoped_rows}),
+                     "PUBLIC_BROWSER_SOURCE_SCOPED_JOB_MISSING")
 
             for job_id in job_ids:
                 job_record = jobs[job_id]
@@ -560,7 +583,7 @@ def run(base_url: str, baseline: dict, public_artifact: dict, *,
                     "remote_type_visible": remote_type_visible,
                     "source_remote_restriction_visible": restriction_visible,
                 }
-                public_checks.append({
+                public_check = {
                     "job_id": job_id,
                     "title": title[:200],
                     "company": company[:200],
@@ -580,7 +603,13 @@ def run(base_url: str, baseline: dict, public_artifact: dict, *,
                     "restriction": ({**restriction, "visible": restriction_visible,
                         "claim_scope": "SOURCE_REPORTED_LOCATION_ONLY; NOT_WORK_AUTHORIZATION"}
                         if restriction else None),
-                })
+                }
+                if receipt["provider"] == "yubhub":
+                    public_check["normalized_posting_sha256s"] = {
+                        posting["posting_id"]: posting["normalized_sha256"]
+                        for posting in observations[job_id]["postings"]
+                    }
+                public_checks.append(public_check)
             list_page = context.new_page()
             try:
                 open_jobs_page(list_page)

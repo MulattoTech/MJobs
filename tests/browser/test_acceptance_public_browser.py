@@ -18,7 +18,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwrig
 
 from apps.api.main import create_app
 from cli.acceptance_journey import join_public_browser
-from cli.acceptance_public_browser import _digest, _JobListEvidenceError, _observe_job_list
+from cli.acceptance_public_browser import _digest, _JobListEvidenceError, _observe_job_list, _scope_public_cards
 from cli.acceptance_public_browser import run as observe_public_browser
 from cli.acceptance_public_source import run as collect_public_jobs
 from fixtures.browser_ports import bound_browser_socket
@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class PublicJobListObservationTests(unittest.TestCase):
     def observe(self, *, scope="LIVE_PUBLIC_READ_ONLY", tied=False, wrong_order=False,
                 extra_card=None, search_case=None, score_change=False, missing_baseline_score=False,
-                decimal_scores=False):
+                decimal_scores=False, scope_only=False):
         origin = "http://127.0.0.1:18100"
         rows = [
             {"id": "public-a", "title": "Data Analyst", "match_score": 50},
@@ -131,11 +131,19 @@ class PublicJobListObservationTests(unittest.TestCase):
                 page = browser.new_page()
                 page.route("**/*", respond)
                 page.goto(origin)
+                if scope_only:
+                    return _scope_public_cards(page, origin, {"profile_id": "profile-a", "source_id": "source-a"})
                 return _observe_job_list(page, origin, {
                     "profile_id": "profile-a", "source_id": "source-a", "execution_scope": scope,
                 }, job_cohort)
             finally:
                 browser.close()
+
+    def test_individual_card_readback_selects_the_source_before_reading_cards(self):
+        rows = self.observe(scope_only=True)
+        ids = [row["id"] for row in rows]
+        self.assertIn("public-a", ids)
+        self.assertNotIn("selected-fixture", ids)
 
     def test_search_filter_and_sort_stay_bound_to_admitted_canonical_ids(self):
         evidence = self.observe()
@@ -297,6 +305,9 @@ class PublicBrowserListIsolationTests(unittest.TestCase):
             url = urlsplit(request.url)
             if url.path == "/":
                 script = ""
+                if len(pages) == 1:
+                    script = f"""document.querySelector('#source').onchange = () =>
+                        fetch('/jobs?profile_id=profile-a&job_source_id={source_id}&sort=score');"""
                 if len(pages) == 2:
                     if fault in {"selector", "egress"}:
                         script = "document.querySelector('#sort').value = 'title';"
@@ -311,6 +322,9 @@ class PublicBrowserListIsolationTests(unittest.TestCase):
                 route.fulfill(content_type="text/html", body=document + f"<script>{script}</script>")
             elif url.path == "/jobs":
                 by_sort = parse_qs(url.query)["sort"][0]
+                if len(pages) == 1:
+                    route.fulfill(json={"jobs": [{"id": job_id, "match_score": 80}]})
+                    return
                 score_reads.append(by_sort)
                 row = {"id": job_id, "match_score": 80}
                 if score_fault and score_fault[0] == by_sort:

@@ -62,7 +62,7 @@ def build_parser():
                         help="Operator-recorded frontend build receipt for the same source and immutable image")
     parser.add_argument("--source-label", default="https://github.com/MulattoTech/MJobs")
     parser.add_argument("--lease-seconds", type=int, default=120)
-    parser.add_argument("--public-source-provider", choices=("wwr", "remotive"), default="wwr",
+    parser.add_argument("--public-source-provider", choices=("wwr", "remotive", "yubhub"), default="wwr",
                         help="Use one supported public source for this run; never retry or switch providers automatically")
     parser.add_argument("--resume", action="store_true",
                         help="Resume only a valid checkpoint in the same evidence directory")
@@ -104,7 +104,7 @@ def validate_plan(args, *, journey=None, root=None):
     stripe_native_proof = getattr(args, "stripe_native_proof", False)
     if type(stripe_native_proof) is not bool or (stripe_native_proof and not employer_verification):
         raise ValueError("Stripe native proof requires the employer-verification opt-in")
-    if args.public_source_provider not in {"wwr", "remotive"}:
+    if args.public_source_provider not in {"wwr", "remotive", "yubhub"}:
         raise ValueError("Unsupported public source provider")
     if journey is None:
         from cli import acceptance_journey as journey

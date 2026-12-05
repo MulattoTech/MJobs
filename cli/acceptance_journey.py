@@ -26,7 +26,7 @@ import httpx
 from cli import compose_recovery as recovery
 from cli import local_persistence_acceptance as persistence
 from cli import ui_e2e
-from cli.acceptance_public_source import PUBLIC_JOB_PROOF_LIMIT, public_job_proof_limit
+from cli.acceptance_public_source import ENDPOINTS, PUBLIC_JOB_PROOF_LIMIT, public_job_proof_limit
 from fixtures.company_monitoring_stack import source_files
 
 
@@ -713,7 +713,10 @@ def _read_reference(directory, reference):
 
 
 def validate_public_artifact(artifact, baseline, provider, run_id):
-    if (artifact.get("result") != "PASS" or artifact.get("provider") != provider
+    if (provider not in ENDPOINTS
+            or (provider == "yubhub" and artifact.get("endpoint") != ENDPOINTS.get(provider))
+            or (artifact.get("endpoint") is not None and artifact.get("endpoint") != ENDPOINTS.get(provider))
+            or artifact.get("result") != "PASS" or artifact.get("provider") != provider
             or artifact.get("execution_scope") != "LIVE_PUBLIC_READ_ONLY"
             or artifact.get("external_submission_enabled") is not False
             or artifact.get("source") != baseline["source"]
@@ -721,6 +724,15 @@ def validate_public_artifact(artifact, baseline, provider, run_id):
             or any(artifact.get(key) != baseline[key] for key in IDENTIFIERS)
             or artifact.get("cleanup", {}).get("status") not in {"RESTORED_DISABLED", "NOT_REQUIRED"}):
         raise ValueError("Same-profile public observation or safe cleanup did not complete")
+    if provider == "yubhub":
+        for row in artifact.get("observations", []):
+            postings = row.get("postings") if isinstance(row, dict) else None
+            if (not isinstance(postings, list) or not postings
+                    or any(not isinstance(posting, dict)
+                           or not isinstance(posting.get("normalized_sha256"), str)
+                           or re.fullmatch(r"[a-f0-9]{64}", posting["normalized_sha256"]) is None
+                           for posting in postings)):
+                raise ValueError("YubHub public receipt lacks normalized durable posting hashes")
     observed = artifact.get("observed_real_job_ids")
     selected = artifact.get("selected_application_job_id")
     if (not isinstance(observed, list) or not 1 <= len(observed) <= public_job_proof_limit(artifact)
@@ -749,6 +761,11 @@ def _validate_public_employer_capture(baseline, public):
     requested = public.get("employer_verification_requested", False)
     if type(requested) is not bool or (capture is not None and not requested):
         raise ValueError("Public employer capture lacks explicit saved opt-in")
+    if "child_source_cleanup" in public:
+        if capture is None or not requested:
+            raise ValueError("Child source cleanup lacks its opted-in employer capture")
+        from cli.acceptance_public_source import validate_child_source_cleanup
+        validate_child_source_cleanup(public)
     if not requested:
         return None
     ui_e2e.validate_employer_verification_witness(baseline, True)
@@ -787,7 +804,6 @@ def _public_browser_digest(value):
 
 def _public_job_list_titles(public, browser):
     """Recover the titles sealed with the earlier selected-card readbacks."""
-    from cli.acceptance_public_source import ENDPOINTS
 
     limit = public_job_proof_limit(public)
     admitted = _bounded_identity_ids(public.get("observed_real_job_ids"), limit, "public job list identity")
@@ -827,6 +843,15 @@ def _public_job_list_titles(public, browser):
                 or any(not isinstance(posting, dict) for posting in postings)):
             raise ValueError("Public job list card or source provenance mismatch")
         posting_ids = _bounded_identity_ids([posting.get("posting_id") for posting in postings], 20, "public job posting")
+        if provider == "yubhub":
+            source_normalized = {posting.get("posting_id"): posting.get("normalized_sha256")
+                                 for posting in postings}
+            browser_normalized = card.get("normalized_posting_sha256s")
+            if (len(source_normalized) != len(postings)
+                    or any(not isinstance(value, str) or re.fullmatch(r"[a-f0-9]{64}", value) is None
+                           for value in source_normalized.values())
+                    or browser_normalized != source_normalized):
+                raise ValueError("YubHub browser proof differs from normalized source receipt")
         if card.get("selected_job_api_readback_sha256") != _public_browser_digest({
                 "id": job_id, "title": title, "company": company,
                 "native_posting_id": native, "source_posting_ids": posting_ids}):
@@ -1023,7 +1048,11 @@ def join_public_browser(baseline, public, browser, public_sha, browser_sha, runt
     employer_browser = browser.get("employer_observation")
     if employer_browser is not None:
         from cli.acceptance_public_employer import browser_projection
-        if capture is None or capture["status"] != "COMPLETE" or employer_browser != browser_projection(capture):
+        # Revalidate the sanitized cleanup receipt at the consumer boundary. It
+        # binds the only permitted post-capture source change to this child
+        # lineage and exact enrollment; legacy artifacts retain the old strict
+        # enabled/current comparison.
+        if capture is None or capture["status"] != "COMPLETE" or employer_browser != browser_projection(capture, public=public):
             raise ValueError("Public employer browser assertions differ from the same-employer capture")
         selected = capture["selected"]
         # Controlled component evidence never replaces the fictional group.
@@ -1618,6 +1647,10 @@ def numbered_observations(artifact, *, segment, run_id, source, identity):
 class JourneyCheckpoint(ui_e2e.EvidenceJournal):
     """Reuse the existing fsync + replace journal for bounded resumable state."""
 
+    # Derived recovery baselines retain the entire verified job/source inventory.
+    # Use the same artifact limit as reload and strict evidence verification.
+    MAX_BYTES = MAX_ARTIFACT_BYTES
+
     @classmethod
     def create(cls, path, run_id, source, target, public_source_provider=None, monitoring=False,
                employer_verification=False, stripe_native_proof=False):
@@ -1625,7 +1658,9 @@ class JourneyCheckpoint(ui_e2e.EvidenceJournal):
             raise ValueError("Invalid journey run identity")
         if type(employer_verification) is not bool:
             raise ValueError("Employer-verification opt-in must be boolean")
-        if employer_verification and public_source_provider not in {"wwr", "remotive"}:
+        if public_source_provider is not None and public_source_provider not in ENDPOINTS:
+            raise ValueError("Unsupported public source provider")
+        if employer_verification and public_source_provider not in ENDPOINTS:
             raise ValueError("Employer verification requires an explicitly selected public provider")
         if type(stripe_native_proof) is not bool or (stripe_native_proof and not employer_verification):
             raise ValueError("Stripe native proof requires employer verification")
@@ -1986,10 +2021,10 @@ def run(*, base_url, evidence_dir, project_name, port, run_id, resume=False, sto
     """
     if type(employer_verification) is not bool:
         raise ValueError("Employer-verification opt-in must be boolean")
-    if employer_verification and public_source_provider not in {"wwr", "remotive"}:
+    if employer_verification and public_source_provider not in ENDPOINTS:
         raise ValueError("Employer verification requires an explicitly selected public provider")
     if public_source_provider is not None and (
-            public_source_provider not in {"wwr", "remotive"} or not callable(public_source_preflight)):
+            public_source_provider not in ENDPOINTS or not callable(public_source_preflight)):
         raise ValueError("Public source opt-in requires an explicit supported provider and ownership containment callback")
     if type(stripe_native_proof) is not bool or (stripe_native_proof and (
             not employer_verification or not callable(getattr(public_source_preflight, "capture_stripe_domain", None)))):

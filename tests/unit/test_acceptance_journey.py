@@ -172,6 +172,21 @@ def test_source_changes_and_run_mismatch_reject_resume(tmp_path):
             journey.JourneyCheckpoint.resume(checkpoint.path, run_id, source, target)
 
 
+def test_large_recovery_baseline_uses_artifacts_read_limit(tmp_path):
+    path = tmp_path / "recovery-baseline.json"
+    baseline = {"job_inventory": {"jobs": [
+        {"job_id": f"job-{index}", "source_copy": "a" * 700}
+        for index in range(750)
+    ]}}
+    journey.JourneyCheckpoint(path, baseline).persist()
+    assert journey.ui_e2e.EvidenceJournal.MAX_BYTES < path.stat().st_size <= journey.MAX_ARTIFACT_BYTES
+    readback, _ = journey._read_artifact(path)
+    assert readback["job_inventory"] == baseline["job_inventory"]
+    with pytest.raises(ValueError, match="evidence size limit exceeded"):
+        journey.JourneyCheckpoint(path, {"oversized": "a" * journey.MAX_ARTIFACT_BYTES}).persist()
+    assert journey._read_artifact(path)[0] == readback
+
+
 def test_missing_numbered_observations_do_not_infer_pass_from_actions(tmp_path):
     checkpoint = journey.JourneyCheckpoint.create(tmp_path / "journey.json", RUN_ID, SOURCE, TARGET)
     assert len(checkpoint.payload()["steps"]) == 60

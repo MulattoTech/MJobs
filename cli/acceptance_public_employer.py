@@ -12,7 +12,7 @@ import re
 from urllib.parse import parse_qs, quote, urlsplit
 
 from cli.acceptance_public_source import (
-    FINGERPRINT_FIELDS, SAFE_ID, _digest, _require,
+    FINGERPRINT_FIELDS, SAFE_ID, _digest, _require, validate_child_source_cleanup,
     _observe_domain_proofs, _timestamp,
 )
 from packages.domain.employer_verification import verification_policy_snapshot
@@ -20,6 +20,7 @@ from services.company_discovery.aggregator_bootstrap import source_policy_projec
 from services.discovery.source_collection_receipts import MAX_BYTES, MAX_ENTRIES, CAPACITY_REASON
 
 MAX_DETAIL_READS = 16
+RANKED_SOURCE_JOB_LIMIT = 500
 MAX_SOURCE_ROWS = 10_000
 SOURCE_FIELDS = ('id', 'company_id', 'company_name', 'profile_id', 'profile_company_associated',
     'official_domain', 'career_url', 'provider', 'tenant', 'collection_strategy', 'enabled',
@@ -352,6 +353,85 @@ def _choose(initial, evidence, inventory, sources, jobs):
     return None
 
 
+def _detail_read_shortlist(initial, evidence, inventory, read):
+    """Choose bounded detail reads from exact manifests and same-profile rankings.
+
+    Small manifests retain the original deterministic order. Large native
+    inventories query the existing read-only source-scoped, score-ranked jobs
+    list; only IDs present in the verified manifest can enter the detail set.
+    Trigger jobs stay first so their exact postings can be verified.
+    """
+    triggers = []
+    candidate_ids = {}
+    for row in inventory['observations']:
+        proof = row['proof']
+        if not proof or not proof['inventory_complete']:
+            continue
+        trigger_id = row['child']['trigger_job_id']
+        source_id = proof['collector_source_id']
+        if trigger_id not in triggers:
+            triggers.append(trigger_id)
+        source_candidates = candidate_ids.setdefault(source_id, set())
+        for item in proof['manifest']:
+            identifier = item['canonical_job_id']
+            if identifier != trigger_id and identifier not in initial['baseline_job_ids']:
+                source_candidates.add(identifier)
+
+    capacity = max(0, MAX_DETAIL_READS - len(triggers))
+    if sum(len(values) for values in candidate_ids.values()) <= capacity:
+        ordered = []
+        for row in inventory['observations']:
+            proof = row['proof']
+            if not proof or not proof['inventory_complete']:
+                continue
+            ordered.append(row['child']['trigger_job_id'])
+            ordered.extend(item['canonical_job_id'] for item in proof['manifest'])
+        ordered = list(dict.fromkeys(ordered))
+        # Preserve the legacy small-manifest read set exactly. On a larger
+        # board, remove baseline duplicates before applying the detail cap so
+        # old jobs cannot crowd out the only newly admitted native opening.
+        if len(ordered) <= MAX_DETAIL_READS:
+            return ordered
+        eligible = []
+        for row in inventory['observations']:
+            proof = row['proof']
+            if not proof or not proof['inventory_complete']:
+                continue
+            trigger_id = row['child']['trigger_job_id']
+            eligible.append(trigger_id)
+            eligible.extend(item['canonical_job_id'] for item in proof['manifest']
+                if item['canonical_job_id'] != trigger_id
+                and item['canonical_job_id'] not in initial['baseline_job_ids'])
+        return list(dict.fromkeys(eligible))[:MAX_DETAIL_READS]
+
+    # The list endpoint applies the profile's persisted match ranking and exact
+    # collector-source scope. It is only a shortlist: `_choose` later rereads
+    # each candidate detail and validates its profile/version/score and manifest
+    # posting before any result can be selected.
+    _require(len(candidate_ids) <= 2, 'EMPLOYER_NATIVE_SOURCE_CHANGED')
+    ranked_scores = {}
+    for source_id, source_candidate_ids in candidate_ids.items():
+        response = read('GET', '/jobs', params={
+            'profile_id': evidence['profile_id'],
+            'job_source_id': source_id,
+            'sort': 'score', 'limit': RANKED_SOURCE_JOB_LIMIT,
+        })
+        rows = response.get('jobs') if isinstance(response, dict) else None
+        _require(isinstance(rows, list) and len(rows) <= RANKED_SOURCE_JOB_LIMIT
+            and all(isinstance(row, dict) for row in rows), 'EMPLOYER_RANKED_SOURCE_LIST_INVALID')
+        seen = set()
+        for row in rows:
+            identifier = _id(row.get('id'))
+            _require(identifier not in seen, 'EMPLOYER_RANKED_SOURCE_LIST_INVALID')
+            seen.add(identifier)
+            score = row.get('match_score')
+            if (identifier in source_candidate_ids and type(score) in (int, float)
+                    and 0 < score <= 100):
+                ranked_scores[identifier] = max(score, ranked_scores.get(identifier, 0))
+    ranked_ids = sorted(ranked_scores, key=lambda identifier: (-ranked_scores[identifier], identifier))
+    return list(dict.fromkeys(triggers + ranked_ids[:capacity]))[:MAX_DETAIL_READS]
+
+
 def capture(read, evidence, source, initial):
     """Capture under the caller's containment lease, before source cleanup."""
     _check_seal(initial)
@@ -364,14 +444,7 @@ def capture(read, evidence, source, initial):
     inventory = read('GET', prefix + '/inventory-proofs', params={'attempt': evidence['collection_operation_attempt']})
     _inventory(inventory, evidence, source)
     sources = [{key: row[key] for key in SOURCE_FIELDS} for row in _sources(read, evidence['profile_id'])]
-    ids = []
-    for row in inventory['observations']:
-        proof = row['proof']
-        if not proof or not proof['inventory_complete']:
-            continue
-        ids.append(row['child']['trigger_job_id'])
-        ids.extend(item['canonical_job_id'] for item in proof['manifest'])
-    ids = list(dict.fromkeys(ids))[:MAX_DETAIL_READS]
+    ids = _detail_read_shortlist(initial, evidence, inventory, read)
     jobs = {}
     for identifier in ids:
         detail = read('GET', '/jobs/' + quote(identifier, safe=''), params={'profile_id': evidence['profile_id']})
@@ -457,17 +530,87 @@ def validate(result, evidence):
         and result['reason'] == (None if selected else 'SAME_EMPLOYER_EXAMPLES_NOT_OBSERVED'), 'EMPLOYER_CHAIN_CHANGED')
 
 
-def browser_projection(result):
+def browser_projection(result, public=None):
     """Expected assertions after the caller validates the complete source capture."""
     from cli.acceptance_employer import REQUIRED_CHECKS_BY_STEP
     selected = result['selected']
     _require(result['status'] == 'COMPLETE' and selected is not None, 'EMPLOYER_CHAIN_INCOMPLETE')
-    return _sealed(dict(schema_version=1, capture_sha256=result['sha256'],
+    projection = dict(schema_version=1, capture_sha256=result['sha256'],
         company_source_id=selected['source']['id'],
         source_view_sha256=_digest(selected['source']),
         job_readbacks_sha256=_digest([selected['trigger_job'], selected['native_only_job']]),
         job_ids=sorted([selected['trigger_job']['id'], selected['native_only_job']['id']]),
-        checks={next(iter(names)): True for names in REQUIRED_CHECKS_BY_STEP.values()}))
+        checks={next(iter(names)): True for names in REQUIRED_CHECKS_BY_STEP.values()})
+    if public is not None:
+        cleanup = public.get('child_source_cleanup')
+        if cleanup is not None:
+            native = _enrolled_native_for_selected(result, public)
+            company_disabled = selected['source']['id'] in cleanup['company_sources_disabled']
+            native_disabled = native['source_id'] in cleanup['global_sources_disabled']
+            _require(company_disabled == native_disabled, 'CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED')
+            projection.update(child_source_cleanup_sha256=_digest(cleanup),
+                company_source_enabled=not company_disabled, native_source_enabled=not native_disabled)
+    return _sealed(projection)
+
+
+def _enrolled_native_for_selected(result, evidence):
+    """Return the captured enrollment paired with the selected native proof."""
+    proof = result['selected']['inventory']
+    enrolled = [item for item in evidence['child_discovery']['enrolled_sources']
+        if item['source_id'] == proof['collector_source_id']
+        and item['company_source_id'] == proof['company_source_id']]
+    _require(len(enrolled) == 1
+        and _digest(source_policy_projection(enrolled[0]['policy'])) == proof['source_policy_sha256'],
+        'EMPLOYER_INVENTORY_LINEAGE_CHANGED')
+    return enrolled[0]
+
+
+def _source_after_cleanup(current, captured, enabled):
+    """Allow only the exact enabled-to-disabled transition, preserving all fields."""
+    expected = dict(captured)
+    expected['enabled'] = enabled
+    _require(current == expected, 'EMPLOYER_NATIVE_SOURCE_CHANGED')
+
+
+def _native_policy_after_cleanup(current, enrolled, disabled):
+    """Compare the full native policy to enrollment with only enabled toggled."""
+    expected = {key: enrolled['policy'][key] for key in FINGERPRINT_FIELDS}
+    _require(expected['enabled'] is True, 'EMPLOYER_NATIVE_POLICY_CHANGED')
+    expected['enabled'] = not disabled
+    observed = {key: current[key] for key in FINGERPRINT_FIELDS if key in current}
+    _require(observed == expected, 'EMPLOYER_NATIVE_POLICY_CHANGED')
+
+
+def _job_source_scope(selected, evidence, expected):
+    """Bind each browser card lookup to its exact observed collection source."""
+    identifier = _id(expected.get('id'))
+    if identifier == selected['trigger_job']['id']:
+        return _id(evidence['source_id'])
+    if identifier == selected['native_only_job']['id']:
+        return _id(selected['inventory']['collector_source_id'])
+    _require(False, 'EMPLOYER_SELECTED_JOB_NOT_IN_CAPTURE')
+
+
+def _verify_job_list_scope(read, profile_id, source_id, expected):
+    """Require the exact job in the bounded same-profile/source list readback."""
+    response = read('GET', '/jobs', params={
+        'profile_id': profile_id, 'job_source_id': source_id,
+        'q': '', 'title': expected['title'], 'company': expected['company'],
+        'sort': 'score', 'limit': RANKED_SOURCE_JOB_LIMIT,
+    })
+    rows = response.get('jobs') if isinstance(response, dict) else None
+    _require(isinstance(rows, list) and len(rows) <= RANKED_SOURCE_JOB_LIMIT
+        and all(isinstance(row, dict) for row in rows), 'EMPLOYER_JOB_SCOPE_INVALID')
+    identifiers = [_id(row.get('id')) for row in rows]
+    _require(len(identifiers) == len(set(identifiers)), 'EMPLOYER_JOB_SCOPE_INVALID')
+    matches = [row for row in rows if row['id'] == expected['id']]
+    _require(len(matches) == 1, 'EMPLOYER_SELECTED_JOB_NOT_SOURCE_SCOPED')
+    row = matches[0]
+    expected_score = expected['match']['score']
+    score_matches = (row.get('match_score') is None if expected_score is None else
+        type(row.get('match_score')) in (int, float) and row['match_score'] == expected_score)
+    _require(row.get('title') == expected['title'] and row.get('company') == expected['company']
+        and score_matches, 'EMPLOYER_SELECTED_JOB_NOT_SOURCE_SCOPED')
 
 
 def observe_browser(page, read, result, evidence):
@@ -478,6 +621,7 @@ def observe_browser(page, read, result, evidence):
     """
     from playwright.sync_api import expect
     validate(result, evidence)
+    cleanup = validate_child_source_cleanup(evidence)
     selected = result['selected']
     _require(selected is not None, 'EMPLOYER_CHAIN_INCOMPLETE')
     profile_id = evidence['profile_id']
@@ -486,13 +630,18 @@ def observe_browser(page, read, result, evidence):
     _require(policy is not None and _digest(policy) == result['initial']['policy_sha256'],
         'EMPLOYER_PROFILE_CONSENT_CHANGED')
     source = selected['source']
+    native_enrollment = _enrolled_native_for_selected(result, evidence)
+    company_disabled = cleanup is not None and source['id'] in cleanup['company_sources_disabled']
+    native_disabled = cleanup is not None and native_enrollment['source_id'] in cleanup['global_sources_disabled']
+    _require(company_disabled == native_disabled, 'CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED')
     current = [row for row in _sources(read, profile_id) if row['id'] == source['id']]
-    _require(len(current) == 1 and {key: current[0][key] for key in SOURCE_FIELDS} == source,
-        'EMPLOYER_NATIVE_SOURCE_CHANGED')
+    _require(len(current) == 1, 'EMPLOYER_NATIVE_SOURCE_CHANGED')
+    _source_after_cleanup({key: current[0][key] for key in SOURCE_FIELDS}, source,
+        False if company_disabled else source['enabled'])
     native = [row for row in read('GET', '/sources')['sources']
               if row['id'] == selected['inventory']['collector_source_id']]
-    _require(len(native) == 1 and _digest(source_policy_projection(native[0])) ==
-        selected['inventory']['source_policy_sha256'], 'EMPLOYER_NATIVE_POLICY_CHANGED')
+    _require(len(native) == 1, 'EMPLOYER_NATIVE_POLICY_CHANGED')
+    _native_policy_after_cleanup(native[0], native_enrollment, native_disabled)
     expect(page.get_by_label('Active profile', exact=True)).to_have_value(profile_id)
     page.get_by_role('navigation').get_by_role('button', name=re.compile(r'^Sources\b')).click()
     card = page.locator('.company-source-card[data-source-id="' + source['id'] + '"]')
@@ -505,7 +654,10 @@ def observe_browser(page, read, result, evidence):
     expect(fact('ATS')).to_have_text(source['provider'] + ' / ' + source['tenant'])
     expect(fact('Source Type')).to_contain_text(source['collection_strategy'])
     expect(fact('Source Type')).to_contain_text('AUTO_DISCOVERED')
-    expect(fact('Status')).to_have_text('ENABLED')
+    if company_disabled:
+        expect(fact('Status')).to_have_text('DISABLED')
+    else:
+        expect(fact('Status')).to_have_text('ENABLED')
     expect(fact('Jobs Found')).to_have_text(str(len({item['canonical_job_id'] for item in selected['inventory']['manifest']})))
     page.get_by_role('navigation').get_by_role('button', name=re.compile(r'^Jobs\b')).click()
     page.get_by_label('Saved search profile', exact=True).select_option('')
@@ -515,10 +667,16 @@ def observe_browser(page, read, result, evidence):
         path = '/jobs/' + quote(expected['id'], safe='')
         current_job = read('GET', path, params={'profile_id': profile_id})
         _require(_job_projection(current_job) == expected, 'EMPLOYER_JOB_CHANGED')
+        source_id = _job_source_scope(selected, evidence, expected)
+        _verify_job_list_scope(read, profile_id, source_id, expected)
+        page.get_by_label('Job source', exact=True).select_option(source_id)
         page.get_by_label('Job title', exact=True).fill(expected['title'])
-        job_card = page.get_by_role('button', name=expected['company'] + ' ' + expected['title'], exact=True)
+        page.get_by_label('Company', exact=True).fill(expected['company'])
+        job_card = page.locator('.job-card[data-job-id="' + expected['id'] + '"]')
         expect(job_card).to_have_count(1)
         expect(job_card).to_be_visible()
+        expect(job_card.locator('.job-card-title')).to_have_text(expected['title'])
+        expect(job_card.locator('.eyebrow')).to_have_text(expected['company'])
         def response_matches(response):
             url = urlsplit(response.url)
             return (response.request.method == 'GET' and url.netloc == origin and url.path == path
@@ -535,4 +693,4 @@ def observe_browser(page, read, result, evidence):
             provenance = detail.locator('.provenance').filter(has_text=posting['source'])
             expect(provenance.first).to_be_visible()
             expect(provenance.first).to_contain_text('SHA256 ' + posting['raw_sha256'])
-    return browser_projection(result)
+    return browser_projection(result, public=evidence)
