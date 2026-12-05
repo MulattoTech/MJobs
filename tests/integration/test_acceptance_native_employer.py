@@ -15,6 +15,38 @@ from tests.integration.test_spine import PROFILE
 from workers.tasks import execute_operation
 
 
+def test_native_command_loads_provisioned_runtime_database(monkeypatch, tmp_path, capsys):
+    credential = tmp_path / "runtime-url"
+    database_url = "postgresql+psycopg://mjobs_runtime:pw@postgres/stripe-proof"
+    credential.write_text(database_url, encoding="utf-8")
+    monkeypatch.delenv("MJOBS_DATABASE_URL", raising=False)
+    monkeypatch.setenv("MJOBS_DATABASE_URL_FILE", str(credential))
+    monkeypatch.setenv("MJOBS_OPERATION_MODE", "FIXTURE")
+    monkeypatch.setenv("MJOBS_EXTERNAL_SUBMISSIONS_ENABLED", "0")
+    monkeypatch.setattr("sys.argv", ["acceptance_native_employer", "start", "profile", "version", "run-id"])
+
+    class RuntimeStore:
+        def __init__(self, url):
+            assert url == database_url
+            self.engine = self
+
+        def assert_workspace_mode(self, mode):
+            assert mode == "FIXTURE"
+
+        def dispose(self):
+            pass
+
+    def start(store, profile, version, run):
+        assert isinstance(store, RuntimeStore)
+        assert (profile, version, run) == ("profile", "version", "run-id")
+        return {"state": "QUEUED"}
+
+    monkeypatch.setattr(stripe, "Store", RuntimeStore)
+    monkeypatch.setattr(stripe, "start", start)
+    stripe.main()
+    assert json.loads(capsys.readouterr().out) == {"state": "QUEUED"}
+
+
 def test_native_domain_proof_binds_one_posting_and_same_run(monkeypatch, tmp_path):
     database_url = f"sqlite:///{(tmp_path / 'stripe-proof.sqlite').as_posix()}"
     monkeypatch.setenv("MJOBS_DATABASE_URL", database_url)

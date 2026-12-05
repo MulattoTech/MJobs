@@ -1528,13 +1528,25 @@ class OwnedPublicContainment:
                     "request_id": _params(profile_version, run_id)["request_id"]}
         self._native_employer_collection = {**expected, "posting_id": JOB_ID}
         observed = None
+        start_error = None
         try:
             admitted = command("start")
-            _require(admitted == expected, "NATIVE_EMPLOYER_DISPATCH_NOT_ADMITTED")
-        except (ContainmentError, ValueError):
+        except (ContainmentError, ValueError) as error:
+            admitted = {}
+            start_error = error
+        reason = admitted.get("reason")
+        if (admitted.get("state") == "UNAVAILABLE" and isinstance(reason, str)
+                and re.fullmatch(r"NATIVE_EMPLOYER_[A-Z_]+", reason)):
+            raise ContainmentError(reason)
+        if admitted != expected:
             # This read checks the persisted parent plus source/profile scope.
             # Never retry start, and retain containment if custody is uncertain.
-            observed = command("observe")
+            try:
+                observed = command("observe")
+            except (ContainmentError, ValueError) as reconciliation:
+                if start_error is not None:
+                    raise start_error from reconciliation
+                raise
             _require(observed.get("state") in {"PENDING", "VERIFIED"},
                      "NATIVE_EMPLOYER_DISPATCH_NOT_ADMITTED")
         try:

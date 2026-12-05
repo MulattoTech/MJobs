@@ -13,6 +13,7 @@ import re
 
 from sqlalchemy import select, update
 
+from cli.runtime_database import RuntimeDatabaseError, runtime_environment
 from packages.domain.operation_mode import operation_mode_from_env
 from packages.persistence import models as m
 from packages.persistence.store import Store, identity
@@ -380,7 +381,15 @@ def main():
     _require(operation_mode_from_env() == 'FIXTURE' and os.environ.get('MJOBS_EXTERNAL_SUBMISSIONS_ENABLED') == '0'
              and all(SAFE_ID.fullmatch(value) for value in (args.profile_id, args.profile_version, args.run_id)),
              'NATIVE_EMPLOYER_REQUIRES_OWNED_FIXTURE')
-    store = Store(os.environ['MJOBS_DATABASE_URL'])
+    try:
+        database_url = runtime_environment(dict(os.environ)).get('MJOBS_DATABASE_URL')
+    except RuntimeDatabaseError:
+        database_url = None
+    if not database_url:
+        print(json.dumps({'state': 'UNAVAILABLE', 'reason': 'NATIVE_EMPLOYER_RUNTIME_DATABASE_UNAVAILABLE'},
+                         sort_keys=True))
+        return
+    store = Store(database_url)
     try:
         store.assert_workspace_mode('FIXTURE')
         result = {'start': start, 'observe': observe, 'disable': disable}[args.action](

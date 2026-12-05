@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
+import pytest
 
 from cli.acceptance_containment import (
     API_TIMEOUT_SECONDS,
@@ -1788,7 +1789,8 @@ class OwnedPublicContainmentTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
-def test_stripe_guard_recovers_lost_dispatch_reply_without_redispatch(monkeypatch):
+@pytest.mark.parametrize("admission_failure", ["lost-reply", "transport-failure", "runtime-database"])
+def test_stripe_guard_reconciles_admission_without_redispatch(monkeypatch, admission_failure):
     from cli import acceptance_native_employer as stripe
 
     profile_id, profile_version, run_id = "profile-1", "profile-version-1", "mj292-stripe-guard"
@@ -1849,6 +1851,10 @@ def test_stripe_guard_recovers_lost_dispatch_reply_without_redispatch(monkeypatc
         assert guard._native_employer_collection["operation_id"] == expected_id
         actions.append(action)
         if action == "start":
+            if admission_failure == "runtime-database":
+                return json.dumps({"state": "UNAVAILABLE", "reason": "NATIVE_EMPLOYER_RUNTIME_DATABASE_UNAVAILABLE"})
+            if admission_failure == "transport-failure":
+                raise ContainmentError("DOCKER_COMMAND_FAILED")
             guard.rows = [{**stripe.POLICY, "id": stripe.SOURCE_ID, "enabled": True}]
             raise ContainmentError("DOCKER_COMMAND_UNAVAILABLE")
         if action == "observe":
@@ -1860,6 +1866,16 @@ def test_stripe_guard_recovers_lost_dispatch_reply_without_redispatch(monkeypatc
     monkeypatch.setattr("cli.acceptance_containment._run_docker", docker)
     def composed_read(stage, context):
         return guard(stage, {**context, "additional_source": {"provider": "remotive", "enabled": False}})
+
+    if admission_failure != "lost-reply":
+        expected = {"transport-failure": "DOCKER_COMMAND_FAILED",
+                    "runtime-database": "NATIVE_EMPLOYER_RUNTIME_DATABASE_UNAVAILABLE"}
+        with pytest.raises(ContainmentError, match=f"^{expected[admission_failure]}$"):
+            guard.capture_stripe_domain({"acceptance_run_id": run_id, "newly_created": True},
+                                        profile_version, read_containment=composed_read)
+        assert actions == ["start"]
+        assert guard.rows == []
+        return
 
     receipt = guard.capture_stripe_domain(
         {"acceptance_run_id": run_id, "newly_created": True}, profile_version, read_containment=composed_read)
