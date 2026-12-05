@@ -1818,6 +1818,7 @@ def test_stripe_guard_recovers_lost_dispatch_reply_without_redispatch(monkeypatc
 
         def __call__(self, stage, context):
             assert stage == "read" and context["acceptance_run_id"] == run_id
+            assert context["additional_source"] == {"provider": "remotive", "enabled": False}
 
         def _provider_rows(self, provider, tenant):
             assert (provider, tenant) == ("greenhouse", stripe.TENANT)
@@ -1857,7 +1858,11 @@ def test_stripe_guard_recovers_lost_dispatch_reply_without_redispatch(monkeypatc
         return json.dumps({"state": "DISABLED", "source_id": stripe.SOURCE_ID})
 
     monkeypatch.setattr("cli.acceptance_containment._run_docker", docker)
-    receipt = guard.capture_stripe_domain({"acceptance_run_id": run_id, "newly_created": True}, profile_version)
+    def composed_read(stage, context):
+        return guard(stage, {**context, "additional_source": {"provider": "remotive", "enabled": False}})
+
+    receipt = guard.capture_stripe_domain(
+        {"acceptance_run_id": run_id, "newly_created": True}, profile_version, read_containment=composed_read)
     assert actions == ["start", "observe", "disable"]
     assert receipt["domain_view"]["official_domain"] == "stripe.com"
     assert guard.rows[0]["enabled"] is False

@@ -1488,8 +1488,8 @@ class OwnedPublicContainment:
                      and all(rows[0].get(key) == value for key, value in POLICY.items()),
                      "NATIVE_EMPLOYER_SOURCE_POLICY_CHANGED")
 
-    def capture_stripe_domain(self, context, profile_version):
-        """Run the exact native producer within the active owned fixture."""
+    def capture_stripe_domain(self, context, profile_version, *, read_containment):
+        """Run the exact native producer within the active composed source lease."""
         from cli.acceptance_native_employer import JOB_ID, SAFE_ID, SOURCE_ID, _operation_id, _params, domain_view
 
         run_id = context["acceptance_run_id"]
@@ -1500,7 +1500,7 @@ class OwnedPublicContainment:
                          for value in (profile_id, profile_version, run_id))
                  and context["newly_created"] is True and self._source_created,
                  "NATIVE_EMPLOYER_CONTAINMENT_REQUIRED")
-        self("read", context)
+        read_containment("read", context)
         _require(self._disable_attempted and not self._active_discoveries(),
                  "NATIVE_EMPLOYER_PRIMARY_CLEANUP_REQUIRED")
         self._verify_baseline()
@@ -1510,7 +1510,7 @@ class OwnedPublicContainment:
         deadline = self.monotonic() + 150
 
         def command(action):
-            self("read", context)
+            read_containment("read", context)
             self._verify_stripe_source_policy(None if action == "start" else True)
             response = json.loads(_run_docker([
                 "exec", self._api_id, "python", "-B", "-m", "cli.acceptance_native_employer",
@@ -1549,13 +1549,13 @@ class OwnedPublicContainment:
             _require(cleanup.get("state") == "DISABLED" and cleanup.get("source_id") == SOURCE_ID,
                      "NATIVE_EMPLOYER_CLEANUP_UNCONFIRMED")
             self._native_employer_cleanup = cleanup
-        self("read", context)
+        read_containment("read", context)
         self._verify_baseline()
         _require(observed.get("state") == "VERIFIED" and isinstance(observed.get("proof"), dict),
                  observed.get("reason", "NATIVE_EMPLOYER_PUBLIC_CORROBORATION_UNAVAILABLE"))
         view = self._api_get("/company-sources/view?profile_id=" + quote(profile_id, safe=""))
         readback = domain_view(view["company_sources"], observed["proof"]["native_job_link"]["source_id"])
-        self("read", context)
+        read_containment("read", context)
         return {
             "proof": observed["proof"], "cleanup": cleanup, "started_at": started.isoformat(),
             "finished_at": self._now_utc().isoformat(), "domain_view": readback,
