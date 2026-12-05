@@ -40,8 +40,8 @@ _LEGAL_OR_PRIVATE = re.compile(
     r"expected salary|expected compensation|salary requirements?|"
     r"restrictive covenants?|legal certifications?|"
     r"(?:at least |over |under )?\d{1,3}\s*(?:"
-    # Explicit age qualifiers still count when experience appears elsewhere.
-    r"\+?\s*years?\s*(?:of age|old|or older)|"
+    # Require the plus before its whitespace so the two runs cannot overlap.
+    r"(?:\+\s*)?years?\s*(?:of age|old|or older)|"
     r"\+\s*years?\b(?!\s+(?:experience|of\s+(?:[\w.+#/-]+\s+)*experience)\b))|"
     r"permi(?:tted|ssion) to work|allow\w* to work)\b", re.IGNORECASE,
 )
