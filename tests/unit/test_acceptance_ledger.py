@@ -862,6 +862,9 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
             **({"job_scope": "SAME_PROFILE_BROWSED_JOB"} if 17 <= number <= 22 else {}),
             **({"job_scope": "SELECTED_APPLICATION_JOB"} if 32 <= number <= 53 else {}),
         }
+        receipt_field = ledger.VERIFICATION_PRODUCER_RECEIPTS.get(number)
+        if receipt_field and receipt_field in ui_payload:
+            verification[receipt_field] = deepcopy(ui_payload[receipt_field])
         if 36 <= number <= 53:
             verification["stage_lineage"] = next(row for row in stage_lineage if row["step"] == number)
         if 23 <= number <= 31:
@@ -1364,6 +1367,21 @@ def test_runtime_evidence_mode_joins_one_pass_to_report_segment_review_and_merge
     assert verified.errors == []
     assert verified.runtime_evidence_validated is True
     assert verified.counts["PASS"] == 1
+
+
+def test_runtime_evidence_rejects_matching_copies_that_differ_from_the_emitted_receipt(tmp_path, monkeypatch):
+    root = prepare_root(tmp_path)
+    data = make_ledger(root)
+    build_runtime_proof(root, data, [8], monkeypatch)
+    report_path = root / data["journey_report"]["artifact"]
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    substituted = {"saved_search_id": "unrelated-saved-search"}
+    data["steps"][7]["verification"]["saved_it_search_reload"] = substituted
+    report["steps"][7]["verification"]["saved_it_search_reload"] = substituted
+    replace_runtime_report(root, data, report)
+
+    validated = ledger.validate_ledger(data, root, require_runtime_evidence=True)
+    assert "step 8 saved_it_search_reload differs from the exact producer receipt" in validated.errors
 
 
 def test_runtime_evidence_uses_real_monitoring_baseline_helper_and_validators(tmp_path, monkeypatch):

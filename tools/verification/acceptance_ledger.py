@@ -1165,8 +1165,11 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
                     or verification.get("public_job_list_lineage") != lineage):
                 errors.append(f"{label} public job list lineage differs from the source/browser join")
         receipt_field = VERIFICATION_PRODUCER_RECEIPTS.get(number)
-        if receipt_field and verification.get(receipt_field) != report_verification.get(receipt_field):
-            errors.append(f"{label} {receipt_field} differs from the exact producer receipt")
+        if receipt_field:
+            producer_receipt = ui_data[0].get(receipt_field)
+            if (verification.get(receipt_field) != producer_receipt
+                    or report_verification.get(receipt_field) != producer_receipt):
+                errors.append(f"{label} {receipt_field} differs from the exact producer receipt")
         if 36 <= number <= 53:
             expected_lineage = report_lineage.get(number)
             ui_stage_lineage = ui_data[0].get("stage_lineage")
