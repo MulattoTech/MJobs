@@ -12,7 +12,7 @@ import re
 from urllib.parse import parse_qs, quote, urlsplit
 
 from cli.acceptance_public_source import (
-    FINGERPRINT_FIELDS, SAFE_ID, _digest, _require,
+    FINGERPRINT_FIELDS, SAFE_ID, _digest, _require, validate_child_source_cleanup,
     _observe_domain_proofs, _timestamp,
 )
 from packages.domain.employer_verification import verification_policy_snapshot
@@ -530,17 +530,55 @@ def validate(result, evidence):
         and result['reason'] == (None if selected else 'SAME_EMPLOYER_EXAMPLES_NOT_OBSERVED'), 'EMPLOYER_CHAIN_CHANGED')
 
 
-def browser_projection(result):
+def browser_projection(result, public=None):
     """Expected assertions after the caller validates the complete source capture."""
     from cli.acceptance_employer import REQUIRED_CHECKS_BY_STEP
     selected = result['selected']
     _require(result['status'] == 'COMPLETE' and selected is not None, 'EMPLOYER_CHAIN_INCOMPLETE')
-    return _sealed(dict(schema_version=1, capture_sha256=result['sha256'],
+    projection = dict(schema_version=1, capture_sha256=result['sha256'],
         company_source_id=selected['source']['id'],
         source_view_sha256=_digest(selected['source']),
         job_readbacks_sha256=_digest([selected['trigger_job'], selected['native_only_job']]),
         job_ids=sorted([selected['trigger_job']['id'], selected['native_only_job']['id']]),
-        checks={next(iter(names)): True for names in REQUIRED_CHECKS_BY_STEP.values()}))
+        checks={next(iter(names)): True for names in REQUIRED_CHECKS_BY_STEP.values()})
+    if public is not None:
+        cleanup = public.get('child_source_cleanup')
+        if cleanup is not None:
+            native = _enrolled_native_for_selected(result, public)
+            company_disabled = selected['source']['id'] in cleanup['company_sources_disabled']
+            native_disabled = native['source_id'] in cleanup['global_sources_disabled']
+            _require(company_disabled == native_disabled, 'CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED')
+            projection.update(child_source_cleanup_sha256=_digest(cleanup),
+                company_source_enabled=not company_disabled, native_source_enabled=not native_disabled)
+    return _sealed(projection)
+
+
+def _enrolled_native_for_selected(result, evidence):
+    """Return the captured enrollment paired with the selected native proof."""
+    proof = result['selected']['inventory']
+    enrolled = [item for item in evidence['child_discovery']['enrolled_sources']
+        if item['source_id'] == proof['collector_source_id']
+        and item['company_source_id'] == proof['company_source_id']]
+    _require(len(enrolled) == 1
+        and _digest(source_policy_projection(enrolled[0]['policy'])) == proof['source_policy_sha256'],
+        'EMPLOYER_INVENTORY_LINEAGE_CHANGED')
+    return enrolled[0]
+
+
+def _source_after_cleanup(current, captured, enabled):
+    """Allow only the exact enabled-to-disabled transition, preserving all fields."""
+    expected = dict(captured)
+    expected['enabled'] = enabled
+    _require(current == expected, 'EMPLOYER_NATIVE_SOURCE_CHANGED')
+
+
+def _native_policy_after_cleanup(current, enrolled, disabled):
+    """Compare the full native policy to enrollment with only enabled toggled."""
+    expected = {key: enrolled['policy'][key] for key in FINGERPRINT_FIELDS}
+    _require(expected['enabled'] is True, 'EMPLOYER_NATIVE_POLICY_CHANGED')
+    expected['enabled'] = not disabled
+    observed = {key: current[key] for key in FINGERPRINT_FIELDS if key in current}
+    _require(observed == expected, 'EMPLOYER_NATIVE_POLICY_CHANGED')
 
 
 def _job_source_scope(selected, evidence, expected):
@@ -583,6 +621,7 @@ def observe_browser(page, read, result, evidence):
     """
     from playwright.sync_api import expect
     validate(result, evidence)
+    cleanup = validate_child_source_cleanup(evidence)
     selected = result['selected']
     _require(selected is not None, 'EMPLOYER_CHAIN_INCOMPLETE')
     profile_id = evidence['profile_id']
@@ -591,13 +630,18 @@ def observe_browser(page, read, result, evidence):
     _require(policy is not None and _digest(policy) == result['initial']['policy_sha256'],
         'EMPLOYER_PROFILE_CONSENT_CHANGED')
     source = selected['source']
+    native_enrollment = _enrolled_native_for_selected(result, evidence)
+    company_disabled = cleanup is not None and source['id'] in cleanup['company_sources_disabled']
+    native_disabled = cleanup is not None and native_enrollment['source_id'] in cleanup['global_sources_disabled']
+    _require(company_disabled == native_disabled, 'CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED')
     current = [row for row in _sources(read, profile_id) if row['id'] == source['id']]
-    _require(len(current) == 1 and {key: current[0][key] for key in SOURCE_FIELDS} == source,
-        'EMPLOYER_NATIVE_SOURCE_CHANGED')
+    _require(len(current) == 1, 'EMPLOYER_NATIVE_SOURCE_CHANGED')
+    _source_after_cleanup({key: current[0][key] for key in SOURCE_FIELDS}, source,
+        False if company_disabled else source['enabled'])
     native = [row for row in read('GET', '/sources')['sources']
               if row['id'] == selected['inventory']['collector_source_id']]
-    _require(len(native) == 1 and _digest(source_policy_projection(native[0])) ==
-        selected['inventory']['source_policy_sha256'], 'EMPLOYER_NATIVE_POLICY_CHANGED')
+    _require(len(native) == 1, 'EMPLOYER_NATIVE_POLICY_CHANGED')
+    _native_policy_after_cleanup(native[0], native_enrollment, native_disabled)
     expect(page.get_by_label('Active profile', exact=True)).to_have_value(profile_id)
     page.get_by_role('navigation').get_by_role('button', name=re.compile(r'^Sources\b')).click()
     card = page.locator('.company-source-card[data-source-id="' + source['id'] + '"]')
@@ -610,7 +654,10 @@ def observe_browser(page, read, result, evidence):
     expect(fact('ATS')).to_have_text(source['provider'] + ' / ' + source['tenant'])
     expect(fact('Source Type')).to_contain_text(source['collection_strategy'])
     expect(fact('Source Type')).to_contain_text('AUTO_DISCOVERED')
-    expect(fact('Status')).to_have_text('ENABLED')
+    if company_disabled:
+        expect(fact('Status')).to_have_text('DISABLED')
+    else:
+        expect(fact('Status')).to_have_text('ENABLED')
     expect(fact('Jobs Found')).to_have_text(str(len({item['canonical_job_id'] for item in selected['inventory']['manifest']})))
     page.get_by_role('navigation').get_by_role('button', name=re.compile(r'^Jobs\b')).click()
     page.get_by_label('Saved search profile', exact=True).select_option('')
@@ -646,4 +693,4 @@ def observe_browser(page, read, result, evidence):
             provenance = detail.locator('.provenance').filter(has_text=posting['source'])
             expect(provenance.first).to_be_visible()
             expect(provenance.first).to_contain_text('SHA256 ' + posting['raw_sha256'])
-    return browser_projection(result)
+    return browser_projection(result, public=evidence)

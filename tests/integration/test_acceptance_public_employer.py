@@ -405,6 +405,61 @@ def test_employer_join_rejects_missing_ui_scope_browser_and_chronology(employer)
             journey.join_public_browser(state, public, browser, 'a' * 64, 'b' * 64, runtime)
 
 
+def _attach_valid_child_source_cleanup(public):
+    child = public['child_discovery']
+    enrolled = child['enrolled_sources']
+    completed = bool(child['children']) and all(row['state'] == 'COMPLETED' for row in child['children'])
+    public['child_source_cleanup'] = {
+        'lineage_sha256': child['lineage_sha256'],
+        'acceptance_result': 'PASS' if completed else 'PARTIAL',
+        'acceptance_success': completed,
+        'company_sources_disabled': sorted(item['company_source_id'] for item in enrolled),
+        'global_sources_disabled': sorted(item['source_id'] for item in enrolled),
+    }
+
+
+def test_child_cleanup_projection_and_join_allow_only_attested_disable_transition(employer):
+    from cli import acceptance_journey as journey
+    from cli.acceptance_public_employer import (
+        _native_policy_after_cleanup, _source_after_cleanup, browser_projection,
+    )
+    from cli.acceptance_public_source import _digest
+    from cli.acceptance_public_employer import _enrolled_native_for_selected
+
+    state, public, browser, runtime = controlled_join_fixture(employer)
+    _attach_valid_child_source_cleanup(public)
+    capture = public['employer_observation']
+    native = _enrolled_native_for_selected(capture, public)
+    company = capture['selected']['source']
+
+    company_after = dict(company, enabled=False)
+    _source_after_cleanup(company_after, company, False)
+    native_after = dict(native['policy'], enabled=False)
+    _native_policy_after_cleanup(native_after, native, True)
+    with pytest.raises(ValueError, match='EMPLOYER_NATIVE_POLICY_CHANGED'):
+        _native_policy_after_cleanup(dict(native_after, poll_interval=native_after['poll_interval'] + 1), native, True)
+    with pytest.raises(ValueError, match='EMPLOYER_NATIVE_SOURCE_CHANGED'):
+        _source_after_cleanup(dict(company_after, provider='mutated'), company, False)
+
+    browser['employer_observation'] = browser_projection(capture, public=public)
+    browser['sha256'] = _digest({k: v for k, v in browser.items() if k != 'sha256'})
+    joined = journey.join_public_browser(state, public, browser, 'a' * 64, 'b' * 64, runtime)
+    assert joined['result'] == 'PARTIAL'
+    assert browser['employer_observation']['company_source_enabled'] is False
+    assert browser['employer_observation']['native_source_enabled'] is False
+    assert browser['employer_observation']['child_source_cleanup_sha256'] == _digest(public['child_source_cleanup'])
+
+    bad = deepcopy(public)
+    bad['child_source_cleanup']['global_sources_disabled'] = ['wrong-source']
+    with pytest.raises(ValueError, match='CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED'):
+        journey.join_public_browser(state, bad, browser, 'a' * 64, 'b' * 64, runtime)
+
+    bad = deepcopy(public)
+    bad['child_source_cleanup']['acceptance_success'] = not bad['child_source_cleanup']['acceptance_success']
+    with pytest.raises(ValueError, match='CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED'):
+        journey.join_public_browser(state, bad, browser, 'a' * 64, 'b' * 64, runtime)
+
+
 def test_controlled_domain_metadata_never_replaces_fixture_group(employer):
     from cli import acceptance_journey as journey
     from cli.acceptance_public_employer import capture, browser_projection

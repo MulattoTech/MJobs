@@ -430,6 +430,33 @@ def child_containment_context(evidence):
         owned_child_sources=deepcopy(child.get('enrolled_sources') or []))
 
 
+def validate_child_source_cleanup(evidence):
+    """Validate the owned cleanup summary against the exact captured enrollment."""
+    if 'child_source_cleanup' not in evidence:
+        return None
+    cleanup = evidence['child_source_cleanup']
+    child = evidence['child_discovery']
+    context = child_containment_context(evidence)
+    children = child['children']
+    all_completed = bool(children and all(row['state'] == 'COMPLETED' for row in children))
+    fields = {'lineage_sha256', 'acceptance_result', 'acceptance_success',
+              'company_sources_disabled', 'global_sources_disabled'}
+    _require(isinstance(cleanup, dict) and set(cleanup) == fields and children
+        and all(row['state'] in CHILD_TERMINAL for row in children)
+        and cleanup['lineage_sha256'] is not None
+        and cleanup['lineage_sha256'] == context['owned_child_lineage_sha256']
+        and cleanup['acceptance_result'] == ('PASS' if all_completed else 'PARTIAL')
+        and cleanup['acceptance_success'] is all_completed, 'CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED')
+    for field, enrolled_id in (('company_sources_disabled', 'company_source_id'),
+                               ('global_sources_disabled', 'source_id')):
+        ids = cleanup[field]
+        allowed_ids = {item[enrolled_id] for item in context['owned_child_sources']}
+        _require(isinstance(ids, list) and len(ids) <= 2
+            and all(isinstance(value, str) and value in allowed_ids for value in ids)
+            and ids == sorted(set(ids)), 'CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED')
+    return cleanup
+
+
 def _observe_children(read, evidence, selection, source, *, timeout_seconds, poll_interval, monotonic, sleep):
     """Wait only for the complete, immutable child set of this collection attempt."""
     progress = dict(status='WAITING', reason=None, children=[], enrolled_sources=[], readback_sha256=None, lineage_sha256=None, polls=0,
@@ -777,6 +804,13 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                             callback_started_at=callback_started_at.isoformat(), checked_at=now.isoformat(),
                             lease_expires_at=expires.isoformat(), witness=witness, sha256=_digest(witness)))
                 ownership, lease_expiry = current, expires
+                if (stage in {'finalize', 'cleanup'} and 'child_source_cleanup' in proof
+                        and evidence.get('employer_observation', {}).get('status') == 'COMPLETE'):
+                    cleanup = proof['child_source_cleanup']
+                    _require(evidence.get('child_source_cleanup', cleanup) == cleanup,
+                             'CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED')
+                    transport_evidence = {**evidence, 'child_source_cleanup': cleanup}
+                    evidence['child_source_cleanup'] = deepcopy(validate_child_source_cleanup(transport_evidence))
             except Exception as error:
                 # Imported only at runtime: containment also imports this module.
                 # Never persist arbitrary exception text, payloads or credentials.

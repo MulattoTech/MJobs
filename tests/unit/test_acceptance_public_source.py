@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from cli.acceptance_public_source import run, _digest
+from cli.acceptance_public_source import CHILD_DYNAMIC, CHILD_FIELDS, run, _digest, validate_child_source_cleanup
 from services.discovery.sources.registry import source_adapter
 
 
@@ -624,6 +624,59 @@ class PublicSourceObservationTests(unittest.TestCase):
         self.assertEqual(result['domain_proof_readback']['reason'], 'CHILDREN_NOT_SETTLED')
         self.assertFalse(any(path.endswith('/domain-proofs') for _, path, _ in self.api.calls))
         self.assertFalse(self.api.source['enabled'])
+
+    def test_cleanup_summary_binds_to_terminal_child_lineage_and_owned_sources(self):
+        child = self.child('COMPLETED')
+        lineage = _digest([{key: child[key] for key in CHILD_FIELDS if key not in CHILD_DYNAMIC}])
+        evidence = {
+            'collection_operation_id': child['parent_operation_id'],
+            'collection_operation_attempt': child['parent_operation_attempt'],
+            'child_discovery': {
+                'parent_operation_id': child['parent_operation_id'],
+                'parent_operation_attempt': child['parent_operation_attempt'],
+                'children': [child],
+                'lineage_sha256': lineage,
+                'enrolled_sources': [{'source_id': 'native-source', 'company_source_id': 'company-source'}],
+            },
+        }
+        self.assertIsNone(validate_child_source_cleanup(evidence))
+        cleanup = {'lineage_sha256': lineage, 'acceptance_result': 'PASS', 'acceptance_success': True,
+                   'company_sources_disabled': ['company-source'], 'global_sources_disabled': ['native-source']}
+        self.assertEqual(validate_child_source_cleanup({**evidence, 'child_source_cleanup': cleanup}), cleanup)
+        for altered in ({'lineage_sha256': '0' * 64}, {'global_sources_disabled': ['unowned']},
+                        {'company_sources_disabled': ['company-source', 'company-source']},
+                        {'acceptance_success': 1}, {'token': 'do-not-copy'}):
+            with self.subTest(fields=sorted(altered)):
+                with self.assertRaisesRegex(ValueError, 'CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED'):
+                    validate_child_source_cleanup({**evidence, 'child_source_cleanup': {**cleanup, **altered}})
+
+    def test_owned_callback_cleanup_summary_is_serialized_with_the_public_capture(self):
+        from tests.unit.test_acceptance_employer_verification_opt_in import _controlled_profile, _controlled_ui_artifact
+
+        self.domain_fixture()
+        self.api.profile = _controlled_profile(profile_id='profile', version=VERSION)
+        baseline = {**BASELINE, **_controlled_ui_artifact(profile=self.api.profile,
+            source=BASELINE['source'], run_id='campaign', origin='http://127.0.0.1:18700'), 'timestamp': STAMP}
+        baseline['employer_verification_opt_in'].update(saved_at_utc=STAMP, baseline_bound_at_utc=STAMP)
+
+        def containment(stage, context):
+            if stage not in {'finalize', 'cleanup'}:
+                return deepcopy(PROOF)
+            return {**PROOF, 'child_source_cleanup': {
+                'lineage_sha256': context['owned_child_lineage_sha256'], 'acceptance_result': 'PASS',
+                'acceptance_success': True, 'company_sources_disabled': [], 'global_sources_disabled': [],
+            }}
+
+        with (patch('cli.acceptance_public_employer.begin'),
+              patch('cli.acceptance_public_employer.capture', return_value={'status': 'COMPLETE'})):
+            result = run('http://127.0.0.1:18700', baseline, self.path,
+                acceptance_run_id='campaign', request=self.api.request, execution_scope='CONTROLLED_TRANSPORT',
+                containment_preflight=containment, employer_verification=True,
+                utc_now=lambda: datetime.fromisoformat(STAMP))
+        self.assertEqual(result['result'], 'PASS', result)
+        persisted = self.path.read_text(encoding='utf-8')
+        self.assertEqual(json.loads(persisted)['child_source_cleanup'], result['child_source_cleanup'])
+        self.assertNotIn(PROOF['token'], persisted)
 
     def test_child_lineage_or_incomplete_response_is_never_admitted(self):
         for change in ('parent', 'profile', 'source', 'snapshot', 'incomplete', 'replacement'):

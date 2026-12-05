@@ -761,6 +761,11 @@ def _validate_public_employer_capture(baseline, public):
     requested = public.get("employer_verification_requested", False)
     if type(requested) is not bool or (capture is not None and not requested):
         raise ValueError("Public employer capture lacks explicit saved opt-in")
+    if "child_source_cleanup" in public:
+        if capture is None or not requested:
+            raise ValueError("Child source cleanup lacks its opted-in employer capture")
+        from cli.acceptance_public_source import validate_child_source_cleanup
+        validate_child_source_cleanup(public)
     if not requested:
         return None
     ui_e2e.validate_employer_verification_witness(baseline, True)
@@ -1043,7 +1048,11 @@ def join_public_browser(baseline, public, browser, public_sha, browser_sha, runt
     employer_browser = browser.get("employer_observation")
     if employer_browser is not None:
         from cli.acceptance_public_employer import browser_projection
-        if capture is None or capture["status"] != "COMPLETE" or employer_browser != browser_projection(capture):
+        # Revalidate the sanitized cleanup receipt at the consumer boundary. It
+        # binds the only permitted post-capture source change to this child
+        # lineage and exact enrollment; legacy artifacts retain the old strict
+        # enabled/current comparison.
+        if capture is None or capture["status"] != "COMPLETE" or employer_browser != browser_projection(capture, public=public):
             raise ValueError("Public employer browser assertions differ from the same-employer capture")
         selected = capture["selected"]
         # Controlled component evidence never replaces the fictional group.
