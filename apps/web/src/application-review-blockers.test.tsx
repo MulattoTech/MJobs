@@ -201,13 +201,13 @@ describe('persisted application blockers', () => {
 
 const profiles = ['profile-a', 'profile-b'].map(id => ({ id, name: `Synthetic ${id}`,
   email: `${id}@example.invalid`, version: 'v1', facts: [], answers: [], contact: {}, preferences: {} }));
-function fixtureResponse(input: RequestInfo | URL, summaries: SavedApplication[], details: Record<string, SavedApplication>): Response {
+function fixtureResponse(input: RequestInfo | URL, summaries: SavedApplication[], details: Record<string, SavedApplication>, operationMode: 'FIXTURE' | 'PERSONAL' | null = 'PERSONAL'): Response {
   const url = new URL(String(input), 'http://localhost');
   const bodies: Record<string, unknown> = {
     '/profiles': { profiles }, '/applications': { applications: summaries },
     '/sources': { sources: [] }, '/operations': { operations: [] },
     '/company-sources/view': { company_sources: [] }, '/company-discovery/requests': { requests: [] },
-    '/search-skills': { skills: [] }, '/settings': { operation_mode: 'PERSONAL' },
+    '/search-skills': { skills: [] }, '/settings': { operation_mode: operationMode },
     '/jobs': { jobs: [] }, '/search-profiles': { search_profiles: [] }, '/source-candidates': { candidates: [] },
     '/readiness': { status: 'ready', checks: { api: true } },
   };
@@ -237,6 +237,41 @@ async function mountWorkspace() {
 }
 
 describe('workspace review queue reads and navigation', () => {
+  it.each([
+    { mode: 'FIXTURE' as const, guidance: 'then choose Open MOCK sign-in' },
+    { mode: 'PERSONAL' as const, guidance: 'MOCK sign-in is unavailable in personal mode' },
+    { mode: null, guidance: 'check which MOCK actions are available' },
+  ])('uses the saved detail target to explain mock and real blockers in $mode mode', async ({ mode, guidance }) => {
+    const saved = [
+      application({ id: 'mock-login', title: 'Mock login', target: 'MOCK', state: 'AUTH_REQUIRED' }),
+      application({ id: 'mock-captcha', title: 'Mock CAPTCHA', target: 'MOCK', state: 'USER_INTERVENTION_REQUIRED', trace: ['CAPTCHA_REQUIRED'] }),
+      application({ id: 'real-login', title: 'Real login', target: 'REAL', state: 'AUTH_REQUIRED' }),
+      application({ id: 'real-captcha', title: 'Real CAPTCHA', target: 'REAL', state: 'USER_INTERVENTION_REQUIRED', trace: ['CAPTCHA_REQUIRED'] }),
+    ];
+    const summaries = saved.map(row => ({ ...row, target: row.target === 'MOCK' ? 'REAL' : 'MOCK' }));
+    const details = Object.fromEntries(saved.map(row => [detailPath(row), row]));
+    const fetcher = vi.fn<typeof fetch>(async input => fixtureResponse(input, summaries, details, mode));
+    activeFetch = fetcher;
+    await mountWorkspace();
+
+    const row = (title: string) => getByRole(queue(), 'heading', { name: `Example company — ${title}` }).closest('li')!;
+    expect(row('Mock login').textContent).toContain(guidance);
+    if (mode !== 'FIXTURE') expect(row('Mock login').textContent).not.toContain('Open MOCK sign-in');
+    expect(row('Mock CAPTCHA').textContent).toContain('Simulated CAPTCHA stopped the run');
+    expect(row('Mock CAPTCHA').textContent).toContain('Open the saved application review');
+    expect(row('Mock CAPTCHA').textContent).not.toContain('Complete the CAPTCHA yourself');
+    expect(row('Real login').textContent).toContain('Sign in yourself through the provider');
+    expect(row('Real CAPTCHA').textContent).toContain('Complete the CAPTCHA yourself on the provider');
+    expect(row('Real login').textContent).not.toContain('MOCK');
+    expect(queueNavigation().textContent).toBe('Review Queue4');
+    expect(getAllByRole(queue(), 'button')).toHaveLength(4);
+    await click(getByRole(row('Mock login'), 'button', { name: /Review application/ }));
+    const signIn = queryByRole(container, 'button', { name: 'Open MOCK sign-in' });
+    if (mode === 'FIXTURE') expect(signIn).toBeTruthy();
+    else expect(signIn).toBeNull();
+    expect(fetcher.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
+  });
+
   it('uses fresh detail state and trace even when summaries include preflight, with the same sidebar and list count', async () => {
     const summaries = [
       application({ id: 'login', title: 'Login role' }),

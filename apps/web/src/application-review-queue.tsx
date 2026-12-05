@@ -16,6 +16,7 @@ export type ReviewQueueApplication = {
   title:string;
   company:string;
   state?:string;
+  target?:string;
   trace?:string[];
   question_preflight?:{
     result:'PASS'|'FAIL'|'UNKNOWN';
@@ -26,6 +27,7 @@ export type ReviewQueueApplication = {
 };
 
 type StateBlocker = {label:string;nextStep:string};
+type OperationMode = 'FIXTURE'|'PERSONAL'|null;
 type ReviewQueueItem = {
   application:ReviewQueueApplication;
   stateBlocker:StateBlocker|null;
@@ -33,17 +35,28 @@ type ReviewQueueItem = {
   preflightUnavailable:boolean;
 };
 
-function currentStateBlocker(application:ReviewQueueApplication):StateBlocker|null {
+const mockLoginGuidance = {
+  FIXTURE:'Open the saved application review, then choose Open MOCK sign-in to open the fixture browser. Rerun is a separate action.',
+  PERSONAL:'MOCK sign-in is unavailable in personal mode. Open the saved application review to check its status.',
+};
+
+function currentStateBlocker(application:ReviewQueueApplication,operationMode:OperationMode):StateBlocker|null {
   if(application.state==='AUTH_REQUIRED')return {
     label:'Login required',
-    nextStep:'Sign in yourself through the provider’s normal login flow. Then reopen the application review and check its saved status.',
+    nextStep:application.target==='MOCK'
+      ?(operationMode?mockLoginGuidance[operationMode]:'Open the saved application review to check which MOCK actions are available.')
+      :'Sign in yourself through the provider’s normal login flow. Then reopen the application review and check its saved status.',
   };
   if(application.state==='USER_INTERVENTION_REQUIRED') {
     // Only the latest marker describes this challenge; never display raw trace details.
-    return application.trace?.at(-1)==='CAPTCHA_REQUIRED'?{
+    if(application.trace?.at(-1)==='CAPTCHA_REQUIRED')return application.target==='MOCK'?{
+      label:'Simulated CAPTCHA stopped the run',
+      nextStep:'Open the saved application review to inspect the recorded stop.',
+    }:{
       label:'CAPTCHA needs your attention',
       nextStep:'Complete the CAPTCHA yourself on the provider’s page. Then reopen the application review and check its saved status.',
-    }:{
+    };
+    return {
       label:'Application needs your attention',
       nextStep:'Inspect the current challenge in the application review and complete any required manual steps on the provider’s site. Check the saved status before choosing a next action.',
     };
@@ -56,14 +69,14 @@ function currentStateBlocker(application:ReviewQueueApplication):StateBlocker|nu
 }
 
 // Both the list and sidebar count applications, even when one has several blockers.
-export function selectApplicationReviewItems(applications:ReviewQueueApplication[],profileId:string):ReviewQueueItem[] {
+export function selectApplicationReviewItems(applications:ReviewQueueApplication[],profileId:string,operationMode:OperationMode=null):ReviewQueueItem[] {
   if(!profileId)return [];
   return applications.flatMap(application=>{
     if(application.profile_id!==profileId)return [];
     // A version-current preflight can still predate confirmation, cancellation
     // or an external report. Those persisted states take precedence over it.
     if(['CONFIRMED','CANCELLED','EXTERNALLY_APPLIED'].includes(application.state||''))return [];
-    const stateBlocker=currentStateBlocker(application);
+    const stateBlocker=currentStateBlocker(application,operationMode);
     const saved=application.question_preflight;
     const preflight=saved?.is_current!==false&&(saved?.result==='UNKNOWN'||saved?.result==='FAIL')?saved:null;
     // A missing preparation check is unavailable evidence, not a persisted failure.
@@ -81,8 +94,8 @@ function unresolvedDetails(question:MissingQuestion):string {
   return missing?`Persisted preflight is missing ${missing}.`:'The persisted preflight did not identify a resolvable mapping.';
 }
 
-export function ApplicationReviewQueue({applications,profileId,onReview,loading=false,loadError=false}:{applications:ReviewQueueApplication[];profileId:string;onReview:(applicationId:string)=>void;loading?:boolean;loadError?:boolean}) {
-  const pending=selectApplicationReviewItems(applications,profileId);
+export function ApplicationReviewQueue({applications,profileId,onReview,operationMode=null,loading=false,loadError=false}:{applications:ReviewQueueApplication[];profileId:string;onReview:(applicationId:string)=>void;operationMode?:OperationMode;loading?:boolean;loadError?:boolean}) {
+  const pending=selectApplicationReviewItems(applications,profileId,operationMode);
   const emptyMessage=loading?null:loadError?<p>No successfully read applications currently need review; the queue is incomplete, and unread applications may still need review.</p>:<p>No saved applications currently need review.</p>;
   return <section className="panel" aria-label="Application review queue">
     <div className="toolbar"><div><h2>Applications needing review</h2><p>Saved login or intervention needs, unconfirmed submission results, and question preflight issues. Select an item to inspect its existing application review.</p></div><span className="tag">{pending.length} known blocker{pending.length===1?'':'s'}</span></div>
