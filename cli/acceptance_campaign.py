@@ -224,7 +224,7 @@ def _lazy_containment(plan, args, journey, source_setup):
         def capture_stripe_domain(self, context, profile_version):
             if self.owned is None or not plan["stripe_native_proof"]:
                 raise ValueError("Stripe native producer was not admitted")
-            return self.owned.capture_stripe_domain(context, profile_version)
+            return self.owned.capture_stripe_domain(context, profile_version, read_containment=self)
 
         def __call__(self, stage, context):
             if (context.get("provider") != provider
