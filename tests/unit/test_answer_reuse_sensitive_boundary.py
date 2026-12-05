@@ -41,6 +41,16 @@ class AnswerReuseSensitiveBoundaryTests(unittest.TestCase):
             with self.subTest(requested=requested, saved=saved):
                 self.assertIsNone(match_answer_question(requested, saved))
 
+    def test_medical_software_use_with_personal_blood_pressure_requires_review(self):
+        ordinary = "Which medical software do you use to monitor patient blood pressure?"
+        personal = "Which medical software do you use to monitor your blood pressure?"
+        self.assertEqual(match_answer_question(ordinary, ordinary), {
+            "method": "EXACT_NORMALIZATION", "score": 1.0,
+        })
+        for requested, saved in ((personal, personal), (ordinary, personal), (personal, ordinary)):
+            with self.subTest(requested=requested, saved=saved):
+                self.assertIsNone(match_answer_question(requested, saved))
+
     def test_ordinary_terms_and_numeric_context_keep_exact_reuse(self):
         for question in (
             "Describe the origin tracking you implemented for data pipelines.",

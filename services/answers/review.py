@@ -22,6 +22,7 @@ from services.documents.sensitive_answer_policy import classify_sensitive_catego
 
 _MEDICAL = re.compile(
     r"\b(?:medical(?!\s+software\b)\w*|health(?:care)?\s+(?:condition|status|history)|"
+    r"(?:your|my)\s+(?:own\s+)?blood\s+pressure|"
     r"diagnos\w*|illness\w*|disease\w*|medication\w*|treatment\w*)\b", re.IGNORECASE,
 )
 _LEGAL_OR_PRIVATE = re.compile(
