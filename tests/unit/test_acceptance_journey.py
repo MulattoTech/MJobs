@@ -1561,9 +1561,17 @@ def public_job_list_artifacts(state, provider="wwr", scope="LIVE_PUBLIC_READ_ONL
 
 
 @pytest.mark.parametrize("provider", ["wwr", "remotive"])
-def test_public_job_list_joins_exact_profile_cohort_for_search_filter_and_match_sort(provider):
+@pytest.mark.parametrize("decimal_scores", [False, True])
+def test_public_job_list_joins_exact_profile_cohort_for_search_filter_and_match_sort(provider, decimal_scores):
     state = baseline()
     public, browser = public_job_list_artifacts(state, provider)
+    if decimal_scores:
+        ranking = browser["job_list_observation"]["observations"][2]
+        for rows in (ranking["ranked_jobs"], ranking["title_sorted_jobs"]):
+            for row in rows:
+                if row["match_score"] is not None:
+                    row["match_score"] -= 0.25
+        browser = _seal_browser(browser)
     joined = journey.join_public_browser(state, public, browser, "a" * 64, "b" * 64, RUNTIME)
     rows = journey.numbered_observations(joined, segment="public_browser", run_id=RUN_ID,
                                          source=SOURCE, identity=journey._identity(state))

@@ -337,9 +337,12 @@ def _observe_job_list(page, origin, receipt, jobs):
             if row["id"] not in jobs:
                 continue
             score = row.get("match_score")
-            if "match_score" not in row or not (score is None or type(score) is int and 0 <= score <= 100):
+            if "match_score" not in row or not (score is None or type(score) in (int, float) and 0 <= score <= 100):
                 _require(score_cohort_bound, "PUBLIC_BROWSER_JOB_LIST_COHORT_CHANGED")
                 raise _JobListEvidenceError("PUBLIC_BROWSER_MATCH_SCORE_INVALID")
+            # The API stores scores as floats, while JavaScript displays 50.0 as 50%.
+            if type(score) is float and score.is_integer():
+                score = int(score)
             scores.append({"job_id": row["id"], "match_score": score})
         return scores
 
@@ -350,7 +353,7 @@ def _observe_job_list(page, origin, receipt, jobs):
         score_badge = page.locator(f'{_JOB_CARDS}[data-job-id="{job_id}"] .score')
         _expect_job_list(expect(score_badge).to_be_visible)
         _expect_job_list(expect(score_badge).to_have_text,
-                         "Unscored" if score is None else re.compile(rf"^{score}%(?: · .+)?$"))
+                         "Unscored" if score is None else re.compile(rf"^{re.escape(str(score))}%(?: · .+)?$"))
     score_values = [row["match_score"] if row["match_score"] is not None else -1 for row in ranked]
     numeric_scores = {score for score in score_values if score >= 0}
     before_scores = {row["job_id"]: row["match_score"] for row in title_sorted}

@@ -914,7 +914,7 @@ def _join_public_job_list(baseline, public, browser, step11_pass):
             raise ValueError("Public job list match ranks are invalid")
         ids = subset([row["job_id"] for row in rows], admitted, ordered=False)
         scores = [row["match_score"] for row in rows]
-        if any(score is not None and (type(score) is not int or not 0 <= score <= 100) for score in scores):
+        if any(score is not None and (type(score) not in (int, float) or not 0 <= score <= 100) for score in scores):
             raise ValueError("Public job list match scores are invalid")
         return ids, dict(zip(ids, scores))
 
