@@ -11,7 +11,7 @@
     "current_verified_github_state": "Source PR #875 merged at 07eab582 and pypdf security PR #876 at 25e3f259 after exact proposed-merge gates. Protected acceptance PR #877 records 43 new P1 acceptances and 92/116; its final gates and merge are pending.",
     "current_verified_at": "2026-11-01T06:31:43.869016+00:00"
   },
-  "current_milestone": "MJ-REQ-186-CRITERIA-VERIFIED-20261206",
+  "current_milestone": "MJ-REF-039-RECORDING-VERIFIED-20261120-d9b89794",
   "current_objective": "Jobs Screen criteria are verified on current origin/main; finish scoped local checks and publish a protected evidence PR after quota reset.",
   "status": "PARTIAL",
   "completed_capabilities": [
@@ -553,7 +553,8 @@
     "Main f955e1b9f9ebeacf49fc3f96c0f57973c4ff0912 failed Integration run41371046952 and deployment candidate run41371046815 after its protected PR passed. The original pre-transport failure lacked terminal diagnostics, so its precise hosted cause remains unproven. The controlled reproduction and fixture-only correction are preserved separately; original gates remain failures. See docs/evidence/2026-11-02-source-transport-fixture.json and docs/evidence/2026-11-02-pro-ops/ci-history.json",
     "2026-11-02T16:31:30.298740+00:00 Historical resumed-sprint failures retained: PR887 timing runs, protected-backup Windows ctime/private-Temp first run, and main d86 deployment-candidate GitHub HTTPError before imagebuild. See docs/evidence/2026-11-02-pro-resume/delivery.json; none are relabeled PASS.",
     "2026-11-02T16:38:42.091786+00:00 Required progress record invocation appended exactly once and wrote matching output, then exited1 due to missing args.state in post-write validation. The one-line dispatch fix has14 progress-journal tests passed, including three actual-CLI regression tests; the real record command was not repeated.",
-    "Windows full unit suite: collection blocked by unavailable fcntl; excluding tests/unit/test_host_release_deploy.py yielded 6,578 passed, 48 skipped, 21 failed, 2 errors, 5,363 subtests. Non-Jobs failures are recorded in docs/evidence/2026-12-06-mj-req-186-jobs-screen-current-main.json; no failures were in the mapped Jobs Screen cases."
+    "Windows full unit suite: collection blocked by unavailable fcntl; excluding tests/unit/test_host_release_deploy.py yielded 6,578 passed, 48 skipped, 21 failed, 2 errors, 5,363 subtests. Non-Jobs failures are recorded in docs/evidence/2026-12-06-mj-req-186-jobs-screen-current-main.json; no failures were in the mapped Jobs Screen cases.",
+    "PR #1133 initial head 8a01479: hosted Python/unit-integrity ran 6,593 tests (55 skipped), AI coverage 50 passed; job failed because progress_dashboard --check found generated docs stale after the worker temporarily changed current_milestone. The accepted origin/main milestone is restored; rerun on corrected head is required."
   ],
   "tests_not_run": [
     "Remaining full-spec integrations and product/release requirements",

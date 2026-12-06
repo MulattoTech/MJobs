@@ -6387,13 +6387,13 @@
       "status": "VERIFIED_SOURCE_PENDING_PROTECTED_PUBLICATION",
       "branch": "orchestrator/jobs-screen/req-186",
       "draft_until_verified": true,
-      "notes": "All five MJ-REQ-186 criteria passed seven mapped connected Chromium cases on current origin/main 6b12b477e8a80b2e191418d55126435ed5896d38. Web build and focused validators pass. Full unit suite has documented Windows/POSIX and unrelated protected-config failures; exact summary is in the evidence record. Canonical status remains PARTIAL until protected integration-owner reconciliation. Live publication is pending GitHub REST quota reset.",
+      "notes": "All five MJ-REQ-186 criteria passed seven mapped connected Chromium cases on current origin/main 6b12b477e8a80b2e191418d55126435ed5896d38. Web build and focused validators pass. Full unit suite has documented Windows/POSIX and unrelated protected-config failures; exact summary is in the evidence record. Initial hosted Python/integrity run failed only because this task temporarily replaced the accepted integration milestone, making generated dashboard/card checks stale; restored the integration milestone. Canonical status remains PARTIAL until protected integration-owner reconciliation.",
       "source_revision": "6b12b477e8a80b2e191418d55126435ed5896d38",
       "evidence": "docs/evidence/2026-12-06-mj-req-186-jobs-screen-current-main.json",
       "local_validation": [
         "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.catalogue: PASS",
         "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.progress validate: PASS",
-        "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.progress_dashboard --check: STALE",
+        "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.progress_dashboard --check: PASS after retaining origin/main integration milestone (initial check STALE on task checkpoint)",
         "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.agent_skills: PASS",
         "npm --prefix apps/web run build: PASS (Vite large-chunk advisory)",
         "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m pytest -q tests/unit/test_pr_queue.py tests/unit/test_catalogue.py tests/unit/test_agent_skills.py: 138 passed, 5 subtests passed",
@@ -6403,5 +6403,5 @@
       ]
     }
   ],
-  "generated_at": "2026-12-06T15:32:57.009407+00:00"
+  "generated_at": "2026-12-06T16:02:35.619488+00:00"
 }

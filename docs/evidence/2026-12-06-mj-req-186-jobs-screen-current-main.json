@@ -76,7 +76,7 @@
   "limitations": [
     "Full browser suite was not run for this scoped acceptance.",
     "Full unit suite is not green on this Windows host: tests/unit/test_host_release_deploy.py cannot collect because fcntl is unavailable; with that file excluded, 6,578 passed, 48 skipped, 21 failed, 2 errors, and 5,363 subtests passed. Failures were outside the Jobs Screen paths; an oversized Discord environment-variable case exceeds the Windows 32,767-character limit, protected-config filesystem tests fail in their CLI setup, and two slow-deadline failures did not reproduce on focused rerun.",
-    "The progress-dashboard check reports STALE; canonical acceptance matrices were not changed, so the dashboard was not regenerated.",
+    "The first hosted Python/integrity run on PR head 8a01479 failed because the generated dashboard and progress card still named the accepted integration milestone after the task checkpoint temporarily changed IMPLEMENTATION_STATE.current_milestone. The unit suite itself passed (6,593 passed, 55 skipped); reverting the global milestone to the origin/main integration checkpoint resolves this scoped metadata mismatch without changing canonical acceptance status.",
     "PostgreSQL/Redis integration and live external providers were not exercised.",
     "No Jobs Screen product-code change was needed: all five literal criteria were already implemented and existing connected-browser coverage passes on current origin/main.",
     "Canonical requirement status remains PARTIAL pending protected integration-owner reconciliation."
@@ -84,7 +84,7 @@
   "local_validation": [
     "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.catalogue: PASS",
     "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.progress validate: PASS",
-    "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.progress_dashboard --check: STALE",
+    "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.progress_dashboard --check: initially STALE after temporary task checkpoint; PASS after retaining origin/main integration milestone",
     "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.agent_skills: PASS",
     "npm --prefix apps/web run build: PASS (Vite large-chunk advisory)",
     "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m pytest -q tests/unit/test_pr_queue.py tests/unit/test_catalogue.py tests/unit/test_agent_skills.py: 138 passed, 5 subtests passed",
