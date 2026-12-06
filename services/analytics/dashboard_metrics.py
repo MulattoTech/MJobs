@@ -20,11 +20,13 @@ _TRACKING_ACTIONS = {"APPLICATION_PIPELINE_STATUS", "EXTERNAL_APPLICATION_REPORT
 def dashboard_metrics(store, profile_id: str) -> dict:
     """Return dashboard totals from durable records without inferring outcomes.
 
-    Day-based collection/discovery counts use UTC timestamps. "Strong" follows
-    the product's existing 75-point match category boundary. Applications are
-    counted from persisted profile records; submitted outcomes require an
-    explicit user-reported APPLIED state or external application report. Local
-    MOCK confirmations are not presented as employer submissions.
+    Day-based collection/discovery counts use UTC timestamps. Job discovery
+    uses canonical first-seen timestamps because posting fetch times change on
+    refresh. "Strong" follows the product's existing 75-point match category
+    boundary. Applications are counted from persisted profile records;
+    submitted outcomes require an explicit user-reported APPLIED state or
+    external application report. Local MOCK confirmations are not presented as
+    employer submissions.
     """
     profile = store.profile(profile_id)
     now = datetime.now(timezone.utc)
@@ -34,10 +36,15 @@ def dashboard_metrics(store, profile_id: str) -> dict:
                                 tzinfo=timezone.utc).isoformat()
 
     with store.engine.connect() as connection:
+        first_seen_at = m.jobs.c.attributes["first_seen_at"].as_string()
         jobs_discovered_today = connection.execute(select(
-            func.count(func.distinct(m.postings.c.job_id))
-        ).where(m.postings.c.fetched_at >= start,
-                m.postings.c.fetched_at < tomorrow)).scalar_one()
+            func.count(func.distinct(m.jobs.c.id))
+        ).select_from(m.jobs.join(
+            m.postings, m.postings.c.job_id == m.jobs.c.id,
+        )).where(
+            first_seen_at >= start,
+            first_seen_at < tomorrow,
+        )).scalar_one()
 
         unique_jobs = connection.execute(select(func.count()).select_from(m.jobs)).scalar_one()
         duplicate_postings = select(

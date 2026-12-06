@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from fastapi.testclient import TestClient
-from sqlalchemy import insert
+from sqlalchemy import insert, update
 
 from apps.api.main import create_app
 from packages.persistence import models as m
@@ -44,21 +44,25 @@ class DashboardMetricsApiTests(unittest.TestCase):
             {"id": "metrics-company", "name": "Metrics Company", "domain": "metrics.example"},
             {"id": "second-company", "name": "Second Company", "domain": "second.example"},
         ]
+        yesterday = (self.today - timedelta(days=1)).isoformat() + "T12:00:00+00:00"
         jobs = [
             {"id": "job-strong", "company_id": "metrics-company", "requisition": "strong",
              "title": "Systems Engineer", "description": "Synthetic job", "skills": [],
-             "location": "Remote", "remote_type": "REMOTE", "attributes": {}},
+             "location": "Remote", "remote_type": "REMOTE",
+             "attributes": {"first_seen_at": self.today_timestamp}},
             {"id": "job-other", "company_id": "metrics-company", "requisition": "other",
              "title": "Platform Engineer", "description": "Synthetic job", "skills": [],
-             "location": "Remote", "remote_type": "REMOTE", "attributes": {}},
+             "location": "Remote", "remote_type": "REMOTE",
+             "attributes": {"first_seen_at": yesterday}},
             {"id": "job-prepared", "company_id": "second-company", "requisition": "prepared",
              "title": "Support Engineer", "description": "Synthetic job", "skills": [],
-             "location": "Remote", "remote_type": "REMOTE", "attributes": {}},
+             "location": "Remote", "remote_type": "REMOTE",
+             "attributes": {"first_seen_at": yesterday}},
             {"id": "job-external", "company_id": "second-company", "requisition": "external",
              "title": "External Application", "description": "Synthetic job", "skills": [],
-             "location": "Remote", "remote_type": "REMOTE", "attributes": {}},
+             "location": "Remote", "remote_type": "REMOTE",
+             "attributes": {"first_seen_at": self.today_timestamp}},
         ]
-        yesterday = (self.today - timedelta(days=1)).isoformat() + "T12:00:00+00:00"
         with self.store.engine.begin() as connection:
             connection.execute(insert(m.companies), companies)
             connection.execute(insert(m.jobs), jobs)
@@ -177,6 +181,20 @@ class DashboardMetricsApiTests(unittest.TestCase):
         self.assertEqual(other.json()["metrics"]["manual_reviews"], 1)
         self.assertEqual(other.json()["metrics"]["offers"], 1)
         self.assertEqual(missing.status_code, 404, missing.text)
+
+    def test_refetching_an_old_posting_does_not_count_as_discovered_today(self):
+        before = self.client.get("/profiles/metrics-profile/dashboard/metrics")
+        self.assertEqual(before.status_code, 200, before.text)
+        self.assertEqual(before.json()["metrics"]["jobs_discovered_today"], 1)
+
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.postings).where(
+                m.postings.c.id == "posting-other"
+            ).values(fetched_at=self.today_timestamp))
+
+        after = self.client.get("/profiles/metrics-profile/dashboard/metrics")
+        self.assertEqual(after.status_code, 200, after.text)
+        self.assertEqual(after.json()["metrics"]["jobs_discovered_today"], 1)
 
 
 if __name__ == "__main__":
