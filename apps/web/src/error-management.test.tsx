@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { ErrorManagementDiagnostics, type DiagnosticOperation, type DiagnosticSource } from './error-management';
+import type { DiscoveryRequest } from './company-discovery-requests';
+import type { DiscoveryActivity } from './company-activity';
+
+const callbacks = () => ({
+  onRetryOperation: vi.fn(),
+  onDismissOperation: vi.fn(),
+  onReviewDiscovery: vi.fn(async () => undefined),
+  onDismissDiscovery: vi.fn(async () => undefined),
+  onOpenJob: vi.fn(),
+  onOpenApplication: vi.fn(),
+  onOpenSources: vi.fn(),
+  onRefresh: vi.fn(),
+});
+
+const baseProps = () => ({
+  profileId: 'profile-one',
+  busy: false,
+  loading: false,
+  loadError: false,
+  operationMode: 'PERSONAL' as const,
+  operations: [] as DiagnosticOperation[],
+  deadLetters: [] as DiagnosticOperation[],
+  sources: [] as DiagnosticSource[],
+  discoveryRequests: [] as DiscoveryRequest[],
+  discoveryActivity: [] as DiscoveryActivity[],
+  ...callbacks(),
+});
+
+describe('ErrorManagementDiagnostics', () => {
+  it('lists all required error categories and presents only safe failure details', () => {
+    const props = baseProps();
+    props.sources = [{
+      id: 'source-one', name: 'Public jobs', provider: 'greenhouse', tenant: 'sample',
+      enabled: true, health_status: 'FAILED', last_error: 'https://private.invalid/?token=private-token',
+    }];
+    props.operations = [
+      { id: 'browser-one', entity_id: 'profile-one', kind: 'APPLICATION_DRY_RUN', state: 'FAILED', error: 'BROWSER_TIMEOUT', error_category: 'BROWSER_FAILURE', attempt_count: 1, updated_at: '2026-12-01T00:00:00Z', params: { job_id: 'job-one' } },
+      { id: 'ai-one', entity_id: 'profile-one', kind: 'AI_EVALUATE', state: 'DEAD_LETTERED', error: 'AI_PROVIDER_UNAVAILABLE', error_category: 'AI_PROVIDER_UNAVAILABLE', attempt_count: 2, updated_at: '2026-12-02T00:00:00Z' },
+      { id: 'document-one', entity_id: 'profile-one', kind: 'PREPARE', state: 'FAILED', error: 'DOCUMENT_GENERATION_FAILED', attempt_count: 1, updated_at: '2026-12-03T00:00:00Z' },
+      { id: 'application-one', entity_id: 'application-one', kind: 'APPLY_MOCK', state: 'BLOCKED', error: 'SUBMISSION_UNCONFIRMED', error_category: 'SUBMISSION_UNCONFIRMED', attempt_count: 1, updated_at: '2026-12-04T00:00:00Z' },
+    ];
+    props.discoveryRequests = [{
+      id: 'discovery-one', revision: 2, company_name: 'Example Employer', job_title: null,
+      reasons: [], highest_match_score: null, status: 'FAILED', reason: 'SOURCE_REVIEW_REQUIRED',
+      selected_website: null, authorization: null, operation_id: null, last_seen_at: '2026-12-05T00:00:00Z',
+    }];
+    props.discoveryActivity = [{
+      id: 'ats-failure', message: 'Company discovery attempt needs review.', timestamp: null,
+      details: {
+        company: 'Example Employer', triggers: [], attemptState: 'FAILED', attemptCount: 1,
+        atsProvider: null, confidence: null, confidenceBasis: 'ATS detection', evidence: [],
+        sourceCreated: false, results: null, error: 'The careers system needs a manual review.',
+      },
+    }];
+
+    const html = renderToStaticMarkup(<ErrorManagementDiagnostics {...props} />);
+
+    for (const category of [
+      'Source failures', 'Company discovery failures', 'ATS detection failures',
+      'Browser failures', 'AI errors', 'Document failures', 'Submission failures',
+    ]) expect(html).toContain(category);
+    expect(html).toContain('Public jobs');
+    expect(html).toContain('Example Employer');
+    expect(html).toContain('BROWSER_TIMEOUT');
+    expect(html).toContain('AI_PROVIDER_UNAVAILABLE');
+    expect(html).toContain('DOCUMENT_GENERATION_FAILED');
+    expect(html).toContain('SUBMISSION_UNCONFIRMED');
+    expect(html).toContain('The careers system needs a manual review.');
+    expect(html).not.toContain('private.invalid');
+    expect(html).not.toContain('private-token');
+    expect(renderToStaticMarkup(<ErrorManagementDiagnostics {...props} discoveryActivity={[]} />))
+      .toContain('does not retain standalone ATS detection failures');
+  });
+
+  it('offers explicit retry and dismiss only for listed dead-letter operations', async () => {
+    const props = baseProps();
+    const retryable: DiagnosticOperation = {
+      id: 'dead-ai', entity_id: 'profile-one', kind: 'AI_EVALUATE', state: 'DEAD_LETTERED',
+      error: 'AI_PROVIDER_UNAVAILABLE', attempt_count: 3, updated_at: '2026-12-02T00:00:00Z', retryable: true,
+      params: { job_id: 'job-one' },
+    };
+    const applicationFailure: DiagnosticOperation = {
+      id: 'blocked-application', entity_id: 'application-one', kind: 'APPLY_MOCK', state: 'BLOCKED',
+      error: 'SUBMISSION_UNCONFIRMED', attempt_count: 1, updated_at: '2026-12-03T00:00:00Z',
+    };
+    const nonRetryable: DiagnosticOperation = {
+      id: 'dead-company', entity_id: 'profile-one', kind: 'COMPANY_DISCOVER', state: 'DEAD_LETTERED',
+      error: 'COMPANY_DISCOVERY_REVIEW_REQUIRED', attempt_count: 2, updated_at: '2026-12-03T00:00:00Z', retryable: false,
+    };
+    props.operations = [retryable, applicationFailure, nonRetryable, {
+      id: 'failed-document', entity_id: 'profile-one', kind: 'PREPARE', state: 'FAILED',
+      error: 'DOCUMENT_GENERATION_FAILED', attempt_count: 1, updated_at: '2026-12-04T00:00:00Z',
+    }];
+    props.deadLetters = [retryable, nonRetryable];
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<ErrorManagementDiagnostics {...props} />));
+      expect(container.querySelector('[aria-label="Retry AI_EVALUATE operation"]')).not.toBeNull();
+      expect(container.querySelector('[aria-label="Dismiss AI_EVALUATE operation"]')).not.toBeNull();
+      expect(container.querySelector('[aria-label="Retry COMPANY_DISCOVER operation"]')).toBeNull();
+      expect(container.querySelector('[aria-label="Dismiss COMPANY_DISCOVER operation"]')).not.toBeNull();
+      expect(container.querySelector('[aria-label="Retry PREPARE operation"]')).toBeNull();
+      expect(container.textContent).toContain('Open Job');
+      expect(container.textContent).toContain('Open Application');
+      await act(async () => (container.querySelector('[aria-label="Retry AI_EVALUATE operation"]') as HTMLButtonElement).click());
+      await act(async () => (container.querySelector('[aria-label="Dismiss AI_EVALUATE operation"]') as HTMLButtonElement).click());
+      await act(async () => Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'Open Job')!.click());
+      await act(async () => Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'Open Application')!.click());
+      expect(props.onRetryOperation).toHaveBeenCalledWith(retryable);
+      expect(props.onDismissOperation).toHaveBeenCalledWith(retryable);
+      expect(props.onOpenJob).toHaveBeenCalledWith('job-one');
+      expect(props.onOpenApplication).toHaveBeenCalledWith('application-one');
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+
+  it('shows an honest profile-selection state and load error', () => {
+    const noProfile = renderToStaticMarkup(<ErrorManagementDiagnostics {...baseProps()} profileId={null} />);
+    expect(noProfile).toContain('Select a profile to view saved operation failures.');
+    const failedLoad = renderToStaticMarkup(<ErrorManagementDiagnostics {...baseProps()} loadError />);
+    expect(failedLoad).toContain('Some diagnostic records could not be loaded.');
+  });
+});
