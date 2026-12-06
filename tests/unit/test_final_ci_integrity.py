@@ -148,3 +148,12 @@ def test_all_hosted_workflows_enforce_skip_contract():
         for command in commands:
             matching=[step["run"] for job in jobs.values() for step in job.get("steps",[]) if command in step.get("run","")]
             assert len(matching)==1 and "--hosted" in matching[0]
+
+
+def test_cancel_sensitive_pr_workflows_do_not_rerun_when_draft_becomes_ready():
+    for workflow in ("ci.yml", "integration.yml"):
+        events = yaml.load(
+            (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8"),
+            Loader=yaml.BaseLoader,
+        )["on"]["pull_request"]
+        assert "ready_for_review" not in events.get("types", [])

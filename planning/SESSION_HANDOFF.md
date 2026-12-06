@@ -1,3 +1,16 @@
+## PR #1116 refresh checkpoint — 2026-12-06
+
+- Draft #1116 was refreshed from PR head `c5d6e2481d850d2d4f176a1a4400c8ce95c0407b` onto current protected `origin/main` `6b12b477e8a80b2e191418d55126435ed5896d38` with a clean merge. The two evidence records remain attributed to their exact historical tested sources.
+- On the merged tree, catalogue, progress, dashboard, agent skills, reference provenance and strict offline MJ-REQ-292 ledger validators passed; staged whitespace check passed (MJ-REQ-292: 60/60). Commit provenance passed for the merge commit.
+- No canonical acceptance status changed. Prior hosted checks pass on the old PR head; require fresh checks on the pushed head before removing draft status. Keep external application submission off.
+
+## Local scoped evidence candidate — 2026-12-05
+
+- Draft #1116 local refresh includes [merged MJ-REQ-004 timeout evidence](../docs/evidence/2026-12-05-mj-req-004-merged-rq-timeouts-518060e2.md). Protected base `518060e21cf6dd0753ca8d9406f22b3d91eb4f76` has the same tree as the tested #1026 proposed merge. The scoped result leaves MJ-REQ-004 `PARTIAL`; the refresh awaits separate exact validation, review and release.
+- Tested protected `main` is `96434b410a592a435c8380b79ef7bb1a6520a655`. [Scoped evidence and limits](../docs/evidence/2026-12-05-protected-main-scoped-acceptance-96434b41.md) cover source policy, configured caps, duplicate prevention, owned mock intervention, journal and RQ recovery, and mocked provider failure continuity.
+- Local candidate checks passed for catalogue, progress, dashboard, repository policy, agent skills and strict offline MJ-REQ-292 ledger replay (60/60). Product tests are attributed to the validator runs in the evidence record.
+- Awaiting independent review and publication scheduling by the integration coordinator. Full requirement acceptance remains unestablished. The source-policy revocation gap, actual Codex and physical host interruptions, and live provider/ATS continuity remain open. Real external application submission is off.
+
 ## MJ-REQ-292 acceptance checkpoint
 
 - Protected source 7ed612ede926add62fb7107b617dab32d30d62f2 from PR #1114 passed all 60 steps in guarded run mj292-protected-yubhub-7ed612ede926-v2. The independently approved journey SHA-256 is 33214f3e261920d247ac099cd98cd36e82fcb8c1756a4cb60f74961f36ae1a36.
