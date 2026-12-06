@@ -1,3 +1,9 @@
+## PR #1116 refresh checkpoint — 2026-12-06
+
+- Draft #1116 was refreshed from PR head `c5d6e2481d850d2d4f176a1a4400c8ce95c0407b` onto current protected `origin/main` `6b12b477e8a80b2e191418d55126435ed5896d38` with a clean merge. The two evidence records remain attributed to their exact historical tested sources.
+- On the merged tree, catalogue, progress, dashboard, agent skills, reference provenance and strict offline MJ-REQ-292 ledger validators passed; staged whitespace check passed (MJ-REQ-292: 60/60). Commit provenance passed for the merge commit.
+- No canonical acceptance status changed. Prior hosted checks pass on the old PR head; require fresh checks on the pushed head before removing draft status. Keep external application submission off.
+
 ## Local scoped evidence candidate — 2026-12-05
 
 - Draft #1116 local refresh includes [merged MJ-REQ-004 timeout evidence](../docs/evidence/2026-12-05-mj-req-004-merged-rq-timeouts-518060e2.md). Protected base `518060e21cf6dd0753ca8d9406f22b3d91eb4f76` has the same tree as the tested #1026 proposed merge. The scoped result leaves MJ-REQ-004 `PARTIAL`; the refresh awaits separate exact validation, review and release.
