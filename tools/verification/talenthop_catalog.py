@@ -9,7 +9,9 @@ import sys
 
 DISCOVERY = {"OBSERVED", "PUBLICLY CLAIMED", "INACCESSIBLE / AUTHORIZATION REQUIRED", "NOT FOUND / UNKNOWN"}
 IMPLEMENTATION = {"ALREADY EXISTS", "PARTIAL", "MISSING", "BLOCKED", "VERIFIED IN TEST", "MERGED", "DEPLOYED", "ACCEPTED"}
+VERIFICATION_STATES = {"NOT_RUN", "PASS", "FAIL", "BLOCKED"}
 SHA = re.compile(r"[0-9a-f]{40}\Z")
+EVIDENCE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 
 
 # Match the deployed Fleet projection contract; extend both consumers together.
@@ -134,14 +136,62 @@ def validate_catalog(data: object, root: Path) -> list[str]:
                 errors.append("FEATURE_SOURCE_PATH_INVALID")
             elif not (root / path).is_file():
                 errors.append("FEATURE_SOURCE_PATH_MISSING")
-        verification = row.get("verification", {})
+        verification = row.get("verification")
+        if not isinstance(verification, dict):
+            errors.append("FEATURE_VERIFICATION_INVALID")
+            verification = {}
+        verification_status = verification.get("status")
+        if verification_status not in VERIFICATION_STATES:
+            errors.append("FEATURE_VERIFICATION_STATUS_INVALID")
+
+        pull_request = verification.get("pr")
+        has_pull_request = type(pull_request) is int and pull_request > 0
+        valid_pull_request = pull_request is None or has_pull_request
+        if not valid_pull_request:
+            errors.append("FEATURE_PULL_REQUEST_INVALID")
+
+        merge_sha = verification.get("merge_sha")
+        valid_merge_sha = merge_sha is None or (isinstance(merge_sha, str) and SHA.fullmatch(merge_sha))
+        if not valid_merge_sha:
+            errors.append("FEATURE_MERGE_SHA_INVALID")
+
+        deployed_sha = verification.get("deployed_sha")
+        valid_deployed_sha = deployed_sha is None or (isinstance(deployed_sha, str) and SHA.fullmatch(deployed_sha))
+        if not valid_deployed_sha:
+            errors.append("FEATURE_DEPLOYED_SHA_INVALID")
+
+        acceptance_evidence = verification.get("acceptance_evidence")
+        valid_acceptance_evidence = (
+            isinstance(acceptance_evidence, list)
+            and len(acceptance_evidence) <= 50
+            and all(isinstance(value, str) and EVIDENCE_ID.fullmatch(value)
+                    for value in acceptance_evidence)
+            and len(set(acceptance_evidence)) == len(acceptance_evidence)
+            and set(acceptance_evidence) <= evidence_ids
+        )
+        if not valid_acceptance_evidence:
+            errors.append("FEATURE_ACCEPTANCE_EVIDENCE_INVALID")
+            acceptance_evidence = []
+        if verification_status == "NOT_RUN" and acceptance_evidence:
+            errors.append("FEATURE_VERIFICATION_EVIDENCE_MISMATCH")
+        elif verification_status in {"PASS", "FAIL", "BLOCKED"} and not acceptance_evidence:
+            errors.append("FEATURE_VERIFICATION_EVIDENCE_MISSING")
+
+        if merge_sha is not None and not has_pull_request:
+            errors.append("FEATURE_PULL_REQUEST_INVALID")
+        if deployed_sha is not None and (merge_sha is None or not valid_merge_sha):
+            errors.append("FEATURE_DEPLOYMENT_LINEAGE_INVALID")
         if row.get("implementation_state") in {"VERIFIED IN TEST", "MERGED", "DEPLOYED", "ACCEPTED"}:
-            if verification.get("status") != "PASS" or not verification.get("acceptance_evidence"):
+            if verification_status != "PASS" or not acceptance_evidence:
                 errors.append("FEATURE_DELIVERY_EVIDENCE_MISSING")
-        if row.get("implementation_state") in {"MERGED", "DEPLOYED", "ACCEPTED"} and not SHA.fullmatch(str(verification.get("merge_sha", ""))):
-            errors.append("FEATURE_MERGE_EVIDENCE_MISSING")
-        if row.get("implementation_state") in {"DEPLOYED", "ACCEPTED"} and not SHA.fullmatch(str(verification.get("deployed_sha", ""))):
-            errors.append("FEATURE_DEPLOYMENT_EVIDENCE_MISSING")
+        if row.get("implementation_state") in {"MERGED", "DEPLOYED", "ACCEPTED"}:
+            if not has_pull_request:
+                errors.append("FEATURE_PULL_REQUEST_INVALID")
+            if not valid_merge_sha or merge_sha is None:
+                errors.append("FEATURE_MERGE_EVIDENCE_MISSING")
+        if row.get("implementation_state") in {"DEPLOYED", "ACCEPTED"}:
+            if not valid_deployed_sha or deployed_sha is None:
+                errors.append("FEATURE_DEPLOYMENT_EVIDENCE_MISSING")
     visited, active = set(), set()
 
     def visit(node):
