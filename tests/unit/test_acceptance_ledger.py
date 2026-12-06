@@ -576,6 +576,7 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
         collection = dict(id="stripe-collection-audit", entity_id=stripe.SOURCE_ID,
                           timestamp=timestamp, action="SOURCE_COLLECTION_COMPLETE", payload=dict(
                               jobs_seen=1, rejected=0, provider="greenhouse", observation_id="native-quality",
+                              posting_activity={"new": 1, "unchanged": 0, "updated": 0},
                               native_posting_id=stripe.JOB_ID, parent_operation_id=operation, parent_operation_attempt=1))
         proof = dict(collection_operation_id=operation, collection_request_id=params["request_id"],
                      collection_attempt=1, collection_audit_id=collection["id"], collection_audit=collection,
