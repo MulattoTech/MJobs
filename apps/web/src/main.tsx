@@ -90,7 +90,7 @@ import { createCompanyPreferenceClient } from './company-preferences-client';
 import { CompanyDiscoveryPolicy, type CompanyDiscoveryPolicyValue } from './company-discovery-policy';
 import { ApplicationRoutePreference, type ApplicationRoutePreferenceValue } from './application-route-preference';
 import { FirstRunWizard, type FirstRunWizardStep } from './first-run-wizard';
-import {MainNavigation, firstRunNavigationTarget, tabTitle, type Tab} from './navigation';
+import {AutomationScreen, MainNavigation, firstRunNavigationTarget, tabTitle, type AutomationQueueDepth, type Tab} from './navigation';
 import {
   CareerFactRejection, CareerFactReviewReload,
   FACT_REVIEW_VERSION_MISMATCH_MESSAGE, assertProfileDraftUnchanged, factReviewMatchesProfileVersion,
@@ -378,6 +378,9 @@ function App() {
   const [companyDiscoveryQueueError,setCompanyDiscoveryQueueError] = useState(false);
   const companyDiscoveryQueueSequence = useRef(0);
   const [ready,setReady] = useState<{status:string;checks:Record<string,boolean>}|null>(null);
+  const [automationSettings,setAutomationSettings]=useState<{external_submission_enabled:boolean;submission_limits:{hourly:number;daily:number;company:number}}|null>(null);
+  const [operationQueueDepth,setOperationQueueDepth]=useState<AutomationQueueDepth|null>(null);
+  const [pendingApplicationCount,setPendingApplicationCount]=useState<number|null>(null);
   const readinessRequest = useRef<AbortController|null>(null);
   const initialSalary = useMemo(()=>readSalarySelection(typeof window==='undefined'?'':window.location.search),[]);
   const [q,setQ] = useState(''); const [title,setTitle]=useState(''); const [company,setCompany]=useState(''); const [locationText,setLocationText]=useState(''); const [salaryMin,setSalaryMin]=useState(initialSalary.min); const [salaryMax,setSalaryMax]=useState(initialSalary.max); const [salaryPeriod,setSalaryPeriod]=useState<SalaryPeriod>(initialSalary.period); const [salaryPolicy,setSalaryPolicy]=useState<SalaryPolicy>(initialSalary.policy); const [minMatchScore,setMinMatchScore]=useState(''); const [experienceLevel,setExperienceLevel]=useState<ExperienceLevel|''>(''); const [employmentType,setEmploymentType]=useState<EmploymentType|''>(''); const [skillId,setSkillId]=useState(''); const [educationRequirement,setEducationRequirement]=useState<EducationRequirement|''>(''); const [clearanceLevel,setClearanceLevel]=useState<ClearanceLevel|''>(''); const [applicationLinkStatus,setApplicationLinkStatus]=useState<ApplicationLinkStatusFilter>(''); const [applicationPipelineStatus,setApplicationPipelineStatus]=useState<ApplicationPipelineStatusFilterValue>(''); const [applicationCapability,setApplicationCapability]=useState<ApplicationCapabilityFilterValue>(''); const [skillOptions,setSkillOptions]=useState<SearchSkill[]>([]); const [dateWindow,setDateWindow]=useState<DateWindowControl>(''); const [dateStart,setDateStart]=useState(''); const [dateEnd,setDateEnd]=useState(''); const [atsProvider,setAtsProvider]=useState<'greenhouse'|'lever'|'mock-ats'|''>(''); const [jobSourceId,setJobSourceId]=useState(''); const [remote,setRemote]=useState(''); const [provider,setProvider]=useState(''); const [sort,setSort]=useState('score');
@@ -589,9 +592,10 @@ function App() {
     setCompanyRequestsLoading(true);
     try {
       const suffix = id ? `?profile_id=${encodeURIComponent(id)}` : '';
-      const [p,a,s,o,sp,cs,dr,sc] = await Promise.all([api<{profiles:Profile[]}>('/profiles'),api<{applications:Application[]}>('/applications'+suffix),api<{sources:Source[]}>('/sources'),api<{operations:Operation[]}>('/operations'+suffix),id?api<{search_profiles:SearchProfile[]}>('/search-profiles'+suffix):Promise.resolve({search_profiles:[]} as {search_profiles:SearchProfile[]}),api<{company_sources:CompanySourceView[]}>('/company-sources/view'+suffix),api<{requests:DiscoveryRequest[]}>('/company-discovery/requests'),id?api<{candidates:SourceCandidate[]}>('/source-candidates'+suffix):Promise.resolve({candidates:[]} as {candidates:SourceCandidate[]})]);
+      const [p,a,s,o,sp,cs,dr,sc,automation] = await Promise.all([api<{profiles:Profile[]}>('/profiles'),api<{applications:Application[];pending_count:number}>('/applications'+suffix),api<{sources:Source[]}>('/sources'),api<{operations:Operation[];queue_depth:AutomationQueueDepth}>('/operations'+suffix),id?api<{search_profiles:SearchProfile[]}>('/search-profiles'+suffix):Promise.resolve({search_profiles:[]} as {search_profiles:SearchProfile[]}),api<{company_sources:CompanySourceView[]}>('/company-sources/view'+suffix),api<{requests:DiscoveryRequest[]}>('/company-discovery/requests'),id?api<{candidates:SourceCandidate[]}>('/source-candidates'+suffix):Promise.resolve({candidates:[]} as {candidates:SourceCandidate[]}),api<{external_submission_enabled:boolean;submission_limits:{hourly:number;daily:number;company:number}}>('/settings')]);
+      setAutomationSettings(automation);
       if(companySequence===companySourcesSequence.current&&id===profileRef.current){setCompanySources(cs.company_sources);setDiscoveryRequests(dr.requests);}
-      if(profileListRequest===profileListSequence.current)setProfiles(p.profiles);setSources(s.sources);if(id===profileRef.current){setApps(a.applications);setOps(o.operations);setOpsProfileId(id);setSearchProfiles(sp.search_profiles.map(search=>({...search,scheduler:search.criteria.scheduler??search.scheduler})));clearSearchScheduleDrafts();setSourceCandidates(sc.candidates);
+      if(profileListRequest===profileListSequence.current)setProfiles(p.profiles);setSources(s.sources);if(id===profileRef.current){setApps(a.applications);setOps(o.operations);setOperationQueueDepth(o.queue_depth??null);setPendingApplicationCount(Number.isSafeInteger(a.pending_count)?a.pending_count:null);setOpsProfileId(id);setSearchProfiles(sp.search_profiles.map(search=>({...search,scheduler:search.criteria.scheduler??search.scheduler})));clearSearchScheduleDrafts();setSourceCandidates(sc.candidates);
         if(restoreClaim&&pendingApplicationRestore.current===restoreClaim&&navigation===navigationSequence.current&&applicationRestoreProfile.current!==id){
           const summary=a.applications.find(row=>row.id===restoreApplication);
           if(summary){setTabState('Applications');await showApp(restoreApplication!,summary,false);}
@@ -1840,6 +1844,18 @@ function App() {
         profileId={profileId}
         facts={editor.facts}
         api={api}
+      />}
+      {tab==='Automation'&&<AutomationScreen
+        schedulerReady={ready?.checks.scheduler??null}
+        queueDepth={operationQueueDepth}
+        pendingApplications={pendingApplicationCount}
+        countScope={profileId?'selected profile':'whole workspace'}
+        externalSubmissionEnabled={automationSettings?.external_submission_enabled??null}
+        limits={automationSettings?{hourly:automationSettings.submission_limits.hourly,daily:automationSettings.submission_limits.daily,company:automationSettings.submission_limits.company}:null}
+        sourceSchedules={sources.map(source=>({id:source.id,name:source.name,enabled:source.enabled,intervalSeconds:source.poll_interval,status:source.health_status}))}
+        savedSearchSchedules={searchProfiles.flatMap(search=>search.scheduler?[{id:search.id,name:search.name,enabled:search.enabled&&search.scheduler.enabled,intervalSeconds:search.scheduler.interval_seconds}]:[])}
+        companySchedules={companySources.flatMap(source=>source.monitoring?[{id:source.id,companyName:source.company_name,enabled:source.enabled&&source.monitoring.enabled,intervalSeconds:source.monitoring.poll_interval,status:source.monitoring.status,nextDue:source.monitoring.next_due}]:[])}
+        onRefresh={()=>{void refresh().catch(error=>setError(String(error)));void readiness();}}
       />}
       {tab==='Sources'&&<>
         <SourceRelationshipGraph profileId={profileId||null}/>
