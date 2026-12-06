@@ -483,9 +483,7 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                                          "HTTP request escaped before cancellation response assertion")
                                 # Keep the transport-close deadline anchored to
                                 # the response, separate from worker bookkeeping.
-                                acknowledged = response_received_at
-                                phases["cancel_acknowledged_at"] = acknowledged
-                                phases["cancel_worker_deadline_at"] = cancel_deadline_at
+                                phases["cancel_transport_deadline_at"] = cancel_deadline_at
                                 if mode == "connect-stall":
                                     interrupted, interruption, phase = connect_exited, connect_exit, "TCP connect"
                                 elif mode == "tls-stall":
@@ -498,7 +496,7 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                                 f"{phase} transport exceeded the cancellation bound")
                                 self.assertEqual(interruption["fileno"], -1,
                                                  f"Cancelled {phase} transport retained its socket")
-                                transport_elapsed = max(0, interruption["at"] - acknowledged)
+                                transport_elapsed = max(0, interruption["at"] - response_received_at)
                                 # As in the deadline cases, terminal persistence
                                 # and the logging/disposal tail get their own
                                 # finite bound. A held-tail regression proves the
