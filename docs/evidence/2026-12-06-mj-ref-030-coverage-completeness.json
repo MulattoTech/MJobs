@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "requirement_id": "MJ-REF-030",
+  "issue": 400,
+  "status": "PARTIAL",
+  "tested_source_revision": "2ffc4b14de8b98bd71405a8b9e037e9bc6d45fd8",
+  "coverage": {
+    "policy": "tools/ci/coverage_policy.json",
+    "backend": {
+      "files": [
+        "services/ai/tasks.py",
+        "services/ai/prompt_versioning.py",
+        "services/ai/structured_output.py",
+        "services/ai/providers/__init__.py"
+      ],
+      "metric": "weighted covered statement lines",
+      "covered_lines": 364,
+      "total_lines": 405,
+      "measured_lines_pct": 89.88,
+      "minimum_lines_pct": 85.0,
+      "status": "PASS"
+    },
+    "frontend": {
+      "files": [
+        "apps/web/src/ai-provider-settings.tsx",
+        "apps/web/src/ai-prompt-versioning.tsx"
+      ],
+      "metric": "weighted covered source lines",
+      "covered_lines": 19,
+      "total_lines": 30,
+      "measured_lines_pct": 63.33,
+      "minimum_lines_pct": 60.0,
+      "status": "PASS",
+      "per_file_floor_enforced": false
+    }
+  },
+  "provider_task_matrix": {
+    "fixture_kind": "synthetic_offline_only",
+    "provider_count": 6,
+    "task_count": 7,
+    "combination_count": 42,
+    "structured_combinations": 24,
+    "text_combinations": 18,
+    "caller_fixture_only_tasks": [
+      "company_summarization",
+      "requirement_extraction"
+    ],
+    "live_model_calls": 0,
+    "status": "PASS"
+  },
+  "executed_checks": [
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m coverage run --branch --source=services/ai -m pytest -q tests/unit/test_ai_prompt_versioning.py tests/unit/test_ai_providers.py tests/unit/test_ai_structured_output.py tests/unit/test_ai_task_configuration.py tests/unit/test_ci_coverage_gate.py",
+      "result": "PASS: 51 passed, 39 subtests; backend coverage gate 89.88% against 85%"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q tests/unit/test_ci_provider_task_matrix.py",
+      "result": "PASS: 9 passed, 29 subtests"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.ci.provider_task_matrix --output <temporary-json-path>",
+      "result": "PASS: 6 providers x 7 tasks; 42 combinations; live_model_calls=0"
+    },
+    {
+      "command": "npm test --prefix apps/web",
+      "result": "PASS: 165 test files and 1,297 tests; Vitest line coverage 63.33%"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.ci.coverage_gate --kind frontend --report apps/web/coverage/coverage-summary.json --output <temporary-json-path>",
+      "result": "PASS: frontend coverage gate 63.33% against 60%"
+    }
+  ],
+  "limitations": [
+    "Frontend coverage is aggregated across the selected files; ai-provider-settings.tsx measures 8/17 lines (47.06%), and no per-file floor is enforced.",
+    "Hosted GitHub Actions execution and retrieval of uploaded artifacts have not run for this PR revision.",
+    "Independent review is pending.",
+    "Caller-fixture-only tasks do not claim shipped default prompts or live-provider capability; no live provider calls are required."
+  ]
+}
