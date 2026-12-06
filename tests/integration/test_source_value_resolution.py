@@ -239,18 +239,19 @@ class SourceValueResolutionTests(unittest.TestCase):
                 m.company_sources.c.id == source['id'])).mappings().one())
         return source
 
-    def _capture_ats_candidate(self, source, suffix):
-        job_id = identity('freshness-ats-job', source['id'], suffix)
+    def _capture_ats_candidate(self, source, suffix, *, title='Synthetic ATS role'):
+        job_id = identity('freshness-ats-job', source['company_id'], suffix)
         posting_id = identity('freshness-ats-posting', source['id'], suffix)
         application_url = f"https://example.test/jobs/{suffix}"
         at = now()
         normalized = {
-            'title': 'Synthetic ATS role', 'description': 'Fixture only', 'skills': [],
+            'title': title, 'description': 'Fixture only', 'skills': [],
             'location': 'Remote', 'remote_type': 'REMOTE',
             'attributes': {
                 'provider': source['provider'], 'tenant': source['tenant'],
-                'source_id': source['collector_source_id'], 'source_endpoint': source['endpoint'],
-                'collection_strategy': 'API', 'lifecycle_claim': 'ACTIVE',
+                'source_id': source['collector_source_id'] or source['id'],
+                'source_endpoint': source['endpoint'],
+                'collection_strategy': source['collection_strategy'], 'lifecycle_claim': 'ACTIVE',
             },
             'requisition': suffix,
         }
@@ -261,19 +262,30 @@ class SourceValueResolutionTests(unittest.TestCase):
                 'skills': [], 'location': normalized['location'], 'remote_type': 'REMOTE',
                 'attributes': {},
             })
+            if connection.execute(select(m.routes.c.id).where(
+                    m.routes.c.job_id == job_id).limit(1)).first() is None:
+                upsert(connection, m.routes, {
+                    'id': job_id, 'job_id': job_id, 'company_id': source['company_id'],
+                    'provider': source['provider'], 'tenant': source['tenant'],
+                    'requisition': suffix, 'url': application_url,
+                })
             persist_posting(connection, {
                 'id': posting_id, 'job_id': job_id, 'source': source['endpoint'],
                 'source_job_id': suffix, 'source_url': source['endpoint'],
                 'application_url': application_url, 'raw': {'id': suffix}, 'fetched_at': at,
             })
-            observation_id = record_observation(
-                connection, configured_source_id=source['collector_source_id'],
+            observation_source = ({'configured_source_id': source['collector_source_id']}
+                                  if source['collector_source_id'] else
+                                  {'company_source_id': source['id']})
+            observation_id = record_observation(connection, **observation_source,
                 source_endpoint=source['endpoint'], observed_at=at, succeeded=True,
                 available=True, enumerated=1, accepted=1, completeness_sum=1.0, salary_known=0)
             record_candidate(connection, posting_id=posting_id,
                 company_source_id=source['id'], observation_id=observation_id, normalized=normalized)
-            return connection.execute(select(m.posting_value_candidates.c.first_party_observed).where(
-                m.posting_value_candidates.c.posting_id == posting_id)).scalar_one()
+            candidate = dict(connection.execute(select(m.posting_value_candidates).where(
+                m.posting_value_candidates.c.posting_id == posting_id)).mappings().one())
+            return {'id': candidate['id'], 'job_id': job_id,
+                    'first_party_observed': candidate['first_party_observed']}
 
     def test_first_party_ats_requires_exact_employer_binding(self):
         native_tenant = 'synthetic-greenhouse-board'
@@ -284,7 +296,8 @@ class SourceValueResolutionTests(unittest.TestCase):
             authority, _, first_party = _authority_details(connection, native)
         self.assertEqual(authority, 'VERIFIED_ATS')
         self.assertIsNone(first_party)
-        self.assertIsNone(self._capture_ats_candidate(native, 'native-feed-only'))
+        self.assertIsNone(self._capture_ats_candidate(
+            native, 'native-feed-only')['first_party_observed'])
 
         record_company_domain(self.store, 'company', 'rich.example', 'FIRST_PARTY_JOB_LINK',
                               ['Synthetic verified employer origin'])
@@ -294,7 +307,8 @@ class SourceValueResolutionTests(unittest.TestCase):
             authority, _, first_party = _authority_details(connection, bound)
         self.assertEqual(authority, 'VERIFIED_ATS')
         self.assertIs(first_party, True)
-        self.assertIs(self._capture_ats_candidate(bound, 'bound-greenhouse'), True)
+        self.assertIs(self._capture_ats_candidate(
+            bound, 'bound-greenhouse')['first_party_observed'], True)
 
         with self.store.engine.connect() as connection:
             aggregator = {**self.rich, 'endpoint': 'https://indeed.com/jobs'}
@@ -311,7 +325,8 @@ class SourceValueResolutionTests(unittest.TestCase):
             authority, _, first_party = _authority_details(connection, bound)
         self.assertEqual(authority, 'VERIFIED_ATS')
         self.assertIs(first_party, True)
-        self.assertIs(self._capture_ats_candidate(bound, 'bound-lever'), True)
+        self.assertIs(self._capture_ats_candidate(
+            bound, 'bound-lever')['first_party_observed'], True)
 
         unbound_tenant = 'global:unbound-employer'
         unbound_company = identity('lever', unbound_tenant)
@@ -321,7 +336,29 @@ class SourceValueResolutionTests(unittest.TestCase):
             authority, _, first_party = _authority_details(connection, unbound)
         self.assertEqual(authority, 'UNKNOWN')
         self.assertIsNone(first_party)
-        self.assertIsNone(self._capture_ats_candidate(unbound, 'unbound-lever'))
+        self.assertIsNone(self._capture_ats_candidate(
+            unbound, 'unbound-lever')['first_party_observed'])
+
+    def test_disabling_native_greenhouse_keeps_historical_authority_for_resolution(self):
+        tenant = 'synthetic-disabled-board'
+        company_id = identity('greenhouse', tenant)
+        native = self._ats_observation_source(
+            'greenhouse', tenant, company_id, bound=False)
+        native_candidate = self._capture_ats_candidate(native, 'shared-requisition')
+        later_source = upsert_company_job_source(
+            self.store, company_id=company_id, provider='rss', tenant_identifier='fixture',
+            feed_url='https://unverified.example/jobs.xml', collection_strategy='RSS')
+        self._capture_ats_candidate(later_source, 'shared-requisition', title='Later unverified title')
+
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.job_sources).where(
+                m.job_sources.c.id == native['collector_source_id']).values(enabled=False))
+            resolved = resolve_job_values(connection, native_candidate['job_id'], at=now())
+
+        self.assertEqual(resolved['attributes']['source_resolution']['authority'], 'VERIFIED_ATS')
+        self.assertEqual(resolved['attributes']['source_resolution']['selected_candidate_id'],
+                         native_candidate['id'])
+        self.assertEqual(resolved['title'], 'Synthetic ATS role')
 
     def test_legacy_freshness_fields_are_unknown_without_derived_provenance(self):
         view = canonical_job_view({

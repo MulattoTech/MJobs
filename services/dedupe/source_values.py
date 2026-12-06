@@ -125,11 +125,12 @@ def _authority_details(connection, source):
         else:
             from services.discovery.sources.lever import endpoint as lever_endpoint
             exact_endpoint = source['endpoint'] == lever_endpoint(source['tenant'])
-        collector_matches = (collector['enabled'] and collector['provider'] == source['provider']
+        collector_identity_matches = (collector['provider'] == source['provider']
             and collector['tenant'] == source['tenant'] and exact_endpoint)
+        collector_matches = collector['enabled'] and collector_identity_matches
         tenant_matches = (tenant and tenant['company_id'] == source['company_id']
             and tenant['provider'] == source['provider'] and tenant['tenant_identifier'] == source['tenant'])
-        if (source['provider'] == 'greenhouse' and collector_matches and tenant_matches
+        if (source['provider'] == 'greenhouse' and collector_identity_matches and tenant_matches
                 and source['company_id'] == identity('greenhouse', source['tenant'])):
             return ('VERIFIED_ATS', ['Collected from the configured native Greenhouse API and matching board tenant.',
                                     'This verifies the ATS feed origin, not the employer domain or identity.'], None)
