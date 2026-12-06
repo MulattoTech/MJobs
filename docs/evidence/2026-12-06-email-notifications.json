@@ -3,13 +3,13 @@
   "requirement_id": "MJ-REQ-204.N01",
   "parent_requirement": "MJ-REQ-204",
   "issue": "https://github.com/MulattoTech/MJobs/issues/362",
-  "recorded_at_utc": "2026-12-06T14:46:41Z",
+  "recorded_at_utc": "2026-12-06T23:38:43Z",
   "source": {
     "repository": "MulattoTech/MJobs",
-    "base_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
-    "tested_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
-    "tested_tree": "8daca0ce958430dc1de1349f73ea6c9661f869cf",
-    "branch": "origin/main",
+    "base_sha": "2868b4b058c1f11bbc14d2de66f9b99acb75a90f",
+    "tested_sha": "ce281235f8f712c2a1bb437fd2edad32a0e7e96f",
+    "tested_tree": "f778276ad35382ecc952bdbc3d2f396a7e25b51a",
+    "branch": "rebased PR branch over origin/main",
     "implementation_pr": "https://github.com/MulattoTech/MJobs/pull/1044",
     "implementation_pr_state": "MERGED",
     "files": [
@@ -32,12 +32,12 @@
   },
   "validation": [
     {
-      "command": "python -m pytest -q tests/unit/test_email_provider.py tests/unit/test_notification_configuration.py tests/unit/test_ntfy_provider.py tests/unit/test_discord_provider.py tests/unit/test_slack_provider.py tests/unit/test_email_status.py tests/integration/test_notification_delivery.py",
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -c <inline pytest.main -q with CompactNodeIds plugin; seven focused notification files>",
       "result": "PASS",
-      "detail": "218 passed, 2 skipped, 9 subtests passed in 4.02s. The two skips are PostgreSQL-only parameterizations without a configured PostgreSQL URL. Pygments was supplied through a temporary test-only PYTHONPATH because the system pytest installation lacked it; no global or repository dependencies were changed."
+      "detail": "218 passed, 2 skipped, 9 subtests passed in 4.21s on rebased tree ce281235f8f712c2a1bb437fd2edad32a0e7e96f. The in-memory plugin shortens only generated node IDs over 3000 characters to path/function/hash, avoiding Windows PYTEST_CURRENT_TEST length overflow; test inputs and assertions are unchanged. The two skips are PostgreSQL-only parameterizations without a configured PostgreSQL URL."
     },
     {
-      "command": "python -m cli.notifications capabilities",
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m cli.notifications capabilities",
       "result": "PASS",
       "detail": "Emitted the Email descriptor with smtp_ssl_implicit_tls_port_465 and smtp_auth_username_password; verified_tls_hostname, generic_plain_text, single_configured_recipient, bounded_protocol_io, smtp_server_acceptance_only; and explicit unsupported capabilities."
     },
