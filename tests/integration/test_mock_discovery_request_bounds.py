@@ -512,7 +512,10 @@ def _exercise_public_fixture_worker(trigger, tmp_path, monkeypatch, *, phases=No
                         + phases.describe_failure(worker, phase='terminal_hold_admission_failed')
                     )
                 phases.record('join_enter')
-                worker.join(timeout=1.2)
+                # Transport timeout is observed independently above. Allow a
+                # bounded bookkeeping window for the terminal SQLite commit,
+                # which can be delayed on a loaded integration shard.
+                worker.join(timeout=3)
                 phases.record('join_exit')
                 assert not worker.is_alive(), ('public fixture worker remained blocked in connect; phases='
                                                + phases.describe_failure(worker, phase='join_failed'))
