@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "evidence_id": "MJ-REF-001-ROLE-LENS-MATCH-CONTEXT-20261206",
+  "issue": 371,
+  "requirement_id": "MJ-REF-001",
+  "result": "PARTIAL",
+  "recorded_at_utc": "2026-12-06T21:46:15Z",
+  "branch": "orchestrator/role-lenses/mj-ref-001-match-lens",
+  "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+  "implementation_commit": "89ff7b0b197c19190e3948bcc66e24f5aa250c07",
+  "implementation_tree": "a60261f619076fa6db009a027c4d9e0f9274169b",
+  "issue_and_pr_preflight": {
+    "issue_state": "OPEN",
+    "matching_open_pr_found": false,
+    "origin_main_scope": "Versioned lenses, fact-safe selection, and document preparation were already present; the prior MJ-REF-001 receipt identified live match-context integration as the remaining gap."
+  },
+  "input_sha256": {
+    "apps/web/src/main.tsx": "3b333428d5055fa1b78166a24d57421d4335c5a54c934c5552096bc2f2d668af",
+    "apps/web/src/role-lens-picker.tsx": "601516ee4ede12468faef237fccbe717c6fdbc26d5ba871ffd21f1dcf82e6215",
+    "tests/browser/test_matching_explanation_workflow.py": "cdd51553b84590a0c06151f2412f03c1104d2b6e9324334efc127f6c791fa185"
+  },
+  "acceptance": {
+    "versioned_lens_configuration_independent_of_career_facts": "PASS - Existing role-lens definitions remain versioned separately from CareerFacts.",
+    "truthful_selection_and_emphasis": "PASS - The profile/job picker reads only verified, user-approved facts and approved story revisions; the browser regression shows only its existing synthetic fact and marks it emphasized without changing its content.",
+    "matching_and_document_selection": "PASS - The live match context displays a deterministic role-title suggestion and permits explicit ID/version readback; the confirmed selection remains connected to resume and cover-letter preparation.",
+    "different_emphasis_from_same_fact_set": "PASS - Existing role-lens generation regressions verify different lens emphasis/order from the same unchanged facts.",
+    "visible_lens_influence": "PASS - Match context displays the suggested/confirmed lens and emphasized fact IDs; document history already records the selected lens and version.",
+    "numeric_match_score": "UNCHANGED - Lenses guide evidence presentation and do not alter scoring."
+  },
+  "validation": {
+    "baseline_red": "PASS - Before the UI wiring, the new browser regression failed because the match-context lens container was absent; after implementation it passed.",
+    "python_command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q tests/unit/test_role_lenses.py tests/integration/test_role_lenses_api.py tests/integration/test_role_lens_generation.py tests/integration/test_role_lens_application_mount.py",
+    "python_result": "PASS - 18 tests, 13 subtests, 0 skips.",
+    "browser_command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q tests/browser/test_matching_explanation_workflow.py tests/browser/test_role_lens_generation.py",
+    "browser_result": "PASS - 2 connected Chromium tests; synthetic/local fixtures only.",
+    "web_unit_command": "npm --prefix apps/web run test -- src/role-lens-picker.test.tsx src/matching-explanation-workflow.test.tsx",
+    "web_unit_result": "PASS - 2 files, 16 tests.",
+    "web_build_command": "npm --prefix apps/web run build",
+    "web_build_result": "PASS - TypeScript and Vite production build; Vite reported the existing large-bundle advisory.",
+    "provenance_command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.commit_provenance --commit HEAD",
+    "provenance_result": "PASS - complete AI-Agent, AI-Model, Requirement, Validation, and UTC-Date trailers.",
+    "diff_check": "PASS - git diff --check origin/main...HEAD."
+  },
+  "limitations": [
+    "Full repository, PostgreSQL/Redis, hosted exact-head checks, and independent review were NOT_RUN at receipt creation.",
+    "Canonical acceptance remains PARTIAL pending independent review, required hosted checks, and integration-owner reconciliation.",
+    "The shared capability/reference matrices and requirement index were not edited, as explicitly requested.",
+    "The historical docs/FEATURE_COMPLETENESS.md snapshot was not rewritten; the current dashboard and canonical acceptance are integration-owner controlled."
+  ],
+  "release_safety": {
+    "external_application_submission": "OFF",
+    "third_party_code_or_assets_copied": false
+  }
+}

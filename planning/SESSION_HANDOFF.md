@@ -958,3 +958,11 @@ Next: finish composition review, run live existing-PR preflight and one ordinary
 ### Hosted follow-up — rate-clock isolation
 
 Published `4e548e79fa995d6c2375805c4d8b9b4c6c7ea28a` failed one hosted unit: rate7 bootstrap proofNone (5334passed/55skipped/5203subtests). Synthetic Compose passed. A synchronized offline experiment reproduced a matching cause: the test helper patched the process-wide clock, allowing a real monitor thread to consume its fake deadline. The exact historical hosted interleaving is untraced. Test-only repair `c65ca5183ac2719dc981ea7777eab13192a05616` isolates module clock bindings and adds a failing-first negative regression; production budgets/assertions unchanged. Independent review APPROVE;174tests26subtests passed. Combined candidate `4b7a0b19de9fad7a134328d44f4a27d20da2b7a7`:864tests128subtests passed, no reported skips. Exact receipts/hashes appended to the evidence JSON. No numbered acceptance promotion. Wait for previous hosted jobs to finish before admitting corrected candidate; normal nonforce draft update only.
+
+### MJ-REF-001 role-lens match-context slice — 2026-12-06
+
+Source commit `89ff7b0b197c19190e3948bcc66e24f5aa250c07` is based on `origin/main` `6b12b477e8a80b2e191418d55126435ed5896d38` on `orchestrator/role-lenses/mj-ref-001-match-lens`. Issue #371 was OPEN with no matching open PR. The previous role-lens evidence named match-context integration as the remaining gap. The job match context now contains the existing deterministic/explicit role-lens picker, exposes approved fact emphasis, and retains the confirmed selection for document preparation; the score is unchanged. Receipt: `docs/evidence/2026-12-06-role-lens-match-context.json`.
+
+Exact-source checks passed: web build; Python role-lens suite (18 tests, 13 subtests); connected match/document browser flows (2); focused web tests (16); provenance and diff checks. Full repository, PostgreSQL/Redis, hosted checks, and independent review were NOT_RUN. Canonical acceptance remains PARTIAL. Shared planning matrices/index and the historical completeness snapshot remain unchanged under the authorized scope.
+
+Next: continue on the PR associated with this branch, notify `mjobs-114`, and request independent review; keep the native goal ACTIVE until review passes. Do not promote canonical acceptance from this local slice.
