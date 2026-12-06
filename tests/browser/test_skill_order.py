@@ -11,7 +11,7 @@ from sqlalchemy import update
 import uvicorn
 
 from apps.api.main import create_app
-from fixtures.browser_ports import bound_browser_socket
+from fixtures.browser_ports import bound_browser_socket, run_owned_browser_server
 from fixtures.mock_server import fixture_server
 from packages.persistence import models as m
 from packages.persistence.store import Store
@@ -78,7 +78,7 @@ class SkillOrderBrowserTests(unittest.TestCase):
             origin = f'http://127.0.0.1:{sock.getsockname()[1]}'
             app = create_app(store, 'http://127.0.0.1:1', root, 'redis://127.0.0.1:1/0', operation_mode='FIXTURE')
             server = uvicorn.Server(uvicorn.Config(app, log_level='error'))
-            thread = threading.Thread(target=server.run, kwargs={'sockets': [sock]}, daemon=True)
+            thread = threading.Thread(target=run_owned_browser_server, args=(server,), kwargs={'sockets': [sock]}, daemon=True)
             thread.start()
             try:
                 deadline = time.monotonic() + 10
@@ -201,7 +201,7 @@ class SkillOrderBrowserTests(unittest.TestCase):
             sock=bound_browser_socket();origin=f'http://127.0.0.1:{sock.getsockname()[1]}'
             app=create_app(store,'http://127.0.0.1:1',root,'redis://127.0.0.1:1/0',operation_mode='FIXTURE')
             server=uvicorn.Server(uvicorn.Config(app,log_level='error'))
-            thread=threading.Thread(target=server.run,kwargs={'sockets':[sock]},daemon=True);thread.start()
+            thread=threading.Thread(target=run_owned_browser_server, args=(server,),kwargs={'sockets':[sock]},daemon=True);thread.start()
             try:
                 deadline=time.monotonic()+10
                 while not server.started:
@@ -468,7 +468,7 @@ class SkillOrderBrowserTests(unittest.TestCase):
             sock=bound_browser_socket();origin=f'http://127.0.0.1:{sock.getsockname()[1]}'
             app=create_app(store,'http://127.0.0.1:1',root,'redis://127.0.0.1:1/0',operation_mode='FIXTURE')
             server=uvicorn.Server(uvicorn.Config(app,log_level='error'))
-            thread=threading.Thread(target=server.run,kwargs={'sockets':[sock]},daemon=True);thread.start()
+            thread=threading.Thread(target=run_owned_browser_server, args=(server,),kwargs={'sockets':[sock]},daemon=True);thread.start()
             try:
                 deadline=time.monotonic()+10
                 while not server.started:
@@ -565,7 +565,7 @@ class SkillOrderBrowserTests(unittest.TestCase):
             sock=bound_browser_socket();origin=f'http://127.0.0.1:{sock.getsockname()[1]}'
             app=create_app(store,'http://127.0.0.1:1',root,'redis://127.0.0.1:1/0',operation_mode='FIXTURE')
             server=uvicorn.Server(uvicorn.Config(app,log_level='error'))
-            thread=threading.Thread(target=server.run,kwargs={'sockets':[sock]},daemon=True);thread.start()
+            thread=threading.Thread(target=run_owned_browser_server, args=(server,),kwargs={'sockets':[sock]},daemon=True);thread.start()
             try:
                 deadline=time.monotonic()+10
                 while not server.started:

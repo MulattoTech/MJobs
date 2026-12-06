@@ -3,20 +3,24 @@ from __future__ import annotations
 
 import copy
 import json
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
-import xml.etree.ElementTree as ET
 
 import pytest
 import yaml
 from _pytest.junitxml import bin_xml_escape, mangle_test_address
 from sqlalchemy.engine import make_url
 
-from fixtures.postgres_ci_template import OwnedDatabaseTemplate, disposable_url, require_template_inputs
+from fixtures.postgres_ci_template import (
+    OwnedDatabaseTemplate,
+    disposable_url,
+    require_template_inputs,
+)
+from tests.unit.test_shard_evidence import evidence, write_report
 from tools.ci.junit_identity import canonical_junit_identity, load_hosted_skips
 from tools.ci.shard_evidence import verify_shard
 from tools.ci.unit_shard_evidence import reconcile as reconcile_unit
-from tests.unit.test_shard_evidence import evidence, write_report
 
 ROOT = Path(__file__).resolve().parents[2]
 URL = "postgresql+psycopg://mjobs@127.0.0.1:5432/mjobs_test"

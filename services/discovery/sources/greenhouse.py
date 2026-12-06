@@ -382,6 +382,16 @@ class Greenhouse:
             raise SourceError("SOURCE_JOB_ID_MISMATCH")
         return raw
 
+    def search_posting(self, job_id):
+        """Read one exact public posting without claiming board inventory."""
+        raw = self.fetch(job_id)
+        company_name = raw.get("company_name")
+        if not isinstance(company_name, str) or not (name := plain_text(company_name)[:200]):
+            raise SourceError("SOURCE_INVALID_JOB")
+        company = SourceCompany(("greenhouse", self.tenant), name,
+                                "https://job-boards.greenhouse.io/" + self.tenant)
+        return SearchBatch(self._request_url("/jobs"), (SourceItem(raw, company),), company)
+
     def _application_url(self, raw):
         if not isinstance(raw, dict):
             return ""

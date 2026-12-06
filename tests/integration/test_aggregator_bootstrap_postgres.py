@@ -6,12 +6,12 @@ worker assertions are inherited unchanged; only the SQLite lock probe has a
 PostgreSQL equivalent. Worker tests require the actual product dispatcher.
 No RQ server, public provider request or full journey is exercised here.
 """
-from copy import deepcopy
 import json
 import os
-from pathlib import Path
 import time
 import unittest
+from copy import deepcopy
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -20,7 +20,10 @@ from alembic.config import Config
 from sqlalchemy import create_engine, select, text
 
 from fixtures.postgres_ci_template import (
-    OwnedDatabaseTemplate, disposable_url, require_template_inputs, verify_template,
+    OwnedDatabaseTemplate,
+    disposable_url,
+    require_template_inputs,
+    verify_template,
 )
 from packages.persistence import models as m
 from packages.persistence.store import Store
@@ -29,7 +32,6 @@ from tests.integration import test_aggregator_bootstrap_collection as collection
 from tests.integration import test_aggregator_bootstrap_worker as worker
 from tests.integration.test_remotive import RAW_REMOTIVE_PAYLOAD
 from tests.integration.test_spine import PROFILE
-
 
 _template_pool = None
 # Validate before unittest's URL-dependent class skips can hide an opt-in error.
@@ -118,7 +120,9 @@ class AggregatorBootstrapCollectionPostgresTests(collection.AggregatorBootstrapC
     _drop_owned_schema = _PostgresCollectionFixture._drop_owned_schema
 
     def test_positive_native_hint_parsing_can_lock_source_before_staging(self):
-        from services.company_discovery.aggregator_bootstrap import extract_bootstrap_hint
+        from services.company_discovery.aggregator_bootstrap import (
+            extract_bootstrap_hint,
+        )
         self._activate_v2()
         lineage = self.parent_operation()
         self.rows[0]['description'] += '<a href="https://job-boards.greenhouse.io/acme/jobs/1001">Apply</a>'
@@ -139,7 +143,6 @@ class AggregatorBootstrapCollectionPostgresTests(collection.AggregatorBootstrapC
             with self.store.engine.begin() as connection:
                 self.assertEqual(connection.execute(select(m.job_sources.c.id).where(
                     m.job_sources.c.id == self.source_id).with_for_update(nowait=True)).scalar_one(), self.source_id)
-            return None
         with patch('services.company_discovery.aggregator_bootstrap.extract_bootstrap_hint', side_effect=probe) as extract:
             self.assertEqual(self.collect()['jobs_seen'], 1)
         extract.assert_called_once()

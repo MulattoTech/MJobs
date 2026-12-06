@@ -12,8 +12,8 @@ from statistics import median
 
 from tools.ci.integration_split import invocation, target_weights
 from tools.ci.integration_timing_profile import report_timings
-from tools.ci.shard_evidence import PROOF_NAME, TEMPLATE_TARGET, verify_shard
 from tools.ci.junit_identity import load_hosted_skips
+from tools.ci.shard_evidence import PROOF_NAME, TEMPLATE_TARGET, verify_shard
 
 ROOT = Path(__file__).resolve().parents[2]
 

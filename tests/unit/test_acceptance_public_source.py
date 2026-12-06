@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from cli.acceptance_public_source import run, _digest
+from cli.acceptance_public_source import CHILD_DYNAMIC, CHILD_FIELDS, run, _digest, validate_child_source_cleanup
 from services.discovery.sources.registry import source_adapter
 
 
@@ -625,6 +625,59 @@ class PublicSourceObservationTests(unittest.TestCase):
         self.assertFalse(any(path.endswith('/domain-proofs') for _, path, _ in self.api.calls))
         self.assertFalse(self.api.source['enabled'])
 
+    def test_cleanup_summary_binds_to_terminal_child_lineage_and_owned_sources(self):
+        child = self.child('COMPLETED')
+        lineage = _digest([{key: child[key] for key in CHILD_FIELDS if key not in CHILD_DYNAMIC}])
+        evidence = {
+            'collection_operation_id': child['parent_operation_id'],
+            'collection_operation_attempt': child['parent_operation_attempt'],
+            'child_discovery': {
+                'parent_operation_id': child['parent_operation_id'],
+                'parent_operation_attempt': child['parent_operation_attempt'],
+                'children': [child],
+                'lineage_sha256': lineage,
+                'enrolled_sources': [{'source_id': 'native-source', 'company_source_id': 'company-source'}],
+            },
+        }
+        self.assertIsNone(validate_child_source_cleanup(evidence))
+        cleanup = {'lineage_sha256': lineage, 'acceptance_result': 'PASS', 'acceptance_success': True,
+                   'company_sources_disabled': ['company-source'], 'global_sources_disabled': ['native-source']}
+        self.assertEqual(validate_child_source_cleanup({**evidence, 'child_source_cleanup': cleanup}), cleanup)
+        for altered in ({'lineage_sha256': '0' * 64}, {'global_sources_disabled': ['unowned']},
+                        {'company_sources_disabled': ['company-source', 'company-source']},
+                        {'acceptance_success': 1}, {'token': 'do-not-copy'}):
+            with self.subTest(fields=sorted(altered)):
+                with self.assertRaisesRegex(ValueError, 'CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED'):
+                    validate_child_source_cleanup({**evidence, 'child_source_cleanup': {**cleanup, **altered}})
+
+    def test_owned_callback_cleanup_summary_is_serialized_with_the_public_capture(self):
+        from tests.unit.test_acceptance_employer_verification_opt_in import _controlled_profile, _controlled_ui_artifact
+
+        self.domain_fixture()
+        self.api.profile = _controlled_profile(profile_id='profile', version=VERSION)
+        baseline = {**BASELINE, **_controlled_ui_artifact(profile=self.api.profile,
+            source=BASELINE['source'], run_id='campaign', origin='http://127.0.0.1:18700'), 'timestamp': STAMP}
+        baseline['employer_verification_opt_in'].update(saved_at_utc=STAMP, baseline_bound_at_utc=STAMP)
+
+        def containment(stage, context):
+            if stage not in {'finalize', 'cleanup'}:
+                return deepcopy(PROOF)
+            return {**PROOF, 'child_source_cleanup': {
+                'lineage_sha256': context['owned_child_lineage_sha256'], 'acceptance_result': 'PASS',
+                'acceptance_success': True, 'company_sources_disabled': [], 'global_sources_disabled': [],
+            }}
+
+        with (patch('cli.acceptance_public_employer.begin'),
+              patch('cli.acceptance_public_employer.capture', return_value={'status': 'COMPLETE'})):
+            result = run('http://127.0.0.1:18700', baseline, self.path,
+                acceptance_run_id='campaign', request=self.api.request, execution_scope='CONTROLLED_TRANSPORT',
+                containment_preflight=containment, employer_verification=True,
+                utc_now=lambda: datetime.fromisoformat(STAMP))
+        self.assertEqual(result['result'], 'PASS', result)
+        persisted = self.path.read_text(encoding='utf-8')
+        self.assertEqual(json.loads(persisted)['child_source_cleanup'], result['child_source_cleanup'])
+        self.assertNotIn(PROOF['token'], persisted)
+
     def test_child_lineage_or_incomplete_response_is_never_admitted(self):
         for change in ('parent', 'profile', 'source', 'snapshot', 'incomplete', 'replacement'):
             with self.subTest(change=change):
@@ -1003,6 +1056,65 @@ class PublicSourceObservationTests(unittest.TestCase):
         self.assertEqual(result['result'], 'PASS', result)
         self.assertEqual(result['observed_real_job_ids'], sorted(jobs))
 
+    def test_tied_initial_public_jobs_include_first_distinct_score(self):
+        original = self.api.request
+        from packages.persistence.store import identity
+
+        jobs = {}
+        for number, score in enumerate((100, 100, 100, 100, 100, 66.67, 50)):
+            job_id = f'real-job-{number}'
+            job = dict(deepcopy(self.api.public), id=job_id, match_score=score)
+            native = 'provider-job-' + str(number)
+            posting = job['postings'][0]
+            posting['job_id'] = job_id
+            posting['raw'].update(guid='https://weworkremotely.com/remote-jobs/' + native,
+                link='https://weworkremotely.com/remote-jobs/' + native)
+            posting['source_job_id'] = identity(job['company_id'], native)
+            posting['id'] = identity(self.api.public['attributes']['source_id'], posting['source_job_id'])
+            posting['snapshots'][0]['sha256'] = _digest(posting['raw'])
+            job['attributes']['native_posting_id'] = native
+            jobs[job_id] = job
+
+        limits = []
+
+        def read(method, path, **kwargs):
+            if method == 'GET' and path.removeprefix('/jobs/') in jobs:
+                return jobs[path.removeprefix('/jobs/')]
+            if path == '/jobs':
+                limit = kwargs['params']['limit']
+                limits.append(limit)
+                return {'jobs': list(jobs.values())[:limit]}
+            return original(method, path, **kwargs)
+
+        self.api.request = read
+        result = self.observe()
+        self.assertEqual(result['result'], 'PASS', result)
+        self.assertEqual(limits, [5, 12])
+        self.assertEqual(result['observed_real_job_ids'], list(jobs)[:6])
+        self.assertEqual([row['ranked_match_score'] for row in result['observations']], [100] * 5 + [66.67])
+        from cli.acceptance_public_source import public_job_proof_limit
+        self.assertEqual(public_job_proof_limit(result), 12)
+        del result['observations'][-1]['ranked_match_score']
+        self.assertEqual(public_job_proof_limit(result), 5)
+
+    def test_expanded_tied_public_jobs_require_the_same_ranked_prefix(self):
+        from cli.acceptance_public_source import ObservationError, _public_job_rows
+
+        tied = [{'id': f'job-{index}', 'match_score': 100} for index in range(5)]
+        for replacement, should_fail in ((tied, False), (list(reversed(tied)), True)):
+            with self.subTest(should_fail=should_fail):
+                def read(method, path, *, params):
+                    self.assertEqual((method, path), ('GET', '/jobs'))
+                    self.assertEqual(params['profile_id'], 'profile')
+                    self.assertEqual(params['job_source_id'], 'source')
+                    return {'jobs': tied if params['limit'] == 5 else replacement}
+
+                if should_fail:
+                    with self.assertRaisesRegex(ObservationError, 'PUBLIC_JOB_COHORT_CHANGED'):
+                        _public_job_rows(read, 'source', 'profile')
+                else:
+                    self.assertEqual(_public_job_rows(read, 'source', 'profile'), tied)
+
     def test_missing_containment_blocks_before_any_write(self):
         result = self.observe(containment_preflight=lambda *_: {'scheduler_contained': False})
         self.assertEqual(result['error_code'], 'SCHEDULER_CONTAINMENT_REQUIRED')
@@ -1228,6 +1340,94 @@ class PublicSourceObservationTests(unittest.TestCase):
                 result = self.observe()
                 self.assertEqual(result['result'], 'FAIL')
                 self.assertEqual(result['error_code'], 'BASELINE_SELECTION_CHANGED')
+
+    def test_final_selection_drift_does_not_replace_first_error_or_cleanup_error(self):
+        self.api.state = 'BLOCKED'
+        self.api.after_collection = lambda: self.api.fixture.update(
+            match={'secret_payload': 'PRIVATE_SELECTION_SENTINEL'})
+        def containment(stage, _context):
+            return dict(PROOF, token='other-owner' if stage == 'cleanup' else PROOF['token'])
+
+        result = self.observe(containment_preflight=containment)
+        self.assertEqual(result['error_code'], 'PUBLIC_COLLECTION_BLOCKED')
+        self.assertEqual(result['failure_phase'], 'collection')
+        self.assertEqual(result['cleanup'], {'status': 'PRESERVED_OWNERSHIP_CHANGED'})
+        self.assertEqual(result['cleanup_error_code'], 'SOURCE_OWNERSHIP_CHANGED')
+        self.assertEqual(result['final_selection_error_code'], 'BASELINE_SELECTION_CHANGED')
+        self.assertEqual(result['selection_failures'], [{
+            'phase': 'final', 'witness': 'selection', 'check': 'digest',
+            'changed': {'job': ['match']}, 'error_code': 'BASELINE_SELECTION_CHANGED',
+        }])
+        self.assertTrue(self.api.source['enabled'])
+        self.assertNotIn('PRIVATE_SELECTION_SENTINEL', self.path.read_text(encoding='utf-8'))
+
+    def test_selection_read_failure_does_not_claim_digest_drift(self):
+        read_failed = False
+        original = self.api.request
+
+        def request(method, path, **kwargs):
+            nonlocal read_failed
+            if (method, path) == ('GET', '/operations/public-operation'):
+                read_failed = True
+            if read_failed and (method, path) == ('GET', '/jobs/fixture-job'):
+                raise OSError('PRIVATE_SELECTION_SENTINEL')
+            return original(method, path, **kwargs)
+
+        self.api.request = request
+        result = self.observe()
+        self.assertEqual(result['error_code'], 'PUBLIC_OBSERVATION_API_OR_RECORD_INVALID')
+        self.assertEqual(result['failure_phase'], 'after_collection')
+        self.assertEqual(result['cleanup'], {'status': 'RESTORED_DISABLED'})
+        self.assertEqual(result['final_selection_error_code'], 'SELECTION_READ_FAILED')
+        self.assertEqual(result['selection_failures'], [
+            {'phase': phase, 'witness': 'job', 'check': 'read', 'error_code': 'SELECTION_READ_FAILED'}
+            for phase in ('after_collection', 'final')])
+        self.assertNotIn('PRIVATE_SELECTION_SENTINEL', self.path.read_text(encoding='utf-8'))
+
+    def test_final_read_failure_has_its_own_code_when_collection_succeeded(self):
+        original = self.api.request
+
+        def request(method, path, **kwargs):
+            if ((method, path) == ('GET', '/jobs/fixture-job')
+                    and self.api.source is not None and not self.api.source['enabled']):
+                raise OSError('PRIVATE_SELECTION_SENTINEL')
+            return original(method, path, **kwargs)
+
+        self.api.request = request
+        result = self.observe()
+        self.assertEqual(result['result'], 'FAIL')
+        self.assertEqual(result['failure_phase'], 'final')
+        self.assertEqual(result['error_code'], 'SELECTION_READ_FAILED')
+        self.assertEqual(result['cleanup'], {'status': 'RESTORED_DISABLED'})
+        self.assertEqual(result['final_selection_error_code'], 'SELECTION_READ_FAILED')
+        self.assertNotIn('PRIVATE_SELECTION_SENTINEL', self.path.read_text(encoding='utf-8'))
+
+    def test_scope_expiry_after_collection_preserves_policy_and_first_failure(self):
+        expired = False
+
+        def containment(stage, _context):
+            return dict(PROOF, lease_expires_at=STAMP if expired else PROOF['lease_expires_at'])
+
+        self.api.after_collection = lambda: self.api.fixture.update(
+            match={'private_digest_input': 'not in the evidence'})
+        original = self.api.request
+
+        def request(method, path, **kwargs):
+            nonlocal expired
+            value = original(method, path, **kwargs)
+            if (method, path) == ('GET', '/operations/public-operation'):
+                expired = True
+            return value
+
+        self.api.request = request
+        result = self.observe(containment_preflight=containment)
+        self.assertEqual(result['error_code'], 'SOURCE_CONTAINMENT_LEASE_INVALID')
+        self.assertEqual(result['failure_phase'], 'collection')
+        self.assertEqual(result['cleanup'], {'status': 'PRESERVED_OWNERSHIP_CHANGED'})
+        self.assertEqual(result['cleanup_error_code'], 'SOURCE_CONTAINMENT_LOST')
+        self.assertEqual(result['final_selection_error_code'], 'BASELINE_SELECTION_CHANGED')
+        self.assertTrue(self.api.source['enabled'])
+        self.assertEqual(sum(method == 'PUT' for method, _, _ in self.api.calls), 1)
 
     def test_snapshot_corruption_and_fictional_jobs_cannot_prove_real_collection(self):
         for field in ('snapshot', 'fictional', 'stale-fetch'):

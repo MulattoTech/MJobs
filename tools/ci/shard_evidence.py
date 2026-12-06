@@ -9,7 +9,11 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from tools.ci.integration_split import SPLIT_NODES, invocation
-from tools.ci.junit_identity import canonical_junit_identity, load_hosted_skips, verify_hosted_skip
+from tools.ci.junit_identity import (
+    canonical_junit_identity,
+    load_hosted_skips,
+    verify_hosted_skip,
+)
 
 TEMPLATE_TARGET = "tests/integration/test_aggregator_bootstrap_postgres.py"
 PROOF_NAME = "postgres-template-proof.json"
@@ -67,8 +71,13 @@ def verify_shard(manifest: dict, report: Path, targets: list[str], *,
         if identity in expected:
             raise ValueError("Missing or duplicate collected JUnit identity")
         expected[identity] = row["nodeid"]
+    report_root = ET.parse(report).getroot()
+    if any(int(suite.get(counter, "0"))
+           for suite in report_root.iter() if suite.tag in ("testsuite", "testsuites")
+           for counter in ("failures", "errors")):
+        raise ValueError("Failed shard suite")
     actual = set()
-    for case in ET.parse(report).iter("testcase"):
+    for case in report_root.iter("testcase"):
         identity = (case.get("classname"), case.get("name"))
         if identity in actual or identity not in expected:
             raise ValueError("Unexpected or duplicate JUnit identity")

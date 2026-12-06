@@ -1,12 +1,14 @@
 """Use two disposable loopback HTTP listeners to prove redirect containment."""
+import unittest
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
-import unittest
 
 from playwright.sync_api import sync_playwright
 
-from tests.browser.test_manual_capture_review_receipt_safety import fetch_creation_receipt
+from tests.browser.test_manual_capture_review_receipt_safety import (
+    fetch_creation_receipt,
+)
 
 
 @contextmanager
@@ -52,48 +54,47 @@ class CaptureReceiptRedirectGuardTests(unittest.TestCase):
                 sink_requests.append(self.path)
                 self.reply(201)
 
-        with listener(Sink) as sink:
-            with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(headless=True)
-                try:
-                    for redirect in (307, 308):
-                        with self.subTest(redirect=redirect):
-                            source_requests = []
-                            failures = []
-                            class Source(QuietHandler):
-                                def do_GET(self):
-                                    self.reply(200)
+        with listener(Sink) as sink, sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                for redirect in (307, 308):
+                    with self.subTest(redirect=redirect):
+                        source_requests = []
+                        failures = []
+                        class Source(QuietHandler):
+                            def do_GET(self):
+                                self.reply(200)
 
-                                def do_POST(self):
-                                    self.consume()
-                                    source_requests.append(self.path)
-                                    self.reply(redirect, sink+"/redirected-confirmation")
+                            def do_POST(self, requests=source_requests, status=redirect):
+                                self.consume()
+                                requests.append(self.path)
+                                self.reply(status, sink+"/redirected-confirmation")
 
-                            with listener(Source) as source:
-                                context = browser.new_context()
-                                try:
-                                    page = context.new_page()
-                                    def guard(route):
-                                        if route.request.url != source+"/jobs/manual":
-                                            if route.request.url.startswith(source+"/") and route.request.method == "GET":
-                                                route.continue_()
-                                            else:
-                                                route.abort()
-                                            return
-                                        try:
-                                            fetch_creation_receipt(self, route)
-                                        except AssertionError as exc:
-                                            failures.append(str(exc))
-                                        finally:
+                        with listener(Source) as source:
+                            context = browser.new_context()
+                            try:
+                                page = context.new_page()
+                                def guard(route, _request, capture_failures=failures):
+                                    if route.request.url != source+"/jobs/manual":
+                                        if route.request.url.startswith(source+"/") and route.request.method == "GET":
+                                            route.continue_()
+                                        else:
                                             route.abort()
-                                    context.route("**/*", guard)
-                                    page.goto(source+"/", wait_until="domcontentloaded")
-                                    page.evaluate("fetch('/jobs/manual',{method:'POST',body:'synthetic'}).catch(()=>null)")
-                                    self.assertEqual(source_requests, ["/jobs/manual"])
-                                    self.assertEqual(len(failures), 1)
-                                    self.assertIn(f"{redirect} != 201", failures[0])
-                                    self.assertEqual(sink_requests, [])
-                                finally:
-                                    context.close()
-                finally:
-                    browser.close()
+                                        return
+                                    try:
+                                        fetch_creation_receipt(self, route)
+                                    except AssertionError as exc:
+                                        capture_failures.append(str(exc))
+                                    finally:
+                                        route.abort()
+                                context.route("**/*", guard)
+                                page.goto(source+"/", wait_until="domcontentloaded")
+                                page.evaluate("fetch('/jobs/manual',{method:'POST',body:'synthetic'}).catch(()=>null)")
+                                self.assertEqual(source_requests, ["/jobs/manual"])
+                                self.assertEqual(len(failures), 1)
+                                self.assertIn(f"{redirect} != 201", failures[0])
+                                self.assertEqual(sink_requests, [])
+                            finally:
+                                context.close()
+            finally:
+                browser.close()

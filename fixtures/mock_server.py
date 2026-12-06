@@ -469,12 +469,13 @@ def create_mock_app(receipt_file=None, *, scenario="baseline"):
 
 
 @contextmanager
-def fixture_server(receipt_file=None, *, scenario="baseline"):
+def fixture_server(receipt_file=None, *, scenario="baseline", close_connections=False):
     app = create_mock_app(receipt_file, scenario=scenario)
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
-    server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
+    headers = [("Connection", "close")] if close_connections else None
+    server = uvicorn.Server(uvicorn.Config(app, log_level="error", headers=headers))
     thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
     thread.start()
     deadline = time.monotonic() + 10

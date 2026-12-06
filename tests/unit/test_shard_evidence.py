@@ -4,18 +4,24 @@ from __future__ import annotations
 import copy
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import pytest
 import yaml
 
+from fixtures.postgres_ci_template import require_template_inputs
 from tools.ci.integration_split import RECOVERY_FILE, SPLIT_NODES
 from tools.ci.run_shard import select_files
-from tools.ci.shard_evidence import PROOF_NAME, TEMPLATE_TARGET, reconcile, verify_shard, verify_template_proof
-from fixtures.postgres_ci_template import require_template_inputs
+from tools.ci.shard_evidence import (
+    PROOF_NAME,
+    TEMPLATE_TARGET,
+    reconcile,
+    verify_shard,
+    verify_template_proof,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -52,6 +58,21 @@ def test_missing_case_inside_reported_file_is_rejected(tmp_path):
     suite.remove(suite.findall("testcase")[1])
     xml.write(p, encoding="utf-8")
     with pytest.raises(ValueError, match="Missing exact JUnit identities"):
+        verify_shard(m, p, [target], split=False)
+
+
+@pytest.mark.parametrize("element", ["testsuite", "testsuites"])
+@pytest.mark.parametrize("counter", ["failures", "errors"])
+def test_reported_suite_failure_or_error_rejects_clean_case_identities(tmp_path, element, counter):
+    target = "tests/integration/test_pair.py"
+    m = evidence([target+"::test_a"])
+    p = tmp_path/"integration-0.xml"
+    write_report(p, m)
+    assert verify_shard(m, p, [target], split=False)[0] == {target+"::test_a"}
+    xml = ET.parse(p)
+    next(xml.iter(element)).set(counter, "1")
+    xml.write(p, encoding="utf-8")
+    with pytest.raises(ValueError, match="Failed shard suite"):
         verify_shard(m, p, [target], split=False)
 
 
@@ -164,11 +185,11 @@ def test_actual_pytest_manifest_matches_parametrized_and_skipped_junit(tmp_path)
     env["MJOBS_CI_EXCLUDE_NODES"] = "[]"
     args = [sys.executable, "-m", "pytest", "-q", "-p", "tools.ci.shard_collection",
             "--rootdir", str(tmp_path), "tests/browser/test_fixture.py", "--junitxml", str(report)]
-    result = subprocess.run(args, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
+    result = subprocess.run(args, check=False, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stdout+result.stderr
     m = json.loads(manifest.read_text())
     assert len(verify_shard(m, report, ["tests/browser/test_fixture.py"], split=False)[0]) == 3
-    omitted = subprocess.run([*args, "-k", "test_skip"], cwd=tmp_path, env=env,
+    omitted = subprocess.run([*args, "-k", "test_skip"], check=False, cwd=tmp_path, env=env,
                              capture_output=True, text=True, timeout=60)
     assert omitted.returncode != 0
     assert not manifest.exists()
@@ -178,11 +199,13 @@ def test_ci_matrix_preserves_documented_cap_and_required_gate():
     doc = yaml.load((ROOT/".github/workflows/integration.yml").read_text(), Loader=yaml.BaseLoader)
     jobs = doc["jobs"]
     strategy = jobs["shard"]["strategy"]
-    assert strategy["max-parallel"] == "3"
+    assert strategy["max-parallel"] == "12"
     expr = strategy["matrix"]["shard"]
-    assert expr.endswith("|| '[0,1,2]') }}")
-    for size in (3, 4, 6, 8, 10, 12):
+    assert expr.endswith("|| '[0,1,2,3,4,5,6,7]') }}")
+    for size in (3, 4, 6, 10, 12):
         assert f"inputs.shards == '{size}' && '{json.dumps(list(range(size)), separators=(',', ':'))}'" in expr
+    assert doc["on"]["workflow_dispatch"]["inputs"]["shards"]["default"] == "8"
+    assert jobs["required"]["env"]["SHARD_COUNT"] == "${{ inputs.shards || '8' }}"
     assert jobs["required"]["name"] == "Integration / PostgreSQL and Redis"
     assert jobs["required"]["needs"] == "shard"
     assert "tools.ci.shard_evidence" in jobs["required"]["steps"][-1]["run"]

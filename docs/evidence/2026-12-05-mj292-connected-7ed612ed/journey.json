@@ -1,0 +1,3875 @@
+{
+  "continuity": {
+    "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+    "document_ids": [
+      "d56c6a685ff04d703b5ff704ce679772579b62a19da1869aaf392c30ebff6b84",
+      "98571ec1667ebc078893575550a0b5511319351c9c5e2103e757c552e63570b9",
+      "d405b6466cfc342f6e7cf2d2e4d010cd48d3d9c541be85e45e6a6dfc958b20eb",
+      "5d9eadfb2ab9ef93652d0c829786ac8c097c97b8a4a88ed9bad00de2cc12543c",
+      "4792558858dc702c3b8b6d87c436231aa236290c070664df4366a07263af7f5d",
+      "8be001a43e70abc07265cd4a4c7188c01c7352bcff5141c4f56c6c2a4ce1b2d7",
+      "70bdcc3f96c93a13647c8f23f7e8ef4b6e85126547e350c220cf7cd52b5863cb",
+      "d9b8c3b8e1d78301c231f72741262b944b9ef7b1c3edc733eaeaf079519cf547",
+      "a20a776b56a1fd9045652f1545e9c51945fe56c7c01b1a604ca504fb9177f2c2",
+      "9009d2527d8573364174bd7c3c74248c6db0dcc8027ffbab57a1595437e8669d",
+      "0e530741369a4569d746dcc39db673e77579b3da413bcce5dfb8f8045695b636",
+      "10f7729b932c1b15967b8e10a9850da0f5adf3713038e7b6ceab3032f8c8a0d7"
+    ],
+    "employer_discovery_lineage": {
+      "job_ids": [
+        "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+        "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b"
+      ],
+      "operation_id": "027eabf03463032d1e53381bd27fb31793d6b81d681368ed1b3bbc6792e3799b",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "b740f87f-64cf-4db7-b015-5087a89c34ae"
+    },
+    "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+    "observed_job_ids": [
+      "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44"
+    ],
+    "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+    "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+    "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+  },
+  "derived_baseline": {
+    "artifact": "recovery-baseline.json",
+    "sha256": "1d6951b1e0ddc168428bba3e69e0a7bc0b01747ef21f220f2c5d67e36c7d6ab3"
+  },
+  "employer_discovery_lineage": {
+    "job_ids": [
+      "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+      "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533"
+    ],
+    "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+    "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+    "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+  },
+  "employer_observation_segment": "public_browser",
+  "employer_verification": true,
+  "frontend_build": {
+    "receipt": {
+      "build_command": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "build",
+        "--progress",
+        "plain",
+        "--label",
+        "org.opencontainers.image.source=https://github.com/MulattoTech/MJobs",
+        "--label",
+        "org.opencontainers.image.revision=7ed612ede926add62fb7107b617dab32d30d62f2",
+        "--label",
+        "org.opencontainers.image.source-tree=fde0c37c26b56b70e7667727e584ef957a72fdb0",
+        "--file",
+        "infra/docker/Dockerfile",
+        "--tag",
+        "mjobs-req292:sha-7ed612ede926",
+        "--iidfile",
+        "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\outputs\\mj292-protected-yubhub-7ed612ede926-v2\\image.iid",
+        "-"
+      ],
+      "completed_at_utc": "2026-12-05T15:11:56.546479+00:00",
+      "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+      "frontend_assets": {
+        "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+        "assets/index-UynjNX7y.js": "e57cac741a4c173cf37f519235084079bac0b1a029501b8a07df9caed9f3d89e",
+        "index.html": "911868d2e0f4324a576e147c6f635d07757100b0961eb85ba5874278e24af71e"
+      },
+      "image_id": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "result": "PASS",
+      "schema_version": 1,
+      "source_archive_sha256": "8bd6409825f0ae57dac05b3355eedde4fdac09c2d041aa776fd72502cae1406b",
+      "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+      "source_tree": "fde0c37c26b56b70e7667727e584ef957a72fdb0"
+    },
+    "receipt_sha256": "7e0e08b6889b1cd7b59fc3be39d794ad1c341cf9b8cd3c2b1aca433b395aeeb8",
+    "status": "PASS"
+  },
+  "limitations": [
+    "No public-source criteria 11\u201314 acceptance from controlled fixtures.",
+    "Only explicit numbered producer observations receive credit.",
+    "Frontend bundle build provenance requires a separate build receipt."
+  ],
+  "monitoring": true,
+  "monitoring_baseline": {
+    "artifact": "monitoring-baseline.json",
+    "sha256": "b00aff8b63baa35ce432ce5cbc59afecd1b22768e34b6de54c62baf4daa3ad38"
+  },
+  "monitoring_input_baseline": {
+    "artifact": "recovery-baseline.json",
+    "sha256": "1d6951b1e0ddc168428bba3e69e0a7bc0b01747ef21f220f2c5d67e36c7d6ab3"
+  },
+  "observed_real_job_ids": [
+    "168c0652eecc6c89926879e665fb62336e629dbd335c55f96afcc8b959368507",
+    "47a66ceb94a99cdaae470139c0a0293d16f44c4386d3891b907f5567c5af3fba",
+    "5e6b5fb2cb7347e6a4c677d5d194863a907589c72b52febbc71cbaedd9f6af08",
+    "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+    "eb86df6dcfb804502d8bf6dfe83507c4d7aa49f71feca0da028bff9d4cd98f34"
+  ],
+  "public_browser": {
+    "artifact": "public-browser.json",
+    "sha256": "1adff20fc373e84e440e7f82133d143acf616de558a2efccad9df0a7c4d438e7"
+  },
+  "public_observations": {
+    "artifact": "public-observations.json",
+    "sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf"
+  },
+  "public_source_provider": "yubhub",
+  "requirement_id": "MJ-REQ-292",
+  "result": "PASS",
+  "review_status": "NOT_RUN",
+  "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+  "runtime": {
+    "compose_files": [
+      "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.yml",
+      "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture.yml",
+      "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture-recovery.yml",
+      "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\outputs\\mj292-protected-yubhub-7ed612ede926-v2\\fixture-networks.json"
+    ],
+    "containers": {
+      "ai-worker": "2383e3bd9c1c564d2fa348af7ee4d0ce9330191d8e00f650f42fbcc52c2af831",
+      "api": "60b67a139852d14b3f8a35aebed1f2412afc0d1c20b0572b02dcc5a7f3e521df",
+      "company-discovery-worker": "7e488bd536d490dcd0a524842340fcb66a289926fc8080a48d154fdf201e8248",
+      "document-worker": "38a4b299296489d954b6dd90e4a08c8b97b49fd521503180ee24a39c83beabe6",
+      "mock": "c8086b5d1597258817741a43fedc861f109aa5751642a1e638bc67ce597ac009",
+      "postgres": "ff844fc8c675bb4511757d2e17ffd18325de4ef7d34033a31355d6a10d98a207",
+      "redis": "b34f64b229cb5c779909145b55aaf9c795189d08bd69b67c67d01da5059a859a",
+      "scheduler": "25c65b92ee742971ef3b9e6a19f87f77cd8830b55be2fe1d0917ee7253892852",
+      "source-worker": "3e7187d3b551f338ed23368fe701440134884ecef4af9ae9e884448bcc4d481e",
+      "worker": "5cd9f793841dce2c74038fa7db0c21a70c62fb26f18c108745e402821a1cf485"
+    },
+    "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+    "frontend_assets": {
+      "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+      "assets/index-UynjNX7y.js": "e57cac741a4c173cf37f519235084079bac0b1a029501b8a07df9caed9f3d89e",
+      "index.html": "911868d2e0f4324a576e147c6f635d07757100b0961eb85ba5874278e24af71e"
+    },
+    "images": {
+      "ai-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "api": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "company-discovery-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "document-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "mock": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+      "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+      "scheduler": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "source-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc"
+    },
+    "service_started_at": {
+      "ai-worker": "2026-12-05T15:12:06.755903653Z",
+      "api": "2026-12-05T15:12:07.098824073Z",
+      "company-discovery-worker": "2026-12-05T15:12:06.927497182Z",
+      "document-worker": "2026-12-05T15:12:07.435018802Z",
+      "mock": "2026-12-05T15:11:59.470145706Z",
+      "postgres": "2026-12-05T15:11:59.265884658Z",
+      "redis": "2026-12-05T15:11:59.645594233Z",
+      "scheduler": "2026-12-05T15:12:07.301285417Z",
+      "source-worker": "2026-12-05T15:12:07.58201612Z",
+      "worker": "2026-12-05T15:12:06.625956152Z"
+    },
+    "source_manifest_sha256": "f78369841c3312f1d00bb7eff7791bae5592eb9da4bc29290e4c65f0674b1a43"
+  },
+  "runtime_checks": {
+    "monitor_after": {
+      "after": {
+        "compose_files": [
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture-recovery.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\outputs\\mj292-protected-yubhub-7ed612ede926-v2\\fixture-networks.json"
+        ],
+        "containers": {
+          "ai-worker": "2383e3bd9c1c564d2fa348af7ee4d0ce9330191d8e00f650f42fbcc52c2af831",
+          "api": "60b67a139852d14b3f8a35aebed1f2412afc0d1c20b0572b02dcc5a7f3e521df",
+          "company-discovery-worker": "7e488bd536d490dcd0a524842340fcb66a289926fc8080a48d154fdf201e8248",
+          "document-worker": "38a4b299296489d954b6dd90e4a08c8b97b49fd521503180ee24a39c83beabe6",
+          "mock": "c8086b5d1597258817741a43fedc861f109aa5751642a1e638bc67ce597ac009",
+          "postgres": "ff844fc8c675bb4511757d2e17ffd18325de4ef7d34033a31355d6a10d98a207",
+          "redis": "b34f64b229cb5c779909145b55aaf9c795189d08bd69b67c67d01da5059a859a",
+          "scheduler": "25c65b92ee742971ef3b9e6a19f87f77cd8830b55be2fe1d0917ee7253892852",
+          "source-worker": "3e7187d3b551f338ed23368fe701440134884ecef4af9ae9e884448bcc4d481e",
+          "worker": "5cd9f793841dce2c74038fa7db0c21a70c62fb26f18c108745e402821a1cf485"
+        },
+        "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+        "frontend_assets": {
+          "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+          "assets/index-UynjNX7y.js": "e57cac741a4c173cf37f519235084079bac0b1a029501b8a07df9caed9f3d89e",
+          "index.html": "911868d2e0f4324a576e147c6f635d07757100b0961eb85ba5874278e24af71e"
+        },
+        "images": {
+          "ai-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "api": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "company-discovery-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "document-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "mock": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+          "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+          "scheduler": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "source-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc"
+        },
+        "service_started_at": {
+          "ai-worker": "2026-12-05T15:32:50.26641691Z",
+          "api": "2026-12-05T15:32:49.37547445Z",
+          "company-discovery-worker": "2026-12-05T15:32:49.741544184Z",
+          "document-worker": "2026-12-05T15:32:49.863349235Z",
+          "mock": "2026-12-05T15:32:49.074226257Z",
+          "postgres": "2026-12-05T15:32:48.861982051Z",
+          "redis": "2026-12-05T15:32:48.922205829Z",
+          "scheduler": "2026-12-05T15:32:48.645930466Z",
+          "source-worker": "2026-12-05T15:32:52.971914923Z",
+          "worker": "2026-12-05T15:32:49.163886608Z"
+        },
+        "source_manifest_sha256": "f78369841c3312f1d00bb7eff7791bae5592eb9da4bc29290e4c65f0674b1a43"
+      },
+      "before": {
+        "compose_files": [
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture-recovery.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\outputs\\mj292-protected-yubhub-7ed612ede926-v2\\fixture-networks.json"
+        ],
+        "containers": {
+          "ai-worker": "2383e3bd9c1c564d2fa348af7ee4d0ce9330191d8e00f650f42fbcc52c2af831",
+          "api": "60b67a139852d14b3f8a35aebed1f2412afc0d1c20b0572b02dcc5a7f3e521df",
+          "company-discovery-worker": "7e488bd536d490dcd0a524842340fcb66a289926fc8080a48d154fdf201e8248",
+          "document-worker": "38a4b299296489d954b6dd90e4a08c8b97b49fd521503180ee24a39c83beabe6",
+          "mock": "c8086b5d1597258817741a43fedc861f109aa5751642a1e638bc67ce597ac009",
+          "postgres": "ff844fc8c675bb4511757d2e17ffd18325de4ef7d34033a31355d6a10d98a207",
+          "redis": "b34f64b229cb5c779909145b55aaf9c795189d08bd69b67c67d01da5059a859a",
+          "scheduler": "25c65b92ee742971ef3b9e6a19f87f77cd8830b55be2fe1d0917ee7253892852",
+          "source-worker": "3e7187d3b551f338ed23368fe701440134884ecef4af9ae9e884448bcc4d481e",
+          "worker": "5cd9f793841dce2c74038fa7db0c21a70c62fb26f18c108745e402821a1cf485"
+        },
+        "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+        "frontend_assets": {
+          "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+          "assets/index-UynjNX7y.js": "e57cac741a4c173cf37f519235084079bac0b1a029501b8a07df9caed9f3d89e",
+          "index.html": "911868d2e0f4324a576e147c6f635d07757100b0961eb85ba5874278e24af71e"
+        },
+        "images": {
+          "ai-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "api": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "company-discovery-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "document-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "mock": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+          "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+          "scheduler": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "source-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc"
+        },
+        "service_started_at": {
+          "ai-worker": "2026-12-05T15:32:50.26641691Z",
+          "api": "2026-12-05T15:32:49.37547445Z",
+          "company-discovery-worker": "2026-12-05T15:32:49.741544184Z",
+          "document-worker": "2026-12-05T15:32:49.863349235Z",
+          "mock": "2026-12-05T15:32:49.074226257Z",
+          "postgres": "2026-12-05T15:32:48.861982051Z",
+          "redis": "2026-12-05T15:32:48.922205829Z",
+          "scheduler": "2026-12-05T15:32:48.645930466Z",
+          "source-worker": "2026-12-05T15:32:52.971914923Z",
+          "worker": "2026-12-05T15:32:49.163886608Z"
+        },
+        "source_manifest_sha256": "f78369841c3312f1d00bb7eff7791bae5592eb9da4bc29290e4c65f0674b1a43"
+      }
+    },
+    "monitor_prepare": {
+      "after": {
+        "compose_files": [
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture-recovery.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\outputs\\mj292-protected-yubhub-7ed612ede926-v2\\fixture-networks.json"
+        ],
+        "containers": {
+          "ai-worker": "2383e3bd9c1c564d2fa348af7ee4d0ce9330191d8e00f650f42fbcc52c2af831",
+          "api": "60b67a139852d14b3f8a35aebed1f2412afc0d1c20b0572b02dcc5a7f3e521df",
+          "company-discovery-worker": "7e488bd536d490dcd0a524842340fcb66a289926fc8080a48d154fdf201e8248",
+          "document-worker": "38a4b299296489d954b6dd90e4a08c8b97b49fd521503180ee24a39c83beabe6",
+          "mock": "c8086b5d1597258817741a43fedc861f109aa5751642a1e638bc67ce597ac009",
+          "postgres": "ff844fc8c675bb4511757d2e17ffd18325de4ef7d34033a31355d6a10d98a207",
+          "redis": "b34f64b229cb5c779909145b55aaf9c795189d08bd69b67c67d01da5059a859a",
+          "scheduler": "25c65b92ee742971ef3b9e6a19f87f77cd8830b55be2fe1d0917ee7253892852",
+          "source-worker": "3e7187d3b551f338ed23368fe701440134884ecef4af9ae9e884448bcc4d481e",
+          "worker": "5cd9f793841dce2c74038fa7db0c21a70c62fb26f18c108745e402821a1cf485"
+        },
+        "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+        "frontend_assets": {
+          "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+          "assets/index-UynjNX7y.js": "e57cac741a4c173cf37f519235084079bac0b1a029501b8a07df9caed9f3d89e",
+          "index.html": "911868d2e0f4324a576e147c6f635d07757100b0961eb85ba5874278e24af71e"
+        },
+        "images": {
+          "ai-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "api": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "company-discovery-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "document-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "mock": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+          "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+          "scheduler": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "source-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc"
+        },
+        "service_started_at": {
+          "ai-worker": "2026-12-05T15:12:06.755903653Z",
+          "api": "2026-12-05T15:12:07.098824073Z",
+          "company-discovery-worker": "2026-12-05T15:12:06.927497182Z",
+          "document-worker": "2026-12-05T15:12:07.435018802Z",
+          "mock": "2026-12-05T15:11:59.470145706Z",
+          "postgres": "2026-12-05T15:11:59.265884658Z",
+          "redis": "2026-12-05T15:11:59.645594233Z",
+          "scheduler": "2026-12-05T15:12:07.301285417Z",
+          "source-worker": "2026-12-05T15:12:07.58201612Z",
+          "worker": "2026-12-05T15:12:06.625956152Z"
+        },
+        "source_manifest_sha256": "f78369841c3312f1d00bb7eff7791bae5592eb9da4bc29290e4c65f0674b1a43"
+      },
+      "before": {
+        "compose_files": [
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture-recovery.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\outputs\\mj292-protected-yubhub-7ed612ede926-v2\\fixture-networks.json"
+        ],
+        "containers": {
+          "ai-worker": "2383e3bd9c1c564d2fa348af7ee4d0ce9330191d8e00f650f42fbcc52c2af831",
+          "api": "60b67a139852d14b3f8a35aebed1f2412afc0d1c20b0572b02dcc5a7f3e521df",
+          "company-discovery-worker": "7e488bd536d490dcd0a524842340fcb66a289926fc8080a48d154fdf201e8248",
+          "document-worker": "38a4b299296489d954b6dd90e4a08c8b97b49fd521503180ee24a39c83beabe6",
+          "mock": "c8086b5d1597258817741a43fedc861f109aa5751642a1e638bc67ce597ac009",
+          "postgres": "ff844fc8c675bb4511757d2e17ffd18325de4ef7d34033a31355d6a10d98a207",
+          "redis": "b34f64b229cb5c779909145b55aaf9c795189d08bd69b67c67d01da5059a859a",
+          "scheduler": "25c65b92ee742971ef3b9e6a19f87f77cd8830b55be2fe1d0917ee7253892852",
+          "source-worker": "3e7187d3b551f338ed23368fe701440134884ecef4af9ae9e884448bcc4d481e",
+          "worker": "5cd9f793841dce2c74038fa7db0c21a70c62fb26f18c108745e402821a1cf485"
+        },
+        "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+        "frontend_assets": {
+          "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+          "assets/index-UynjNX7y.js": "e57cac741a4c173cf37f519235084079bac0b1a029501b8a07df9caed9f3d89e",
+          "index.html": "911868d2e0f4324a576e147c6f635d07757100b0961eb85ba5874278e24af71e"
+        },
+        "images": {
+          "ai-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "api": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "company-discovery-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "document-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "mock": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+          "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+          "scheduler": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "source-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc"
+        },
+        "service_started_at": {
+          "ai-worker": "2026-12-05T15:12:06.755903653Z",
+          "api": "2026-12-05T15:12:07.098824073Z",
+          "company-discovery-worker": "2026-12-05T15:12:06.927497182Z",
+          "document-worker": "2026-12-05T15:12:07.435018802Z",
+          "mock": "2026-12-05T15:11:59.470145706Z",
+          "postgres": "2026-12-05T15:11:59.265884658Z",
+          "redis": "2026-12-05T15:11:59.645594233Z",
+          "scheduler": "2026-12-05T15:12:07.301285417Z",
+          "source-worker": "2026-12-05T15:12:07.58201612Z",
+          "worker": "2026-12-05T15:12:06.625956152Z"
+        },
+        "source_manifest_sha256": "f78369841c3312f1d00bb7eff7791bae5592eb9da4bc29290e4c65f0674b1a43"
+      }
+    },
+    "public": {
+      "after": {
+        "compose_files": [
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture-recovery.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\outputs\\mj292-protected-yubhub-7ed612ede926-v2\\fixture-networks.json"
+        ],
+        "containers": {
+          "ai-worker": "2383e3bd9c1c564d2fa348af7ee4d0ce9330191d8e00f650f42fbcc52c2af831",
+          "api": "60b67a139852d14b3f8a35aebed1f2412afc0d1c20b0572b02dcc5a7f3e521df",
+          "company-discovery-worker": "7e488bd536d490dcd0a524842340fcb66a289926fc8080a48d154fdf201e8248",
+          "document-worker": "38a4b299296489d954b6dd90e4a08c8b97b49fd521503180ee24a39c83beabe6",
+          "mock": "c8086b5d1597258817741a43fedc861f109aa5751642a1e638bc67ce597ac009",
+          "postgres": "ff844fc8c675bb4511757d2e17ffd18325de4ef7d34033a31355d6a10d98a207",
+          "redis": "b34f64b229cb5c779909145b55aaf9c795189d08bd69b67c67d01da5059a859a",
+          "scheduler": "25c65b92ee742971ef3b9e6a19f87f77cd8830b55be2fe1d0917ee7253892852",
+          "source-worker": "3e7187d3b551f338ed23368fe701440134884ecef4af9ae9e884448bcc4d481e",
+          "worker": "5cd9f793841dce2c74038fa7db0c21a70c62fb26f18c108745e402821a1cf485"
+        },
+        "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+        "frontend_assets": {
+          "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+          "assets/index-UynjNX7y.js": "e57cac741a4c173cf37f519235084079bac0b1a029501b8a07df9caed9f3d89e",
+          "index.html": "911868d2e0f4324a576e147c6f635d07757100b0961eb85ba5874278e24af71e"
+        },
+        "images": {
+          "ai-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "api": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "company-discovery-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "document-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "mock": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+          "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+          "scheduler": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "source-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc"
+        },
+        "service_started_at": {
+          "ai-worker": "2026-12-05T15:12:06.755903653Z",
+          "api": "2026-12-05T15:12:07.098824073Z",
+          "company-discovery-worker": "2026-12-05T15:12:06.927497182Z",
+          "document-worker": "2026-12-05T15:12:07.435018802Z",
+          "mock": "2026-12-05T15:11:59.470145706Z",
+          "postgres": "2026-12-05T15:11:59.265884658Z",
+          "redis": "2026-12-05T15:11:59.645594233Z",
+          "scheduler": "2026-12-05T15:12:07.301285417Z",
+          "source-worker": "2026-12-05T15:12:07.58201612Z",
+          "worker": "2026-12-05T15:12:06.625956152Z"
+        },
+        "source_manifest_sha256": "f78369841c3312f1d00bb7eff7791bae5592eb9da4bc29290e4c65f0674b1a43"
+      },
+      "before": {
+        "compose_files": [
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture-recovery.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\outputs\\mj292-protected-yubhub-7ed612ede926-v2\\fixture-networks.json"
+        ],
+        "containers": {
+          "ai-worker": "2383e3bd9c1c564d2fa348af7ee4d0ce9330191d8e00f650f42fbcc52c2af831",
+          "api": "60b67a139852d14b3f8a35aebed1f2412afc0d1c20b0572b02dcc5a7f3e521df",
+          "company-discovery-worker": "7e488bd536d490dcd0a524842340fcb66a289926fc8080a48d154fdf201e8248",
+          "document-worker": "38a4b299296489d954b6dd90e4a08c8b97b49fd521503180ee24a39c83beabe6",
+          "mock": "c8086b5d1597258817741a43fedc861f109aa5751642a1e638bc67ce597ac009",
+          "postgres": "ff844fc8c675bb4511757d2e17ffd18325de4ef7d34033a31355d6a10d98a207",
+          "redis": "b34f64b229cb5c779909145b55aaf9c795189d08bd69b67c67d01da5059a859a",
+          "scheduler": "25c65b92ee742971ef3b9e6a19f87f77cd8830b55be2fe1d0917ee7253892852",
+          "source-worker": "3e7187d3b551f338ed23368fe701440134884ecef4af9ae9e884448bcc4d481e",
+          "worker": "5cd9f793841dce2c74038fa7db0c21a70c62fb26f18c108745e402821a1cf485"
+        },
+        "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+        "frontend_assets": {
+          "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+          "assets/index-UynjNX7y.js": "e57cac741a4c173cf37f519235084079bac0b1a029501b8a07df9caed9f3d89e",
+          "index.html": "911868d2e0f4324a576e147c6f635d07757100b0961eb85ba5874278e24af71e"
+        },
+        "images": {
+          "ai-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "api": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "company-discovery-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "document-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "mock": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+          "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+          "scheduler": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "source-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc"
+        },
+        "service_started_at": {
+          "ai-worker": "2026-12-05T15:12:06.755903653Z",
+          "api": "2026-12-05T15:12:07.098824073Z",
+          "company-discovery-worker": "2026-12-05T15:12:06.927497182Z",
+          "document-worker": "2026-12-05T15:12:07.435018802Z",
+          "mock": "2026-12-05T15:11:59.470145706Z",
+          "postgres": "2026-12-05T15:11:59.265884658Z",
+          "redis": "2026-12-05T15:11:59.645594233Z",
+          "scheduler": "2026-12-05T15:12:07.301285417Z",
+          "source-worker": "2026-12-05T15:12:07.58201612Z",
+          "worker": "2026-12-05T15:12:06.625956152Z"
+        },
+        "source_manifest_sha256": "f78369841c3312f1d00bb7eff7791bae5592eb9da4bc29290e4c65f0674b1a43"
+      }
+    },
+    "recovery": {
+      "after": {
+        "compose_files": [
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture-recovery.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\outputs\\mj292-protected-yubhub-7ed612ede926-v2\\fixture-networks.json"
+        ],
+        "containers": {
+          "ai-worker": "2383e3bd9c1c564d2fa348af7ee4d0ce9330191d8e00f650f42fbcc52c2af831",
+          "api": "60b67a139852d14b3f8a35aebed1f2412afc0d1c20b0572b02dcc5a7f3e521df",
+          "company-discovery-worker": "7e488bd536d490dcd0a524842340fcb66a289926fc8080a48d154fdf201e8248",
+          "document-worker": "38a4b299296489d954b6dd90e4a08c8b97b49fd521503180ee24a39c83beabe6",
+          "mock": "c8086b5d1597258817741a43fedc861f109aa5751642a1e638bc67ce597ac009",
+          "postgres": "ff844fc8c675bb4511757d2e17ffd18325de4ef7d34033a31355d6a10d98a207",
+          "redis": "b34f64b229cb5c779909145b55aaf9c795189d08bd69b67c67d01da5059a859a",
+          "scheduler": "25c65b92ee742971ef3b9e6a19f87f77cd8830b55be2fe1d0917ee7253892852",
+          "source-worker": "3e7187d3b551f338ed23368fe701440134884ecef4af9ae9e884448bcc4d481e",
+          "worker": "5cd9f793841dce2c74038fa7db0c21a70c62fb26f18c108745e402821a1cf485"
+        },
+        "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+        "frontend_assets": {
+          "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+          "assets/index-UynjNX7y.js": "e57cac741a4c173cf37f519235084079bac0b1a029501b8a07df9caed9f3d89e",
+          "index.html": "911868d2e0f4324a576e147c6f635d07757100b0961eb85ba5874278e24af71e"
+        },
+        "images": {
+          "ai-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "api": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "company-discovery-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "document-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "mock": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+          "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+          "scheduler": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "source-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc"
+        },
+        "service_started_at": {
+          "ai-worker": "2026-12-05T15:32:50.26641691Z",
+          "api": "2026-12-05T15:32:49.37547445Z",
+          "company-discovery-worker": "2026-12-05T15:32:49.741544184Z",
+          "document-worker": "2026-12-05T15:32:49.863349235Z",
+          "mock": "2026-12-05T15:32:49.074226257Z",
+          "postgres": "2026-12-05T15:32:48.861982051Z",
+          "redis": "2026-12-05T15:32:48.922205829Z",
+          "scheduler": "2026-12-05T15:32:48.645930466Z",
+          "source-worker": "2026-12-05T15:32:52.971914923Z",
+          "worker": "2026-12-05T15:32:49.163886608Z"
+        },
+        "source_manifest_sha256": "f78369841c3312f1d00bb7eff7791bae5592eb9da4bc29290e4c65f0674b1a43"
+      },
+      "before": {
+        "compose_files": [
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture-recovery.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\outputs\\mj292-protected-yubhub-7ed612ede926-v2\\fixture-networks.json"
+        ],
+        "containers": {
+          "ai-worker": "2383e3bd9c1c564d2fa348af7ee4d0ce9330191d8e00f650f42fbcc52c2af831",
+          "api": "60b67a139852d14b3f8a35aebed1f2412afc0d1c20b0572b02dcc5a7f3e521df",
+          "company-discovery-worker": "7e488bd536d490dcd0a524842340fcb66a289926fc8080a48d154fdf201e8248",
+          "document-worker": "38a4b299296489d954b6dd90e4a08c8b97b49fd521503180ee24a39c83beabe6",
+          "mock": "c8086b5d1597258817741a43fedc861f109aa5751642a1e638bc67ce597ac009",
+          "postgres": "ff844fc8c675bb4511757d2e17ffd18325de4ef7d34033a31355d6a10d98a207",
+          "redis": "b34f64b229cb5c779909145b55aaf9c795189d08bd69b67c67d01da5059a859a",
+          "scheduler": "25c65b92ee742971ef3b9e6a19f87f77cd8830b55be2fe1d0917ee7253892852",
+          "source-worker": "3e7187d3b551f338ed23368fe701440134884ecef4af9ae9e884448bcc4d481e",
+          "worker": "5cd9f793841dce2c74038fa7db0c21a70c62fb26f18c108745e402821a1cf485"
+        },
+        "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+        "frontend_assets": {
+          "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+          "assets/index-UynjNX7y.js": "e57cac741a4c173cf37f519235084079bac0b1a029501b8a07df9caed9f3d89e",
+          "index.html": "911868d2e0f4324a576e147c6f635d07757100b0961eb85ba5874278e24af71e"
+        },
+        "images": {
+          "ai-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "api": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "company-discovery-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "document-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "mock": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+          "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+          "scheduler": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "source-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc"
+        },
+        "service_started_at": {
+          "ai-worker": "2026-12-05T15:12:06.755903653Z",
+          "api": "2026-12-05T15:12:07.098824073Z",
+          "company-discovery-worker": "2026-12-05T15:12:06.927497182Z",
+          "document-worker": "2026-12-05T15:12:07.435018802Z",
+          "mock": "2026-12-05T15:11:59.470145706Z",
+          "postgres": "2026-12-05T15:11:59.265884658Z",
+          "redis": "2026-12-05T15:11:59.645594233Z",
+          "scheduler": "2026-12-05T15:12:07.301285417Z",
+          "source-worker": "2026-12-05T15:12:07.58201612Z",
+          "worker": "2026-12-05T15:12:06.625956152Z"
+        },
+        "source_manifest_sha256": "f78369841c3312f1d00bb7eff7791bae5592eb9da4bc29290e4c65f0674b1a43"
+      }
+    },
+    "ui": {
+      "after": {
+        "compose_files": [
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture-recovery.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\outputs\\mj292-protected-yubhub-7ed612ede926-v2\\fixture-networks.json"
+        ],
+        "containers": {
+          "ai-worker": "2383e3bd9c1c564d2fa348af7ee4d0ce9330191d8e00f650f42fbcc52c2af831",
+          "api": "60b67a139852d14b3f8a35aebed1f2412afc0d1c20b0572b02dcc5a7f3e521df",
+          "company-discovery-worker": "7e488bd536d490dcd0a524842340fcb66a289926fc8080a48d154fdf201e8248",
+          "document-worker": "38a4b299296489d954b6dd90e4a08c8b97b49fd521503180ee24a39c83beabe6",
+          "mock": "c8086b5d1597258817741a43fedc861f109aa5751642a1e638bc67ce597ac009",
+          "postgres": "ff844fc8c675bb4511757d2e17ffd18325de4ef7d34033a31355d6a10d98a207",
+          "redis": "b34f64b229cb5c779909145b55aaf9c795189d08bd69b67c67d01da5059a859a",
+          "scheduler": "25c65b92ee742971ef3b9e6a19f87f77cd8830b55be2fe1d0917ee7253892852",
+          "source-worker": "3e7187d3b551f338ed23368fe701440134884ecef4af9ae9e884448bcc4d481e",
+          "worker": "5cd9f793841dce2c74038fa7db0c21a70c62fb26f18c108745e402821a1cf485"
+        },
+        "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+        "frontend_assets": {
+          "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+          "assets/index-UynjNX7y.js": "e57cac741a4c173cf37f519235084079bac0b1a029501b8a07df9caed9f3d89e",
+          "index.html": "911868d2e0f4324a576e147c6f635d07757100b0961eb85ba5874278e24af71e"
+        },
+        "images": {
+          "ai-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "api": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "company-discovery-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "document-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "mock": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+          "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+          "scheduler": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "source-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc"
+        },
+        "service_started_at": {
+          "ai-worker": "2026-12-05T15:12:06.755903653Z",
+          "api": "2026-12-05T15:12:07.098824073Z",
+          "company-discovery-worker": "2026-12-05T15:12:06.927497182Z",
+          "document-worker": "2026-12-05T15:12:07.435018802Z",
+          "mock": "2026-12-05T15:11:59.470145706Z",
+          "postgres": "2026-12-05T15:11:59.265884658Z",
+          "redis": "2026-12-05T15:11:59.645594233Z",
+          "scheduler": "2026-12-05T15:12:07.301285417Z",
+          "source-worker": "2026-12-05T15:12:07.58201612Z",
+          "worker": "2026-12-05T15:12:06.625956152Z"
+        },
+        "source_manifest_sha256": "f78369841c3312f1d00bb7eff7791bae5592eb9da4bc29290e4c65f0674b1a43"
+      },
+      "before": {
+        "compose_files": [
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture-recovery.yml",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\outputs\\mj292-protected-yubhub-7ed612ede926-v2\\fixture-networks.json"
+        ],
+        "containers": {
+          "ai-worker": "2383e3bd9c1c564d2fa348af7ee4d0ce9330191d8e00f650f42fbcc52c2af831",
+          "api": "60b67a139852d14b3f8a35aebed1f2412afc0d1c20b0572b02dcc5a7f3e521df",
+          "company-discovery-worker": "7e488bd536d490dcd0a524842340fcb66a289926fc8080a48d154fdf201e8248",
+          "document-worker": "38a4b299296489d954b6dd90e4a08c8b97b49fd521503180ee24a39c83beabe6",
+          "mock": "c8086b5d1597258817741a43fedc861f109aa5751642a1e638bc67ce597ac009",
+          "postgres": "ff844fc8c675bb4511757d2e17ffd18325de4ef7d34033a31355d6a10d98a207",
+          "redis": "b34f64b229cb5c779909145b55aaf9c795189d08bd69b67c67d01da5059a859a",
+          "scheduler": "25c65b92ee742971ef3b9e6a19f87f77cd8830b55be2fe1d0917ee7253892852",
+          "source-worker": "3e7187d3b551f338ed23368fe701440134884ecef4af9ae9e884448bcc4d481e",
+          "worker": "5cd9f793841dce2c74038fa7db0c21a70c62fb26f18c108745e402821a1cf485"
+        },
+        "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+        "frontend_assets": {
+          "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+          "assets/index-UynjNX7y.js": "e57cac741a4c173cf37f519235084079bac0b1a029501b8a07df9caed9f3d89e",
+          "index.html": "911868d2e0f4324a576e147c6f635d07757100b0961eb85ba5874278e24af71e"
+        },
+        "images": {
+          "ai-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "api": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "company-discovery-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "document-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "mock": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+          "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+          "scheduler": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "source-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+          "worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc"
+        },
+        "service_started_at": {
+          "ai-worker": "2026-12-05T15:12:06.755903653Z",
+          "api": "2026-12-05T15:12:07.098824073Z",
+          "company-discovery-worker": "2026-12-05T15:12:06.927497182Z",
+          "document-worker": "2026-12-05T15:12:07.435018802Z",
+          "mock": "2026-12-05T15:11:59.470145706Z",
+          "postgres": "2026-12-05T15:11:59.265884658Z",
+          "redis": "2026-12-05T15:11:59.645594233Z",
+          "scheduler": "2026-12-05T15:12:07.301285417Z",
+          "source-worker": "2026-12-05T15:12:07.58201612Z",
+          "worker": "2026-12-05T15:12:06.625956152Z"
+        },
+        "source_manifest_sha256": "f78369841c3312f1d00bb7eff7791bae5592eb9da4bc29290e4c65f0674b1a43"
+      }
+    }
+  },
+  "runtime_identity": {
+    "images": {
+      "ai-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "api": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "company-discovery-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "document-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "mock": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+      "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+      "scheduler": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "source-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc"
+    },
+    "source_manifest_sha256": "f78369841c3312f1d00bb7eff7791bae5592eb9da4bc29290e4c65f0674b1a43"
+  },
+  "schema_version": 1,
+  "scoreboard": {
+    "BLOCKED": 0,
+    "FAIL": 0,
+    "NOT_RUN": 0,
+    "PARTIAL": 0,
+    "observed_PASS": 60
+  },
+  "segments": {
+    "monitor_after": {
+      "artifact": "monitor_after.json",
+      "sha256": "8088dc79f8e0bd14ef3ae2ba42d45214f10623beb10f94ef65e7155a5126c668",
+      "status": "COMPLETE"
+    },
+    "monitor_prepare": {
+      "artifact": "monitor_prepare.json",
+      "sha256": "a2fd4f16b534281ec8f36eac9fa77864fcf7b45770974c23641d4f301a75976b",
+      "status": "COMPLETE"
+    },
+    "public": {
+      "artifact": "public.json",
+      "sha256": "2eb0dd25ce2b2c6316cac3c093609bbac8795197819972ecc73ffa9abb6e8a78",
+      "status": "COMPLETE"
+    },
+    "recovery": {
+      "artifact": "recovery.json",
+      "sha256": "abbd83afa6944a79ae7f7cf0ee921286d045b6e3e4fa949f419ce0eb0e943168",
+      "status": "COMPLETE"
+    },
+    "ui": {
+      "artifact": "ui.json",
+      "sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+      "status": "COMPLETE"
+    }
+  },
+  "selected_application_job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+  "source": {
+    "commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+    "tree": "fde0c37c26b56b70e7667727e584ef957a72fdb0",
+    "working_tree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "working_tree_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "source_setup": {
+    "artifact": "public-source-setup.json",
+    "sha256": "c385671e661e0ad22645353f6f1686f842dfe4937e34b08e9e6763df893c6c72"
+  },
+  "stage_lineage": [
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "fb254322a2ccf2d2b59e4f0ebbc861e100092e70b95c531fd4270ce76c8dfa5d",
+      "operation_kind": "PREPARE",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "23f945cf-8c8d-4e7a-924a-a3bfc806333b",
+      "step": 36
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "fb254322a2ccf2d2b59e4f0ebbc861e100092e70b95c531fd4270ce76c8dfa5d",
+      "operation_kind": "PREPARE",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "23f945cf-8c8d-4e7a-924a-a3bfc806333b",
+      "step": 37
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "0ae815beeb2e9a37d0d3f06e46d3dabbca01f02b0e597e7a03fa243ac6dcb824",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "c8db2a8b-6bd9-4c5b-9f78-5ff4cf5c01fa",
+      "step": 38
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "0ae815beeb2e9a37d0d3f06e46d3dabbca01f02b0e597e7a03fa243ac6dcb824",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "c8db2a8b-6bd9-4c5b-9f78-5ff4cf5c01fa",
+      "step": 44
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "0ae815beeb2e9a37d0d3f06e46d3dabbca01f02b0e597e7a03fa243ac6dcb824",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "c8db2a8b-6bd9-4c5b-9f78-5ff4cf5c01fa",
+      "step": 45
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+      "step": 39
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+      "step": 40
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+      "step": 41
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+      "step": 42
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+      "step": 43
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+      "step": 46
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+      "step": 47
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+      "step": 48
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6",
+      "step": 49
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6",
+      "step": 50
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6",
+      "step": 51
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6",
+      "step": 52
+    },
+    {
+      "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+      "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+      "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+      "operation_kind": "APPLY_MOCK",
+      "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+      "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6",
+      "step": 53
+    }
+  ],
+  "started_at_utc": "2026-12-05T15:12:37.941271+00:00",
+  "startup": {
+    "artifact": "startup.json",
+    "sha256": "3703ba0714a6d56e600c0558d0b95155455d6a2060afe1b331f7a7c46eb53a3f"
+  },
+  "steps": [
+    {
+      "number": 1,
+      "observation": {
+        "checks": [
+          {
+            "name": "fresh_owned_stack_created",
+            "passed": true
+          },
+          {
+            "name": "startup_all_services_ready",
+            "passed": true
+          },
+          {
+            "name": "startup_images_and_containers_bound",
+            "passed": true
+          },
+          {
+            "name": "startup_migration_completed",
+            "passed": true
+          },
+          {
+            "name": "startup_source_run_target_bound",
+            "passed": true
+          }
+        ],
+        "continuity": {},
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Recorded initial Compose command created the owned fixture stack; migration exited zero and all ten services are ready",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 1
+      },
+      "status": "PASS",
+      "verification": {
+        "command": [
+          "docker",
+          "compose",
+          "--env-file",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2-tmp\\mjobs-dev-fixture-guard\\mjobs-fixture-98d7ae001c2d.env",
+          "--file",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.yml",
+          "--file",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture.yml",
+          "--file",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\compose.dev-fixture-recovery.yml",
+          "--file",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2\\outputs\\mj292-protected-yubhub-7ed612ede926-v2\\fixture-networks.json",
+          "--project-directory",
+          "C:\\workspace\\MJ292-protected-yubhub-7ed612ede926-v2",
+          "--project-name",
+          "mjobs-fixture-98d7ae001c2d",
+          "--profile",
+          "fixture",
+          "up",
+          "--detach",
+          "--wait",
+          "--wait-timeout",
+          "180",
+          "--no-build"
+        ],
+        "continuity": {},
+        "evidence_artifact": "startup.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "3703ba0714a6d56e600c0558d0b95155455d6a2060afe1b331f7a7c46eb53a3f",
+        "executed_at_utc": "2026-12-05T15:12:37.152321+00:00",
+        "observed_result": "Recorded initial Compose command created the owned fixture stack; migration exited zero and all ten services are ready",
+        "resume_imported": false,
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 2,
+      "observation": {
+        "checks": [
+          {
+            "name": "dashboard_heading_visible",
+            "passed": true
+          }
+        ],
+        "continuity": {},
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Dashboard landing screen is visible in the browser.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 2
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {},
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "observed_result": "Dashboard landing screen is visible in the browser.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 3,
+      "observation": {
+        "checks": [
+          {
+            "name": "first_run_wizard_completed_with_persisted_configuration",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "First-run configuration, saved search, and current-version fact decisions were reloaded.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 3
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "observed_result": "First-run configuration, saved search, and current-version fact decisions were reloaded.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 4,
+      "observation": {
+        "checks": [
+          {
+            "name": "resume_upload_and_extraction_visible",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Both synthetic originals matched their saved download bytes after reload.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 4
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "observed_result": "Both synthetic originals matched their saved download bytes after reload.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 5,
+      "observation": {
+        "checks": [
+          {
+            "name": "extracted_suggestions_remain_unapproved",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The visible PDF review source matched the durable extraction; suggestions were unchecked and saved pending.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 5
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "observed_result": "The visible PDF review source matched the durable extraction; suggestions were unchecked and saved pending.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 6,
+      "observation": {
+        "checks": [
+          {
+            "name": "corrected_fact_read_back",
+            "passed": true
+          },
+          {
+            "name": "corrected_fact_remains_pending",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The exact imported skill was corrected, independently reviewed and approved, then read back after reload.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 6
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "observed_result": "The exact imported skill was corrected, independently reviewed and approved, then read back after reload.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 7,
+      "observation": {
+        "checks": [
+          {
+            "name": "approved_fact_set_matches_review",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Only the explicitly reviewed synthetic Python and SQL facts are approved.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 7
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "observed_result": "Only the explicitly reviewed synthetic Python and SQL facts are approved.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 8,
+      "observation": {
+        "checks": [
+          {
+            "name": "remote_it_search_read_back",
+            "passed": true
+          },
+          {
+            "name": "remote_data_search_read_back",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "operation_id": "22dbbab1533534d8012732a2955617e225d7276275016c840faac9837ff43fa8",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "ebe1a223-4dae-4fbd-94e1-eb3499e1d5a6"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Saved remote IT criteria and selector were read back after reload in the same profile.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 8
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "operation_id": "22dbbab1533534d8012732a2955617e225d7276275016c840faac9837ff43fa8",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "ebe1a223-4dae-4fbd-94e1-eb3499e1d5a6"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "observed_result": "Saved remote IT criteria and selector were read back after reload in the same profile.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "saved_it_search_reload": {
+          "after_active_profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "after_reload": {
+            "include_titles": [
+              "IT Support Specialist"
+            ],
+            "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+            "remote": "REQUIRED",
+            "search_profile_id": "4add572c-70e3-4166-be5d-bde292bb6b7d"
+          },
+          "before_active_profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "before_reload": {
+            "include_titles": [
+              "IT Support Specialist"
+            ],
+            "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+            "remote": "REQUIRED",
+            "search_profile_id": "4add572c-70e3-4166-be5d-bde292bb6b7d"
+          },
+          "visible_search_profile_id": "4add572c-70e3-4166-be5d-bde292bb6b7d"
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 9,
+      "observation": {
+        "checks": [
+          {
+            "name": "source_rows_visible",
+            "passed": true
+          },
+          {
+            "name": "multiple_sources_enabled",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Two distinct public provider sources were visible and enabled before the primary collection.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 9
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_source_setup (owned contained UI configuration)",
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "public-source-setup.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "c385671e661e0ad22645353f6f1686f842dfe4937e34b08e9e6763df893c6c72",
+        "executed_at_utc": "2026-12-05T15:28:10.467892+00:00",
+        "observed_result": "Two distinct public provider sources were visible and enabled before the primary collection.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 10,
+      "observation": {
+        "checks": [
+          {
+            "name": "discovery_operation_completed",
+            "passed": true
+          },
+          {
+            "name": "search_scoped_job_readback",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "operation_id": "22dbbab1533534d8012732a2955617e225d7276275016c840faac9837ff43fa8",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "ebe1a223-4dae-4fbd-94e1-eb3499e1d5a6"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Fixture discovery completed and search-scoped jobs were read back.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 10
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "operation_id": "22dbbab1533534d8012732a2955617e225d7276275016c840faac9837ff43fa8",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "ebe1a223-4dae-4fbd-94e1-eb3499e1d5a6"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "observed_result": "Fixture discovery completed and search-scoped jobs were read back.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 11,
+      "observation": {
+        "checks": [
+          {
+            "name": "public_jobs_visible_in_same_profile_ui",
+            "passed": true
+          },
+          {
+            "name": "same_profile_public_readonly_jobs_observed",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Collected real jobs visible in the same profile UI",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 11
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_source.run (explicit contained opt-in)",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "observed_result": "Collected real jobs visible in the same profile UI",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 12,
+      "observation": {
+        "checks": [
+          {
+            "name": "matching_job_visible",
+            "passed": true
+          },
+          {
+            "name": "nonmatching_job_hidden",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "operation_id": "39e17556cf41942b144e593135bb79d487e0c7370c948959bc03ee96410cddd2",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "public-observation-04550e0f2c9c44b1a8040113fa5f64bd"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Public jobs searched by a title term in the same profile UI",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 12
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_browser.run (source-scoped UI list)",
+        "continuity": {
+          "operation_id": "39e17556cf41942b144e593135bb79d487e0c7370c948959bc03ee96410cddd2",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "public-observation-04550e0f2c9c44b1a8040113fa5f64bd"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "observed_result": "Public jobs searched by a title term in the same profile UI",
+        "public_job_list_lineage": {
+          "job_ids": [
+            "168c0652eecc6c89926879e665fb62336e629dbd335c55f96afcc8b959368507",
+            "47a66ceb94a99cdaae470139c0a0293d16f44c4386d3891b907f5567c5af3fba",
+            "5e6b5fb2cb7347e6a4c677d5d194863a907589c72b52febbc71cbaedd9f6af08",
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+            "eb86df6dcfb804502d8bf6dfe83507c4d7aa49f71feca0da028bff9d4cd98f34"
+          ],
+          "operation_id": "39e17556cf41942b144e593135bb79d487e0c7370c948959bc03ee96410cddd2",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "public-observation-04550e0f2c9c44b1a8040113fa5f64bd",
+          "source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca"
+        },
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 13,
+      "observation": {
+        "checks": [
+          {
+            "name": "filtered_job_visible",
+            "passed": true
+          },
+          {
+            "name": "other_title_hidden",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "operation_id": "39e17556cf41942b144e593135bb79d487e0c7370c948959bc03ee96410cddd2",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "public-observation-04550e0f2c9c44b1a8040113fa5f64bd"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Public jobs retained and excluded by the title filter",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 13
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_browser.run (source-scoped UI list)",
+        "continuity": {
+          "operation_id": "39e17556cf41942b144e593135bb79d487e0c7370c948959bc03ee96410cddd2",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "public-observation-04550e0f2c9c44b1a8040113fa5f64bd"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "observed_result": "Public jobs retained and excluded by the title filter",
+        "public_job_list_lineage": {
+          "job_ids": [
+            "168c0652eecc6c89926879e665fb62336e629dbd335c55f96afcc8b959368507",
+            "47a66ceb94a99cdaae470139c0a0293d16f44c4386d3891b907f5567c5af3fba",
+            "5e6b5fb2cb7347e6a4c677d5d194863a907589c72b52febbc71cbaedd9f6af08",
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+            "eb86df6dcfb804502d8bf6dfe83507c4d7aa49f71feca0da028bff9d4cd98f34"
+          ],
+          "operation_id": "39e17556cf41942b144e593135bb79d487e0c7370c948959bc03ee96410cddd2",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "public-observation-04550e0f2c9c44b1a8040113fa5f64bd",
+          "source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca"
+        },
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 14,
+      "observation": {
+        "checks": [
+          {
+            "name": "match_sort_order",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "operation_id": "39e17556cf41942b144e593135bb79d487e0c7370c948959bc03ee96410cddd2",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "public-observation-04550e0f2c9c44b1a8040113fa5f64bd"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Public cards ordered by distinct match scores in the same profile UI",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 14
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_browser.run (source-scoped UI list)",
+        "continuity": {
+          "operation_id": "39e17556cf41942b144e593135bb79d487e0c7370c948959bc03ee96410cddd2",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "public-observation-04550e0f2c9c44b1a8040113fa5f64bd"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "observed_result": "Public cards ordered by distinct match scores in the same profile UI",
+        "public_job_list_lineage": {
+          "job_ids": [
+            "168c0652eecc6c89926879e665fb62336e629dbd335c55f96afcc8b959368507",
+            "47a66ceb94a99cdaae470139c0a0293d16f44c4386d3891b907f5567c5af3fba",
+            "5e6b5fb2cb7347e6a4c677d5d194863a907589c72b52febbc71cbaedd9f6af08",
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+            "eb86df6dcfb804502d8bf6dfe83507c4d7aa49f71feca0da028bff9d4cd98f34"
+          ],
+          "operation_id": "39e17556cf41942b144e593135bb79d487e0c7370c948959bc03ee96410cddd2",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "public-observation-04550e0f2c9c44b1a8040113fa5f64bd",
+          "source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca"
+        },
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 15,
+      "observation": {
+        "checks": [
+          {
+            "name": "salary_range_visible",
+            "passed": true
+          },
+          {
+            "name": "salary_filter_retains_jobs",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Salary range is visible and the annual salary filter retains eligible jobs.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 15
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "observed_result": "Salary range is visible and the annual salary filter retains eligible jobs.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 16,
+      "observation": {
+        "checks": [
+          {
+            "name": "source_remote_restriction_visible",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Provider-authored remote restriction visibility observed",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 16
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_source.run (explicit contained opt-in)",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "observed_result": "Provider-authored remote restriction visibility observed",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 17,
+      "observation": {
+        "checks": [
+          {
+            "name": "canonical_duplicate_job_available",
+            "passed": true
+          },
+          {
+            "name": "duplicate_count_matches_readback",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The job card and readback expose the same duplicate posting count.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 17
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "The job card and readback expose the same duplicate posting count.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 18,
+      "observation": {
+        "checks": [
+          {
+            "name": "canonical_job_detail_visible",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The canonical fixture job opened in the detail panel.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 18
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "The canonical fixture job opened in the detail panel.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 19,
+      "observation": {
+        "checks": [
+          {
+            "name": "source_copy_ids_read_back",
+            "passed": true
+          },
+          {
+            "name": "source_copy_panels_visible",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Every known fixture source copy is listed in the job detail.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 19
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "Every known fixture source copy is listed in the job detail.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 20,
+      "observation": {
+        "checks": [
+          {
+            "name": "verified_ats_authority_visible",
+            "passed": true
+          },
+          {
+            "name": "preferred_route_readback",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The verified employer ATS route is visibly preferred and persists on readback.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 20
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "The verified employer ATS route is visibly preferred and persists on readback.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 21,
+      "observation": {
+        "checks": [
+          {
+            "name": "application_route_visible",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The selected verified employer route is visible as a saved application link.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 21
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "The selected verified employer route is visible as a saved application link.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 22,
+      "observation": {
+        "checks": [
+          {
+            "name": "visible_numeric_match_score",
+            "passed": true
+          },
+          {
+            "name": "selected_job_requirement_explanation_visible",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The selected job score and requirement explanation are visible.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 22
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "job_id": "22a984430cf4d3e9042128f52be520e42ee591e439f7aac1894cd5116feabd44",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "The selected job score and requirement explanation are visible.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 23,
+      "observation": {
+        "checks": [
+          {
+            "name": "previously_unknown_employer_observed",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 23
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_source.run (explicit contained opt-in)",
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "employer_discovery_lineage": {
+          "job_ids": [
+            "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533"
+          ],
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 24,
+      "observation": {
+        "checks": [
+          {
+            "name": "employer_discovery_ran_automatically",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 24
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_source.run (explicit contained opt-in)",
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "employer_discovery_lineage": {
+          "job_ids": [
+            "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533"
+          ],
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 25,
+      "observation": {
+        "checks": [
+          {
+            "name": "official_employer_domain_verified",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 25
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_source.run (explicit contained opt-in)",
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "employer_discovery_lineage": {
+          "job_ids": [
+            "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533"
+          ],
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 26,
+      "observation": {
+        "checks": [
+          {
+            "name": "employer_careers_page_found",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 26
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_source.run (explicit contained opt-in)",
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "employer_discovery_lineage": {
+          "job_ids": [
+            "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533"
+          ],
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 27,
+      "observation": {
+        "checks": [
+          {
+            "name": "employer_ats_tenant_identified",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 27
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_source.run (explicit contained opt-in)",
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "employer_discovery_lineage": {
+          "job_ids": [
+            "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533"
+          ],
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 28,
+      "observation": {
+        "checks": [
+          {
+            "name": "employer_source_enrolled_automatically",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 28
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_source.run (explicit contained opt-in)",
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "employer_discovery_lineage": {
+          "job_ids": [
+            "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533"
+          ],
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 29,
+      "observation": {
+        "checks": [
+          {
+            "name": "employer_openings_enumerated",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 29
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_source.run (explicit contained opt-in)",
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "employer_discovery_lineage": {
+          "job_ids": [
+            "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533"
+          ],
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 30,
+      "observation": {
+        "checks": [
+          {
+            "name": "employer_only_opening_observed",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 30
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_source.run (explicit contained opt-in)",
+        "continuity": {
+          "job_id": "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "employer_discovery_lineage": {
+          "job_ids": [
+            "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533"
+          ],
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 31,
+      "observation": {
+        "checks": [
+          {
+            "name": "employer_duplicate_sources_collapsed",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "observable_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 31
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_public_source.run (explicit contained opt-in)",
+        "continuity": {
+          "job_id": "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "employer_discovery_lineage": {
+          "job_ids": [
+            "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533"
+          ],
+          "operation_id": "6714d70f90bbe3597c8d021408f6f448d077caa258127bf46e5ddfd439d86a55",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "10e49e700ef3dbfd2f5d5f99f752272e535cec41ce944686565fc6df98f458d5"
+        },
+        "evidence_artifact": "public-observations.json",
+        "evidence_kind": "PUBLIC_READ_ONLY",
+        "evidence_sha256": "ab360cd8a222fd9ea331ef3fe4fadc91b10a17c2752d9acb4da481ed2a245fcf",
+        "executed_at_utc": "2026-12-05T15:25:35.857954Z",
+        "job_scope": "SAME_PROFILE_BROWSED_JOB",
+        "observed_result": "Same employer collection, official domain, native inventory and UI verified",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 32,
+      "observation": {
+        "checks": [
+          {
+            "name": "strong_match_available",
+            "passed": true
+          },
+          {
+            "name": "saved_status_readback",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The same profile and Data Engineer job showed SAVED after reload and reselection.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 32
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The same profile and Data Engineer job showed SAVED after reload and reselection.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 33,
+      "observation": {
+        "checks": [
+          {
+            "name": "tailored_resume_uses_selected_approved_facts",
+            "passed": true
+          },
+          {
+            "name": "omitted_fact_visible_and_excluded",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "document_ids": [
+            "d9b8c3b8e1d78301c231f72741262b944b9ef7b1c3edc733eaeaf079519cf547",
+            "70bdcc3f96c93a13647c8f23f7e8ef4b6e85126547e350c220cf7cd52b5863cb"
+          ],
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Tailored resume contains only selected approved facts and preserves approved cover-letter facts.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 33
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "document_ids": [
+            "d9b8c3b8e1d78301c231f72741262b944b9ef7b1c3edc733eaeaf079519cf547",
+            "70bdcc3f96c93a13647c8f23f7e8ef4b6e85126547e350c220cf7cd52b5863cb"
+          ],
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "Tailored resume contains only selected approved facts and preserves approved cover-letter facts.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 34,
+      "observation": {
+        "checks": [
+          {
+            "name": "generated_base_visible",
+            "passed": true
+          },
+          {
+            "name": "tailored_version_visible",
+            "passed": true
+          },
+          {
+            "name": "omission_and_change_summary_visible",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "document_ids": [
+            "5d9eadfb2ab9ef93652d0c829786ac8c097c97b8a4a88ed9bad00de2cc12543c",
+            "d9b8c3b8e1d78301c231f72741262b944b9ef7b1c3edc733eaeaf079519cf547"
+          ],
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The selected generated base and tailored resume showed the same SQL omission in the UI and API.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 34
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "document_ids": [
+            "5d9eadfb2ab9ef93652d0c829786ac8c097c97b8a4a88ed9bad00de2cc12543c",
+            "d9b8c3b8e1d78301c231f72741262b944b9ef7b1c3edc733eaeaf079519cf547"
+          ],
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "generated_resume_comparison": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "documents": {
+            "base": {
+              "id": "5d9eadfb2ab9ef93652d0c829786ac8c097c97b8a4a88ed9bad00de2cc12543c",
+              "profile_version": "3e8210c21c2d814cc11213c33a43daffbbbbb505ffac7d059b218fecd9a4cb45",
+              "sha256": "3e7fac9563d1a22c691d2fa2b9b12a15418b728fb276dafc14c180fe7c3441bd",
+              "version": 2
+            },
+            "tailored": {
+              "id": "d9b8c3b8e1d78301c231f72741262b944b9ef7b1c3edc733eaeaf079519cf547",
+              "profile_version": "3e8210c21c2d814cc11213c33a43daffbbbbb505ffac7d059b218fecd9a4cb45",
+              "sha256": "aad90ca3f1b7f2b0e53c3644e311771cb63736429a8437df8e2b00038c8fd3cd",
+              "version": 4
+            }
+          },
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "omitted": {
+            "fact_id": "788c5908-af51-4cdd-a420-b1e2f8f6f1f1",
+            "kind": "skill",
+            "text_sha256": "a7056a455639d1c7deec82ee787db24a0c1878e2792b4597709f0facf7cc7b35"
+          },
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The selected generated base and tailored resume showed the same SQL omission in the UI and API.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 35,
+      "observation": {
+        "checks": [
+          {
+            "name": "cover_letter_generated",
+            "passed": true
+          },
+          {
+            "name": "cross_job_uniqueness_compared",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "document_id": "a20a776b56a1fd9045652f1545e9c51945fe56c7c01b1a604ca504fb9177f2c2",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Distinct job-specific cover letters match the persisted A and B application records.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 35
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "document_id": "a20a776b56a1fd9045652f1545e9c51945fe56c7c01b1a604ca504fb9177f2c2",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "Distinct job-specific cover letters match the persisted A and B application records.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 36,
+      "observation": {
+        "checks": [
+          {
+            "name": "application_prepared_readback",
+            "passed": true
+          },
+          {
+            "name": "profile_job_pins_match",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "document_ids": [
+            "98571ec1667ebc078893575550a0b5511319351c9c5e2103e757c552e63570b9",
+            "d56c6a685ff04d703b5ff704ce679772579b62a19da1869aaf392c30ebff6b84"
+          ],
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The prepared B application and its selected resume and cover letter revision were checked.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 36
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "document_ids": [
+            "98571ec1667ebc078893575550a0b5511319351c9c5e2103e757c552e63570b9",
+            "d56c6a685ff04d703b5ff704ce679772579b62a19da1869aaf392c30ebff6b84"
+          ],
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The prepared B application and its selected resume and cover letter revision were checked.",
+        "prepared_document_pair": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "document_version": 1,
+          "documents": {
+            "cover-letter": "d56c6a685ff04d703b5ff704ce679772579b62a19da1869aaf392c30ebff6b84",
+            "resume": "98571ec1667ebc078893575550a0b5511319351c9c5e2103e757c552e63570b9"
+          },
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "profile_version": "d03b524afc41204622ecd9d4001037c931e46366af2e33ec1d89e08af376c693"
+        },
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "fb254322a2ccf2d2b59e4f0ebbc861e100092e70b95c531fd4270ce76c8dfa5d",
+          "operation_kind": "PREPARE",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "23f945cf-8c8d-4e7a-924a-a3bfc806333b",
+          "step": 36
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 37,
+      "observation": {
+        "checks": [
+          {
+            "name": "route_bound_to_job",
+            "passed": true
+          },
+          {
+            "name": "selected_route_matches_application",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The displayed application route matched the selected route readback for B.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 37
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The displayed application route matched the selected route readback for B.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "fb254322a2ccf2d2b59e4f0ebbc861e100092e70b95c531fd4270ce76c8dfa5d",
+          "operation_kind": "PREPARE",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "23f945cf-8c8d-4e7a-924a-a3bfc806333b",
+          "step": 37
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 38,
+      "observation": {
+        "checks": [
+          {
+            "name": "provider_matches_route",
+            "passed": true
+          },
+          {
+            "name": "supported_adapter_matches_provider",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The selected route and fixture-only adapter were rechecked during the local attempt.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 38
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The selected route and fixture-only adapter were rechecked during the local attempt.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "0ae815beeb2e9a37d0d3f06e46d3dabbca01f02b0e597e7a03fa243ac6dcb824",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c8db2a8b-6bd9-4c5b-9f78-5ff4cf5c01fa",
+          "step": 38
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 39,
+      "observation": {
+        "checks": [
+          {
+            "name": "playwright_form_opened",
+            "passed": true
+          },
+          {
+            "name": "selected_application_loaded",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The local browser attempt navigated to and detected the selected native fixture form.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 39
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The local browser attempt navigated to and detected the selected native fixture form.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+          "step": 39
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 40,
+      "observation": {
+        "checks": [
+          {
+            "name": "contact_fields_match_verified_profile",
+            "passed": true
+          },
+          {
+            "name": "contact_fields_readback_verified",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The native attempt filled and read back contact fields from the current profile.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 40
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The native attempt filled and read back contact fields from the current profile.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+          "step": 40
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 41,
+      "observation": {
+        "checks": [
+          {
+            "name": "resume_sha256_matches",
+            "passed": true
+          },
+          {
+            "name": "resume_upload_matches_document",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "document_id": "10f7729b932c1b15967b8e10a9850da0f5adf3713038e7b6ceab3032f8c8a0d7",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The verified browser resume bytes matched the selected persisted B resume document.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 41
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "document_id": "10f7729b932c1b15967b8e10a9850da0f5adf3713038e7b6ceab3032f8c8a0d7",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The verified browser resume bytes matched the selected persisted B resume document.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+          "step": 41
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 42,
+      "observation": {
+        "checks": [
+          {
+            "name": "cover_letter_sha256_matches",
+            "passed": true
+          },
+          {
+            "name": "cover_letter_upload_matches_document",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "document_id": "0e530741369a4569d746dcc39db673e77579b3da413bcce5dfb8f8045695b636",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The verified browser cover-letter bytes matched the selected persisted B cover letter.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 42
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "document_id": "0e530741369a4569d746dcc39db673e77579b3da413bcce5dfb8f8045695b636",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The verified browser cover-letter bytes matched the selected persisted B cover letter.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+          "step": 42
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 43,
+      "observation": {
+        "checks": [
+          {
+            "name": "approved_answers_match_questions",
+            "passed": true
+          },
+          {
+            "name": "approved_answers_readback_verified",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The native attempt filled and validated the exact reviewed answers; values stay hidden.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 43
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The native attempt filled and validated the exact reviewed answers; values stay hidden.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+          "step": 43
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 44,
+      "observation": {
+        "checks": [
+          {
+            "name": "submit_not_attempted",
+            "passed": true
+          },
+          {
+            "name": "uncertain_question_paused",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The uncertain required answer paused the local attempt before any submit step.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 44
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The uncertain required answer paused the local attempt before any submit step.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "0ae815beeb2e9a37d0d3f06e46d3dabbca01f02b0e597e7a03fa243ac6dcb824",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c8db2a8b-6bd9-4c5b-9f78-5ff4cf5c01fa",
+          "step": 44
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 45,
+      "observation": {
+        "checks": [
+          {
+            "name": "approval_bound_to_question",
+            "passed": true
+          },
+          {
+            "name": "explicit_answer_approval_persisted",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The user confirmed an answer for the paused required question and persisted it in the profile.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 45
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The user confirmed an answer for the paused required question and persisted it in the profile.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "0ae815beeb2e9a37d0d3f06e46d3dabbca01f02b0e597e7a03fa243ac6dcb824",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c8db2a8b-6bd9-4c5b-9f78-5ff4cf5c01fa",
+          "step": 45
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 46,
+      "observation": {
+        "checks": [
+          {
+            "name": "reviewed_application_resumed",
+            "passed": true
+          },
+          {
+            "name": "stale_approval_rejected",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The reviewed application used a current reprepare after stale preflight evidence was rejected.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 46
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The reviewed application used a current reprepare after stale preflight evidence was rejected.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+          "step": 46
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 47,
+      "observation": {
+        "checks": [
+          {
+            "name": "current_form_validated",
+            "passed": true
+          },
+          {
+            "name": "profile_document_pins_match",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The current form preflight and generated documents were pinned to the selected B profile revision.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 47
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The current form preflight and generated documents were pinned to the selected B profile revision.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+          "step": 47
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 48,
+      "observation": {
+        "checks": [
+          {
+            "name": "dry_run_receipt_persisted",
+            "passed": true
+          },
+          {
+            "name": "no_external_post_recorded",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The dry-run receipt and attempt trace were persisted without an external post.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 48
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The dry-run receipt and attempt trace were persisted without an external post.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "41781243329d7873535f9ac0cb0be6fe827866b518a545814edad47c4d00b3f6",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "35e4f3be-d8f5-4190-a1bf-5c60b38c3584",
+          "step": 48
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 49,
+      "observation": {
+        "checks": [
+          {
+            "name": "external_submission_absent",
+            "passed": true
+          },
+          {
+            "name": "owned_mock_received_submit",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The owned local mock received one explicitly approved submission operation.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 49
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The owned local mock received one explicitly approved submission operation.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6",
+          "step": 49
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 50,
+      "observation": {
+        "checks": [
+          {
+            "name": "authoritative_confirmation_detected",
+            "passed": true
+          },
+          {
+            "name": "confirmation_count_one",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "A scoped fixture confirmation was reconciled once to the selected B application.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 50
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "A scoped fixture confirmation was reconciled once to the selected B application.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6",
+          "step": 50
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 51,
+      "observation": {
+        "checks": [
+          {
+            "name": "history_receipt_persisted",
+            "passed": true
+          },
+          {
+            "name": "repeated_readback_idempotent",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Repeating the same local request returned its completed receipt without a second submission.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 51
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "Repeating the same local request returned its completed receipt without a second submission.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6",
+          "step": 51
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 52,
+      "observation": {
+        "checks": [
+          {
+            "name": "tracker_matches_application",
+            "passed": true
+          },
+          {
+            "name": "tracker_survives_reload",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The selected B application tracking status persisted through a browser reload.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 52
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The selected B application tracking status persisted through a browser reload.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6",
+          "step": 52
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 53,
+      "observation": {
+        "checks": [
+          {
+            "name": "audit_scope_matches_application",
+            "passed": true
+          },
+          {
+            "name": "audit_sequence_complete",
+            "passed": true
+          },
+          {
+            "name": "audit_values_redacted",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "The B audit timeline shows redacted submission, confirmation and status events in order.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 53
+      },
+      "status": "PASS",
+      "verification": {
+        "application_audit_trace": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "events": [
+            {
+              "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+              "id": "82038ed204ca70bafff39b63514489a3649e8906a4f035120a7c83d1901cf00a",
+              "index": 0,
+              "timestamp": "2026-12-05T15:14:35.289143+00:00",
+              "type": "APPLICATION_STATUS_REPORTED"
+            },
+            {
+              "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+              "id": "aa688bbc78954c8698f9eb2c7164925f",
+              "index": 1,
+              "timestamp": "2026-12-05T15:14:30.615346+00:00",
+              "type": "APPLICATION_CONFIRMED"
+            },
+            {
+              "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+              "id": "ee347a037c4dd0b5cda1d4006f7e60592092ceb1828d3db4075c77865cd75c2b",
+              "index": 2,
+              "timestamp": "2026-12-05T15:14:30.392000+00:00",
+              "type": "APPLICATION_SUBMITTED"
+            }
+          ],
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+          "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+        },
+        "command": "python -m cli.ui_e2e --onboarding --employer-verification",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070"
+        },
+        "evidence_artifact": "ui.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "056e761708d01160346eb13511fcab51cd6a5e0d37cdd2b94a203b0cbf29947f",
+        "executed_at_utc": "2026-12-05T15:14:41.983913+00:00",
+        "job_scope": "SELECTED_APPLICATION_JOB",
+        "observed_result": "The B audit timeline shows redacted submission, confirmation and status events in order.",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "stage_lineage": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "operation_kind": "APPLY_MOCK",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6",
+          "step": 53
+        },
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 54,
+      "observation": {
+        "checks": [
+          {
+            "name": "all_recovery_services_restarted",
+            "passed": true
+          },
+          {
+            "name": "recovered_services_healthy",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Exact same-run recovery predicate observed",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 54
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.compose_recovery --baseline monitoring-baseline.json",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_artifact": "recovery.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "abbd83afa6944a79ae7f7cf0ee921286d045b6e3e4fa949f419ce0eb0e943168",
+        "executed_at_utc": "2026-12-05T15:33:08.154636+00:00",
+        "observed_result": "Exact same-run recovery predicate observed",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 55,
+      "observation": {
+        "checks": [
+          {
+            "name": "same_profile_job_inventory_preserved",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Exact same-run recovery predicate observed",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 55
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.compose_recovery --baseline monitoring-baseline.json",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_artifact": "recovery.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "abbd83afa6944a79ae7f7cf0ee921286d045b6e3e4fa949f419ce0eb0e943168",
+        "executed_at_utc": "2026-12-05T15:33:08.154636+00:00",
+        "observed_result": "Exact same-run recovery predicate observed",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 56,
+      "observation": {
+        "checks": [
+          {
+            "name": "company_source_catalog_preserved",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Exact same-run recovery predicate observed",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 56
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.compose_recovery --baseline monitoring-baseline.json",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_artifact": "recovery.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "abbd83afa6944a79ae7f7cf0ee921286d045b6e3e4fa949f419ce0eb0e943168",
+        "executed_at_utc": "2026-12-05T15:33:08.154636+00:00",
+        "observed_result": "Exact same-run recovery predicate observed",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 57,
+      "observation": {
+        "checks": [
+          {
+            "name": "cover_letters_preserved",
+            "passed": true
+          },
+          {
+            "name": "generated_resumes_preserved",
+            "passed": true
+          },
+          {
+            "name": "uploaded_resumes_preserved",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Exact same-run recovery predicate observed",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 57
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.compose_recovery --baseline monitoring-baseline.json",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_artifact": "recovery.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "abbd83afa6944a79ae7f7cf0ee921286d045b6e3e4fa949f419ce0eb0e943168",
+        "executed_at_utc": "2026-12-05T15:33:08.154636+00:00",
+        "observed_result": "Exact same-run recovery predicate observed",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 58,
+      "observation": {
+        "checks": [
+          {
+            "name": "application_history_preserved",
+            "passed": true
+          },
+          {
+            "name": "same_confirmed_mock_receipt_recovered",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Exact same-run recovery predicate observed",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 58
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "python -m cli.compose_recovery --baseline monitoring-baseline.json",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_artifact": "recovery.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "abbd83afa6944a79ae7f7cf0ee921286d045b6e3e4fa949f419ce0eb0e943168",
+        "executed_at_utc": "2026-12-05T15:33:08.154636+00:00",
+        "observed_result": "Exact same-run recovery predicate observed",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 59,
+      "observation": {
+        "checks": [
+          {
+            "name": "restart_scheduler_natural_operation_observed",
+            "passed": true
+          },
+          {
+            "name": "scheduler_admitted_at_persisted_due",
+            "passed": true
+          },
+          {
+            "name": "scheduler_same_profile_source",
+            "passed": true
+          },
+          {
+            "name": "scheduler_no_manual_enqueue",
+            "passed": true
+          },
+          {
+            "name": "scheduler_single_operation",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Scheduler admitted the persisted naturally due same-source task after the bound restart",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 59
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_monitoring.after_restart (explicit opt-in)",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_artifact": "monitor_after.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "8088dc79f8e0bd14ef3ae2ba42d45214f10623beb10f94ef65e7155a5126c668",
+        "executed_at_utc": "2026-12-05T15:36:29.052333+00:00",
+        "observed_result": "Scheduler admitted the persisted naturally due same-source task after the bound restart",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    },
+    {
+      "number": 60,
+      "observation": {
+        "checks": [
+          {
+            "name": "natural_due_time_reached",
+            "passed": true
+          },
+          {
+            "name": "same_profile_direct_source_refresh_completed",
+            "passed": true
+          },
+          {
+            "name": "refresh_attempt_count_one",
+            "passed": true
+          },
+          {
+            "name": "direct_source_identity_preserved",
+            "passed": true
+          },
+          {
+            "name": "refresh_receipt_pointer_advanced",
+            "passed": true
+          },
+          {
+            "name": "next_due_advanced",
+            "passed": true
+          },
+          {
+            "name": "no_duplicate_refresh",
+            "passed": true
+          },
+          {
+            "name": "stable_seven_domains_and_job_inventory",
+            "passed": true
+          }
+        ],
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "observable_result": "Same-profile direct company monitoring completed once after restart; inventory and seven persistence domains remained stable",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "source_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+        "status": "PASS",
+        "step": 60
+      },
+      "status": "PASS",
+      "verification": {
+        "command": "cli.acceptance_monitoring.after_restart (explicit opt-in)",
+        "continuity": {
+          "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+          "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+          "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+          "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6"
+        },
+        "evidence_artifact": "monitor_after.json",
+        "evidence_kind": "CONTROLLED_FIXTURE",
+        "evidence_sha256": "8088dc79f8e0bd14ef3ae2ba42d45214f10623beb10f94ef65e7155a5126c668",
+        "executed_at_utc": "2026-12-05T15:36:29.052333+00:00",
+        "observed_result": "Same-profile direct company monitoring completed once after restart; inventory and seven persistence domains remained stable",
+        "run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+        "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2"
+      }
+    }
+  ],
+  "target": {
+    "base_url": "http://127.0.0.1:18747",
+    "port": 18747,
+    "project_name": "mjobs-fixture-98d7ae001c2d"
+  },
+  "trust_boundary": "Reviewed exact-source producers and operator-owned local artifacts; observed PASS is not independent review or ledger acceptance.",
+  "updated_at_utc": "2026-12-05T15:36:45.014212+00:00"
+}
