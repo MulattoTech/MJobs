@@ -436,7 +436,7 @@
         "MJ-REQ-156",
         "MJ-REQ-269"
       ],
-      "sha256": "92e15bcc6598c2242da610993bbb71b79d5073e527392f2938ad1f0a0841649c"
+      "sha256": "57e606960003778244c09a8e0e09823371a7b2906792687a116fdf76943deab0"
     },
     {
       "path": "services/normalization/AREA.md",
