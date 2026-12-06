@@ -23,6 +23,7 @@ _RECORD_FIELDS = {
     "run_id", "profile_id", "source", "query", "filters", "started_at",
     "finished_at", "status", "results", "new_jobs", "duplicates", "errors",
 }
+_CAMPAIGN_FIELDS = {"campaign_id", "campaign_snapshot"}
 _MAX_PAGE_SIZE = 100
 _MAX_COUNTER = 1_000_000_000
 _CURSOR_ID_PATTERN = re.compile(r"^[0-9a-f]{64}$")
@@ -97,7 +98,8 @@ def _counter(value: Any, field: str) -> int | None:
 
 
 def _normalize_run(value: Any) -> dict:
-    if not isinstance(value, dict) or set(value) != _RECORD_FIELDS:
+    if (not isinstance(value, dict)
+            or set(value) not in (_RECORD_FIELDS, _RECORD_FIELDS | _CAMPAIGN_FIELDS)):
         raise ValueError("SEARCH_HISTORY_RECORD_INVALID")
 
     status = value.get("status")
@@ -115,7 +117,7 @@ def _normalize_run(value: Any) -> dict:
                    for error in errors)):
         raise ValueError("SEARCH_HISTORY_ERRORS_INVALID")
 
-    return {
+    run = {
         "run_id": _text(value.get("run_id"), "run_id", maximum=128),
         "profile_id": _text(value.get("profile_id"), "profile_id", maximum=128),
         "source": _text(value.get("source"), "source", maximum=256),
@@ -129,6 +131,36 @@ def _normalize_run(value: Any) -> dict:
         "duplicates": _counter(value.get("duplicates"), "duplicates"),
         "errors": [error.strip() for error in errors],
     }
+    if _CAMPAIGN_FIELDS <= set(value):
+        campaign_id = _text(value.get("campaign_id"), "campaign_id", maximum=128)
+        snapshot = value.get("campaign_snapshot")
+        if not isinstance(snapshot, dict) or set(snapshot) != {
+                "id", "name", "criteria", "source_ids", "updated_at"}:
+            raise ValueError("SEARCH_HISTORY_CAMPAIGN_SNAPSHOT_INVALID")
+        snapshot = _filters(snapshot)
+        if snapshot["id"] != campaign_id:
+            raise ValueError("SEARCH_HISTORY_CAMPAIGN_SNAPSHOT_INVALID")
+        name = _text(snapshot.get("name"), "campaign_name", maximum=200)
+        criteria = snapshot.get("criteria")
+        source_ids = snapshot.get("source_ids")
+        if (not isinstance(criteria, dict) or not isinstance(source_ids, list)
+                or len(source_ids) > 100):
+            raise ValueError("SEARCH_HISTORY_CAMPAIGN_SNAPSHOT_INVALID")
+        clean_sources = []
+        for source_id in source_ids:
+            clean = _text(source_id, "campaign_source", maximum=128)
+            if clean in clean_sources:
+                raise ValueError("SEARCH_HISTORY_CAMPAIGN_SNAPSHOT_INVALID")
+            clean_sources.append(clean)
+        run["campaign_id"] = campaign_id
+        run["campaign_snapshot"] = {
+            "id": campaign_id,
+            "name": name,
+            "criteria": criteria,
+            "source_ids": clean_sources,
+            "updated_at": _timestamp(snapshot.get("updated_at"), "campaign_updated_at"),
+        }
+    return run
 
 
 def record_search_history(store, value: dict, *, connection=None) -> dict:

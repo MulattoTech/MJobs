@@ -826,6 +826,8 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
         CREDENTIAL_PROBE_MAX_IN_FLIGHT)
     from apps.api.search_history import create_search_history_router
     app.include_router(create_search_history_router(store))
+    from apps.api.campaign_analytics import create_campaign_analytics_router
+    app.include_router(create_campaign_analytics_router(store))
     from apps.api.job_inventory import create_job_inventory_router
     app.include_router(create_job_inventory_router(store))
     from apps.api.collection_children import create_collection_children_router
@@ -1748,6 +1750,13 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
         params = {"source_id": source_id, "profile_version": profile["version"], "request_id": value.request_id}
         if value.search_profile_id:
             params["search_profile_id"] = value.search_profile_id
+            params["campaign_snapshot"] = {
+                "id": saved_search["id"],
+                "name": saved_search["name"],
+                "criteria": saved_search["criteria"],
+                "source_ids": saved_search["source_ids"],
+                "updated_at": saved_search["updated_at"],
+            }
         return queued("DISCOVER", value.profile_id, params)
 
     @app.post("/jobs/manual")

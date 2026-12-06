@@ -148,6 +148,61 @@ class SearchHistoryEventTests(unittest.TestCase):
         self.assertEqual(history["runs"][0]["run_id"], "fixture-operation-1:1")
         self.assertEqual(self._history_event_count(), 1)
 
+    def test_search_campaign_configuration_is_snapshotted_and_replay_safe(self):
+        snapshot = {
+            "id": "systems-search",
+            "name": "Systems roles",
+            "criteria": {"include_titles": ["Systems Administrator"]},
+            "source_ids": ["fixture-source"],
+            "updated_at": "2026-10-08T09:00:00Z",
+        }
+        operation = self._operation(params={
+            **self._operation()["params"],
+            "search_profile_id": "systems-search",
+            "campaign_snapshot": snapshot,
+        })
+
+        record = build_search_history_record(operation, self._metadata())
+        self.assertEqual(record["campaign_id"], "systems-search")
+        self.assertEqual(record["campaign_snapshot"], snapshot)
+        persisted = record_search_history(self.store, record)
+        self.assertEqual(persisted["campaign_snapshot"]["updated_at"],
+                         "2026-10-08T09:00:00.000000+00:00")
+        self.assertEqual(record_search_history(self.store, persisted), persisted)
+
+        snapshot["name"] = "Changed after the run"
+        history = list_search_history(self.store, "fixture")
+        self.assertEqual(len(history["runs"]), 1)
+        self.assertEqual(history["runs"][0]["campaign_snapshot"]["name"], "Systems roles")
+        self.assertEqual(self._history_event_count(), 1)
+
+    def test_campaign_snapshot_rejects_mismatched_ids_and_sensitive_settings(self):
+        snapshot = {
+            "id": "systems-search",
+            "name": "Systems roles",
+            "criteria": {"include_titles": ["Systems Administrator"]},
+            "source_ids": ["fixture-source"],
+            "updated_at": "2026-10-08T09:00:00Z",
+        }
+        base = build_search_history_record(self._operation(params={
+            **self._operation()["params"],
+            "search_profile_id": "systems-search",
+            "campaign_snapshot": snapshot,
+        }), self._metadata())
+
+        mismatch = {**base, "campaign_id": "different-search"}
+        sensitive = {
+            **base,
+            "campaign_snapshot": {
+                **snapshot, "criteria": {"api_token": "private-value"},
+            },
+        }
+        for invalid in (mismatch, sensitive):
+            with self.subTest(invalid=invalid["campaign_id"]):
+                with self.assertRaises(ValueError):
+                    record_search_history(self.store, invalid)
+        self.assertEqual(self._history_event_count(), 0)
+
     def test_unknown_counts_persist_and_replay_without_becoming_zero(self):
         record = build_search_history_record(self._operation(), self._metadata(
             results=None, new_jobs=None, duplicates=None,
