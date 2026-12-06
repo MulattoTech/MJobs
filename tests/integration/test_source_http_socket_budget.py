@@ -209,7 +209,8 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
     def run_source(self, mode, *, cancel=False, worker_budget=.8, setup_delay=0,
                    unwind_delay=0, worker_entry_delay=0,
                    retryable_failure_after_transport=False, log_context_delay=0,
-                   hold_tls_peer_observer=False, ssl_setup_delay=0):
+                   hold_tls_peer_observer=False, ssl_setup_delay=0,
+                   hold_terminal_cleanup=False):
         with tempfile.TemporaryDirectory(prefix="mjobs-source-tcp-") as directory:
             root = Path(directory)
             database_url = f"sqlite:///{(root / 'source.db').as_posix()}"
@@ -219,6 +220,8 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
             outcome, errors = [], []
             worker = None
             phases = {}
+            terminal_cleanup_entered = threading.Event()
+            terminal_cleanup_release = threading.Event()
             original_ssl_context = httpx_default.create_ssl_context
             context_uses = []
 
@@ -254,6 +257,7 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                 original_connect_ex = socket.socket.connect_ex
                 original_collect_source = worker_tasks.collect_source
                 original_log_context = worker_tasks._resolve_application_log_context
+                original_log_finished = worker_tasks.log_operation_finished
                 original_connect_tcp = http_transport._Backend.connect_tcp
                 original_start_tls = http_transport._Stream.start_tls
                 original_stream_close = http_transport._Stream.close
@@ -292,6 +296,19 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                     if log_context_delay:
                         time.sleep(log_context_delay)
                     return original_log_context(*args, **kwargs)
+
+                def held_log_finished(*args, **kwargs):
+                    result = original_log_finished(*args, **kwargs)
+                    if hold_terminal_cleanup:
+                        # The real worker has committed its terminal transaction
+                        # before this logging tail. Do not delay transport checks,
+                        # cancellation admission, or terminal persistence.
+                        phases["terminal_cleanup_held_at"] = time.monotonic()
+                        terminal_cleanup_entered.set()
+                        if not terminal_cleanup_release.wait(5):
+                            raise AssertionError("Owned terminal-cleanup hold was not released")
+                        phases["terminal_cleanup_released_at"] = time.monotonic()
+                    return result
 
                 def observe_connect_tcp(backend, *args, **kwargs):
                     transport_entry.setdefault("at", time.monotonic())
@@ -349,6 +366,7 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                         "workers.tasks.collect_source", new=delayed_collect_source), patch(
                         "workers.tasks._resolve_application_log_context",
                         new=delayed_log_context), patch(
+                        "workers.tasks.log_operation_finished", new=held_log_finished), patch(
                         "services.discovery.sources.http_transport._Backend.connect_tcp",
                         new=observe_connect_tcp), patch(
                         "services.discovery.sources.http_transport._Stream.start_tls",
@@ -448,21 +466,56 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                 requested = time.monotonic()
                                 response = client.post(f"/operations/{identifier}/cancel")
                                 self.assertEqual(response.status_code, 202, response.text)
-                                worker.join(timeout=.35)
-                                if worker.is_alive():
-                                    pending = client.get(f"/operations/{identifier}").json()
-                                    # Observe natural completion before closing
-                                    # the fixture listener, to distinguish a
-                                    # cancelled-but-blocked connect from failed
-                                    # admission or forced test cleanup.
-                                    worker.join(timeout=2.2)
-                                    completed = client.get(f"/operations/{identifier}").json()
-                                    self.fail(f"Cancellation stalled {time.monotonic()-requested:.3f}s; "
-                                              f"pending={pending['state']}/cancel={pending['cancel_requested']}; "
-                                              f"final={completed['state']}/{completed['error']}; "
-                                              f"HTTP_requests={socket_state['requests']}")
+                                # Preserve the original .35s window after the
+                                # successful public cancellation response. Its
+                                # endpoint is real transport exit/socket closure,
+                                # independent of subsequent worker bookkeeping.
+                                acknowledged = time.monotonic()
+                                phases["cancel_acknowledged_at"] = acknowledged
+                                cancellation_end = acknowledged + .35
+                                if mode == "connect-stall":
+                                    interrupted, interruption, phase = connect_exited, connect_exit, "TCP connect"
+                                elif mode == "tls-stall":
+                                    interrupted, interruption, phase = tls_exited, tls_exit, "TLS"
+                                else:
+                                    interrupted, interruption, phase = stream_closed, stream_close, "HTTP"
+                                require_phase(interrupted, max(0, cancellation_end - time.monotonic()),
+                                              f"{phase} transport ignored public cancellation")
+                                self.assertLess(interruption["at"], cancellation_end,
+                                                f"{phase} transport exceeded the cancellation bound")
+                                self.assertEqual(interruption["fileno"], -1,
+                                                 f"Cancelled {phase} transport retained its socket")
+                                transport_elapsed = max(0, interruption["at"] - acknowledged)
+                                # As in the deadline cases, terminal persistence
+                                # and the logging/disposal tail get their own
+                                # finite bound. A held-tail regression proves the
+                                # transport oracle does not await thread exit.
+                                settled_end = time.monotonic() + 3
+                                try:
+                                    if hold_terminal_cleanup:
+                                        require_phase(terminal_cleanup_entered,
+                                                      max(0, settled_end - time.monotonic()),
+                                                      "Worker did not reach its post-terminal hold")
+                                        self.assertTrue(worker.is_alive(),
+                                                        "Post-terminal fixture hold was not active")
+                                        terminal = client.get(f"/operations/{identifier}")
+                                        self.assertEqual(terminal.status_code, 200, terminal.text)
+                                        persisted = terminal.json()
+                                        self.assertEqual((persisted["state"], persisted["error"],
+                                                          persisted["attempt_count"]),
+                                                         ("CANCELLED", "CANCEL_REQUESTED", 1))
+                                        self.assertTrue(persisted["cancel_requested"])
+                                        print("OWNED_SOURCE_CANCELLED_BEFORE_TAIL_RELEASE "
+                                              f"state={persisted['state']} error={persisted['error']} "
+                                              f"attempts={persisted['attempt_count']} "
+                                              f"transport_after_ack={transport_elapsed:.3f}s "
+                                              f"socket_fileno={interruption['fileno']} "
+                                              f"worker_alive={worker.is_alive()}")
+                                finally:
+                                    terminal_cleanup_release.set()
+                                worker.join(timeout=max(0, settled_end - time.monotonic()))
                                 self.assertFalse(worker.is_alive(),
-                                                 f"Cancellation ignored during {mode} for {time.monotonic()-requested:.3f}s")
+                                                 f"Cancelled worker did not finish bounded cleanup during {mode}")
                             else:
                                 if mode == "connect-stall":
                                     self.assertTrue(connect_exited.wait(1.1),
@@ -571,6 +624,9 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                             self.assertEqual(store.count("canonical_jobs"), 0)
                             return saved
                         finally:
+                            # Release only our post-terminal fixture hold before
+                            # joining, including when the transport oracle fails.
+                            terminal_cleanup_release.set()
                             # Close only this fixture's accepted socket to bound
                             # even a failed cancellation/deadline oracle.
                             connection = socket_state["connection"]
@@ -581,6 +637,15 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                     pass
                             worker.join(timeout=3)
                             self.assertFalse(worker.is_alive(), "Owned worker leaked after fixture socket shutdown")
+                            if hold_terminal_cleanup:
+                                print("OWNED_SOURCE_TERMINAL_HOLD "
+                                      f"entered={terminal_cleanup_entered.is_set()} "
+                                      f"released={terminal_cleanup_release.is_set()} "
+                                      f"connect_fileno={connect_exit.get('fileno')} "
+                                      f"connect_exit={connect_exit.get('at')} "
+                                      f"held_at={phases.get('terminal_cleanup_held_at')} "
+                                      f"released_at={phases.get('terminal_cleanup_released_at')} "
+                                      f"worker_alive={worker.is_alive()}")
             finally:
                 store.engine.dispose()
 
@@ -629,6 +694,10 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                 r"state=DEAD_LETTERED error=OPERATION_TIMEOUT attempts=1 alive=False "
                 r"exceptions=\[\] outcomes=\['DEAD_LETTERED'\] connects=0 requests=0"):
             self.run_source("header-drip", setup_delay=1.1)
+
+    def test_public_connect_cancel_precedes_held_terminal_cleanup(self):
+        self.run_source("connect-stall", cancel=True, worker_budget=30,
+                        hold_terminal_cleanup=True)
 
     def test_public_cancel_during_real_tcp_connect_stall(self):
         # Valid production operation budget; the source's minimum supported
