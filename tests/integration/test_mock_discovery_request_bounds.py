@@ -505,6 +505,12 @@ def _exercise_public_fixture_worker(trigger, tmp_path, monkeypatch, *, phases=No
                 phases.record('worker_deadline_admitted')
                 if trigger == 'cancel':
                     assert api.post(f'/operations/{identifier}/cancel').status_code == 202
+                if phases.hold_terminal_commit:
+                    # The diagnostic join measures the held commit, not admission to it.
+                    assert phases.terminal_held.wait(5), (
+                        'diagnostic terminal commit hold was not reached; phases='
+                        + phases.describe_failure(worker, phase='terminal_hold_admission_failed')
+                    )
                 phases.record('join_enter')
                 worker.join(timeout=1.2)
                 phases.record('join_exit')

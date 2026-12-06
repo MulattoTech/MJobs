@@ -87,13 +87,14 @@ def test_real_pytest_shards_and_combined_report(tmp_path):
         reconcile(reports, 2, output / 'combined.xml')
 
 def test_single_runner_reconciles_full_inventory(tmp_path):
-    manifest = {'index': 0, 'count': 1, 'inventory': ['a', 'b'],
-                'selected': ['a', 'b'], 'completed': ['a', 'b']}
+    nodes = ['tests/unit/test_pair.py::test_a', 'tests/unit/test_pair.py::test_b']
+    manifest = {'index': 0, 'count': 1, 'inventory': nodes,
+                'selected': nodes, 'completed': nodes}
     (tmp_path / 'unit-collection.json').write_text(json.dumps(manifest), encoding='utf-8')
     report = tmp_path / 'unit.xml'
     report.write_text('<testsuites><testsuite tests="2" failures="0" errors="0" skipped="1">'
-                      '<testcase classname="m" name="a"/>'
-                      '<testcase classname="m" name="b"><skipped/></testcase>'
+                      '<testcase classname="tests.unit.test_pair" name="test_a"/>'
+                      '<testcase classname="tests.unit.test_pair" name="test_b"><skipped/></testcase>'
                       '</testsuite></testsuites>', encoding='utf-8')
     assert reconcile(tmp_path, 1, report, single=True) == 2
     assert len(list(ET.parse(report).iter('testcase'))) == 2
@@ -103,6 +104,27 @@ def test_single_runner_reconciles_full_inventory(tmp_path):
     (tmp_path / 'unit-collection.json').write_text(json.dumps(manifest), encoding='utf-8')
     with pytest.raises(ValueError):
         reconcile(tmp_path, 1, report, single=True)
+
+@pytest.mark.parametrize(('failures', 'errors'), [(0, 0), (1, 0), (0, 1)])
+def test_unit_junit_wrapper_counters(tmp_path, failures, errors):
+    nodes = ['tests/unit/test_pair.py::test_a']
+    manifest = {'index': 0, 'count': 1, 'inventory': nodes,
+                'selected': nodes, 'completed': nodes}
+    (tmp_path / 'unit-collection.json').write_text(json.dumps(manifest), encoding='utf-8')
+    report = tmp_path / 'unit.xml'
+    report.write_text(f'<testsuites failures="{failures}" errors="{errors}">'
+                      '<testsuite tests="1" failures="0" errors="0">'
+                      '<testcase classname="tests.unit.test_pair" name="test_a"/>'
+                      '</testsuite></testsuites>', encoding='utf-8')
+    output = tmp_path / 'combined.xml'
+    if failures or errors:
+        with pytest.raises(ValueError, match='Incomplete or failed unit JUnit evidence'):
+            reconcile(tmp_path, 1, output, single=True)
+        assert not output.exists()
+    else:
+        assert reconcile(tmp_path, 1, output, single=True) == 1
+        assert len(list(ET.parse(output).iter('testcase'))) == 1
+
 
 def test_actual_single_runner_collection_and_evidence(tmp_path):
     root = Path(__file__).resolve().parents[2]
