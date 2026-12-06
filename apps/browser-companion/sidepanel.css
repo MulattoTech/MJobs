@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light dark;
+  font: 14px/1.45 system-ui, sans-serif;
+  background: #f6f7fb;
+  color: #172033;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 260px; }
+main { display: grid; gap: 14px; padding: 16px; }
+header, section { background: #fff; border: 1px solid #d8deea; border-radius: 10px; padding: 14px; }
+h1 { font-size: 21px; line-height: 1.2; margin: 0 0 7px; }
+h2 { font-size: 15px; margin: 0 0 10px; }
+p { margin: 7px 0; }
+.eyebrow { color: #4c5f92; font-size: 11px; font-weight: 700; letter-spacing: .09em; margin: 0 0 4px; text-transform: uppercase; }
+label { display: block; font-size: 12px; font-weight: 650; margin: 11px 0 4px; }
+input, textarea, select { background: #fff; border: 1px solid #aeb9cc; border-radius: 6px; color: #172033; font: inherit; padding: 8px; width: 100%; }
+textarea { resize: vertical; }
+button { background: #eef1f8; border: 1px solid #aeb9cc; border-radius: 6px; color: #172033; cursor: pointer; font: inherit; font-weight: 650; padding: 8px 10px; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+button.primary { background: #2548a8; border-color: #2548a8; color: #fff; }
+.inline-control { align-items: center; display: flex; gap: 6px; }
+.inline-control input { min-width: 0; }
+.inline-control button { flex: 0 0 auto; }
+.button-stack { display: grid; gap: 7px; margin-top: 12px; }
+.hint { color: #58647b; font-size: 12px; }
+.boundary { background: #fff7e6; border-left: 3px solid #bd7d10; color: #60420c; font-size: 12px; padding: 8px 10px; }
+.status { color: #2548a8; font-weight: 650; min-height: 1.4em; }
+[hidden] { display: none !important; }
+
+@media (prefers-color-scheme: dark) {
+  :root { background: #151923; color: #eef2fa; }
+  header, section { background: #202635; border-color: #3a455a; }
+  input, textarea, select { background: #151923; border-color: #59667d; color: #eef2fa; }
+  button { background: #2c3547; border-color: #59667d; color: #eef2fa; }
+  button.primary { background: #5278df; border-color: #5278df; color: #08112a; }
+  .hint { color: #b2bdd0; }
+  .boundary { background: #3b311c; border-color: #d29a35; color: #f4d99b; }
+  .status, .eyebrow { color: #9bb4ff; }
+}

@@ -958,3 +958,11 @@ Next: finish composition review, run live existing-PR preflight and one ordinary
 ### Hosted follow-up — rate-clock isolation
 
 Published `4e548e79fa995d6c2375805c4d8b9b4c6c7ea28a` failed one hosted unit: rate7 bootstrap proofNone (5334passed/55skipped/5203subtests). Synthetic Compose passed. A synchronized offline experiment reproduced a matching cause: the test helper patched the process-wide clock, allowing a real monitor thread to consume its fake deadline. The exact historical hosted interleaving is untraced. Test-only repair `c65ca5183ac2719dc981ea7777eab13192a05616` isolates module clock bindings and adds a failing-first negative regression; production budgets/assertions unchanged. Independent review APPROVE;174tests26subtests passed. Combined candidate `4b7a0b19de9fad7a134328d44f4a27d20da2b7a7`:864tests128subtests passed, no reported skips. Exact receipts/hashes appended to the evidence JSON. No numbered acceptance promotion. Wait for previous hosted jobs to finish before admitting corrected candidate; normal nonforce draft update only.
+
+## MJ-REF-018 / #388 — 2026-12-06
+
+- Branch `orchestrator/side-panel-companion/mjref018-mv3` starts from `origin/main` at `6b12b477e8a80b2e191418d55126435ed5896d38`.
+- Delivered a clean-room MV3 capture and local-workspace slice: user-triggered bounded page capture, loopback-only MJobs API connection, exact canonical match check, count-only materials summary, and idempotent manual capture. No employer-form autofill or submission is implemented; the broader issue remains partial.
+- Pre-commit verification: Node 6 passed; focused Python 21 passed; extension build and six-file ZIP passed; catalogue, reference-provenance, progress validation, and `git diff --check` passed.
+- NOT_RUN: live Chrome/Edge installation and browser UI check; no browser executable is available in this worktree environment. Shared acceptance matrices were not edited.
+- Next: commit with provenance, rerun focused checks on the clean committed head, open a focused PR for #388, notify `mjobs-114`, and keep the native goal active until independent review is approved.
