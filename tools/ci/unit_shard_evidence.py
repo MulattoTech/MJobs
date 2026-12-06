@@ -56,9 +56,10 @@ def reconcile(directory: Path, count: int, output: Path, *, single: bool = False
         manifests.append(manifest)
         root = ET.parse(folder / 'unit.xml').getroot()
         reports = [root] if root.tag == 'testsuite' else list(root.findall('testsuite'))
+        summaries = [root, *reports] if root.tag == 'testsuites' else reports
         cases = [case for report in reports for case in report.iter('testcase')]
         if (not reports or len(cases) != len(manifest['selected'])
-                or any(int(report.get(key, '0')) for report in reports for key in ('failures', 'errors'))
+                or any(int(summary.get(key, '0')) for summary in summaries for key in ('failures', 'errors'))
                 or any(case.find('failure') is not None or case.find('error') is not None for case in cases)):
             raise ValueError('Incomplete or failed unit JUnit evidence')
         expected = {canonical_junit_identity(node): node for node in manifest['selected']}
