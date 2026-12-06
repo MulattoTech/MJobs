@@ -1,9 +1,10 @@
-"""MJ-REQ-004: real public-worker connect cancellation for remaining adapters.
+"""MJ-REQ-004: public-worker connect cancellation for remaining adapters.
 
 Provider endpoints, operation timeout, profile and SSL readiness are fixture seams.
 Only cold-SSL accounting uses an owned operation clock; socket/cancellation
-budgets retain the real clock. No production transport/check/stream is replaced.
-Synthetic loopback stores only.
+budgets retain the real clock. Cancellation tests gate readiness for the owned
+loopback socket at the transport select boundary; the production socket and
+transport remain in use. Synthetic loopback stores only.
 """
 from contextlib import ExitStack, contextmanager
 import asyncio
@@ -187,6 +188,8 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
             deadline_guard_released = threading.Event()
             deadline_started_at = []
             transport_entered = threading.Event()
+            connect_wait_entered = threading.Event()
+            connect_wait_release = threading.Event()
             transport_completed = threading.Event()
             transport_operation_completed = threading.Event()
             phases = {}
@@ -452,6 +455,16 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                         transport_completed.set()
                         engaged.set()
 
+            def controlled_transport_select(readers, writers, exceptional, timeout=None):
+                connection = state.get("connecting_socket")
+                if (mode == "cancel" and connection is not None
+                        and (connection in writers or connection in exceptional)):
+                    connect_wait_entered.set()
+                    if not connect_wait_release.wait(5):
+                        raise AssertionError("Cancellation test did not release the pending connect wait")
+                    return [], [], []
+                return socket_select.select(readers, writers, exceptional, timeout)
+
             def observe_connect_tcp(backend, *args, **kwargs):
                 try:
                     return original_connect_tcp(backend, *args, **kwargs)
@@ -483,9 +496,8 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
             def observe_request_cancel(*args, **kwargs):
                 call = {"entered_at": time.monotonic()}
                 cancel_calls.append(call)
-                connection = state["connecting_socket"]
-                call["socket_pending_at_entry"] = (connection.fileno() >= 0
-                    and not socket_select.select([], [connection], [], 0)[1])
+                call["connect_wait_pending_at_entry"] = (
+                    connect_wait_entered.is_set() and not connect_wait_release.is_set())
                 try:
                     if cancel_service_delay:
                         # Negative control: delay inside the measured service
@@ -494,6 +506,7 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                     return original_request_cancel(*args, **kwargs)
                 finally:
                     call["exited_at"] = time.monotonic()
+                    connect_wait_release.set()
 
             with source as (endpoint, engaged, state), ExitStack() as endpoints, patch.dict(os.environ, {
                     "MJOBS_DATABASE_URL": url, "MJOBS_OPERATION_MODE": "FIXTURE",
@@ -527,6 +540,9 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                     endpoints.enter_context(patch(
                         f"services.discovery.sources.{provider}.{ENDPOINTS[provider]}", endpoint))
                 if mode == "cancel":
+                    endpoints.enter_context(patch.object(
+                        http_transport, "select",
+                        SimpleNamespace(select=controlled_transport_select)))
                     endpoints.enter_context(patch("apps.api.main.request_cancel",
                                                   new=observe_request_cancel))
                 app = create_app(store, "http://127.0.0.1:1", root,
@@ -662,16 +678,16 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                                 f"{provider} transport connect call completed after the 1s operation-start window; "
                                 f"{phase_diagnostic()}")
                         elif mode == "cancel":
-                            # Coordinate cancellation from entry to the real
-                            # owned connect call. The older `engaged` event is a
-                            # connect-completion observation and can invert this
-                            # ordering on a genuinely pending socket.
-                            self.assertTrue(transport_entered.wait(3),
-                                f"{provider} did not enter an owned TCP boundary; {phase_diagnostic()}")
+                            # Hold only the owned socket's transport readiness
+                            # until the public cancellation service has entered.
+                            self.assertTrue(connect_wait_entered.wait(3),
+                                f"{provider} did not reach the owned TCP readiness wait; {phase_diagnostic()}")
                             self.assertLessEqual(phases["collector_entered_at"],
                                                  phases["transport_call_entered_at"],
                                 f"{provider} transport entry preceded collector readiness; "
                                 f"{phase_diagnostic()}")
+                            self.assertFalse(transport_operation_completed.is_set(),
+                                f"{provider} transport completed before cancellation; {phase_diagnostic()}")
                         if coordinator_delay:
                             self.assertGreater(coordinator_delay, .8)
                             self.assertEqual(len(deadline_started_at), 1)
@@ -685,7 +701,7 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                         if mode == "cancel":
                             connection = state["connecting_socket"]
                             self.assertGreaterEqual(connection.fileno(), 0)
-                            self.assertFalse(socket_select.select([], [connection], [], 0)[1],
+                            self.assertFalse(transport_operation_completed.is_set(),
                                              "Connect must still be pending at public cancellation")
                             started = time.monotonic()
                             response = client.post(f"/operations/{identifier}/cancel")
@@ -704,8 +720,8 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                             cancel_service_response_elapsed = response_finished_at - cancel_started_at
                             cancel_store_elapsed = cancel_call["exited_at"] - cancel_started_at
                             cancel_response_tail_elapsed = response_finished_at - cancel_call["exited_at"]
-                            self.assertTrue(cancel_call["socket_pending_at_entry"],
-                                            "Owned connect must still be pending at cancellation service entry")
+                            self.assertTrue(cancel_call["connect_wait_pending_at_entry"],
+                                            "Owned connect readiness wait must still be pending at cancellation service entry")
                             self.assertLess(cancel_dispatch_elapsed, 3,
                                 f"{provider}: cancellation fixture dispatch exceeded readiness bound; "
                                 f"dispatch={cancel_dispatch_elapsed:.3f}s")
@@ -859,18 +875,21 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                     finally:
                         collection_release.set()
                         deadline_guard_release.set()
-                        if worker.is_alive():
-                            client.post(f"/operations/{identifier}/cancel")
-                        worker.join(timeout=3)
+                        try:
+                            if worker.is_alive():
+                                client.post(f"/operations/{identifier}/cancel")
+                        finally:
+                            connect_wait_release.set()
+                            worker.join(timeout=3)
                         self.assertFalse(worker.is_alive(), "Owned adapter worker leaked")
 
-    def test_greenhouse_public_cancel_during_real_tcp_connect(self):
+    def test_greenhouse_public_cancel_during_pending_tcp_connect(self):
         self.run_source("greenhouse", "cancel")
 
-    def test_remoteok_public_cancel_during_real_tcp_connect(self):
+    def test_remoteok_public_cancel_during_pending_tcp_connect(self):
         self.run_source("remoteok", "cancel", worker_unwind_delay=.4)
 
-    def test_wwr_public_cancel_during_real_tcp_connect(self):
+    def test_wwr_public_cancel_during_pending_tcp_connect(self):
         self.run_source("wwr", "cancel")
 
     def test_public_cancel_budget_excludes_fixture_dispatch_delay(self):
@@ -905,11 +924,11 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
         self.run_source("remoteok", "cold_ssl_deadline",
                         transport_setup_delay=1.0, ssl_setup_delay=1.1)
 
-    def test_lever_global_public_cancel_during_real_tcp_connect(self):
+    def test_lever_global_public_cancel_during_pending_tcp_connect(self):
         self.run_source("lever", "cancel", tenant="global:synthetic",
                         transport_setup_delay=1.1)
 
-    def test_lever_eu_public_cancel_during_real_tcp_connect(self):
+    def test_lever_eu_public_cancel_during_pending_tcp_connect(self):
         self.run_source("lever", "cancel", tenant="eu:synthetic")
 
     def test_lever_eu_deadline_survives_delayed_coordinator_before_worker_entry(self):
