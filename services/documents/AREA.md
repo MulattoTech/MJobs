@@ -161,3 +161,24 @@ user review and current profile/job fences precede generation. Saved AI wording
 provenance stays separate from deterministic rendering provenance and is verified
 against original fact IDs and receipts on history readback. Cover letters remain
 deterministic. See docs/AI_RESUME_DRAFTS.md for credential limits and usage.
+
+MJ-REF-041 adds a local post-generation audit to each newly prepared resume.
+`generation_context.jd_quality_audit` is schema version 1 and binds the saved
+job ID/fingerprint, immutable profile version, application/document revision,
+and DOCX/PDF/TXT hashes. Its `before` and `after` reports contain exact JD skill
+term mentions mapped to the validated approved fact IDs, terms supported by
+approved but omitted facts, source-supported terms removed by reviewed wording,
+unsupported terms, and the candidate fact IDs. The report contains no career-fact
+text. `interpretation` is
+`EXACT_TERM_PRESENCE_NOT_QUALIFICATION`: a keyword occurrence is not evidence
+that the applicant holds that qualification. Existing factual validation must
+pass for both candidates before the report is persisted in `DOCUMENTS_VALIDATED`.
+
+The service allows at most one local feedback regeneration pass. Feedback names
+only missing JD terms and eligible fact IDs; the existing exact fact validator
+must accept the result. Explicit fact selections and page-fit, role-lens, reviewed
+rewrite or story constraints disable automatic additions. This audit currently
+covers saved JD skill labels with exact whole-term matching; it does not score
+semantic alignment or infer qualifications. It uses no external provider and
+does not change application-submission policy. Tests: unit.test_jd_quality and
+integration.test_jd_quality_audit.

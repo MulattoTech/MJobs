@@ -958,3 +958,10 @@ Next: finish composition review, run live existing-PR preflight and one ordinary
 ### Hosted follow-up — rate-clock isolation
 
 Published `4e548e79fa995d6c2375805c4d8b9b4c6c7ea28a` failed one hosted unit: rate7 bootstrap proofNone (5334passed/55skipped/5203subtests). Synthetic Compose passed. A synchronized offline experiment reproduced a matching cause: the test helper patched the process-wide clock, allowing a real monitor thread to consume its fake deadline. The exact historical hosted interleaving is untraced. Test-only repair `c65ca5183ac2719dc981ea7777eab13192a05616` isolates module clock bindings and adds a failing-first negative regression; production budgets/assertions unchanged. Independent review APPROVE;174tests26subtests passed. Combined candidate `4b7a0b19de9fad7a134328d44f4a27d20da2b7a7`:864tests128subtests passed, no reported skips. Exact receipts/hashes appended to the evidence JSON. No numbered acceptance promotion. Wait for previous hosted jobs to finish before admitting corrected candidate; normal nonforce draft update only.
+
+
+### MJ-REF-041 local review-ready handoff — 2026-12-06
+
+Implemented on `orchestrator/jd-quality-audit/root` from baseline `a18058b786eed9c647a137c1a0f43e6d7b0ecdf5`. New `generation_context.jd_quality_audit` records exact saved JD skill-term mentions mapped to validated rendered fact paragraphs, source-supported omissions, unsupported terms, one-pass regeneration evidence, immutable job/profile/document IDs and hashes. Facts remain locally validated; contact/story text and keywords removed by reviewed wording do not count. Audit data is persisted in the document history and `DOCUMENTS_VALIDATED` receipt. No planning matrix or index changes; #204 still owns canonical acceptance state.
+
+Focused local verification: project Python 3.12 venv; 65 passed, 55 subtests passed, 30 PostgreSQL-dependent skips (`Disposable PostgreSQL URL is required`). No provider/network, submission, or publication action. The final local commit SHA and provenance check are in the session completion report.

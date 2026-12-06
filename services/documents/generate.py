@@ -27,6 +27,7 @@ from services.documents.cover_letter import COVER_LETTER_TEMPLATE, build_cover_l
 from services.documents.errors import PreparationError
 from services.documents.failure_status import DOCUMENT_GENERATION_FAILED, validate_generated_outputs
 from services.documents.history import application_documents
+from services.documents.jd_quality import audit_and_regenerate
 from services.documents.page_fit import fit_to_page_target
 from services.documents.render import render_pdf
 from services.documents.validation import VALIDATOR, validate_assertions
@@ -869,6 +870,102 @@ def prepare(store, job_id, profile_id, output_dir, check=None, profile_version=N
         expected_kinds = {'resume'} if reviewed_cover_letter is not None else {'resume', 'cover-letter'}
         if set(kinds) != expected_kinds:
             raise PreparationError('UNSUPPORTED_CLAIM', 'The generated document set has no complete validation contract')
+
+        def resume_fact_paragraphs(paragraphs, rows):
+            _, heading_indices = resume_layout(profile, rows, resume_template)
+            first_fact = len(contact_header(profile, resume_template))
+            fact_indices = [index for index in range(first_fact, len(paragraphs))
+                            if index not in heading_indices]
+            if len(fact_indices) < len(rows):
+                raise PreparationError('UNSUPPORTED_CLAIM', 'Generated resume fact paragraphs are incomplete')
+            return {row['fact_id']: paragraphs[index]
+                    for row, index in zip(rows, fact_indices)}
+
+        def validate_quality_candidate(candidate):
+            return validate_assertions(
+                'resume', candidate['paragraphs'], profile, candidate['fact_ids'],
+                job['title'], resume_template, generation_context=context,
+                selected_stories=selected_resume_stories)
+
+        can_regenerate_for_quality = (
+            selection_ids is None and resume_page_target is None and role_lens is None
+            and resume_story_ids is None and tailor_fact_rewrites is None
+            and ai_proposal is None and not selected_resume_stories
+        )
+
+        def regenerate_for_quality(current_fact_ids, feedback):
+            nonlocal ordered_rows, emphasized, resume_ids, context
+            rows_by_id = {row['fact_id']: row for row in eligible}
+            additions = [identifier for identifier in feedback['supported_fact_ids']
+                         if identifier not in current_fact_ids]
+            regenerated_rows = [*ordered_rows, *(rows_by_id[value] for value in additions)]
+            if tailor_resume:
+                regenerated_rows, order_context = tailor.order_skills(
+                    regenerated_rows, job,
+                    include_responsibilities=include_bullet_emphasis)
+                emphasized = tailor.emphasis(
+                    regenerated_rows, job,
+                    include_responsibilities=include_bullet_emphasis)
+                context = dict(context or {})
+                context.update(
+                    job_skills=order_context['job_skills'],
+                    target_fingerprint=order_context['target_fingerprint'],
+                    ordered_fact_ids=order_context['ordered_fact_ids'],
+                    matched_skills=order_context['matched_skills'],
+                    emphasized_fact_ids=emphasized,
+                    regenerated_fact_ids=additions,
+                )
+                summary_adjustment = context.get('summary_adjustment')
+                if isinstance(summary_adjustment, dict):
+                    selected = set(summary_adjustment['selected_summary_fact_ids'])
+                    selected.update(identifier for identifier in additions
+                                    if rows_by_id[identifier]['kind'] == 'summary')
+                    original = summary_adjustment['original_summary_fact_ids']
+                    summary_adjustment['selected_summary_fact_ids'] = [
+                        identifier for identifier in original if identifier in selected]
+                    summary_adjustment['omitted_summary_fact_ids'] = [
+                        identifier for identifier in original if identifier not in selected]
+                    summary_adjustment['adjusted'] = (
+                        summary_adjustment['selected_summary_fact_ids'] != original)
+                bullet_adjustment = context.get('bullet_adjustment')
+                if isinstance(bullet_adjustment, dict):
+                    selected = set(bullet_adjustment['selected_bullet_fact_ids'])
+                    selected.update(identifier for identifier in additions
+                                    if rows_by_id[identifier]['kind'] in tailor.TARGET_BULLET_FACT_KINDS)
+                    original = bullet_adjustment['original_bullet_fact_ids']
+                    bullet_adjustment['selected_bullet_fact_ids'] = [
+                        identifier for identifier in original if identifier in selected]
+                    bullet_adjustment['omitted_bullet_fact_ids'] = [
+                        identifier for identifier in original if identifier not in selected]
+                    bullet_adjustment['adjusted'] = (
+                        bullet_adjustment['selected_bullet_fact_ids'] != original)
+            ordered_rows = regenerated_rows
+            resume_ids = [row['fact_id'] for row in ordered_rows]
+            paragraphs = compose_paragraphs(
+                profile, job, ordered_rows, texts, resume_template)['resume']
+            kinds['resume'] = paragraphs
+            return {'paragraphs': paragraphs, 'fact_ids': resume_ids,
+                    'fact_paragraphs': resume_fact_paragraphs(paragraphs, ordered_rows)}
+
+        quality_audit = audit_and_regenerate(
+            job_id=job['id'],
+            profile_version=profile['version'],
+            expected_profile_version=profile['version'],
+            job_fingerprint=tailor.target_fingerprint(job),
+            expected_job_fingerprint=(expected_job_fingerprint
+                                      or tailor.target_fingerprint(job)),
+            job_skills=job.get('skills'),
+            candidate={
+                'paragraphs': kinds['resume'], 'fact_ids': resume_ids,
+                'fact_paragraphs': resume_fact_paragraphs(kinds['resume'], ordered_rows),
+            },
+            approved_facts=eligible,
+            validate_candidate=validate_quality_candidate,
+            regenerate_candidate=(regenerate_for_quality
+                                 if can_regenerate_for_quality else None),
+        )
+        context = dict(context or {})
+        context['jd_quality_audit'] = quality_audit
         for kind, paragraphs in kinds.items():
             output_path = 'resume' if kind == 'resume' else 'cover letter'
             validate_avoid_list('\n'.join(paragraphs), profile.get('preferences'), output_path)
@@ -912,10 +1009,23 @@ def prepare(store, job_id, profile_id, output_dir, check=None, profile_version=N
             _generate_document_artifact(pdf_path, lambda path: render_pdf(
                 path, paragraphs, heading_indices=headings, bold_indices=bold_indices))
             validate_generated_outputs({'docx': docx_path, 'pdf': pdf_path, 'txt': txt_path})
+            artifact_sha256 = {path.suffix[1:]: hashlib.sha256(path.read_bytes()).hexdigest()
+                               for path in (docx_path, pdf_path, txt_path)}
+            if kind == 'resume':
+                quality_audit = {
+                    **quality_audit,
+                    'application_id': application_id,
+                    'document_id': identity(application_id, kind, revision),
+                    'document_version': revision,
+                    'artifact_sha256': artifact_sha256,
+                }
+                generation_context = {
+                    **generation_context, 'jd_quality_audit': quality_audit,
+                }
             records.append({"id": identity(application_id, kind, revision), "application_id": application_id,
                 "kind": kind, "version": revision, "profile_version": profile["version"],
                 "files": {path.suffix[1:]: relative + '/' + path.name for path in (docx_path, pdf_path, txt_path)},
-                "fact_ids": current_fact_ids, "sha256": {path.suffix[1:]: hashlib.sha256(path.read_bytes()).hexdigest() for path in (docx_path, pdf_path, txt_path)},
+                "fact_ids": current_fact_ids, "sha256": artifact_sha256,
                 "template": template, "created_at": generated_at,
                 "generation_model": resume_model if kind=='resume' else "deterministic-job-evidence-v1",
                 "generation_context": generation_context})
@@ -955,7 +1065,9 @@ def prepare(store, job_id, profile_id, output_dir, check=None, profile_version=N
         store._audit(connection, application_id, 'DOCUMENTS_VALIDATED', {'validator': VALIDATOR,
             'profile_version': profile['version'], 'documents': [
                 {'id': r['id'], 'fact_ids': r['fact_ids'], 'sha256': r['sha256'],
-                 'claim_validation': r['generation_context']['claim_validation']}
+                 'claim_validation': r['generation_context']['claim_validation'],
+                 **({'jd_quality_audit': r['generation_context']['jd_quality_audit']}
+                    if r['kind'] == 'resume' else {})}
                 for r in current_records]})
         prepared_payload = {"fact_ids": fact_ids, "profile_version": profile["version"],
             "document_version": revision, "route_ids": selected_route_ids,
