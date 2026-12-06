@@ -189,7 +189,8 @@ def validate_catalog(data: object, root: Path) -> list[str]:
             errors.append("FEATURE_VERIFICATION_INVALID")
             verification = {}
         verification_status = verification.get("status")
-        if verification_status not in VERIFICATION_STATES:
+        if (not isinstance(verification_status, str)
+                or verification_status not in VERIFICATION_STATES):
             errors.append("FEATURE_VERIFICATION_STATUS_INVALID")
 
         pull_request = verification.get("pr")
@@ -222,7 +223,7 @@ def validate_catalog(data: object, root: Path) -> list[str]:
             acceptance_evidence = []
         if verification_status == "NOT_RUN" and acceptance_evidence:
             errors.append("FEATURE_VERIFICATION_EVIDENCE_MISMATCH")
-        elif verification_status in {"PASS", "FAIL", "BLOCKED"} and not acceptance_evidence:
+        elif verification_status in ("PASS", "FAIL", "BLOCKED") and not acceptance_evidence:
             errors.append("FEATURE_VERIFICATION_EVIDENCE_MISSING")
 
         if merge_sha is not None and not has_pull_request:

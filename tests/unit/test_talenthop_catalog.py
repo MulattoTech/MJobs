@@ -36,6 +36,16 @@ class TalentHopCatalogTests(unittest.TestCase):
         data["features"][0]["verification"]["status"] = "UNKNOWN"
         self.assertIn("FEATURE_VERIFICATION_STATUS_INVALID", validate_catalog(data, ROOT))
 
+    def test_unhashable_verification_status_is_rejected_without_raising(self):
+        for status in ([], {"unexpected": "value"}):
+            with self.subTest(status=status):
+                data = copy.deepcopy(self.data)
+                data["features"][0]["verification"]["status"] = status
+                self.assertIn(
+                    "FEATURE_VERIFICATION_STATUS_INVALID",
+                    validate_catalog(data, ROOT),
+                )
+
     def test_github_delivery_lineage_requires_a_pr_before_merge_and_deploy(self):
         data = copy.deepcopy(self.data)
         row = data["features"][0]
