@@ -210,7 +210,8 @@
       "issue": 185,
       "requirement_id": "MJ-REQ-184",
       "branch": "orchestrator/mjobs-46/root/error-management-ui",
-      "status": "VERIFIED_PENDING_FINAL_GATES"
+      "status": "VERIFIED_PENDING_FINAL_GATES",
+      "source_commit": "de6412a099eeaf16d55f7af74b60925d050e4d40"
     }
   ],
   "tests_passed": [
@@ -516,7 +517,8 @@
     "2026-11-02T16:31:30.298740+00:00 Exact proposed merge PR886:406 PASS/372 subtests/4 skips; PR887:164 PASS/166 subtests/0 skips; PR888:144 PASS/150 subtests/3 skips. Native/hosted platform coverage is explicit; overlapping runs are not summed.",
     "2026-11-02T16:31:30.298740+00:00 Delivered public DRY_RUN11 and FULL13 exit0 with owned cleanup, stable matching clean source/deployment, observed PostgreSQL/Redis/workers/scheduler/schema and read-only50-table/84-FK production validation.",
     "2026-12-06 MJ-REQ-184 diagnostics candidate: apps/web full suite 167 files / 1301 tests; production build; 13 dead-letter/company-discovery/activity API integration tests; catalogue, progress, dashboard, agent-skill and diff checks all PASS. Build retains the pre-existing >500 kB chunk warning.",
-    "2026-12-06 npm --prefix apps/web run lint: PASS (318 files)."
+    "2026-12-06 npm --prefix apps/web run lint: PASS (318 files).",
+    "2026-12-06 exact source commit de6412a099eeaf16d55f7af74b60925d050e4d40: Diagnostics frontend/API checks and repository validators recorded in PR-206 queue item; no product source changes after this tested commit."
   ],
   "tests_failed": [
     "MJ-REQ-004 clean-tree guard full local suite: 661 tests, 1 failure, 0 skips. Existing timing-sensitive application-pipeline browser test failed its server-thread shutdown assertion; isolated rerun passed. See docs/evidence/2026-10-06-fact-review-clean-tree.json and %TEMP%\\mjobs-req004-clean-tree-full-suite.log.",
@@ -826,7 +828,7 @@
     "guide": "docs/USER_TESTING.md",
     "independent_review": "docs/evidence/2026-09-30-mvp-independent-verification.json"
   },
-  "last_implementation_commit": "821171122a44332853339a798d717c5c11dd9ad5",
+  "last_implementation_commit": "de6412a099eeaf16d55f7af74b60925d050e4d40",
   "publication": {
     "result": "SOURCE_PROTECTED_TEST_MATRIX_ACCEPTANCE_PENDING_PUBLICATION",
     "source_prs": [
@@ -5141,7 +5143,7 @@
     "external_submission": "OFF",
     "original_pass_requires_all_criteria": true
   },
-  "updated_at": null,
+  "updated_at": "2026-12-06T15:07:29+00:00",
   "current_verified_local_state": "All72 original291 scenarios match65 passing exact-source selectors; native final deletion suite17PASS/19subtests/0SKIP. New publication proposed-merge/CI/deployment still required.",
   "current_verified_github_state": "PR890 protected merged/deployed at e67c5dfcb14bfb126a93170819e2f5bd875665ec. PR891 protected merged at821171122a44332853339a798d717c5c11dd9ad5 with exact proposed-tree equality; main/deployment verified separately.",
   "next_candidates": [

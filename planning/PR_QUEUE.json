@@ -6386,7 +6386,7 @@
       "status": "VERIFIED_PENDING_FINAL_GATES",
       "branch": "orchestrator/mjobs-46/root/error-management-ui",
       "draft_until_verified": true,
-      "notes": "Started from origin/main 6b12b477. Local verification 2026-12-06: frontend 167 files/1301 tests, production build, frontend lint (318 files), 13 focused dead-letter/company-discovery/activity API tests, catalogue/progress/dashboard/agent-skills/diff checks PASS. Full Windows unit suite had 21 unrelated failures and 49 skips; one POSIX fcntl test file was not collectible. Hosted checks and independent review pending."
+      "notes": "Started from origin/main 6b12b477. Local verification 2026-12-06: frontend 167 files/1301 tests, production build, frontend lint (318 files), 13 focused dead-letter/company-discovery/activity API tests, catalogue/progress/dashboard/agent-skills/diff checks PASS. Full Windows unit suite had 21 unrelated failures and 49 skips; one POSIX fcntl test file was not collectible. Hosted checks and independent review pending. Tested source commit de6412a099eeaf16d55f7af74b60925d050e4d40."
     }
   ],
   "generated_at": "2026-11-03T08:56:34.375770+00:00"

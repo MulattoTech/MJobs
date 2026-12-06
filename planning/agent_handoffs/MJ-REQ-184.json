@@ -4,40 +4,24 @@
   "objective": "Implement and verify the MJ-REQ-184 Diagnostics page from current origin/main; publish a focused PR and monitor hosted checks.",
   "owner": "Codex worker mjobs-46",
   "branch": "orchestrator/mjobs-46/root/error-management-ui",
-  "head_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+  "head_sha": "de6412a099eeaf16d55f7af74b60925d050e4d40",
   "routing_state": "VERIFY",
-  "next_action": "Record verified implementation state, run live PR queue preflight, commit with provenance trailers, push and open the PR; monitor hosted checks.",
-  "created_at": "2026-12-06T15:05:37.374932+00:00",
+  "next_action": "Run live PR queue preflight for code commit de6412a099eeaf16d55f7af74b60925d050e4d40; commit the verified state receipt, publish the branch, open a PR and monitor hosted checks.",
+  "created_at": "2026-12-06T15:07:26.163129+00:00",
   "requirements": [
     "MJ-REQ-184"
   ],
   "tests": [
     {
-      "command": "npm --prefix apps/web test: 167 files and 1301 tests passed",
+      "command": "Exact implementation source de6412a099eeaf16d55f7af74b60925d050e4d40: npm web suite 167 files/1301 tests, production build, frontend lint, 13 focused API integration tests and repository validators PASS.",
       "result": "PASS"
     },
     {
-      "command": "npm --prefix apps/web run build passed; existing >500 kB bundle warning",
-      "result": "PASS"
-    },
-    {
-      "command": "pytest tests/integration/test_dead_letter_queue.py tests/integration/test_discovery_request_api.py tests/integration/test_company_discovery_activity_api.py: 13 passed",
-      "result": "PASS"
-    },
-    {
-      "command": "catalogue, progress validate, dashboard --check, agent_skills, diff --check passed",
-      "result": "PASS"
-    },
-    {
-      "command": "Full tests/unit on Windows: suite could not complete cleanly; 6578 passed, 49 skipped, 21 unrelated failures",
-      "result": "NOT_RUN"
-    },
-    {
-      "command": "tests/unit/test_host_release_deploy.py excluded because its POSIX-only fcntl import is unavailable on Windows",
+      "command": "Broad Windows unit suite: 6578 passed, 49 skipped, 21 failures in local socket/ACL/remote-provider cases; POSIX fcntl test file excluded.",
       "result": "NOT_RUN"
     }
   ],
   "blockers": [
-    "Broad unit failures were in unrelated Windows socket/ACL and remote-provider cancellation tests; record as NOT_RUN for formal acceptance until compatible host rerun."
+    "Windows-only broad-suite failures are retained as NOT_RUN for formal MJ-REQ acceptance; hosted review/gates pending."
   ]
 }
