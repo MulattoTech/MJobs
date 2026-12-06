@@ -1,8 +1,43 @@
 {
   "requirement_id": "MJ-REF-026",
   "issue": 396,
+  "issue_url": "https://github.com/MulattoTech/MJobs/issues/396",
   "status": "PARTIAL",
   "tested_revision": "b72322c8794905aa4ae47892faa2b37247184aff",
+  "hosted_ci_revision": "9fa7125c0f31cfd79b3e138c87c80fd4efa3f4cd",
+  "independent_review": {
+    "result": "APPROVE",
+    "reviewer_session": "mjobs-133",
+    "reviewed_revision": "9fa7125c0f31cfd79b3e138c87c80fd4efa3f4cd",
+    "url": "https://github.com/MulattoTech/MJobs/pull/1147#pullrequestreview-6213279680"
+  },
+  "hosted_checks": {
+    "result": "PASS",
+    "revision": "9fa7125c0f31cfd79b3e138c87c80fd4efa3f4cd",
+    "successful_run_count": 20,
+    "runs": [
+      "Python / unit and integrity",
+      "Analyze (actions)",
+      "Disposable Compose / mock end-to-end",
+      "Dependencies / introduced vulnerabilities",
+      "Integration / shard 0",
+      "Security / secret scan",
+      "Analyze (javascript-typescript)",
+      "Analyze (python)",
+      "Integration / shard 1",
+      "Integration / shard 2",
+      "Integration / shard 3",
+      "Integration / shard 4",
+      "Integration / shard 5",
+      "Integration / shard 6",
+      "Integration / shard 7",
+      "Web / Vitest and production build",
+      "Integration / PostgreSQL and Redis",
+      "Repository / policy and docs",
+      "CI / required",
+      "CodeQL"
+    ]
+  },
   "scope": "Accessible frontend visualization of deterministic skill-gap frequency and user-reported application/interview relevance.",
   "behavior": [
     "Shows raw distinct-job counts for evidence-gap frequency, application-reported gaps, and interview-reported gaps.",
@@ -50,6 +85,7 @@
   ],
   "limitations": [
     "AI learning-theme clustering is not implemented in this slice.",
-    "Full-reference acceptance, hosted CI, and independent review are pending."
+    "Full-reference acceptance remains PARTIAL; this slice does not claim all issue acceptance criteria are complete.",
+    "The full browser journey and full repository test suite were NOT_RUN."
   ]
 }
