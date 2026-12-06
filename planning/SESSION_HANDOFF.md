@@ -971,3 +971,9 @@ Evidence: `docs/evidence/2026-11-07-ref033-terminal-page-contract.json`, with ex
 Merged current `origin/main` `6b12b477e8a80b2e191418d55126435ed5896d38` into PR #975 source head `422551182c1ee0e5191696d23c33f763bdbc6052` with a normal merge, preserving shared history. The only conflict was `planning/SESSION_HANDOFF.md`; the complete main handoff and #975's original MJ-REF-033 evidence note are retained. Runtime and test changes merged without code conflicts.
 
 Focused MJ-REF-033 validation on the merge candidate: 51 tests passed in 9.47 seconds; catalogue, progress journal, dashboard, reference provenance and staged diff checks passed. MJ-REF-033 remains PARTIAL; no canonical matrix promotion or merge/deployment is claimed. Exact clean committed-head verification and current hosted checks remain pending.
+
+## PR #975 refreshed against main and ownership-index repair — 2026-12-06
+
+After the initial #975 update, main advanced to `078b134af43671e02f0cf439cca84ce96513ecf3`. Merged that current head normally into the PR branch; no conflicts occurred. The exact-head `Repository / policy and docs` run reported `Ownership index stale: docs/OWNERSHIP_INDEX.json`; regenerated the index with `python -m tools.ownership_index --write`, which refreshed one AREA contract hash.
+
+Focused MJ-REF-033 validation on this refreshed merge candidate: 51 tests passed in 16.03 seconds; `tools.ci.check_repository`, ownership-index check, catalogue, progress validation, dashboard, reference provenance, and diff checks all pass. The separate secret-scan finding is from the exact head of PR #1152 and remains with its active owner; scanner policy was not changed. Live update preflight/push awaits GitHub API rate-limit recovery.
