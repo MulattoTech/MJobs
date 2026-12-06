@@ -148,6 +148,10 @@ class AzureOpenAIProvider:
 
         start_time = time.monotonic()
         client = None
+        request_sent = False
+        attempt_recorded = False
+        prompt_tokens = None
+        completion_tokens = None
 
         engine = get_default_telemetry_engine()
         try:
@@ -162,6 +166,7 @@ class AzureOpenAIProvider:
                     )
                     with client, request_guard(client, deadline=start_time + float(timeout_seconds),
                                                cancellation_event=cancellation_event) as guard:
+                        request_sent = True
                         with client.stream("POST", endpoint, json=payload, headers=headers, follow_redirects=False,
                                            extensions={"trace": guard.trace}) as response:
                             guard.bind_response(response)
@@ -210,6 +215,15 @@ class AzureOpenAIProvider:
                     if not isinstance(envelope, dict):
                         raise ValueError("response must be a JSON object")
 
+                    usage = envelope.get("usage")
+                    if isinstance(usage, dict):
+                        p_tok = usage.get("prompt_tokens")
+                        c_tok = usage.get("completion_tokens")
+                        if type(p_tok) is int and p_tok >= 0:
+                            prompt_tokens = p_tok
+                        if type(c_tok) is int and c_tok >= 0:
+                            completion_tokens = c_tok
+
                     choices = envelope.get("choices")
                     if not isinstance(choices, list) or len(choices) == 0:
                         raise ValueError("missing choices in response")
@@ -226,17 +240,6 @@ class AzureOpenAIProvider:
                     if not isinstance(content, str) or not content.strip():
                         raise ValueError("message content must be a non-empty string")
 
-                    usage = envelope.get("usage")
-                    prompt_tokens = None
-                    completion_tokens = None
-                    if isinstance(usage, dict):
-                        p_tok = usage.get("prompt_tokens")
-                        c_tok = usage.get("completion_tokens")
-                        if type(p_tok) is int and p_tok >= 0:
-                            prompt_tokens = p_tok
-                        if type(c_tok) is int and c_tok >= 0:
-                            completion_tokens = c_tok
-
                     try:
                         engine = get_default_telemetry_engine()
                         engine.record_attempt(
@@ -250,31 +253,53 @@ class AzureOpenAIProvider:
                         )
                     except Exception:
                         pass
+                    attempt_recorded = True
 
                     return content.strip()
                 except Exception:
+                    try:
+                        engine.record_attempt(
+                            task=task,
+                            provider=self.name,
+                            model=model,
+                            latency_ms=latency_ms,
+                            status="FAILED",
+                            prompt_tokens=prompt_tokens,
+                            completion_tokens=completion_tokens,
+                            request_sent=request_sent,
+                            error_code="AI_PROVIDER_RESPONSE_INVALID",
+                        )
+                    except Exception:
+                        pass
+                    attempt_recorded = True
                     raise AIProviderError("AI_PROVIDER_RESPONSE_INVALID") from None
 
-        except (AIAdmissionCancelledError, AIBudgetExceededError, AIConcurrencyLimitError, AIProviderError) as error:
+        except Exception as error:
             if isinstance(error, AIBudgetExceededError):
                 code, status = "AI_PROVIDER_BUDGET_EXCEEDED", "BUDGET_STOP"
             elif isinstance(error, AIConcurrencyLimitError):
                 code, status = "AI_PROVIDER_CONCURRENCY_LIMIT", "RATE_LIMITED"
             elif isinstance(error, AIAdmissionCancelledError):
                 code, status = "AI_PROVIDER_CANCELLED", "FAILED"
-            else:
+            elif isinstance(error, AIProviderError):
                 code, status = error.code, "FAILED"
-            try:
-                engine.record_attempt(
-                    task=task, provider=self.name, model=model,
-                    latency_ms=(time.monotonic() - start_time) * 1000,
-                    status=status, error_code=code,
-                    request_sent=not isinstance(
-                        error, (AIAdmissionCancelledError, AIBudgetExceededError, AIConcurrencyLimitError)
-                    ),
-                )
-            except Exception:
-                pass
+            else:
+                code, status = "AI_PROVIDER_UNAVAILABLE", "FAILED"
+            if not attempt_recorded:
+                try:
+                    engine.record_attempt(
+                        task=task,
+                        provider=self.name,
+                        model=model,
+                        latency_ms=(time.monotonic() - start_time) * 1000,
+                        status=status,
+                        prompt_tokens=prompt_tokens,
+                        completion_tokens=completion_tokens,
+                        request_sent=request_sent,
+                        error_code=code,
+                    )
+                except Exception:
+                    pass
             raise AIProviderError(code) from None
 
 

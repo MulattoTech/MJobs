@@ -194,15 +194,20 @@ class LLMTelemetryEngine:
 
         acquired = False
         while time.monotonic() < deadline:
+            if cancellation_event is not None and cancellation_event.is_set():
+                raise AIAdmissionCancelledError()
+            if time.monotonic() >= deadline:
+                break
+
             with self._lock:
-                if cancellation_event is not None and cancellation_event.is_set():
-                    raise AIAdmissionCancelledError()
                 if self.budget_ceiling_usd is not None and self._total_cost_usd >= self.budget_ceiling_usd:
                     raise AIBudgetExceededError(
                         f"AI budget ceiling (${self.budget_ceiling_usd:.2f}) reached. Task '{task}' halted.",
                         current_cost=self._total_cost_usd,
                         budget_limit=self.budget_ceiling_usd,
                     )
+                if time.monotonic() >= deadline:
+                    break
                 provider_limit = self.provider_concurrency_limits.get(p_norm, self.global_concurrency_limit)
                 provider_active = self._active_by_provider.get(p_norm, 0)
 
@@ -212,10 +217,10 @@ class LLMTelemetryEngine:
                     acquired = True
                     break
 
-            time.sleep(0.01)
+            remaining = deadline - time.monotonic()
+            if remaining > 0:
+                time.sleep(min(0.01, remaining))
 
-        if cancellation_event is not None and cancellation_event.is_set() and not acquired:
-            raise AIAdmissionCancelledError()
         if not acquired:
             with self._lock:
                 cur_act = self._active_by_provider.get(p_norm, 0)

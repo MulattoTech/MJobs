@@ -1,5 +1,6 @@
 """Unit tests for LLM Telemetry, Cost & Concurrency (MJ-REF-015)."""
 import threading
+import time
 import unittest
 
 from services.ai.telemetry import (
@@ -156,6 +157,88 @@ class LLMTelemetryUnitTests(unittest.TestCase):
 
     def test_default_engine_has_no_implicit_budget_stop(self):
         self.assertIsNone(get_default_telemetry_engine().get_summary()["budget_ceiling_usd"])
+
+    def test_cancellation_observer_exceptions_do_not_leak_admission_slots(self):
+        class RaisingObserver:
+            def __init__(self, raise_on_call):
+                self.calls = 0
+                self.raise_on_call = raise_on_call
+
+            def is_set(self):
+                self.calls += 1
+                if self.calls == self.raise_on_call:
+                    raise RuntimeError("observer failed")
+                return False
+
+        for raise_on_call in (1, 3):
+            with self.subTest(raise_on_call=raise_on_call):
+                engine = LLMTelemetryEngine(global_concurrency_limit=1, budget_ceiling_usd=None)
+                observer = RaisingObserver(raise_on_call)
+                with self.assertRaisesRegex(RuntimeError, "observer failed"):
+                    with engine.acquire_slot("openai", cancellation_event=observer):
+                        self.fail("observer exception should prevent the slot body")
+
+                self.assertEqual(engine.get_summary()["active_concurrency"], 0)
+                with engine.acquire_slot("openai"):
+                    self.assertEqual(engine.get_summary()["active_concurrency"], 1)
+                self.assertEqual(engine.get_summary()["active_concurrency"], 0)
+
+    def test_cancellation_observer_runs_outside_lock_and_deadline_is_rechecked(self):
+        observer_entered = threading.Event()
+        release_observer = threading.Event()
+        summary_finished = threading.Event()
+        admitted = threading.Event()
+        errors = []
+
+        class BlockingObserver:
+            def __init__(self):
+                self.calls = 0
+
+            def is_set(self):
+                self.calls += 1
+                if self.calls == 2:
+                    observer_entered.set()
+                    release_observer.wait(timeout=1)
+                return False
+
+        engine = LLMTelemetryEngine(global_concurrency_limit=1, budget_ceiling_usd=None)
+
+        def acquire():
+            try:
+                with engine.acquire_slot(
+                    "openai",
+                    timeout_seconds=0.05,
+                    cancellation_event=BlockingObserver(),
+                ):
+                    admitted.set()
+            except Exception as error:
+                errors.append(error)
+
+        worker = threading.Thread(target=acquire)
+        worker.start()
+        self.assertTrue(observer_entered.wait(timeout=1))
+
+        def read_summary():
+            engine.get_summary()
+            summary_finished.set()
+
+        reader = threading.Thread(target=read_summary)
+        reader.start()
+        try:
+            summary_unblocked = summary_finished.wait(timeout=0.1)
+            time.sleep(0.1)
+        finally:
+            release_observer.set()
+            worker.join(timeout=1)
+            reader.join(timeout=1)
+
+        self.assertTrue(summary_unblocked, "observer must not hold the telemetry lock")
+        self.assertFalse(worker.is_alive())
+        self.assertFalse(reader.is_alive())
+        self.assertFalse(admitted.is_set(), "a blocked observer must not admit after the deadline")
+        self.assertEqual(len(errors), 1)
+        self.assertIsInstance(errors[0], AIConcurrencyLimitError)
+        self.assertEqual(engine.get_summary()["active_concurrency"], 0)
 
     def test_not_sent_attempt_has_known_zero_usage_and_cost(self):
         engine = LLMTelemetryEngine(budget_ceiling_usd=None)

@@ -100,6 +100,131 @@ class ProviderTelemetryAdmissionTests(unittest.TestCase):
                 self.assertEqual(summary["recent_attempts"][0]["cost_provenance"], "UNAVAILABLE")
                 self.assertEqual(summary["recent_attempts"][1]["error_code"], "AI_PROVIDER_HTTP_ERROR")
 
+    def test_client_construction_failure_is_recorded_as_not_sent(self):
+        for provider_type, module in self._cases():
+            with self.subTest(provider=provider_type.__name__):
+                engine = LLMTelemetryEngine(budget_ceiling_usd=None)
+
+                def fail_to_construct_client(**_kwargs):
+                    raise RuntimeError("client construction failed")
+
+                provider = provider_type(client_factory=fail_to_construct_client)
+                with patch(f"{module}.get_default_telemetry_engine", return_value=engine):
+                    with self.assertRaises(AIProviderError) as error:
+                        provider.generate(
+                            task="scoring",
+                            model="gpt-4o",
+                            prompt="test",
+                            timeout_seconds=1,
+                        )
+
+                self.assertEqual(error.exception.code, "AI_PROVIDER_UNAVAILABLE")
+                summary = engine.get_summary()
+                attempt = summary["recent_attempts"][-1]
+                self.assertFalse(attempt["request_sent"])
+                self.assertEqual(attempt["usage_provenance"], "NOT_SENT")
+                self.assertEqual(attempt["estimated_cost"], 0.0)
+                self.assertEqual(attempt["error_code"], "AI_PROVIDER_UNAVAILABLE")
+                self.assertEqual(summary["active_concurrency"], 0)
+
+    def test_cancellation_observer_exception_after_admission_records_not_sent_failure(self):
+        for provider_type, module in self._cases():
+            with self.subTest(provider=provider_type.__name__):
+                engine = LLMTelemetryEngine(budget_ceiling_usd=None)
+
+                class RaisingObserver:
+                    def __init__(self):
+                        self.calls = 0
+
+                    def is_set(self):
+                        self.calls += 1
+                        if self.calls == 4:
+                            raise RuntimeError("observer failed after admission")
+                        return False
+
+                provider = provider_type(
+                    client_factory=lambda **kw: httpx.Client(
+                        transport=httpx.MockTransport(
+                            lambda _request: httpx.Response(200, json={})
+                        ),
+                        **kw,
+                    )
+                )
+                with patch(f"{module}.get_default_telemetry_engine", return_value=engine):
+                    with self.assertRaises(AIProviderError) as error:
+                        provider.generate(
+                            task="scoring",
+                            model="gpt-4o",
+                            prompt="test",
+                            timeout_seconds=1,
+                            cancellation_event=RaisingObserver(),
+                        )
+
+                self.assertEqual(error.exception.code, "AI_PROVIDER_UNAVAILABLE")
+                summary = engine.get_summary()
+                attempt = summary["recent_attempts"][-1]
+                self.assertFalse(attempt["request_sent"])
+                self.assertEqual(attempt["usage_provenance"], "NOT_SENT")
+                self.assertEqual(summary["active_concurrency"], 0)
+                with engine.acquire_slot(provider_type.name):
+                    self.assertEqual(engine.get_summary()["active_concurrency"], 1)
+
+    def test_invalid_content_settles_reported_usage_before_slot_release(self):
+        for provider_type, module in self._cases():
+            with self.subTest(provider=provider_type.__name__):
+                requests = []
+                engine = LLMTelemetryEngine(budget_ceiling_usd=2.5)
+                responses = [
+                    httpx.Response(
+                        200,
+                        json={
+                            "choices": [{"message": {"content": ""}}],
+                            "usage": {"prompt_tokens": 1_000_000, "completion_tokens": 0},
+                        },
+                    ),
+                    httpx.Response(
+                        200,
+                        json={"choices": [{"message": {"content": "should not be requested"}}]},
+                    ),
+                ]
+                provider = provider_type(
+                    client_factory=lambda **kw: httpx.Client(
+                        transport=httpx.MockTransport(
+                            lambda request: requests.append(request) or responses.pop(0)
+                        ),
+                        **kw,
+                    )
+                )
+
+                with patch(f"{module}.get_default_telemetry_engine", return_value=engine):
+                    with self.assertRaises(AIProviderError) as invalid:
+                        provider.generate(
+                            task="scoring",
+                            model="gpt-4o",
+                            prompt="test",
+                            timeout_seconds=1,
+                        )
+                    self.assertEqual(invalid.exception.code, "AI_PROVIDER_RESPONSE_INVALID")
+
+                    with self.assertRaises(AIProviderError) as stopped:
+                        provider.generate(
+                            task="scoring",
+                            model="gpt-4o",
+                            prompt="test",
+                            timeout_seconds=1,
+                        )
+                    self.assertEqual(stopped.exception.code, "AI_PROVIDER_BUDGET_EXCEEDED")
+
+                summary = engine.get_summary()
+                self.assertEqual(len(requests), 1)
+                self.assertEqual(summary["total_cost_usd"], 2.5)
+                self.assertEqual(summary["unknown_cost_calls"], 0)
+                failed_attempt = summary["recent_attempts"][0]
+                self.assertEqual(failed_attempt["status"], "FAILED")
+                self.assertEqual(failed_attempt["error_code"], "AI_PROVIDER_RESPONSE_INVALID")
+                self.assertEqual(failed_attempt["prompt_tokens"], 1_000_000)
+                self.assertEqual(failed_attempt["estimated_cost"], 2.5)
+                self.assertEqual(summary["active_concurrency"], 0)
 
     def test_cancel_while_queued_does_not_send_or_leak_slot(self):
         for provider_type, module in self._cases():
