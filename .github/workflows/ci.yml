@@ -30,6 +30,13 @@ jobs:
             .github/test-requirements.txt
             .github/docs-requirements.txt
       - run: python -m pip install -r requirements.lock -r .github/test-requirements.txt
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - name: Build browser companion package for unit contract tests
+        run: |
+          npm run build --prefix apps/browser-companion
+          python apps/browser-companion/package.py
       - name: Check bounded Python quality
         run: |
           python -m ruff check apps/api/application_multipage_state.py services/operations/pipeline_workbench.py services/operations/pipeline_actions.py
