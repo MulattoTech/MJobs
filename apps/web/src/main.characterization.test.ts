@@ -9,6 +9,7 @@ const indexSource = readFileSync(new URL('../index.html', import.meta.url), 'utf
 describe('web entrypoint characterization', () => {
   it('keeps the existing primary navigation order, labels, and titles', () => {
     expect(MAIN_TABS.map(tab => [tab, tabTitle(tab)])).toEqual([
+      ['Dashboard', 'Your opportunities at a glance.'],
       ['Jobs', 'Find your next opportunity.'],
       ['Pipeline', 'Move opportunities forward.'],
       ['Profile', 'Your experience, in your words.'],
