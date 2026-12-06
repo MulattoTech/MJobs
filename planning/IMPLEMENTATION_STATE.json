@@ -6011,6 +6011,13 @@
       "Formal requirement acceptance remains PARTIAL pending independent review and complete acceptance evidence.",
       "Frontend format:check reports four unchanged baseline files outside this slice."
     ],
-    "next_action": "Commit with machine-readable provenance, run live PR queue preflight, open a draft PR, and complete independent review."
+    "review_followup": {
+      "pull_request": 1139,
+      "finding": "The /jobs card route enrichment performed serial authority and adapter-knowledge SELECTs per route.",
+      "status": "IMPLEMENTED_VALIDATION_PENDING_EXACT_HEAD",
+      "validation": "Working-tree focused integration checks passed; the regression measured 318 SELECTs for 45 routes before the fix. Clean committed-HEAD verification is pending.",
+      "next_action": "Commit with machine-readable provenance, rerun focused checks on the clean committed HEAD, push to PR #1139, and obtain independent re-review."
+    },
+    "next_action": "Finish the PR #1139 review follow-up, preserve PARTIAL acceptance pending independent review, and complete exact-head verification."
   }
 }

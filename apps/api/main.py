@@ -58,7 +58,8 @@ from services.dedupe.routes import (load_job_routes, list_route_choices, plan_ap
                                     source_provenance_inventory)
 from services.dedupe.route_redirects import resolve_aggregator_redirect
 from services.company_discovery.triggers import queue_company_discovery
-from services.applications.knowledge import application_adapter_knowledge
+from services.applications.knowledge import (application_adapter_knowledge,
+                                            application_adapter_knowledge_many)
 from services.applications.provider_registry import (
     ApplicationAdapterRegistry,
     configured_application_registry,
@@ -2042,9 +2043,9 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
                 ).mappings()]
                 routes = qualify_route_authority(connection, raw_routes)
                 card_routes = []
-                for route in routes:
-                    knowledge = application_adapter_knowledge(
-                        connection, route["id"], operation_mode=operation_mode)
+                adapter_knowledge = application_adapter_knowledge_many(
+                    connection, routes, operation_mode=operation_mode)
+                for route, knowledge in zip(routes, adapter_knowledge):
                     card_routes.append({
                         "id": route["id"],
                         "job_id": route["job_id"],

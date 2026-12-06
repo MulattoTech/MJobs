@@ -160,63 +160,89 @@ def plan_application_routes(routes, mode="DEFAULT", route_id=None, preference="P
     }
 
 
-def _has_integrated_board_route_evidence(connection, route):
-    provider = str(route.get("provider") or "").casefold()
-    if provider not in TRUSTED_INTEGRATED_BOARD_PROVIDERS:
-        return False
-    tenant = str(route.get("tenant") or "").casefold()
-    source_rows = connection.execute(select(m.job_sources.c.provider, m.job_sources.c.tenant,
-                                             m.job_sources.c.capabilities).select_from(
-        m.postings.join(m.company_sources, m.postings.c.source == m.company_sources.c.endpoint)
-        .join(m.job_sources, m.company_sources.c.collector_source_id == m.job_sources.c.id)
-    ).where(
-        m.postings.c.job_id == route.get("job_id"),
-        m.postings.c.application_url == route.get("url"),
-        m.company_sources.c.company_id == route.get("company_id"),
-        m.company_sources.c.provider == provider,
-        m.company_sources.c.tenant == tenant,
-        m.job_sources.c.provider == provider,
-        m.job_sources.c.tenant == tenant,
-    )).mappings().all()
-    for source in source_rows:
-        capabilities = source["capabilities"]
-        if (isinstance(capabilities, dict)
-                and isinstance(capabilities.get("capabilities"), list)
-                and APPLICATION_REDIRECT_CAPABILITY in capabilities["capabilities"]):
-            return True
-    return False
-
-
 def qualify_route_authority(connection, routes):
     """Annotate routes only from exact, persisted employer, ATS, or board evidence."""
     result = [dict(route) for route in routes]
+    if not result:
+        return result
+
+    job_ids = sorted({route.get("job_id") for route in result if route.get("job_id") is not None})
+    company_ids = sorted({route.get("company_id") for route in result
+                          if route.get("company_id") is not None})
+    company_by_job = {}
+    if job_ids:
+        company_by_job = dict(connection.execute(
+            select(m.jobs.c.id, m.jobs.c.company_id).where(m.jobs.c.id.in_(job_ids))
+        ).all())
+
+    domains_by_company = {}
+    if company_ids:
+        for company_id, domain in connection.execute(
+                select(m.company_domains.c.company_id, m.company_domains.c.domain).where(
+                    m.company_domains.c.company_id.in_(company_ids),
+                    m.company_domains.c.verified.is_(True),
+                )).all():
+            domains_by_company.setdefault(company_id, []).append(domain)
+
+    tenants_by_route_identity = {}
+    if company_ids:
+        tenants = connection.execute(select(m.company_ats_tenants).where(
+            m.company_ats_tenants.c.company_id.in_(company_ids),
+        ).order_by(m.company_ats_tenants.c.id)).mappings()
+        for tenant in tenants:
+            key = (tenant["company_id"], tenant["provider"], tenant["tenant_identifier"])
+            tenants_by_route_identity.setdefault(key, []).append(dict(tenant))
+
+    trusted_job_ids = sorted({route.get("job_id") for route in result
+                              if route.get("job_id") is not None
+                              and str(route.get("provider") or "").casefold()
+                              in TRUSTED_INTEGRATED_BOARD_PROVIDERS})
+    integrated_board_evidence = set()
+    if trusted_job_ids:
+        source_rows = connection.execute(select(
+            m.postings.c.job_id,
+            m.postings.c.application_url,
+            m.company_sources.c.company_id,
+            m.company_sources.c.provider.label("source_provider"),
+            m.company_sources.c.tenant.label("source_tenant"),
+            m.job_sources.c.provider.label("collector_provider"),
+            m.job_sources.c.tenant.label("collector_tenant"),
+            m.job_sources.c.capabilities,
+        ).select_from(
+            m.postings.join(m.company_sources, m.postings.c.source == m.company_sources.c.endpoint)
+            .join(m.job_sources, m.company_sources.c.collector_source_id == m.job_sources.c.id)
+        ).where(m.postings.c.job_id.in_(trusted_job_ids))).mappings()
+        for source in source_rows:
+            capabilities = source["capabilities"]
+            if (isinstance(capabilities, dict)
+                    and isinstance(capabilities.get("capabilities"), list)
+                    and APPLICATION_REDIRECT_CAPABILITY in capabilities["capabilities"]):
+                integrated_board_evidence.add((
+                    source["job_id"], source["application_url"], source["company_id"],
+                    source["source_provider"], source["source_tenant"],
+                    source["collector_provider"], source["collector_tenant"],
+                ))
+
     for route in result:
         route["authority"] = route_authority(route)
-        canonical_company_id = connection.execute(select(m.jobs.c.company_id).where(
-            m.jobs.c.id == route.get("job_id"),
-        )).scalar_one_or_none()
+        canonical_company_id = company_by_job.get(route.get("job_id"))
         if canonical_company_id is None or canonical_company_id != route.get("company_id"):
             route["authority"] = "UNKNOWN"
             continue
         parsed = urlsplit(str(route.get("url") or ""))
         host = (parsed.hostname or "").casefold().rstrip(".")
-        domains = connection.execute(select(m.company_domains.c.domain).where(
-            m.company_domains.c.company_id == route["company_id"],
-            m.company_domains.c.verified.is_(True),
-        )).scalars().all()
+        domains = domains_by_company.get(route["company_id"], [])
         normalized_domains = [str(domain).casefold().rstrip(".") for domain in domains]
         if host and any(host == domain or host.endswith("." + domain) for domain in normalized_domains):
             route["authority"] = "VERIFIED_EMPLOYER"
             continue
-        tenants = connection.execute(select(m.company_ats_tenants).where(
-            m.company_ats_tenants.c.company_id == route["company_id"],
-            m.company_ats_tenants.c.provider == route["provider"],
-            m.company_ats_tenants.c.tenant_identifier == route["tenant"],
-        ).order_by(m.company_ats_tenants.c.id)).mappings().all()
+        tenants = tenants_by_route_identity.get((
+            route["company_id"], route["provider"], route["tenant"],
+        ), [])
         if route['provider'] in {'greenhouse', 'lever'}:
             from services.dedupe.route_redirects import qualified_ats_tenant
             if qualified_ats_tenant(str(route.get('url') or ''),
-                                    [dict(row) for row in tenants]) is None:
+                                    tenants) is None:
                 continue
         if (route["provider"] in FIRST_PARTY_PROVIDERS and len(tenants) == 1
                 and 0.75 <= float(tenants[0]["confidence"]) <= 1.0
@@ -224,7 +250,11 @@ def qualify_route_authority(connection, routes):
                 and any(isinstance(item, str) and item.strip() for item in tenants[0]["evidence"])):
             route["authority"] = "VERIFIED_ATS"
             continue
-        if _has_integrated_board_route_evidence(connection, route):
+        provider = str(route.get("provider") or "").casefold()
+        tenant = str(route.get("tenant") or "").casefold()
+        evidence_key = (route.get("job_id"), route.get("url"), route.get("company_id"),
+                        provider, tenant, provider, tenant)
+        if evidence_key in integrated_board_evidence:
             route["authority"] = "TRUSTED_INTEGRATED_BOARD"
     return result
 
