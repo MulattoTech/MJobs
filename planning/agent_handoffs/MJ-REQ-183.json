@@ -4,9 +4,9 @@
   "objective": "Complete worker health dashboard for issue #184",
   "owner": "Codex",
   "branch": "orchestrator/worker-health/root",
-  "head_sha": "10fd63d7612224ea6425e334ce35e4660b2d009c",
+  "head_sha": "208a2a3c3d9cadfb69ec1e02cef62339296a6fae",
   "routing_state": "VERIFY",
-  "next_action": "Run live PR queue preflight, push the verified branch, open a draft PR, and monitor hosted CI.",
+  "next_action": "Retry native review and monitor exact-head hosted CI on PR #1126; address any failures or review findings.",
   "created_at": "2026-12-06T14:57:20.014469+00:00",
   "requirements": [
     "MJ-REQ-183"
@@ -29,5 +29,8 @@
       "result": "NOT_RUN"
     }
   ],
-  "blockers": []
+  "blockers": [],
+  "pull_request": "https://github.com/MulattoTech/MJobs/pull/1126",
+  "status": "PR_OPEN_CI_PENDING",
+  "native_review": "First attempt ended without submitting; retry pending."
 }

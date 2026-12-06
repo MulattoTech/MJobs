@@ -5991,7 +5991,7 @@
   "worker_health_campaign": {
     "issue": 184,
     "requirement": "MJ-REQ-183",
-    "status": "SOURCE_LOCALLY_VERIFIED",
+    "status": "PR_OPEN_CI_PENDING",
     "branch": "orchestrator/worker-health/root",
     "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
     "verified_at": "2026-12-06T14:55:21Z",
@@ -6008,6 +6008,10 @@
       "browser_e2e": "NOT_RUN"
     },
     "acceptance": "Capability matrix remains PARTIAL until protected integration and exact-head evidence are reviewed.",
-    "verified_source_commit": "10fd63d7612224ea6425e334ce35e4660b2d009c"
+    "verified_source_commit": "10fd63d7612224ea6425e334ce35e4660b2d009c",
+    "pr": "https://github.com/MulattoTech/MJobs/pull/1126",
+    "pr_head_commit": "208a2a3c3d9cadfb69ec1e02cef62339296a6fae",
+    "hosted_ci": "PENDING",
+    "native_review": "FIRST_ATTEMPT_ENDED_WITHOUT_SUBMISSION; RETRY_PENDING"
   }
 }
