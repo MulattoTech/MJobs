@@ -11,7 +11,8 @@ MAX_FACTS = 1000
 MAX_PARAGRAPHS = 1000
 MAX_PARAGRAPH_CHARS = 100_000
 MAX_CANDIDATE_CHARS = 1_000_000
-MAX_FACT_TEXT_CHARS = 10_000
+MAX_FACT_TEXT_CHARS = MAX_PARAGRAPH_CHARS
+MAX_FACT_SOURCE_CHARS = 10_000
 MAX_TOTAL_FACT_TEXT_CHARS = 2_000_000
 _HEX_SHA256 = re.compile(r'^[0-9a-f]{64}$')
 _VALID_CLAIM_DECISIONS = {'PRESERVED_EXACT', 'USER_ATTESTED_FACTUAL_PARAPHRASE'}
@@ -65,7 +66,7 @@ def _eligible_facts(values):
         if (type(identifier) is not str or not identifier or len(identifier) > 128
                 or identifier in seen or type(text) is not str or not text.strip()
                 or len(text) > MAX_FACT_TEXT_CHARS or type(source) is not str
-                or not source.strip() or len(source) > MAX_FACT_TEXT_CHARS
+                or not source.strip() or len(source) > MAX_FACT_SOURCE_CHARS
                 or row.get('verified') is not True or row.get('user_approved') is not True
                 or type(confidence) not in (int, float) or not 80 <= confidence <= 100):
             raise ValueError('Approved career facts are invalid')

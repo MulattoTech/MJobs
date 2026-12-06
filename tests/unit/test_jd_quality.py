@@ -300,6 +300,29 @@ class JDQualityTests(unittest.TestCase):
                 },
             )
 
+    def test_approved_fact_can_use_the_existing_paragraph_size_bound(self):
+        long_fact = fact('long', 'Python ' + 'approved evidence ' * 800)
+        candidate = {
+            'paragraphs': ['Alex', long_fact['text']],
+            'fact_ids': ['long'],
+            'fact_paragraphs': {'long': long_fact['text']},
+        }
+
+        result = audit_and_regenerate(
+            **SNAPSHOT,
+            job_skills=['Python'],
+            candidate=candidate,
+            approved_facts=[long_fact],
+            validate_candidate=lambda value: validate_exact(value, [long_fact]),
+        )
+
+        self.assertGreater(len(long_fact['text']), 10_000)
+        self.assertLessEqual(len(long_fact['text']), 100_000)
+        self.assertEqual(result['factual_validation'], 'PASS')
+        self.assertEqual(result['before']['keyword_mentions'], [
+            {'term': 'Python', 'fact_ids': ['long']},
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()
