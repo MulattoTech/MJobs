@@ -24,6 +24,7 @@ try:
     from apps.api.main import create_app
     from fixtures.browser_ports import bound_browser_socket
     from packages.persistence import models as m
+    from tests.browser.visit_oracle import VisitOracle
     from packages.persistence.store import Store
     from services.discovery.matching import recalculate
     from services.discovery.search_profiles import save_search_profile
@@ -266,8 +267,7 @@ class RoleScoringProfileReloadMatchBrowserTests(unittest.TestCase):
             external_requests = []
             ai_requests = []
             submission_requests = []
-            pending_view_paths = []
-            recorded_view_paths = []
+            visits = VisitOracle(self, store, origin, [("fixture", "selected-job")])
             try:
                 thread.start()
                 deadline = time.monotonic() + 10
@@ -310,10 +310,7 @@ class RoleScoringProfileReloadMatchBrowserTests(unittest.TestCase):
                         elif path.endswith("/match-explanation") and request.method == "GET":
                             explanation_reads.append(request.url)
                             route.continue_()
-                        elif (request.method == "POST" and pending_view_paths
-                              and request.url == f"{origin}{pending_view_paths[0]}"
-                              and request.post_data is None):
-                            recorded_view_paths.append(pending_view_paths.pop(0))
+                        elif visits.admit(request):
                             route.continue_()
                         elif request.method not in {"GET", "HEAD", "OPTIONS"}:
                             blocked_writes.append((request.method, request.url))
@@ -457,11 +454,10 @@ class RoleScoringProfileReloadMatchBrowserTests(unittest.TestCase):
                                 "/selected-search/jobs/selected-job/match-explanation")
                         ) as explanation_response,
                     ):
-                        # Permit one bodyless view request only for this explicit detail open.
-                        pending_view_paths.append(view_path)
                         page.locator(".job-card").filter(
                             has_text="Cloud Systems Engineer").click()
                     view_receipt = viewed.value.json()
+                    visits.verify(viewed.value)
                     self.assertEqual(viewed.value.status, 201)
                     self.assertEqual(set(view_receipt), {"profile_id", "job_id", "viewed_at"})
                     self.assertEqual(view_receipt["profile_id"], "fixture")
@@ -527,8 +523,7 @@ class RoleScoringProfileReloadMatchBrowserTests(unittest.TestCase):
                             m.profile_job_views.c.viewed_at, m.profile_job_views.c.visit_order,
                         )).mappings()]
                     self.assertEqual(history, [{**view_receipt, "visit_order": 1}])
-                    self.assertEqual(pending_view_paths, [])
-                    self.assertEqual(recorded_view_paths, [view_path])
+                    visits.finish()
                     self.assertEqual(len(profile_writes), 2)
                     self.assertGreaterEqual(len(profile_reads), 5)
                     self.assertGreaterEqual(len(explanation_reads), 1)

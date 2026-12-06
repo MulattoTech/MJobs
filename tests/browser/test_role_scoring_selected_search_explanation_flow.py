@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from playwright.sync_api import expect, sync_playwright
 import uvicorn
 from sqlalchemy import select
+from tests.browser.visit_oracle import VisitOracle
 
 from apps.api.main import create_app
 from fixtures.browser_ports import bound_browser_socket
@@ -224,9 +225,10 @@ class RoleScoringSelectedSearchExplanationBrowserTests(unittest.TestCase):
             profile_reads = []
             profile_writes = []
             explanation_reads = []
-            pending_view_paths = []
-            recorded_view_paths = []
             view_receipts = []
+            visits = VisitOracle(self, store, origin, [
+                ("fixture", "selected-job"), ("fixture", "other-job")
+            ])
             try:
                 thread.start()
                 deadline = time.monotonic() + 10
@@ -269,10 +271,7 @@ class RoleScoringSelectedSearchExplanationBrowserTests(unittest.TestCase):
                         elif path.endswith("/match-explanation") and request.method == "GET":
                             explanation_reads.append(request.url)
                             route.continue_()
-                        elif (request.method == "POST" and pending_view_paths
-                              and request.url == f"{origin}{pending_view_paths[0]}"
-                              and request.post_data is None):
-                            recorded_view_paths.append(pending_view_paths.pop(0))
+                        elif visits.admit(request):
                             route.continue_()
                         elif request.method not in {"GET", "HEAD", "OPTIONS"}:
                             blocked_writes.append((request.method, request.url))
@@ -357,11 +356,10 @@ class RoleScoringSelectedSearchExplanationBrowserTests(unittest.TestCase):
                             "/profiles/fixture/search-profiles/selected-search/jobs/selected-job/match-explanation"
                         ) as selected_explanation,
                     ):
-                        # Permit one bodyless view request only for this explicit detail open.
-                        pending_view_paths.append(selected_view_path)
                         page.locator(".job-card").filter(
                             has_text="Cloud Systems Engineer").click()
                     selected_view_receipt = selected_viewed.value.json()
+                    visits.verify(selected_viewed.value)
                     self.assertEqual(selected_viewed.value.status, 201)
                     self.assertEqual(set(selected_view_receipt), {"profile_id", "job_id", "viewed_at"})
                     self.assertEqual(selected_view_receipt["profile_id"], "fixture")
@@ -397,7 +395,6 @@ class RoleScoringSelectedSearchExplanationBrowserTests(unittest.TestCase):
 
                     saved_search.select_option("other-search")
                     other_view_path = "/profiles/fixture/jobs/other-job/view"
-                    self.assertEqual(pending_view_paths, [])
                     with (
                         page.expect_response(lambda response:
                             response.request.method == "POST"
@@ -408,10 +405,10 @@ class RoleScoringSelectedSearchExplanationBrowserTests(unittest.TestCase):
                             "/profiles/fixture/search-profiles/other-search/jobs/other-job/match-explanation"
                         ) as other_explanation,
                     ):
-                        pending_view_paths.append(other_view_path)
                         page.locator(".job-card").filter(
                             has_text="Network Operations Engineer").click()
                     other_view_receipt = other_viewed.value.json()
+                    visits.verify(other_viewed.value)
                     self.assertEqual(other_viewed.value.status, 201)
                     self.assertEqual(set(other_view_receipt), {"profile_id", "job_id", "viewed_at"})
                     self.assertEqual(other_view_receipt["profile_id"], "fixture")
@@ -441,8 +438,7 @@ class RoleScoringSelectedSearchExplanationBrowserTests(unittest.TestCase):
                         {**receipt, "visit_order": order}
                         for order, receipt in enumerate(view_receipts, start=1)
                     ])
-                    self.assertEqual(pending_view_paths, [])
-                    self.assertEqual(recorded_view_paths, [selected_view_path, other_view_path])
+                    visits.finish()
                     self.assertEqual(len(profile_writes), 1)
                     self.assertGreaterEqual(len(profile_reads), 3)
                     self.assertGreaterEqual(len(explanation_reads), 2)

@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta
 import threading
 import time
+import unittest
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
@@ -10,6 +11,7 @@ import uvicorn
 
 from fixtures.browser_ports import bound_browser_socket
 from packages.persistence import models as m
+from tests.browser.visit_oracle import VisitOracle
 from tests.integration.test_preference_weighting import (
     CONFIG_URL, app_for, create_workspace, criteria, rescore,
 )
@@ -23,7 +25,7 @@ def test_preferences_save_reload_and_show_real_persisted_contributions(tmp_path)
     server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
     thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
     outside_requests, forbidden_writes, saved_requests = [], [], []
-    pending_view_paths, recorded_view_paths = [], []
+    visits = VisitOracle(unittest.TestCase(), store, origin, [("fixture", "aligned-job")])
     try:
         thread.start()
         deadline = time.monotonic() + 10
@@ -43,10 +45,7 @@ def test_preferences_save_reload_and_show_real_persisted_contributions(tmp_path)
                 elif request.method == "PUT" and parsed.path == CONFIG_URL:
                     saved_requests.append(request.post_data_json)
                     route.continue_()
-                elif (request.method == "POST" and pending_view_paths
-                      and request.url == f"{origin}{pending_view_paths[0]}"
-                      and request.post_data is None):
-                    recorded_view_paths.append(pending_view_paths.pop(0))
+                elif visits.admit(request):
                     route.continue_()
                 elif request.method not in {"GET", "HEAD", "OPTIONS"}:
                     forbidden_writes.append((request.method, parsed.path))
@@ -94,10 +93,10 @@ def test_preferences_save_reload_and_show_real_persisted_contributions(tmp_path)
                     urlsplit(r.url).path.endswith("/aligned-job/match-explanation")
                 ) as explained,
             ):
-                # Permit one bodyless view request only for this explicit detail open.
-                pending_view_paths.append(view_path)
-                page.locator(".job-card").filter(has_text="Systems Administrator").click()
+                page.locator(".job-list .job-card").filter(
+                    has_text="Systems Administrator").click()
             view_receipt = viewed.value.json()
+            visits.verify(viewed.value)
             assert viewed.value.status == 201
             assert set(view_receipt) == {"profile_id", "job_id", "viewed_at"}
             assert view_receipt["profile_id"] == "fixture"
@@ -118,8 +117,7 @@ def test_preferences_save_reload_and_show_real_persisted_contributions(tmp_path)
                     m.profile_job_views.c.viewed_at, m.profile_job_views.c.visit_order,
                 )).mappings()]
             assert history == [{**view_receipt, "visit_order": 1}]
-            assert pending_view_paths == []
-            assert recorded_view_paths == [view_path]
+            visits.finish()
             assert len(saved_requests) == 1
             assert outside_requests == [] and forbidden_writes == []
             context.close()
