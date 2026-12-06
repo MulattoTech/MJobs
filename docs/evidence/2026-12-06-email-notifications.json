@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "requirement_id": "MJ-REQ-204.N01",
+  "parent_requirement": "MJ-REQ-204",
+  "issue": "https://github.com/MulattoTech/MJobs/issues/362",
+  "recorded_at_utc": "2026-12-06T14:46:41Z",
+  "source": {
+    "repository": "MulattoTech/MJobs",
+    "base_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "tested_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "tested_tree": "8daca0ce958430dc1de1349f73ea6c9661f869cf",
+    "branch": "origin/main",
+    "implementation_pr": "https://github.com/MulattoTech/MJobs/pull/1044",
+    "implementation_pr_state": "MERGED",
+    "files": [
+      {"path": "services/notifications/providers/email.py", "git_blob": "787a60f8951f02ea311c75b1e09549556a7dbac6"},
+      {"path": "services/notifications/configuration.py", "git_blob": "4764890ca1573da65088049aeb334cd1f937819c"},
+      {"path": "services/notifications/providers/__init__.py", "git_blob": "3b95fe6d298bbcc5306dcb10eb45a9e68118673a"},
+      {"path": "cli/notifications.py", "git_blob": "9aff00bf59f7dd151204295db260cff1e85b992e"},
+      {"path": "tests/unit/test_email_provider.py", "git_blob": "e1f3d057e14b1f64e22c7831e8774552b87784a8"},
+      {"path": "tests/unit/test_notification_configuration.py", "git_blob": "2912bbd7f486ee58ebcfe99c2520ac9cfe335c57"},
+      {"path": "tests/integration/test_notification_delivery.py", "git_blob": "c6660f2892386265114bedf9cb0318f2e866fc5e"}
+    ]
+  },
+  "acceptance": {
+    "exact_capabilities": "PASS: CLI descriptor and docs declare implicit verified TLS on port 465, SMTP AUTH username/password, generic plain text, one configured recipient, bounded protocol I/O, and SMTP server acceptance only; unsupported surfaces are enumerated.",
+    "deterministic_contracts": "PASS: injected synthetic SMTP and durable runner/configuration tests exercise success, rejection, timeout/deadline, cancellation, uncertain acknowledgement, configuration safety, and deduplication.",
+    "bounded_live_read_only": "NOT_APPLICABLE: this outbound SMTP provider exposes no read-only delivery or inbox receipt query. No external SMTP request or message was sent.",
+    "limitations_and_last_tested_evidence": "PASS: docs/NOTIFICATIONS.md and this record describe the exact limitations and pin the tested source revision and results.",
+    "anti_circumvention": "PASS: no anti-bot, access-control, or rate-limit circumvention is implemented or required.",
+    "browser": "NOT_APPLICABLE: SMTP provider configuration and delivery run server-side through the CLI worker; there is no browser configuration or delivery surface. Existing browser email-status tests exercise user-reported inbound application status, not this provider."
+  },
+  "validation": [
+    {
+      "command": "python -m pytest -q tests/unit/test_email_provider.py tests/unit/test_notification_configuration.py tests/unit/test_ntfy_provider.py tests/unit/test_discord_provider.py tests/unit/test_slack_provider.py tests/unit/test_email_status.py tests/integration/test_notification_delivery.py",
+      "result": "PASS",
+      "detail": "218 passed, 2 skipped, 9 subtests passed in 4.02s. The two skips are PostgreSQL-only parameterizations without a configured PostgreSQL URL. Pygments was supplied through a temporary test-only PYTHONPATH because the system pytest installation lacked it; no global or repository dependencies were changed."
+    },
+    {
+      "command": "python -m cli.notifications capabilities",
+      "result": "PASS",
+      "detail": "Emitted the Email descriptor with smtp_ssl_implicit_tls_port_465 and smtp_auth_username_password; verified_tls_hostname, generic_plain_text, single_configured_recipient, bounded_protocol_io, smtp_server_acceptance_only; and explicit unsupported capabilities."
+    },
+    {
+      "command": "Connected browser verification for MJ-REQ-204.N01",
+      "result": "NOT_APPLICABLE",
+      "detail": "No browser interface participates in configuring or sending Email notifications."
+    },
+    {
+      "command": "External SMTP delivery or inbox receipt validation",
+      "result": "NOT_RUN_BY_SCOPE",
+      "detail": "Real external SMTP sends were explicitly kept OFF; SMTP server acceptance would not establish inbox delivery or read receipt."
+    }
+  ],
+  "limitations": [
+    "DNS resolution is delegated to the operating system and is not independently cancellable by the provider.",
+    "SMTP acceptance does not prove inbox delivery or reading; SMTP provides no read-only receipt query in this integration.",
+    "Interruption during or after message submission can produce UNKNOWN and is not replayed automatically.",
+    "The verification does not establish production deployment, operator credential configuration, external mail delivery, or parent MJ-REQ-204 acceptance."
+  ],
+  "external_smtp_send": "OFF",
+  "parent_requirement_status_changed": false
+}
