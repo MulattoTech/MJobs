@@ -4,11 +4,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from pathlib import Path
 import shlex
 import subprocess
-import sys
+from pathlib import Path
 
+from tools.ci.acceptance_source_diff import has_acceptance_source_path
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -62,7 +62,6 @@ def _always_checks() -> list[dict]:
         _check("git diff --check", "Always-required whitespace and patch-integrity check."),
         _check("python -m tools.verification.catalogue", "Always-required requirement catalogue integrity."),
         _check("python -m tools.verification.progress validate", "Always-required progress and acceptance validation."),
-        _check("python -m tools.verification.progress_dashboard --check", "Always-required progress dashboard consistency."),
         _check("python -m tools.verification.agent_skills", "Always-required repository skill and instruction integrity."),
         _check("python -m tools.ci.check_repository", "Always-required repository policy and workflow checks."),
     ]
@@ -198,6 +197,11 @@ def build_verification_plan(root: Path, paths: list[str], base: str = "origin/ma
         changed_paths = collect_changed_paths(root, base)
 
     always = _always_checks()
+    if has_acceptance_source_path(changed_paths):
+        always.append(_check(
+            "python -m tools.verification.progress_dashboard --check",
+            "Canonical acceptance matrices changed; verify generated progress views against the new acceptance state.",
+        ))
     focused, broad_reasons = _mapped_check_paths(root, changed_paths)
     broad = bool(broad_reasons)
     unmapped = [
