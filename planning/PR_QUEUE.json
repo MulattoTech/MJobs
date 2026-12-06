@@ -6383,11 +6383,12 @@
       ],
       "target_area": "apps/api analytics report; services/analytics; apps/web Analytics view",
       "depends_on": [],
-      "status": "IN_PROGRESS",
+      "status": "VERIFIED_SOURCE_PENDING_REVIEW_AND_PROTECTED_DELIVERY",
       "branch": "orchestrator/analytics-completion/mj-req-201",
       "draft_until_verified": true,
-      "notes": "Profile-scoped read-only metrics; missing/ambiguous evidence must remain explicitly unknown. Related campaign/freshness work stays separate."
+      "evidence": "docs/evidence/2026-12-06-mj-req-201-analytics.json",
+      "notes": "Source f46b34df1a936df13602d5431ead42167afa9a53; analytics tests 5+2, web 1302, build, catalogue and progress validation pass. Broad Python suite has unrelated Windows/POSIX process/filesystem failures; browser smoke, hosted checks and independent review remain pending. Keep this requirement PARTIAL until all acceptance evidence is reviewed."
     }
   ],
-  "generated_at": "2026-12-06T15:39:20Z"
+  "generated_at": "2026-12-06T16:29:26Z"
 }

@@ -5129,7 +5129,7 @@
     "external_submission": "OFF",
     "original_pass_requires_all_criteria": true
   },
-  "updated_at": "2026-12-06T15:39:20Z",
+  "updated_at": "2026-12-06T16:29:26Z",
   "current_verified_local_state": "All72 original291 scenarios match65 passing exact-source selectors; native final deletion suite17PASS/19subtests/0SKIP. New publication proposed-merge/CI/deployment still required.",
   "current_verified_github_state": "PR890 protected merged/deployed at e67c5dfcb14bfb126a93170819e2f5bd875665ec. PR891 protected merged at821171122a44332853339a798d717c5c11dd9ad5 with exact proposed-tree equality; main/deployment verified separately.",
   "next_candidates": [
@@ -5993,9 +5993,11 @@
   "current_task": {
     "issue": 202,
     "requirement": "MJ-REQ-201",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED_SOURCE_PENDING_REVIEW_AND_PROTECTED_DELIVERY",
     "branch": "orchestrator/analytics-completion/mj-req-201",
     "baseline_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
-    "next_action": "Commit the verified source, run commit provenance and live PR preflight, publish the branch and PR, then obtain independent review."
+    "source_commit": "f46b34df1a936df13602d5431ead42167afa9a53",
+    "evidence": "docs/evidence/2026-12-06-mj-req-201-analytics.json",
+    "next_action": "Run live PR preflight, push the clean verified branch, open the issue-linked PR, and obtain independent review and hosted checks."
   }
 }
