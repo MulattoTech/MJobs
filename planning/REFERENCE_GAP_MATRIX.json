@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "generated_at": "2026-12-06T21:07:43Z",
+  "generated_at": "2026-11-20T07:18:47Z",
   "canonical_namespace": "MJ-REF",
   "original_catalogue_count": 366,
   "reference_gap_count": 59,
@@ -235,10 +235,8 @@
       ]
     },
     "MJ-REF-030": {
-      "result": "PARTIAL",
-      "evidence": [
-        "docs/evidence/2026-12-06-mj-ref-030-coverage-completeness.json"
-      ]
+      "result": "NOT_RUN",
+      "evidence": []
     },
     "MJ-REF-031": {
       "result": "PASS",
