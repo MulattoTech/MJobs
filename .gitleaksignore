@@ -621,5 +621,5 @@ b57e2c4101baf724725ac1d05b735f42db3825dd:docs/evidence/2026-11-13-usajobs-source
 9d7961eb9eb6c9ca709ab9159a2b2b8ea6787dbb:docs/evidence/2026-12-05-mj292-connected-7ed612ed/public.json:generic-api-key:161
 9d7961eb9eb6c9ca709ab9159a2b2b8ea6787dbb:docs/evidence/2026-12-05-mj292-connected-7ed612ed/startup-receipt.json:generic-api-key:45
 9d7961eb9eb6c9ca709ab9159a2b2b8ea6787dbb:docs/evidence/2026-12-05-mj292-connected-7ed612ed/startup.json:generic-api-key:60
-# Taxonomy enum ID `linkedin`, verified in commit 214bb9e0; not a provider client ID or credential.
+# False-positive review: docs/security/secret_scan_false_positive_2026-12-06.md; taxonomy enum ID `linkedin`, not a provider client ID or credential (verified in commit 214bb9e0).
 214bb9e0ffc8fbe3086070fd386fb54ee3ab9e68:contracts/semantic_field_taxonomy.v1.json:linkedin-client-id:24
