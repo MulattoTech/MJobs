@@ -278,7 +278,7 @@ class MockRunControlsBrowserTests(MockRunBrowserHarness):
         self.assertEqual(len(self.posts), 1)
         self.assertFalse(self.external)
 
-    def test_late_terminal_refresh_does_not_navigate_away_from_profile(self):
+    def test_late_terminal_refresh_does_not_navigate_away_from_documents(self):
         button = self.panel.get_by_role("button", name="Run dry-run", exact=True)
         expect(button).to_be_enabled(); button.click()
         expect(self.panel).to_contain_text("QUEUED")
@@ -292,7 +292,7 @@ class MockRunControlsBrowserTests(MockRunBrowserHarness):
         while not held and time.monotonic() < deadline:
             self.page.wait_for_timeout(20)
         self.assertEqual(len(held), 1)
-        self.page.get_by_role("navigation").get_by_role("button", name="Profile", exact=True).click()
+        self.page.get_by_role("navigation").get_by_role("button", name="Documents", exact=True).click()
         library = self.page.get_by_role("region", name="Document library", exact=True)
         expect(library).to_be_visible()
         with self.page.expect_response(lambda response: urlsplit(response.url).path == "/profiles"):
