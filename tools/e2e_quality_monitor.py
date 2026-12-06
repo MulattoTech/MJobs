@@ -8,11 +8,14 @@ an AI provider. Its structural scores and baseline deltas are evidence only.
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
+import io
 import json
 import os
 import platform
 import re
+import subprocess
 import sys
 import time
 import uuid
@@ -39,6 +42,7 @@ HEADING_RE = re.compile(r"^(?:#{1,6}\s+\S|[A-Z][A-Z0-9 &/()'-]{2,}:?\s*)$")
 BULLET_RE = re.compile(r"^(?:[-*+]\s+|\d+[.)]\s+)")
 JUDGE_SOURCES = {"ai", "human"}
 JUDGE_ASSESSMENTS = {"positive", "mixed", "negative", "unavailable"}
+WINDOWS_SID_RE = re.compile(r"^S-1-\d+(?:-\d+)+$")
 
 
 class MonitorError(ValueError):
@@ -139,14 +143,16 @@ def _validate_manifest(manifest: dict[str, Any]) -> tuple[list[dict[str, int]], 
         annotation = {"present": False, "source": None, "assessment": None,
                       "gates_deterministic_result": False}
     else:
-        if (not isinstance(judge, dict)
-                or judge.get("source") not in JUDGE_SOURCES
-                or judge.get("assessment") not in JUDGE_ASSESSMENTS):
+        source = judge.get("source") if isinstance(judge, dict) else None
+        assessment = judge.get("assessment") if isinstance(judge, dict) else None
+        if (not isinstance(source, str) or source not in JUDGE_SOURCES
+                or not isinstance(assessment, str)
+                or assessment not in JUDGE_ASSESSMENTS):
             raise MonitorError("judge must use an allowed source and categorical assessment")
         annotation = {
             "present": True,
-            "source": judge["source"],
-            "assessment": judge["assessment"],
+            "source": source,
+            "assessment": assessment,
             "gates_deterministic_result": False,
         }
     return scored, annotation
@@ -226,6 +232,39 @@ def _write_json_atomic(path: Path, value: dict[str, Any], *, private: bool = Fal
         raise
 
 
+def _restrict_private_directory(path: Path, *, windows: bool | None = None) -> None:
+    """Remove inherited access to private diagnostics before writing any files."""
+    windows = os.name == "nt" if windows is None else windows
+    if not windows:
+        os.chmod(path, 0o700)
+        return
+
+    try:
+        identity = subprocess.run(
+            ["whoami", "/user", "/fo", "csv", "/nh"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        rows = csv.reader(io.StringIO(identity.stdout))
+        sid = next((cell.strip() for row in rows for cell in row
+                    if WINDOWS_SID_RE.fullmatch(cell.strip())), None)
+        if sid is None:
+            raise MonitorError("could not identify the current Windows user SID")
+        subprocess.run(
+            ["icacls", str(path), "/inheritance:r", "/grant:r", f"*{sid}:(OI)(CI)F"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except MonitorError:
+        raise
+    except (OSError, subprocess.SubprocessError, csv.Error) as exc:
+        raise MonitorError("could not restrict the Windows private diagnostics ACL") from exc
+
+
 def run_monitor(
     *,
     manifest_path: Path | str,
@@ -277,8 +316,7 @@ def run_monitor(
     private_dir = run_dir / "private"
     shareable_dir.mkdir()
     private_dir.mkdir()
-    if os.name != "nt":
-        os.chmod(private_dir, 0o700)
+    _restrict_private_directory(private_dir)
 
     updated_at = _utc_now()
     updated_baseline = None

@@ -14,7 +14,10 @@ the supplied run root and writes two separate outputs:
   judge annotation. It does not contain material text or source file paths.
 - `private/diagnostics.json` contains the input and baseline paths, file hashes,
   and local runtime details. Keep it local and do not include it in a shared
-  report.
+  report. Before writing it, the monitor restricts the directory to owner-only
+  permissions on POSIX, or disables inherited Windows ACLs and grants access to
+  the current user's SID. If it cannot secure the directory, the run stops
+  before writing diagnostics.
 
 The score describes only word, line, heading, bullet, and duplicate-line
 structure. It does not assess factual support, writing quality, ATS behavior,

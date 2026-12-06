@@ -1,5 +1,8 @@
 import json
+import os
+import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -64,6 +67,94 @@ def test_oversized_manifest_is_rejected_before_run_storage(tmp_path, monkeypatch
         )
 
     assert not run_root.exists()
+
+
+@pytest.mark.parametrize("judge", [
+    {"source": [], "assessment": "positive"},
+    {"source": "ai", "assessment": {}},
+    {"source": 7, "assessment": "positive"},
+    {"source": "ai", "assessment": False},
+])
+def test_unhashable_judge_fields_are_rejected_without_run_storage(tmp_path, judge):
+    manifest = _write_json(tmp_path / "input.json", {
+        "schema_version": 1,
+        "materials": [{"text": "Synthetic content."}],
+        "judge": judge,
+    })
+    run_root = tmp_path / "runs"
+
+    with pytest.raises(MonitorError, match="judge"):
+        run_monitor(
+            manifest_path=manifest,
+            baseline_path=tmp_path / "baseline.json",
+            run_root=run_root,
+            enabled=True,
+        )
+
+    assert not run_root.exists()
+
+
+def test_windows_private_directory_removes_inheritance_and_grants_current_sid(
+        tmp_path, monkeypatch):
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append((args, kwargs))
+        if args[0] == "whoami":
+            return SimpleNamespace(stdout='"MACHINE\\user","S-1-5-21-1-2-3-1001"\n')
+        return SimpleNamespace(stdout="")
+
+    monkeypatch.setattr(monitor.subprocess, "run", fake_run)
+    private_dir = tmp_path / "private"
+    private_dir.mkdir()
+
+    monitor._restrict_private_directory(private_dir, windows=True)
+
+    assert calls[0][0] == ["whoami", "/user", "/fo", "csv", "/nh"]
+    assert calls[1][0] == [
+        "icacls", str(private_dir), "/inheritance:r", "/grant:r",
+        "*S-1-5-21-1-2-3-1001:(OI)(CI)F",
+    ]
+    assert calls[0][1]["check"] is True
+    assert calls[1][1]["check"] is True
+
+
+def test_private_diagnostics_are_not_written_when_acl_restriction_fails(tmp_path, monkeypatch):
+    manifest = _manifest(tmp_path / "input.json")
+
+    def fail_acl(_path):
+        raise MonitorError("private ACL could not be secured")
+
+    monkeypatch.setattr(monitor, "_restrict_private_directory", fail_acl)
+    run_root = tmp_path / "runs"
+
+    with pytest.raises(MonitorError, match="ACL could not be secured"):
+        run_monitor(
+            manifest_path=manifest,
+            baseline_path=tmp_path / "baseline.json",
+            run_root=run_root,
+            enabled=True,
+        )
+
+    assert not list(run_root.glob("*/private/diagnostics.json"))
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows ACL integration")
+def test_windows_monitor_private_diagnostics_do_not_inherit_run_root_acl(tmp_path):
+    result = run_monitor(
+        manifest_path=_manifest(tmp_path / "input.json"),
+        baseline_path=tmp_path / "baseline.json",
+        run_root=tmp_path / "runs",
+        enabled=True,
+    )
+
+    acl = subprocess.run(
+        ["icacls", str(result.diagnostics_path.parent)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "(I)" not in acl.stdout
 
 
 def test_monitor_writes_sanitized_evidence_and_separate_private_diagnostics(tmp_path):
