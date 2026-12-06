@@ -148,6 +148,67 @@ class ApplicationFormReviewWorkerTests(unittest.TestCase):
                     self.assertNotIn(private, serialized)
         self.assertEqual(self.store.count("application_attempts"), 0)
 
+    def test_icims_required_contact_review_persists_and_replays_without_actions(self):
+        route_url = "https://careers-example.icims.com/jobs/6534/hr-it--project-manager/job"
+        self.configure_provider_route("icims", route_url, "example", "6534")
+        operation = self.make_operation(provider="icims", route_url=route_url)
+        html = (
+            '<form><label for="email">Email address</label>'
+            '<input id="email" name="email" type="email" required '
+            'value="PRIVATE_ICIMS_VALUE"></form>'
+        )
+        fetch_html = Mock(return_value=html)
+
+        result = handle_form_review(
+            self.store, operation, fetch_html=fetch_html, check=lambda: None,
+        )
+        replay_fetch = Mock(side_effect=AssertionError("replay refetched"))
+        replay = handle_form_review(
+            self.store, operation, fetch_html=replay_fetch, check=lambda: None,
+        )
+
+        expected = {
+            "status": "REVIEW_REQUIRED", "reason": "FORM_REQUIRES_HUMAN_REVIEW",
+            "fields": [{
+                "id": "email", "name": "email", "type": "email",
+                "required": True, "review_reason": "REQUIRED_FIELD_REVIEW",
+            }],
+        }
+        self.assertEqual(result["status"], "REVIEW_REQUIRED")
+        self.assertEqual(result["analysis"], expected)
+        self.assertEqual(replay, result)
+        fetch_html.assert_called_once_with(route_url)
+        replay_fetch.assert_not_called()
+        events = self.audit_events(operation["id"])
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["payload"]["analysis"], expected)
+        serialized = json.dumps(events[0]["payload"])
+        self.assertNotIn("PRIVATE_ICIMS_VALUE", serialized)
+        self.assertNotIn("Email address", serialized)
+        self.assertEqual(self.store.count("application_attempts"), 0)
+
+    def test_icims_undeclared_field_review_reason_is_not_persisted(self):
+        route_url = "https://careers-example.icims.com/jobs/6534/hr-it--project-manager/job"
+        self.configure_provider_route("icims", route_url, "example", "6534")
+        operation = self.make_operation(provider="icims", route_url=route_url)
+        report = copy.deepcopy(SAFE_ANALYSIS)
+        report["fields"][0]["review_reason"] = "UNDECLARED_REVIEW_REASON"
+        service_patch, parser = self.with_analysis_service(report)
+        html = '<form><input id="email" name="email" type="email" required></form>'
+        fetch_html = Mock(return_value=html)
+
+        with service_patch:
+            with self.assertRaises(FormReviewError) as raised:
+                handle_form_review(
+                    self.store, operation, fetch_html=fetch_html, check=lambda: None,
+                )
+
+        self.assertEqual(raised.exception.code, "FORM_REVIEW_ANALYSIS_INVALID")
+        fetch_html.assert_called_once_with(route_url)
+        parser.assert_called_once_with("icims", html, route_url=route_url)
+        self.assertEqual(self.audit_events(operation["id"]), [])
+        self.assertEqual(self.store.count("application_attempts"), 0)
+
     def test_greenhouse_and_lever_durable_dispatch_reports_remain_unchanged(self):
         providers = (
             ("greenhouse", "https://boards.greenhouse.io/example/jobs/12345",
