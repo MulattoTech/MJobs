@@ -6374,7 +6374,23 @@
       ],
       "pr": 920,
       "incoming_main": "57e524abf4860a57cf6bdd68f4e78759c7d42e89"
+    },
+    {
+      "id": "MJ-PR-WORKER-HEALTH-20261206",
+      "title": "Web API Analytics: Worker Health (MJ-REQ-183)",
+      "domain": "web_api_analytics",
+      "requirements": [
+        "MJ-REQ-183"
+      ],
+      "target_area": "apps/api/runtime_routes.py; services/runtime_health.py; apps/web; tests",
+      "depends_on": [
+        "MJ-PR-043"
+      ],
+      "status": "VERIFIED_SOURCE_PENDING_PUBLICATION",
+      "branch": "orchestrator/worker-health/root",
+      "draft_until_verified": true,
+      "notes": "Issue #184 scoped worker health slice locally verified: affected Python 16 PASS; web 1301 PASS, build/typecheck/lint PASS; repository validators PASS. Full tests/unit collection is blocked on Windows-only fcntl and missing markdown; hosted CI pending. Original MJ-PR-050 bundle remains queued for adjacent requirements; no acceptance status is promoted."
     }
   ],
-  "generated_at": "2026-11-03T08:56:34.375770+00:00"
+  "generated_at": "2026-12-06T14:55:21Z"
 }

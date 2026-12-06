@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "task_id": "MJ-REQ-183",
+  "objective": "Complete worker health dashboard for issue #184",
+  "owner": "Codex",
+  "branch": "orchestrator/worker-health/root",
+  "head_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+  "routing_state": "VERIFY",
+  "next_action": "Commit the locally verified source, run live PR queue preflight, push, open a draft PR, and monitor hosted CI.",
+  "created_at": "2026-12-06T14:56:24.560604+00:00",
+  "requirements": [
+    "MJ-REQ-183"
+  ],
+  "tests": [
+    {
+      "command": "Affected pytest selection: 16 passed (tests/unit/test_runtime_health.py, tests/integration/test_runtime_readiness_api.py, tests/integration/test_api_main_characterization.py)",
+      "result": "PASS"
+    },
+    {
+      "command": "Web suite: 1301 passed across 166 files; typecheck and production build passed with a large-chunk warning; lint passed",
+      "result": "PASS"
+    },
+    {
+      "command": "Catalogue, progress validate, progress_dashboard --check, agent_skills, and git diff --check passed",
+      "result": "PASS"
+    },
+    {
+      "command": "Full tests/unit was attempted but could not collect on Windows: fcntl unavailable in test_host_release_deploy.py; markdown missing for test_public_site.py",
+      "result": "NOT_RUN"
+    }
+  ],
+  "blockers": []
+}
