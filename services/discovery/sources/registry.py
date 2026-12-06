@@ -16,14 +16,14 @@ _MODULE_ID = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*\Z"
 _RESERVED = frozenset({"disabled"})
 
 
-def _factory(module_name, type_name, *, default_tenant=False):
+def _factory(module_name, type_name, *, default_tenant=False, default_rate_limit=60):
     def create(source, *, transport=None, check=None):
         adapter_type = getattr(import_module(module_name), type_name)
         tenant = source.get("tenant", "default") if default_tenant else source["tenant"]
         return adapter_type(
             tenant, transport=transport, check=check,
             request_timeout=source.get("request_timeout", 10),
-            rate_limit=source.get("rate_limit", 60),
+            rate_limit=source.get("rate_limit", default_rate_limit),
             concurrency=source.get("concurrency", 1),
         )
     return create
@@ -32,10 +32,13 @@ def _factory(module_name, type_name, *, default_tenant=False):
 _BUILTINS = (
     ("lever", _factory("services.discovery.sources.lever", "Lever")),
     ("greenhouse", _factory("services.discovery.sources.greenhouse", "Greenhouse")),
+    ("testedrecruits", _factory("services.discovery.sources.testedrecruits", "TestedRecruits")),
     ("remotive", _factory("services.discovery.sources.remotive", "Remotive", default_tenant=True)),
     ("wwr", _factory("services.discovery.sources.wwr", "WeWorkRemotely", default_tenant=True)),
+    ("yubhub", _factory("services.discovery.sources.yubhub", "YubHub", default_tenant=True, default_rate_limit=30)),
     ("remoteok", _factory("services.discovery.sources.remoteok", "RemoteOK", default_tenant=True)),
     ("arbeitnow", _factory("services.discovery.sources.arbeitnow", "Arbeitnow", default_tenant=True)),
+    ("usajobs", _factory("services.discovery.sources.usajobs", "USAJobs", default_tenant=True)),
 )
 
 
