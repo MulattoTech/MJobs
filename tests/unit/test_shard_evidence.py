@@ -198,6 +198,12 @@ def test_actual_pytest_manifest_matches_parametrized_and_skipped_junit(tmp_path)
 def test_ci_matrix_preserves_documented_cap_and_required_gate():
     doc = yaml.load((ROOT/".github/workflows/integration.yml").read_text(), Loader=yaml.BaseLoader)
     jobs = doc["jobs"]
+    assert jobs["shard"]["env"]["MJOBS_RETRY_POSTGRES_URL"] == (
+        "postgresql+psycopg://mjobs:synthetic-test-only@127.0.0.1:5432/mjobs_retry_validation"
+    )
+    database_setup = next(step for step in jobs["shard"]["steps"]
+                          if step.get("name") == "Create disposable recovery acceptance databases")
+    assert "CREATE DATABASE mjobs_retry_validation" in database_setup["run"]
     strategy = jobs["shard"]["strategy"]
     assert strategy["max-parallel"] == "12"
     expr = strategy["matrix"]["shard"]
