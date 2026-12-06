@@ -201,8 +201,31 @@
     "2026-10-10 MJ-REQ-134 immutable browser-verified document selection"
   ],
   "blocked_capabilities": [],
-  "active_requirements": [],
-  "active_prs": [],
+  "active_requirements": [
+    {
+      "requirement_id": "MJ-REQ-188",
+      "issue_number": 189,
+      "status": "VERIFIED_LOCAL_SLICE",
+      "branch": "orchestrator/job-detail/mj-req-188-detail-history",
+      "base_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+      "scope": "Expose structured job requirements and remote regions, plus profile-scoped linked application history and generated documents in Job Detail.",
+      "validation": [
+        "Frontend suite: 167 files, 1301 tests passed.",
+        "Frontend production build and lint passed; Vite reports the existing large-chunk advisory.",
+        "Connected application pipeline browser test passed: linked job shows reported history and generated resume.",
+        "Catalogue, progress, dashboard, and agent skill validators passed.",
+        "Full Python unit suite result is unconfirmed in this session; concurrent project-venv runs are active. The fcntl-dependent host release test is Windows-incompatible."
+      ]
+    }
+  ],
+  "active_prs": [
+    {
+      "issue_number": 189,
+      "requirement_id": "MJ-REQ-188",
+      "branch": "orchestrator/job-detail/mj-req-188-detail-history",
+      "status": "READY_TO_PUBLISH_TARGETED"
+    }
+  ],
   "tests_passed": [
     "28 domain/control-plane unit tests",
     "Live backlog synchronization: 366 mapped; rerun 0 created",
