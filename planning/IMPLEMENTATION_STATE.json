@@ -11,7 +11,7 @@
     "current_verified_github_state": "Source PR #875 merged at 07eab582 and pypdf security PR #876 at 25e3f259 after exact proposed-merge gates. Protected acceptance PR #877 records 43 new P1 acceptances and 92/116; its final gates and merge are pending.",
     "current_verified_at": "2026-11-01T06:31:43.869016+00:00"
   },
-  "current_milestone": "MJ-REQ-206-CI-RECOVERY-20261206",
+  "current_milestone": "MJ-REQ-206-REALTIME-UI-LOCALLY-VERIFIED-20261206",
   "current_objective": "Resolve PR #1131 integration shard 5 failure, publish the verified fix, and await hosted rerun.",
   "status": "PARTIAL",
   "completed_capabilities": [
