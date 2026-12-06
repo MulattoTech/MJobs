@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "requirement_id": "MJ-REQ-292",
+  "result": "MERGED",
+  "pr_url": "https://github.com/MulattoTech/MJobs/pull/1114",
+  "head_commit": "fda981d975ccb0ef59a48abef3cc7f881be8ed15",
+  "base_commit": "e134faf6fa2af1b41e89be75958710a31bc57646",
+  "merged_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+  "tested_commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+  "checks": [
+    {
+      "name": "CI / required",
+      "result": "SUCCESS",
+      "head_commit": "fda981d975ccb0ef59a48abef3cc7f881be8ed15",
+      "url": "https://github.com/MulattoTech/MJobs/actions/runs/47531918903/job/145711984632"
+    },
+    {
+      "name": "Integration / PostgreSQL and Redis",
+      "result": "SUCCESS",
+      "head_commit": "fda981d975ccb0ef59a48abef3cc7f881be8ed15",
+      "url": "https://github.com/MulattoTech/MJobs/actions/runs/47531919000/job/145716287384"
+    },
+    {
+      "name": "Disposable Compose / mock end-to-end",
+      "result": "SUCCESS",
+      "head_commit": "fda981d975ccb0ef59a48abef3cc7f881be8ed15",
+      "url": "https://github.com/MulattoTech/MJobs/actions/runs/47531918989/job/145710792852"
+    },
+    {
+      "name": "Dependencies / introduced vulnerabilities",
+      "result": "SUCCESS",
+      "head_commit": "fda981d975ccb0ef59a48abef3cc7f881be8ed15",
+      "url": "https://github.com/MulattoTech/MJobs/actions/runs/47531918962/job/145710792985"
+    },
+    {
+      "name": "Security / secret scan",
+      "result": "SUCCESS",
+      "head_commit": "fda981d975ccb0ef59a48abef3cc7f881be8ed15",
+      "url": "https://github.com/MulattoTech/MJobs/actions/runs/47531918952/job/145710793021"
+    }
+  ],
+  "unresolved_threads": 0,
+  "captured_at_utc": "2026-12-05T15:05:34.2587920Z"
+}
