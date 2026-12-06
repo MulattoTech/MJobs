@@ -6007,6 +6007,7 @@
       "live_redis_rq": "NOT_RUN",
       "browser_e2e": "NOT_RUN"
     },
-    "acceptance": "Capability matrix remains PARTIAL until protected integration and exact-head evidence are reviewed."
+    "acceptance": "Capability matrix remains PARTIAL until protected integration and exact-head evidence are reviewed.",
+    "verified_source_commit": "10fd63d7612224ea6425e334ce35e4660b2d009c"
   }
 }

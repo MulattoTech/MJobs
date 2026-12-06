@@ -4,20 +4,20 @@
   "objective": "Complete worker health dashboard for issue #184",
   "owner": "Codex",
   "branch": "orchestrator/worker-health/root",
-  "head_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+  "head_sha": "10fd63d7612224ea6425e334ce35e4660b2d009c",
   "routing_state": "VERIFY",
-  "next_action": "Commit the locally verified source, run live PR queue preflight, push, open a draft PR, and monitor hosted CI.",
-  "created_at": "2026-12-06T14:56:24.560604+00:00",
+  "next_action": "Run live PR queue preflight, push the verified branch, open a draft PR, and monitor hosted CI.",
+  "created_at": "2026-12-06T14:57:20.014469+00:00",
   "requirements": [
     "MJ-REQ-183"
   ],
   "tests": [
     {
-      "command": "Affected pytest selection: 16 passed (tests/unit/test_runtime_health.py, tests/integration/test_runtime_readiness_api.py, tests/integration/test_api_main_characterization.py)",
+      "command": "Affected pytest selection: 16 passed on verified source commit 10fd63d7612224ea6425e334ce35e4660b2d009c",
       "result": "PASS"
     },
     {
-      "command": "Web suite: 1301 passed across 166 files; typecheck and production build passed with a large-chunk warning; lint passed",
+      "command": "Web suite: 1301 passed; typecheck/build and lint passed on the verified source tree",
       "result": "PASS"
     },
     {
@@ -25,7 +25,7 @@
       "result": "PASS"
     },
     {
-      "command": "Full tests/unit was attempted but could not collect on Windows: fcntl unavailable in test_host_release_deploy.py; markdown missing for test_public_site.py",
+      "command": "Full tests/unit could not collect on Windows because fcntl is unavailable and markdown is missing",
       "result": "NOT_RUN"
     }
   ],
