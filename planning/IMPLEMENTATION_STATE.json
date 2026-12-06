@@ -19,6 +19,7 @@
     "issue": 206,
     "status": "VERIFIED_SOURCE_PENDING_PROTECTED_PUBLICATION",
     "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "source_commit": "3d79f956945a330375c848fcd7f76924d0163826",
     "branch": "orchestrator/api-design/mj-req-205",
     "gap": "GET /companies has no company-level catalog; the existing company-source read excludes companies with no source.",
     "scope": "Expose bounded company records and source counts; MJ-REQ-206 and MJ-REQ-207 remain outside this slice.",
