@@ -157,7 +157,8 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
     def run_source(self, provider, mode, *, tenant=None, coordinator_delay=0,
                    transport_setup_delay=0, worker_unwind_delay=0, ssl_setup_delay=0,
                    cancel_dispatch_delay=0, cancel_service_delay=0,
-                   profile_setup_delay=0, profile_read_delay=0, profile_delay_sleep=None):
+                   profile_setup_delay=0, profile_read_delay=0, profile_delay_sleep=None,
+                   deadline_timeout=.8):
         tenant = tenant or source_tenant(provider)
         cold_ssl = mode == "cold_ssl_deadline"
         pre_ssl_deadline = mode == "pre_ssl_deadline"
@@ -473,7 +474,7 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                     deadline_started_at.append(started_at)
                     phases["operation_deadline_started_at"] = started_at
                     deadline_guard_released.set()
-                    return started_at + .8
+                    return started_at + deadline_timeout
 
             def record_timeout():
                 return GuardedDeadline() if finite_deadline else 30
@@ -637,17 +638,21 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                             self.assertLessEqual(deadline_started_at[0], phases["collector_entered_at"],
                                 f"{provider} source collector entry preceded operation-deadline construction; "
                                 f"{phase_diagnostic()}")
-                            self.assertTrue(engaged.wait(1),
+                            connect_window_seconds = deadline_timeout + .2
+                            self.assertTrue(engaged.wait(connect_window_seconds),
                                 f"{provider} did not complete one owned TCP connect attempt; "
                                 f"{phase_diagnostic()}")
-                            connect_window_end = deadline_started_at[0] + 1.0
+                            connect_window_end = deadline_started_at[0] + connect_window_seconds
                             entry_wait = max(0, connect_window_end - time.monotonic())
                             entry_observed = transport_entered.wait(entry_wait)
                             self.assertTrue(entry_observed,
                                 f"{provider} reached the collector but no owned transport connect call was entered "
-                                f"within 1s of the operation-deadline start; {phase_diagnostic()}")
-                            self.assertLessEqual(phases["transport_call_entered_at"] - deadline_started_at[0], 1.0,
-                                f"{provider} transport connect entry exceeded the 1s operation-start window; "
+                                f"within {connect_window_seconds:.1f}s of the operation-deadline start; "
+                                f"{phase_diagnostic()}")
+                            self.assertLessEqual(phases["transport_call_entered_at"] - deadline_started_at[0],
+                                connect_window_seconds,
+                                f"{provider} transport connect entry exceeded the {connect_window_seconds:.1f}s "
+                                f"operation-start window; "
                                 f"{phase_diagnostic()}")
                             self.assertLessEqual(phases["collector_entered_at"],
                                                  phases["transport_call_entered_at"],
@@ -657,9 +662,11 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                             completion_observed = transport_completed.wait(completion_wait)
                             self.assertTrue(completion_observed,
                                 f"{provider} entered the transport connect call but it did not return within "
-                                f"the same 1s window; {phase_diagnostic()}")
-                            self.assertLessEqual(phases["transport_call_completed_at"] - deadline_started_at[0], 1.0,
-                                f"{provider} transport connect call completed after the 1s operation-start window; "
+                                f"the same {connect_window_seconds:.1f}s window; {phase_diagnostic()}")
+                            self.assertLessEqual(phases["transport_call_completed_at"] - deadline_started_at[0],
+                                connect_window_seconds,
+                                f"{provider} transport connect call completed after the "
+                                f"{connect_window_seconds:.1f}s operation-start window; "
                                 f"{phase_diagnostic()}")
                         elif mode == "cancel":
                             # Coordinate cancellation from entry to the real
@@ -677,9 +684,9 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                             self.assertEqual(len(deadline_started_at), 1)
                             self.assertGreater(deadline_started_at[0] - worker_ready_at[0], .8,
                                 "Forced coordinator delay must precede deadline construction")
-                            self.assertLess(state["collection_entered_at"] - deadline_started_at[0], .8,
+                            self.assertLess(state["collection_entered_at"] - deadline_started_at[0], deadline_timeout,
                                 "Source collection entry must occur within the new deadline")
-                            self.assertLess(state["connect_entered_at"] - deadline_started_at[0], .8,
+                            self.assertLess(state["connect_entered_at"] - deadline_started_at[0], deadline_timeout,
                                 "TCP connect entry must not inherit coordinator scheduling delay")
                         pending = None
                         if mode == "cancel":
@@ -919,7 +926,8 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
         self.run_source("lever", "deadline", tenant="global:synthetic")
 
     def test_lever_eu_finite_deadline_during_real_tcp_connect(self):
-        self.run_source("lever", "deadline", tenant="eu:synthetic", coordinator_delay=1.05)
+        self.run_source("lever", "deadline", tenant="eu:synthetic", coordinator_delay=1.05,
+                        transport_setup_delay=1.0, deadline_timeout=1.5)
 
     def test_lever_eu_finite_deadline_with_slow_profile_preparation(self):
         self.run_source("lever", "deadline", tenant="eu:synthetic",
