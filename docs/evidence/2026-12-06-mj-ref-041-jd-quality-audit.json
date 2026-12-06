@@ -4,14 +4,14 @@
   "issue": 424,
   "title": "Post-generation JD quality audit and bounded regeneration loop",
   "acceptance_decision": "PARTIAL",
-  "recorded_at_utc": "2026-12-06T07:53:05Z",
+  "recorded_at_utc": "2026-12-06T15:04:39Z",
   "scope": "Local, deterministic post-generation audit for saved JD skill terms, grounded only in validated rendered career-fact paragraphs. It reports exact lexical presence and unsupported or omitted terms without inferring qualifications. At most one local regeneration can add supported facts when existing review, selection, layout, or story constraints allow it. The receipt binds the final audit to job/profile/document/revision identifiers and artifact hashes.",
   "source": {
-    "tested_commit": "ca14eaa35f1aabf084740ccb62a8e3f7223e3765",
-    "verification_run_commit": "f170253438b60e6c23808ad2136812410e64d4bc",
-    "verification_note": "The focused suite was executed at verification_run_commit. Its executable and test inputs are unchanged from tested_commit; f1702534 only updates the session handoff after the ca14eaa3 test commit.",
-    "branch": "orchestrator/jd-quality-audit/root",
-    "publication": "LOCAL_ONLY"
+    "tested_commit": "2754e4026e5dec0d67f372df1e1d35aff5f14429",
+    "verification_run_commit": "2754e4026e5dec0d67f372df1e1d35aff5f14429",
+    "verification_note": "The focused suite was executed on this exact branch and commit. The evidence-only follow-up commit changes no executable or test inputs.",
+    "branch": "orchestrator/jd-quality-audit/core-pr",
+    "publication": "PR_PENDING; hosted CI NOT_RUN when this receipt was recorded."
   },
   "criteria": [
     {
@@ -57,7 +57,7 @@
       "id": "AC4",
       "criterion": "Update the reference feature matrix and completion report when work begins and when verified.",
       "result": "PARTIAL",
-      "evidence": "This evidence record is updated with the exact tested input commit and results; the MJ-REF-041 matrix entry remains PARTIAL. The matrix was not updated when work began because the earlier task instruction deferred canonical planning-matrix edits pending #204 ownership; that start-time update is not backdated. The derived requirement index and generated progress reports remain pending coordination with the active #204 owner."
+      "evidence": "The MJ-REF-041 matrix result remains PARTIAL, and the evidence record now names the exact tested input commit and results. The matrix was not updated when work began because the earlier task instruction deferred canonical planning-matrix edits pending #204 ownership; that start-time update is not backdated. The derived index and progress outputs now reflect PARTIAL, but the index still falls back to P3/untriaged because the catalogue schema rejects a commercial_features record for MJ-REF-041. No unsupported source row was added."
     },
     {
       "id": "AC5",
@@ -83,10 +83,10 @@
         "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q tests/integration/test_jd_quality_audit.py::JDQualityAuditIntegrationTests::test_prepare_regenerates_supported_omission_and_binds_final_artifacts --tb=short",
         "result": "PASS",
         "tests_passed": 1,
-        "tested_input_commit": "ca14eaa35f1aabf084740ccb62a8e3f7223e3765"
+        "tested_input_commit": "2754e4026e5dec0d67f372df1e1d35aff5f14429"
       }
     },
-    "commit_provenance": "PASS: source commit 8cd0a917a725c64a157cc19b6c73a6287bdaa83e validates 4 source files; test commit ca14eaa35f1aabf084740ccb62a8e3f7223e3765 validates its integration test source; verification commit f170253438b60e6c23808ad2136812410e64d4bc contains no source-code changes.",
+    "commit_provenance": "PASS: source commit 1d7b1ffd93a563d1a91d7f3f2c7e93e37d685de2 validates 4 source files; prepare-path test commit b1143e12a8a47d346d83770b806a52b3165b391e validates its integration test source; the focused suite was rerun on 2754e4026e5dec0d67f372df1e1d35aff5f14429. The evidence-only follow-up commit changes no source or test files.",
     "whitespace": "PASS: git diff --check",
     "provider_or_submission_calls": "NONE"
   },
