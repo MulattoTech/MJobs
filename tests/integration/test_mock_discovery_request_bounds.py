@@ -261,6 +261,7 @@ class _PublicWorkerPhases:
         self.sockets = []
         self.operation_id = None
         self.transport_unwound = False
+        self.transport_unwound_event = threading.Event()
         self.hold_terminal_commit = hold_terminal_commit
         self.terminal_held = threading.Event()
         self.release_terminal = threading.Event()
@@ -324,6 +325,7 @@ class _PublicWorkerPhases:
                 return self.span('mock_get', original_get)(client, *args, **kwargs)
             finally:
                 self.transport_unwound = True
+                self.transport_unwound_event.set()
 
         def observed_http_close(client):
             if client is self.http_client:
@@ -427,7 +429,8 @@ class _PublicWorkerPhases:
         return repr(self.failure_snapshot)
 
 
-def _exercise_public_fixture_worker(trigger, tmp_path, monkeypatch, *, phases=None):
+def _exercise_public_fixture_worker(trigger, tmp_path, monkeypatch, *, phases=None,
+                                    transport_unwind_timeout=None, worker_join_timeout=1.2):
     """Public admission/direct worker/SQLite reopen; no RQ or external provider."""
     import os
     from unittest.mock import patch
@@ -511,8 +514,13 @@ def _exercise_public_fixture_worker(trigger, tmp_path, monkeypatch, *, phases=No
                         'diagnostic terminal commit hold was not reached; phases='
                         + phases.describe_failure(worker, phase='terminal_hold_admission_failed')
                     )
+                if transport_unwind_timeout is not None:
+                    assert phases.transport_unwound_event.wait(transport_unwind_timeout), (
+                        'public fixture transport did not unwind within pending-connect budget; phases='
+                        + phases.describe_failure(worker, phase='transport_unwind_timeout')
+                    )
                 phases.record('join_enter')
-                worker.join(timeout=1.2)
+                worker.join(timeout=worker_join_timeout)
                 phases.record('join_exit')
                 assert not worker.is_alive(), ('public fixture worker remained blocked in connect; phases='
                                                + phases.describe_failure(worker, phase='join_failed'))
@@ -565,7 +573,10 @@ def test_public_worker_pending_connect_budget_excludes_slow_client_preparation(t
 
     with monkeypatch.context() as scoped:
         scoped.setattr(MockClient, '__init__', slow_init)
-        _exercise_public_fixture_worker('deadline', tmp_path, scoped, phases=phases)
+        _exercise_public_fixture_worker(
+            'deadline', tmp_path, scoped, phases=phases,
+            transport_unwind_timeout=1.2, worker_join_timeout=10,
+        )
     assert len(preparation_seconds) == 1 and preparation_seconds[0] > .8
     labels = [record[0] for record in phases.records]
     assert labels.index('deadline_budget') < labels.index('mock_get_enter')
