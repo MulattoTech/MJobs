@@ -1,5 +1,6 @@
 """A local browser can save, dismiss, annotate, and reload a job safely."""
 from pathlib import Path
+import json
 import tempfile
 import threading
 import time
@@ -11,7 +12,8 @@ import uvicorn
 
 from apps.api.main import create_app
 from fixtures.browser_ports import bound_browser_socket
-from packages.persistence.store import Store
+from packages.persistence import models as m
+from packages.persistence.store import Store, upsert
 from services.discovery.manual_capture import capture_manual_job
 from tests.integration.test_spine import PROFILE
 
@@ -42,6 +44,13 @@ class JobTrackingBrowserTests(unittest.TestCase):
                 "source_details": {"synthetic": True},
             })
             job_id = captured["job"]["id"]
+            with store.engine.begin() as connection:
+                upsert(connection, m.routes, {
+                    "id": "synthetic-distinct-route", "job_id": job_id,
+                    "company_id": captured["job"]["company_id"], "provider": "job-board",
+                    "tenant": "synthetic-board", "requisition": "SYNTHETIC-ROLE-ALT",
+                    "url": "https://board.example.invalid/roles/42/apply",
+                })
             app = create_app(store, "http://127.0.0.1:1", root,
                              "redis://127.0.0.1:1/0", operation_mode="FIXTURE")
             sock = bound_browser_socket()
@@ -71,6 +80,24 @@ class JobTrackingBrowserTests(unittest.TestCase):
                     page = context.new_page()
                     page.set_default_timeout(8000)
                     lost_note_response = {"pending": True}
+                    application_requests = []
+
+                    def queue_distinct_route_preparation(route):
+                        if route.request.method != "POST":
+                            route.continue_()
+                            return
+                        application_requests.append(json.loads(route.request.post_data or "{}"))
+                        route.fulfill(status=202, content_type="application/json",
+                                      body=json.dumps({"operation_id": "synthetic-job-prepare"}))
+
+                    def complete_distinct_route_preparation(route):
+                        route.fulfill(status=200, content_type="application/json",
+                                      body=json.dumps({"id": "synthetic-job-prepare",
+                                                       "state": "COMPLETED", "error": None}))
+
+                    page.route("**/applications", queue_distinct_route_preparation)
+                    page.route("**/operations/synthetic-job-prepare",
+                               complete_distinct_route_preparation)
 
                     def drop_first_note_response(route):
                         response = route.fetch()
@@ -90,6 +117,16 @@ class JobTrackingBrowserTests(unittest.TestCase):
                     card.click()
                     detail = page.locator(".job-detail")
                     expect(detail.get_by_role("region", name="Job tracking")).to_contain_text("ACTIVE")
+                    distinct_apply = page.get_by_role(
+                        "button", name="Apply via Distinct Routes (2)", exact=True)
+                    expect(distinct_apply).to_be_enabled()
+                    distinct_apply.click()
+                    expect(page.get_by_text("Completed. Your workspace has been updated.",
+                                            exact=True)).to_be_visible()
+                    self.assertEqual(len(application_requests), 1)
+                    self.assertEqual(application_requests[0]["route_mode"], "ALL_DISTINCT")
+                    self.assertEqual(application_requests[0]["job_id"], job_id)
+                    self.assertEqual(external, [])
                     detail.get_by_role("button", name="Save job", exact=True).click()
                     expect(detail.get_by_text("Current status:")).to_contain_text("SAVED")
                     page.get_by_label("Job note", exact=True).fill("Ask about the on-call rotation.")
