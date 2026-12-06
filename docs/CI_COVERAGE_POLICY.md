@@ -1,0 +1,62 @@
+# CI coverage and provider completeness policy
+
+Issue [#400](https://github.com/MulattoTech/MJobs/issues/400) uses a bounded
+coverage gate for critical AI paths and a deterministic provider/task fixture
+matrix. These checks run without live job websites or live AI providers.
+
+## Coverage scope and floors
+
+`tools/ci/coverage_policy.json` is the machine-readable source of truth. Coverage
+is measured only for the explicitly listed production files below; it is not a
+claim about repository-wide coverage. The gate aggregates covered and total lines
+across the selected files (weighted by each file's line count) and fails if any
+source is absent, duplicated, malformed, or unsafe.
+
+| Area | Selected production files | Measurement | Minimum |
+| --- | --- | --- | ---: |
+| Backend AI contracts | `services/ai/tasks.py`, `services/ai/prompt_versioning.py`, `services/ai/structured_output.py`, `services/ai/providers/__init__.py` | Statement lines, collected with coverage.py branch measurement enabled | 85% |
+| Frontend AI settings | `src/ai-provider-settings.tsx`, `src/ai-prompt-versioning.tsx` under `apps/web` | V8 line coverage | 60% |
+
+The initial local baseline on the source revision recorded in the acceptance
+evidence was 89.88% backend (364/405 statement lines) and 63.33% frontend (19/30
+lines). The selected files and floors are deliberately explicit so a later
+policy change can be reviewed alongside its test and baseline changes.
+
+Generated, vendor, private, and dependency code is outside the selected source
+scope. The gate rejects source paths containing `generated`, `vendor`,
+`node_modules`, `private`, `dist`, `build`, or `.venv`; it also rejects absolute
+and parent-traversal paths. Frontend collection additionally excludes tests and
+generated/build/dependency directories in `apps/web/vite.config.ts`.
+
+The gate emits a bounded JSON receipt with the aggregate result and per-file
+line counts. Its regression tests cover floors, incomplete/ambiguous reports,
+unsafe paths, malformed counts, and pass/fail/error receipts.
+
+## Provider/task completeness
+
+`tools/ci/provider_task_matrix.json` declares all enabled provider names and
+the seven AI tasks. CI checks that the declarations match the provider factory
+and task/schema registry, then requires exactly one valid offline fixture for
+each provider/task pair. The current six providers and seven tasks produce 42
+checked combinations. Prompt sources, schemas, synthetic inputs, and bounded
+results are validated; routing uses a fake in-process provider.
+
+No live model or network call is made by this check. A passing receipt reports
+`live_model_calls: 0`. Caller-fixture-only tasks are identified in the receipt
+and do not imply a shipped default prompt or live-provider capability. Changes
+to supported providers or tasks must update the matrix and its regression tests.
+
+## CI artifacts
+
+The fast CI workflow uploads machine-readable receipts even when a gate fails:
+
+- `unit-results` contains `backend-coverage.json`,
+  `backend-coverage-gate.json`, and `provider-task-matrix.json` alongside the
+  unit result files.
+- `frontend-coverage` contains Vitest's `coverage-summary.json` and
+  `frontend-coverage-gate.json`.
+
+Both artifacts are retained for seven days. Coverage reports contain source
+paths and counts; provider/task fixtures use fictional data and are checked for
+credential-like values. A local pass is implementation evidence only; hosted
+checks and independent review remain separate acceptance gates.
