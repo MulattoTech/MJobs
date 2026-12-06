@@ -18,7 +18,7 @@ from pypdf import PdfReader
 import uvicorn
 
 from apps.api.main import create_app
-from fixtures.browser_ports import bound_browser_socket
+from fixtures.browser_ports import bound_browser_socket, run_owned_browser_server
 from fixtures.mock_server import fixture_server
 from packages.persistence.store import Store
 from services.discovery.pipeline import discover
@@ -65,7 +65,7 @@ class FactReviewBrowserTests(unittest.TestCase):
 
             app.middleware('http')(delay_demo_profile_read)
             server = uvicorn.Server(uvicorn.Config(app, log_level='error'))
-            thread = threading.Thread(target=server.run, kwargs={'sockets': [sock]}, daemon=True)
+            thread = threading.Thread(target=run_owned_browser_server, args=(server,), kwargs={'sockets': [sock]}, daemon=True)
             thread.start()
             try:
                 deadline = time.monotonic() + 10
@@ -160,7 +160,7 @@ class FactReviewBrowserTests(unittest.TestCase):
             origin = f'http://127.0.0.1:{sock.getsockname()[1]}'
             app = create_app(store, 'http://127.0.0.1:1', root, 'redis://127.0.0.1:1/0', operation_mode='FIXTURE')
             server = uvicorn.Server(uvicorn.Config(app, log_level='error'))
-            thread = threading.Thread(target=server.run, kwargs={'sockets': [sock]}, daemon=True)
+            thread = threading.Thread(target=run_owned_browser_server, args=(server,), kwargs={'sockets': [sock]}, daemon=True)
             thread.start()
             try:
                 deadline = time.monotonic() + 10
@@ -213,7 +213,12 @@ class FactReviewBrowserTests(unittest.TestCase):
 
                     def prepare_from_ui(expected_eligible):
                         page.get_by_role('navigation').get_by_role('button', name='Jobs', exact=False).click()
-                        page.get_by_role('button').filter(has=page.get_by_role('heading', name=job['title'], exact=True)).click()
+                        job_card = page.locator('.job-list').get_by_role(
+                            'button', name=f"{job['company']} {job['title']}", exact=True)
+                        job_card.click()
+                        detail = page.locator('.job-detail')
+                        expect(detail.get_by_role('heading', name=job['title'], exact=True)).to_be_visible()
+                        expect(detail.locator(':scope > .eyebrow')).to_have_text(job['company'])
                         with page.expect_response(lambda r: r.url == origin+'/applications' and r.request.method == 'POST') as response:
                             page.get_by_role('button', name='Prepare documents', exact=True).click()
                         operation = response.value.json()
