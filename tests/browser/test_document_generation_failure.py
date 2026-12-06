@@ -11,6 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 import uvicorn
 
 from apps.api.main import create_app
+from cli.ui_navigation import navigate_to_tab
 from fixtures.browser_ports import bound_browser_socket
 from fixtures.mock_server import fixture_server
 from packages.persistence.store import Store
@@ -86,14 +87,14 @@ class DocumentGenerationFailureBrowserTests(unittest.TestCase):
                         page.goto(origin, wait_until="domcontentloaded")
                         page.evaluate("localStorage.setItem('mjobs-profile','fixture')")
                         page.reload(wait_until="domcontentloaded")
-                        page.get_by_role("button", name="Activity", exact=True).click()
+                        navigate_to_tab(page, "Activity")
                         panel = page.get_by_role("region", name="Dead-letter queue")
                         expect(panel.get_by_role("heading", name="Document generation failed")).to_be_visible()
                         expect(panel).to_contain_text("DOCUMENT_GENERATION_FAILED")
                         expect(panel).to_contain_text("Do not use or submit an incomplete file")
                         self.assertNotIn("PRIVATE_RENDERER_DIAGNOSTIC", page.locator("body").inner_text())
                         page.reload(wait_until="domcontentloaded")
-                        page.get_by_role("button", name="Activity", exact=True).click()
+                        navigate_to_tab(page, "Activity")
                         expect(panel).to_contain_text("DOCUMENT_GENERATION_FAILED")
                         page.get_by_label("Active profile", exact=True).select_option("other")
                         expect(panel).to_contain_text("No tasks are dead-lettered")
@@ -106,7 +107,7 @@ class DocumentGenerationFailureBrowserTests(unittest.TestCase):
                         with patch.dict("os.environ", environment):
                             self.assertEqual(execute_operation(operation_id)["status"], "COMPLETED")
                         page.reload(wait_until="domcontentloaded")
-                        page.get_by_role("button", name="Activity", exact=True).click()
+                        navigate_to_tab(page, "Activity")
                         expect(panel).to_contain_text("No tasks are dead-lettered")
                         self.assertEqual(store.count("documents"), 2)
                         self.assertEqual(store.count("application_attempts"), 0)

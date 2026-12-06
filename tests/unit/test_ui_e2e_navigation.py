@@ -1,7 +1,7 @@
 """Navigation helpers used by the connected browser acceptance journey."""
 from unittest.mock import Mock, call
 
-from cli.ui_e2e import navigate_to_tab
+from cli.ui_navigation import navigate_to_tab
 
 
 def _page_for_workspace_tab(*, visible):

@@ -25,6 +25,7 @@ from cli.live_feedback import capture_redacted_screenshot
 from cli.acceptance_audit import application_audit_trace
 from cli.compose_recovery import collect_persisted_job_inventory
 from cli import local_persistence_acceptance as persistence
+from cli.ui_navigation import navigate_to_tab
 from cli.ui_e2e_jobs_journey import (
     build_observation, run_fixture_job_observations, validate_run_id,
 )
@@ -34,21 +35,6 @@ _SAFE_OPERATION_ID = re.compile(r"[a-f0-9]{64}\Z")
 _SAFE_OPERATION_ERROR = re.compile(r"[A-Z][A-Z0-9_]{0,63}\Z")
 _SAFE_REQUEST_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 REMOTE_IT_SEARCH_TITLE = "IT Support Specialist"
-
-
-def navigate_to_tab(page, name):
-    """Navigate through the visible primary links or expand legacy workspace tools."""
-    main_button = page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name=name, exact=False)
-    if main_button.count():
-        main_button.click()
-        return
-
-    workspace_tools = page.locator("details.workspace-tools")
-    if not workspace_tools.evaluate("element => element.open"):
-        workspace_tools.locator("summary").click()
-    page.get_by_role("navigation", name="Workspace tools").get_by_role(
-        "button", name=name, exact=True).click()
 
 
 _SAFE_ERROR_TYPE_CATEGORIES = {
