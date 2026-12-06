@@ -11,8 +11,8 @@
     "current_verified_github_state": "Source PR #875 merged at 07eab582 and pypdf security PR #876 at 25e3f259 after exact proposed-merge gates. Protected acceptance PR #877 records 43 new P1 acceptances and 92/116; its final gates and merge are pending.",
     "current_verified_at": "2026-11-01T06:31:43.869016+00:00"
   },
-  "current_milestone": "MJ-REF-039-RECORDING-VERIFIED-20261120-d9b89794",
-  "current_objective": "Complete protected test-matrix publication and guarded final delivery; then resume remaining literal P0/P1 criteria.",
+  "current_milestone": "MJ-REQ-201-ANALYTICS",
+  "current_objective": "Implement profile-scoped analytics metrics and connected UI for issue #202.",
   "status": "PARTIAL",
   "completed_capabilities": [
     "Control plane reconciled with existing GitHub history",
@@ -201,7 +201,9 @@
     "2026-10-10 MJ-REQ-134 immutable browser-verified document selection"
   ],
   "blocked_capabilities": [],
-  "active_requirements": [],
+  "active_requirements": [
+    "MJ-REQ-201"
+  ],
   "active_prs": [],
   "tests_passed": [
     "28 domain/control-plane unit tests",
@@ -5127,7 +5129,7 @@
     "external_submission": "OFF",
     "original_pass_requires_all_criteria": true
   },
-  "updated_at": "2026-11-02T19:25:56.674927+00:00",
+  "updated_at": "2026-12-06T15:39:20Z",
   "current_verified_local_state": "All72 original291 scenarios match65 passing exact-source selectors; native final deletion suite17PASS/19subtests/0SKIP. New publication proposed-merge/CI/deployment still required.",
   "current_verified_github_state": "PR890 protected merged/deployed at e67c5dfcb14bfb126a93170819e2f5bd875665ec. PR891 protected merged at821171122a44332853339a798d717c5c11dd9ad5 with exact proposed-tree equality; main/deployment verified separately.",
   "next_candidates": [
@@ -5987,5 +5989,13 @@
     "physical_host_reboot": "NOT_RUN",
     "next_candidate": "Reconcile live Project1 and original #275/MJ-REQ-274 process restart recovery before any new claim. No automatic continuation."
   },
-  "historical_lists_policy": "Cumulative capability/test/limitation lists below retain dated historical observations, including failed and superseded runs. Current authority is CAPABILITY_MATRIX plus last_verified_checkpoint/current_slice and the latest milestone. A historical NOT_RUN/failure is never silently rewritten as a current PASS."
+  "historical_lists_policy": "Cumulative capability/test/limitation lists below retain dated historical observations, including failed and superseded runs. Current authority is CAPABILITY_MATRIX plus last_verified_checkpoint/current_slice and the latest milestone. A historical NOT_RUN/failure is never silently rewritten as a current PASS.",
+  "current_task": {
+    "issue": 202,
+    "requirement": "MJ-REQ-201",
+    "status": "IN_PROGRESS",
+    "branch": "orchestrator/analytics-completion/mj-req-201",
+    "baseline_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "next_action": "Commit the verified source, run commit provenance and live PR preflight, publish the branch and PR, then obtain independent review."
+  }
 }

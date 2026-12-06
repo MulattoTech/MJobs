@@ -1,0 +1,203 @@
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import tempfile
+import unittest
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from packages.persistence import models as m
+from packages.persistence.store import Store
+from services.tracking.applications import set_application_pipeline_status
+from apps.api.analytics import create_analytics_router
+from apps.api.main import create_app
+
+
+class AnalyticsReportTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="mjobs-analytics-")
+        self.addCleanup(self.temp.cleanup)
+        self.store = Store(f"sqlite:///{(Path(self.temp.name) / 'analytics.db').as_posix()}")
+        self.addCleanup(self.store.engine.dispose)
+        self.store.migrate()
+        self.store.bind_workspace_mode("FIXTURE")
+        self.store.save_profile({
+            "id": "profile-a", "name": "Analytics profile", "email": "a@example.test",
+            "facts": [], "answers": [],
+        })
+        self.store.save_profile({
+            "id": "profile-b", "name": "Other profile", "email": "b@example.test",
+            "facts": [], "answers": [],
+        })
+        app = FastAPI()
+        app.include_router(create_analytics_router(self.store))
+        self.client = TestClient(app)
+        self.addCleanup(self.client.close)
+        self.now = datetime.now(timezone.utc)
+        self._seed_analytics_rows()
+
+    def _seed_analytics_rows(self):
+        timestamp = (self.now - timedelta(days=3)).isoformat()
+        profile = self.store.profile("profile-a")
+        with self.store.engine.begin() as connection:
+            connection.execute(m.companies.insert().values(
+                id="company-a", name="Example Employer", domain="example.test",
+                parent_company_id=None, relationship_type=None,
+            ))
+            connection.execute(m.job_sources.insert().values(
+                id="source-a", provider="greenhouse", tenant="example", name="Example Board",
+                enabled=True, strategy="API", capabilities={}, poll_interval=3600,
+                concurrency=1, request_timeout=5, rate_limit=30, jitter_seconds=0,
+                health_status="HEALTHY", jobs_seen=2,
+            ))
+            connection.execute(m.company_sources.insert().values(
+                id="company-source-a", company_id="company-a", provider="greenhouse",
+                tenant="example", endpoint="https://boards.example.test/jobs",
+                discovered_automatically=False, collector_source_id="source-a",
+            ))
+            connection.execute(m.source_quality_observations.insert().values(
+                id="quality-a", configured_source_id=None, company_source_id="company-source-a",
+                source_endpoint="https://boards.example.test/jobs", observed_at=timestamp,
+                succeeded=True, available=True, enumerated=2, accepted=2,
+            ))
+            for index, score in ((1, 80.0), (2, 60.0), (3, 40.0)):
+                job_id = f"job-{index}"
+                posting_id = f"posting-{index}"
+                snapshot_id = f"snapshot-{index}"
+                connection.execute(m.jobs.insert().values(
+                    id=job_id, company_id="company-a", requisition=f"req-{index}",
+                    title=f"Role {index}", description="Synthetic role", skills=[],
+                    location="Remote", remote_type="REMOTE",
+                    attributes={"salary_min": 80000, "salary_max": 100000,
+                                "salary_currency": "USD", "salary_period": "YEAR"},
+                ))
+                connection.execute(m.postings.insert().values(
+                    id=posting_id, job_id=job_id, source="https://boards.example.test/jobs",
+                    source_job_id=f"native-{index}", source_url="https://boards.example.test/jobs",
+                    application_url="https://boards.example.test/apply", raw={}, fetched_at=timestamp,
+                ))
+                connection.execute(m.posting_snapshots.insert().values(
+                    id=snapshot_id, posting_id=posting_id, raw={}, sha256=("a" * 63) + str(index),
+                    retrieved_at=timestamp,
+                ))
+                connection.execute(m.posting_value_candidates.insert().values(
+                    id=f"candidate-{index}", posting_id=posting_id,
+                    posting_snapshot_id=snapshot_id, company_source_id="company-source-a",
+                    quality_observation_id="quality-a", observed_at=timestamp,
+                    normalized={"attributes": {"source_id": "source-a"}},
+                    application_url="https://boards.example.test/apply",
+                ))
+                if index == 1:
+                    connection.execute(m.posting_value_candidates.insert().values(
+                        id="candidate-1-repeated-observation", posting_id=posting_id,
+                        posting_snapshot_id=snapshot_id, company_source_id="company-source-a",
+                        quality_observation_id="quality-a", observed_at=timestamp,
+                        normalized={"attributes": {"source_id": "source-a"}},
+                        application_url="https://boards.example.test/apply",
+                    ))
+                connection.execute(m.routes.insert().values(
+                    id=f"route-{index}", job_id=job_id, company_id="company-a",
+                    provider="greenhouse", tenant="example", requisition=f"req-{index}",
+                    url="https://boards.example.test/apply",
+                ))
+                application_state = {
+                    1: "CONFIRMED", 2: "SUBMISSION_UNCONFIRMED", 3: "REVIEW_REQUIRED",
+                }[index]
+                connection.execute(m.applications.insert().values(
+                    id=f"application-{index}", job_id=job_id, route_id=f"route-{index}",
+                    profile_id="profile-a", profile_version=profile["version"],
+                    state=application_state, target="MOCK", fact_ids=[], trace=[],
+                    document_version=1, confirmation={"receipt": "synthetic"} if index == 1 else None,
+                    created_at=timestamp, submitted_at=timestamp,
+                ))
+                connection.execute(m.attempts.insert().values(
+                    id=f"attempt-{index}", application_id=f"application-{index}",
+                    state=application_state, steps=[], started_at=timestamp,
+                ))
+                connection.execute(m.matches.insert().values(
+                    id=f"match-{index}", job_id=job_id, profile_id="profile-a",
+                    profile_version=profile["version"], score=score, missing=[], components={},
+                ))
+                connection.execute(m.audit.insert().values(
+                    id=f"discovery-{index}", entity_id="profile-a", action="JOB_DISCOVERED",
+                    payload={"job_id": job_id}, timestamp=timestamp,
+                ))
+            connection.execute(m.audit.insert().values(
+                id="replayed-discovery-job-1", entity_id="profile-a", action="JOB_DISCOVERED",
+                payload={"job_id": "job-1"},
+                timestamp=(datetime.fromisoformat(timestamp) + timedelta(hours=1)).isoformat(),
+            ))
+            connection.execute(m.jobs.insert().values(
+                id="job-without-source", company_id="company-a", requisition="req-unattributed",
+                title="Manually captured role", description="Synthetic role", skills=[],
+                location="Remote", remote_type="REMOTE", attributes={},
+            ))
+            connection.execute(m.audit.insert().values(
+                id="discovery-without-source", entity_id="profile-a", action="JOB_DISCOVERED",
+                payload={"job_id": "job-without-source"}, timestamp=timestamp,
+            ))
+            connection.execute(m.matches.insert().values(
+                id="match-without-source", job_id="job-without-source", profile_id="profile-a",
+                profile_version=profile["version"], score=20.0, missing=[], components={},
+            ))
+        set_application_pipeline_status(self.store, "profile-a", "application-1", "INTERVIEW", "status-1")
+        set_application_pipeline_status(self.store, "profile-a", "application-2", "REJECTED", "status-2")
+        set_application_pipeline_status(self.store, "profile-a", "application-3", "APPLIED", "status-3")
+
+    def test_report_aggregates_profile_metrics_and_does_not_inflate_or_guess(self):
+        response = self.client.get("/profiles/profile-a/analytics", params={"days": 30})
+
+        self.assertEqual(response.status_code, 200)
+        report = response.json()
+        self.assertEqual(report["jobs"]["total"], 4)
+        self.assertEqual(report["applications"]["total"], 3)
+        self.assertEqual(sum(point["count"] for point in report["jobs"]["timeline"]), 4)
+        self.assertEqual(report["average_match"]["value"], 50.0)
+        self.assertEqual(report["interview_rate"], {"value": 33.3, "numerator": 1, "denominator": 3})
+        self.assertEqual(report["rejection_rate"], {"value": 33.3, "numerator": 1, "denominator": 3})
+        self.assertEqual(report["ats_success_rate"], {"value": 50.0, "numerator": 1, "denominator": 2})
+        self.assertEqual(report["manual_intervention_rate"], {"value": 33.3, "numerator": 1, "denominator": 3})
+        self.assertEqual(report["source_effectiveness"][0]["jobs"], 3)
+        self.assertEqual(report["source_effectiveness"][0]["jobs_with_applications"], 3)
+        self.assertEqual(report["company_source_effectiveness"][0]["jobs"], 3)
+        self.assertEqual(report["salary_distribution"][0]["sample_size"], 3)
+        self.assertEqual(report["source_attribution_coverage"], {
+            "jobs_with_global_source": 3, "jobs_without_global_source": 1,
+            "jobs_with_company_source": 3, "jobs_without_company_source": 1,
+        })
+        self.assertIn("not causal", report["attribution_note"].lower())
+
+    def test_empty_profile_reports_unknown_rates_and_never_exposes_another_profile(self):
+        response = self.client.get("/profiles/profile-b/analytics", params={"days": 30})
+
+        self.assertEqual(response.status_code, 200)
+        report = response.json()
+        self.assertEqual(report["jobs"]["total"], 0)
+        self.assertEqual(report["applications"]["total"], 0)
+        self.assertIsNone(report["average_match"]["value"])
+        self.assertEqual(report["interview_rate"], {"value": None, "numerator": 0, "denominator": 0})
+        self.assertEqual(report["ats_success_rate"], {"value": None, "numerator": 0, "denominator": 0})
+        self.assertEqual(report["source_effectiveness"], [])
+        self.assertIsNone(report["manual_intervention_rate"]["value"])
+        self.assertEqual(report["source_attribution_coverage"], {
+            "jobs_with_global_source": 0, "jobs_without_global_source": 0,
+            "jobs_with_company_source": 0, "jobs_without_company_source": 0,
+        })
+
+    def test_missing_profile_returns_not_found(self):
+        response = self.client.get("/profiles/not-a-profile/analytics")
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_days_window_must_stay_within_bounds(self):
+        for days in (6, 366):
+            with self.subTest(days=days):
+                response = self.client.get("/profiles/profile-a/analytics", params={"days": days})
+                self.assertEqual(response.status_code, 422)
+
+    def test_product_api_registers_the_analytics_route(self):
+        app = create_app(
+            self.store, "http://127.0.0.1:1", Path(self.temp.name), operation_mode="FIXTURE",
+        )
+
+        self.assertIn("/profiles/{profile_id}/analytics", app.openapi()["paths"])

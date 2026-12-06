@@ -2833,10 +2833,9 @@
     },
     {
       "id": "MJ-PR-055",
-      "title": "Web Api Analytics: Analytics; Source Attribution Analytics",
+      "title": "Web API Analytics: Source Attribution; First-Party Freshness; Notifications",
       "domain": "web_api_analytics",
       "requirements": [
-        "MJ-REQ-201",
         "MJ-REQ-202",
         "MJ-REQ-203",
         "MJ-REQ-204"
@@ -2849,7 +2848,7 @@
       "status": "QUEUED",
       "branch": "codex/mj-pr-055-web-api-analytics",
       "draft_until_verified": true,
-      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting."
+      "notes": "MJ-REQ-201 is split into its own focused analytics report/UI PR. Keep source attribution, freshness, and notifications scoped to their own criteria."
     },
     {
       "id": "MJ-PR-056",
@@ -6374,7 +6373,21 @@
       ],
       "pr": 920,
       "incoming_main": "57e524abf4860a57cf6bdd68f4e78759c7d42e89"
+    },
+    {
+      "id": "MJ-PR-201-ANALYTICS",
+      "title": "[MJ-REQ-201] Profile analytics report and UI",
+      "domain": "web_api_analytics",
+      "requirements": [
+        "MJ-REQ-201"
+      ],
+      "target_area": "apps/api analytics report; services/analytics; apps/web Analytics view",
+      "depends_on": [],
+      "status": "IN_PROGRESS",
+      "branch": "orchestrator/analytics-completion/mj-req-201",
+      "draft_until_verified": true,
+      "notes": "Profile-scoped read-only metrics; missing/ambiguous evidence must remain explicitly unknown. Related campaign/freshness work stays separate."
     }
   ],
-  "generated_at": "2026-11-03T08:56:34.375770+00:00"
+  "generated_at": "2026-12-06T15:39:20Z"
 }
