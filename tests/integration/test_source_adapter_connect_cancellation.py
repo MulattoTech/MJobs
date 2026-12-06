@@ -209,6 +209,7 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
 
     def run_source(self, provider, mode, *, tenant=None, coordinator_delay=0,
                    transport_setup_delay=0, worker_unwind_delay=0, ssl_setup_delay=0,
+                   connect_ex_entry_delay=0,
                    cancel_dispatch_delay=0, cancel_service_delay=0,
                    profile_setup_delay=0, profile_read_delay=0, profile_delay_sleep=None):
         tenant = tenant or source_tenant(provider)
@@ -470,14 +471,15 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                     if worker_unwind_delay:
                         time.sleep(worker_unwind_delay)
 
-            def mark_transport_entry(connection, address, operation):
+            def mark_transport_entry(connection, address, operation, *, signal=True):
                 if mode != "positive" and address[:2] == state["address"]:
                     state["connects"] += 1
                     state["connecting_socket"] = connection
                     phases["transport_call"] = operation
                     phases["transport_call_entered_at"] = time.monotonic()
                     state["connect_entered_at"] = phases["transport_call_entered_at"]
-                    transport_entered.set()
+                    if signal:
+                        transport_entered.set()
                     return True
                 return False
 
@@ -492,7 +494,11 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                         engaged.set()
 
             def observe_connect_ex(connection, address):
-                owned = mark_transport_entry(connection, address, "connect_ex")
+                # connect_ex is nonblocking here: publish transport entry only
+                # after the OS has returned its in-progress/complete status.
+                owned = mark_transport_entry(connection, address, "connect_ex", signal=False)
+                if owned and connect_ex_entry_delay:
+                    time.sleep(connect_ex_entry_delay)
                 try:
                     status = original_connect_ex(connection, address)
                     if owned:
@@ -505,6 +511,7 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                 finally:
                     if owned:
                         phases["transport_call_completed_at"] = time.monotonic()
+                        transport_entered.set()
                         transport_completed.set()
                         engaged.set()
 
@@ -729,6 +736,9 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                             # ordering on a genuinely pending socket.
                             self.assertTrue(transport_entered.wait(3),
                                 f"{provider} did not enter an owned TCP boundary; {phase_diagnostic()}")
+                            self.assertIn("connect_ex_status", phases,
+                                f"{provider} signaled transport entry before connect_ex returned; "
+                                f"{phase_diagnostic()}")
                             self.assertLessEqual(phases["collector_entered_at"],
                                                  phases["transport_call_entered_at"],
                                 f"{provider} transport entry preceded collector readiness; "
@@ -950,6 +960,9 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
 
     def test_wwr_public_cancel_during_real_tcp_connect(self):
         self.run_source("wwr", "cancel")
+
+    def test_wwr_cancel_waits_until_connect_ex_attempt_is_started(self):
+        self.run_source("wwr", "cancel", connect_ex_entry_delay=.1)
 
     def test_public_cancel_budget_excludes_fixture_dispatch_delay(self):
         self.run_source("greenhouse", "cancel", cancel_dispatch_delay=.8)
