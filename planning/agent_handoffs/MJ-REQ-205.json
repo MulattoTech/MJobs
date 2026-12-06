@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "MJ-REQ-205",
+  "objective": "Expose a bounded intention-oriented company catalog including companies without configured sources",
+  "owner": "Codex worker",
+  "branch": "orchestrator/api-design/mj-req-205",
+  "head_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+  "routing_state": "VERIFY",
+  "next_action": "Commit the locally verified source, run commit provenance and live PR-queue preflight, publish the focused PR, then inspect hosted CI and review",
+  "created_at": "2026-12-06T15:04:30.473918+00:00",
+  "requirements": [
+    "MJ-REQ-205"
+  ],
+  "tests": [
+    {
+      "command": "pytest focused company/API integration set: 29 passed, 4 skipped, 2 subtests passed; catalogue/progress/dashboard/agent-skills and web build passed; diff check clean",
+      "result": "PASS"
+    },
+    {
+      "command": "Full unit: standard collection failed on Windows fcntl and missing markdown; excluding those modules ran 6574 passed, 49 skipped, 20 unrelated timing/filesystem/provider cancellation failures, 5359 subtests passed",
+      "result": "NOT_RUN"
+    }
+  ],
+  "blockers": []
+}

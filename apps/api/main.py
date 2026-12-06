@@ -71,7 +71,8 @@ from apps.api.credential_errors import credential_error_boundary
 from services.credentials.vault import CredentialCipher
 from services.company_discovery.public_client import PublicFetchError
 from services.company_discovery.sources import (list_company_job_sources, set_company_source_watch,
-    list_company_source_view, set_company_source_pin, set_company_source_enabled)
+    list_company_source_view, set_company_source_pin, set_company_source_enabled,
+    list_company_catalog)
 from services.documents.uploads import MAX_UPLOAD_BYTES, UploadIntegrityError, list_resumes, save_resume, read_resume
 from services.documents.alignment_preview import build_alignment_preview
 from services.documents.tailor import target_fingerprint
@@ -1546,6 +1547,18 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
         except (ValueError, PublicFetchError) as exc:
             code = str(exc)
             raise HTTPException(409 if code == 'COMPANY_DISCOVERY_REQUEST_CONFLICT' else 422, code) from exc
+
+    @app.get("/companies")
+    def company_catalog(
+        q: str = Query(default="", max_length=200),
+        limit: int = Query(default=100, ge=1, le=500),
+        offset: int = Query(default=0, ge=0, le=1_000_000),
+    ):
+        return {
+            "companies": list_company_catalog(store, query=q, limit=limit, offset=offset),
+            "limit": limit,
+            "offset": offset,
+        }
 
     @app.get("/company-sources/view")
     def company_source_view(profile_id: str | None = Query(default=None, min_length=1, max_length=128)):
