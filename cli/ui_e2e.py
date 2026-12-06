@@ -1108,9 +1108,18 @@ def _onboarding_preflight(base_url):
     validate_onboarding_preflight(settings.json(), health.json(), readiness.json())
 
 
-def wait_for_ui_action_idle(page, button_name):
+def wait_for_ui_action_idle(page, button_name, *, timeout=None):
     """Wait for the shared UI busy gate to release a form action."""
-    expect(page.get_by_role("button", name=button_name, exact=True)).to_be_enabled()
+    expect(page.get_by_role("button", name=button_name, exact=True)).to_be_enabled(timeout=timeout)
+
+
+def wait_for_prepared_application_ui(page, *, timeout=45000):
+    """Wait for preparation and its final UI refresh before checking the result."""
+    # Prepare documents unmounts when showApp() navigates. New profile survives
+    # that transition and stays disabled until action() finishes its readbacks.
+    wait_for_ui_action_idle(page, "New profile", timeout=timeout)
+    expect(page.get_by_role("heading", name="Application details", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Run dry-run", exact=True)).to_be_enabled()
 
 
 def wait_for_fixture_collection_ui_idle(page):
@@ -1492,8 +1501,7 @@ def run(base_url, evidence_path, onboarding=False, acceptance_run_id=None,
                     prepared.value, 36, operation_kind="PREPARE")
             else:
                 prepare_button.click()
-            expect(page.get_by_role("heading", name="Application details", exact=True)).to_be_visible()
-            expect(page.get_by_role("button", name="Run dry-run", exact=True)).to_be_enabled()
+            wait_for_prepared_application_ui(page)
 
         def select_data_job(job_id=None):
             navigation("Jobs")
