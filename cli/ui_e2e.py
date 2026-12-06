@@ -39,7 +39,7 @@ REMOTE_IT_SEARCH_TITLE = "IT Support Specialist"
 def navigate_to_tab(page, name):
     """Navigate through the visible primary links or expand legacy workspace tools."""
     main_button = page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name=name, exact=True)
+        "button", name=name, exact=False)
     if main_button.count():
         main_button.click()
         return

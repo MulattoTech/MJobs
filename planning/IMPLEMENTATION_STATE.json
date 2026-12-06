@@ -3535,7 +3535,8 @@
     ],
     "limitations": [
       "Python 3.12 full unit collection needs Pygments; Python 3.11 cannot parse Python 3.12 fixture syntax. The filtered Windows run excluded fcntl/markdown collection blockers and still had 21 unrelated failures.",
-      "Hosted run 47667699287 on 6558cc41 failed at legacy Profile and Activity selectors while Workspace tools was collapsed; local journey updates pass and hosted rerun is pending."
+      "Hosted run 47667699287 on 6558cc41 failed at legacy Profile and Activity selectors while Workspace tools was collapsed; local journey updates pass and hosted rerun is pending.",
+      "Hosted run 47671845231 on c441a6bb failed at primary Jobs navigation because the accessible button name includes its visible count; a non-exact primary-nav selector now passes focused tests and hosted rerun is pending."
     ]
   },
   "active_development_issue": {

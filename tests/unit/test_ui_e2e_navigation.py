@@ -22,7 +22,7 @@ def _page_for_workspace_tab(*, visible):
     return page, main_navigation, workspace_navigation, workspace_button, disclosure, details
 
 
-def test_navigate_to_tab_uses_primary_navigation_when_destination_is_present():
+def test_navigate_to_primary_tab_matches_button_with_visible_count():
     page = Mock()
     main_navigation = Mock()
     primary_button = Mock()
@@ -30,10 +30,10 @@ def test_navigate_to_tab_uses_primary_navigation_when_destination_is_present():
     main_navigation.get_by_role.return_value = primary_button
     page.get_by_role.return_value = main_navigation
 
-    navigate_to_tab(page, "Applications")
+    navigate_to_tab(page, "Jobs")
 
     page.get_by_role.assert_called_once_with("navigation", name="Main navigation")
-    main_navigation.get_by_role.assert_called_once_with("button", name="Applications", exact=True)
+    main_navigation.get_by_role.assert_called_once_with("button", name="Jobs", exact=False)
     primary_button.click.assert_called_once_with()
     page.locator.assert_not_called()
 
@@ -44,7 +44,7 @@ def test_navigate_to_tab_opens_collapsed_workspace_tools_before_clicking_profile
 
     navigate_to_tab(page, "Profile")
 
-    main_navigation.get_by_role.assert_called_once_with("button", name="Profile", exact=True)
+    main_navigation.get_by_role.assert_called_once_with("button", name="Profile", exact=False)
     main_navigation.get_by_role.return_value.count.assert_called_once_with()
     page.locator.assert_called_once_with("details.workspace-tools")
     details.evaluate.assert_called_once_with("element => element.open")
