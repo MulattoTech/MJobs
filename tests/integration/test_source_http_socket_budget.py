@@ -465,23 +465,36 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                                      "Connect must still be pending at public cancellation")
                                 requested = time.monotonic()
                                 response = client.post(f"/operations/{identifier}/cancel")
-                                self.assertEqual(response.status_code, 202, response.text)
-                                # Preserve the original .35s window after the
-                                # successful public cancellation response. Its
-                                # endpoint is real transport exit/socket closure,
-                                # independent of subsequent worker bookkeeping.
-                                acknowledged = time.monotonic()
+                                response_received_at = time.monotonic()
+                                phases["cancel_response_received_at"] = response_received_at
+                                cancel_deadline_at = response_received_at + .35
+                                try:
+                                    self.assertEqual(response.status_code, 202, response.text)
+                                    cancel_response_snapshot = response.json()
+                                    self.assertEqual(cancel_response_snapshot.get("state"), "RUNNING",
+                                                     f"Cancellation response did not retain the active lifecycle: "
+                                                     f"{cancel_response_snapshot}")
+                                    self.assertIs(cancel_response_snapshot.get("cancel_requested"), True,
+                                                  f"Cancellation response omitted the accepted cancel flag: "
+                                                  f"{cancel_response_snapshot}")
+                                finally:
+                                    if mode in {"connect-stall", "tls-stall"}:
+                                        self.assertEqual(socket_state["requests"], 0,
+                                                         "HTTP request escaped before cancellation response assertion")
+                                # Keep the transport-close deadline anchored to
+                                # the response, separate from worker bookkeeping.
+                                acknowledged = response_received_at
                                 phases["cancel_acknowledged_at"] = acknowledged
-                                cancellation_end = acknowledged + .35
+                                phases["cancel_worker_deadline_at"] = cancel_deadline_at
                                 if mode == "connect-stall":
                                     interrupted, interruption, phase = connect_exited, connect_exit, "TCP connect"
                                 elif mode == "tls-stall":
                                     interrupted, interruption, phase = tls_exited, tls_exit, "TLS"
                                 else:
                                     interrupted, interruption, phase = stream_closed, stream_close, "HTTP"
-                                require_phase(interrupted, max(0, cancellation_end - time.monotonic()),
+                                require_phase(interrupted, max(0.0, cancel_deadline_at - time.monotonic()),
                                               f"{phase} transport ignored public cancellation")
-                                self.assertLess(interruption["at"], cancellation_end,
+                                self.assertLess(interruption["at"], cancel_deadline_at,
                                                 f"{phase} transport exceeded the cancellation bound")
                                 self.assertEqual(interruption["fileno"], -1,
                                                  f"Cancelled {phase} transport retained its socket")
@@ -636,6 +649,9 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                 except OSError:
                                     pass
                             worker.join(timeout=3)
+                            if mode in {"connect-stall", "tls-stall"}:
+                                self.assertEqual(socket_state["requests"], 0,
+                                                 "HTTP request escaped before fixture worker cleanup completed")
                             self.assertFalse(worker.is_alive(), "Owned worker leaked after fixture socket shutdown")
                             if hold_terminal_cleanup:
                                 print("OWNED_SOURCE_TERMINAL_HOLD "
