@@ -1,24 +1,31 @@
 """Integration and contract tests for the We Work Remotely global job-source adapter (MJ-REQ-017.S02)."""
 from pathlib import Path
 from copy import deepcopy
+import os
 import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree
 
 import httpx
+from fastapi.testclient import TestClient
 from workers.operations import OperationCancelled
+from workers.tasks import execute_operation
 from sqlalchemy import select, update
 
 from packages.persistence import models as m
 from packages.persistence.store import Store
+from apps.api.main import create_app
+from services.agents.acceptance import CollectionContract
+from services.discovery.search_history import list_search_history
 from services.discovery.sources.contract import (
     CollectionStrategy, SearchBatch, SourceCapabilities, SourceCapability,
     SourceCompany, SourceItem,
 )
 from services.discovery.sources.wwr import WeWorkRemotely, SourceError, _extract_company_title, _posting_id_from_guid
-from services.discovery.sources.collect import configure_source, collect_source
+from services.discovery.sources.collect import SourceCollectionContractError, configure_source, collect_source
 from services.discovery.sources.registry import source_adapter
 from tests.integration.test_spine import PROFILE
 
@@ -86,6 +93,7 @@ class WeWorkRemotelyTests(unittest.TestCase):
         self.root = Path(self.directory.name)
         self.store = Store(f"sqlite:///{(self.root / 'test.db').as_posix()}")
         self.store.migrate()
+        self.store.bind_workspace_mode("FIXTURE")
         self.store.save_profile(PROFILE)
         self.requests = []
 
@@ -269,8 +277,8 @@ class WeWorkRemotelyTests(unittest.TestCase):
         self.assertEqual(adapter.fetch('synthetic-identity')['description'], base['description'])
         self.assertEqual(adapter.health(), 'HEALTHY')
 
-    def test_search_rejects_conflicts_even_when_filters_or_limits_hide_them(self):
-        """An ambiguous full feed must not appear healthy because a caller selects a subset."""
+    def test_search_excludes_conflicts_before_filters_or_limits(self):
+        """Filtering cannot restore a variant or hide the adapter's partial health."""
         base = {'title': 'Synthetic Acme: Engineer', 'description': 'Original work.',
                 'guid': 'https://weworkremotely.com/remote-jobs/duplicate-identity',
                 'link': 'https://weworkremotely.com/remote-jobs/duplicate-identity',
@@ -282,17 +290,19 @@ class WeWorkRemotelyTests(unittest.TestCase):
                  'category': 'Design'}
 
         for reverse in (False, True):
-            for kwargs in ({}, {'limit': 1}, {'category': 'Design'},
-                           {'search_term': 'Fresh Only'}):
+            for kwargs, expected in (({}, [fresh['link']]), ({'limit': 1}, [fresh['link']]),
+                                     ({'category': 'Design'}, [fresh['link']]),
+                                     ({'search_term': 'Fresh Only'}, [fresh['link']]),
+                                     ({'category': 'Programming'}, []),
+                                     ({'search_term': 'Different work'}, [])):
                 with self.subTest(reverse=reverse, filter=kwargs):
                     pair = [conflicting, base] if reverse else [base, conflicting]
                     payload = self.duplicate_fixture([fresh, *pair])
                     adapter = WeWorkRemotely(transport=httpx.MockTransport(
                         lambda _: httpx.Response(200, content=payload)))
-                    with self.assertRaises(SourceError) as raised:
-                        adapter.search(**kwargs)
-                    self.assertEqual(raised.exception.code, 'SOURCE_DUPLICATE_JOB_ID')
-                    self.assertEqual(adapter.health(), 'SOURCE_DUPLICATE_JOB_ID')
+                    batch = adapter.search(**kwargs)
+                    self.assertEqual([item.raw['link'] for item in batch.items], expected)
+                    self.assertEqual(adapter.health(), 'PARTIAL')
 
     def test_search_coalesces_only_exact_repeats_and_preserves_first_seen_order(self):
         first = {'title': 'Synthetic Acme: Engineer', 'description': 'Same role.',
@@ -312,7 +322,7 @@ class WeWorkRemotelyTests(unittest.TestCase):
         self.assertEqual(len(limited.items), 1)
         self.assertEqual(limited.items[0].raw['description'], 'Same role.')
 
-    def test_collection_conflict_rolls_back_new_rows_and_preserves_prior_posting(self):
+    def test_collection_preserves_prior_posting_and_admits_only_unambiguous_rows(self):
         base = {'title': 'Synthetic Acme: Engineer', 'description': 'Python systems.',
                 'guid': 'https://weworkremotely.com/remote-jobs/synthetic-identity',
                 'link': 'https://weworkremotely.com/remote-jobs/synthetic-identity'}
@@ -321,13 +331,13 @@ class WeWorkRemotelyTests(unittest.TestCase):
                  'link': 'https://weworkremotely.com/remote-jobs/new-synthetic-identity'}
         source = configure_source(self.store, 'default', provider='wwr')
 
-        def collect(rows):
+        def collect(rows, **options):
             with self.store.engine.begin() as connection:
                 connection.execute(update(m.job_sources).where(m.job_sources.c.id == source)
                                    .values(last_attempt=None, backoff_until=None))
             payload = self.duplicate_fixture(rows)
             return collect_source(self.store, source, 'fixture', transport=httpx.MockTransport(
-                lambda _: httpx.Response(200, content=payload)))
+                lambda _: httpx.Response(200, content=payload)), **options)
 
         def persisted_rows():
             with self.store.engine.connect() as connection:
@@ -342,7 +352,7 @@ class WeWorkRemotelyTests(unittest.TestCase):
             with self.subTest(reverse=reverse):
                 duplicate = [base, {**base, 'description': 'Conflicting work.'}]
                 with self.assertRaises(SourceError) as failure:
-                    collect([fresh, *(duplicate[::-1] if reverse else duplicate)])
+                    collect(duplicate[::-1] if reverse else duplicate)
                 self.assertEqual(failure.exception.code, 'SOURCE_DUPLICATE_JOB_ID')
                 self.assertEqual(persisted_rows(), before)
                 with self.store.engine.connect() as connection:
@@ -350,8 +360,66 @@ class WeWorkRemotelyTests(unittest.TestCase):
                         m.job_sources.c.id == source)).mappings().one()
                 self.assertEqual(state['health_status'], 'FAILED')
                 self.assertEqual(state['last_error'], 'SOURCE_DUPLICATE_JOB_ID')
-        collect([base, deepcopy(base)])
-        self.assertEqual(self.store.count('job_postings'), 1)
+        for contract, stop_reason in (
+                (CollectionContract('items', expected_count=1), 'STRUCTURE_INVALID'),
+                (CollectionContract('items', expected_count=2), 'COUNT_MISMATCH'),
+                (CollectionContract('items', count_key='total'), 'COUNT_UNKNOWN')):
+            with self.subTest(stop_reason=stop_reason):
+                with self.assertRaises(SourceCollectionContractError) as failure:
+                    collect([fresh, *duplicate], collection_contract=contract)
+                self.assertEqual(failure.exception.stop_reason, stop_reason)
+                self.assertEqual(persisted_rows(), before)
+        result = collect([fresh, *duplicate])
+        self.assertEqual((result['jobs_seen'], result['rejected']), (1, 1))
+        after = persisted_rows()
+        for table in (m.postings, m.posting_snapshots, m.posting_value_candidates):
+            for row in before[table.name]:
+                self.assertIn(row, after[table.name])
+        self.assertEqual(self.store.count('job_postings'), 2)
+
+    def test_mixed_feed_discovery_records_quarantined_id_as_partial(self):
+        base = {"title": "Acme: Engineer", "link": "https://weworkremotely.com/remote-jobs/acme"}
+        ambiguous = {"title": "Example: Engineer", "link": "https://weworkremotely.com/remote-jobs/ambiguous"}
+        payload = self.duplicate_fixture([base, ambiguous, base, {**ambiguous, "description": "Different"}])
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, content=payload))
+        source_id = configure_source(self.store, "default", provider="wwr")
+        with TestClient(create_app(self.store, "http://127.0.0.1:1", self.root,
+                                   operation_mode="FIXTURE")) as client:
+            queued = client.post(f"/sources/{source_id}/collect",
+                                 json={"profile_id": "fixture", "request_id": "wwr-mixed-feed"})
+            self.assertEqual(queued.status_code, 202, queued.text)
+        operation_id = queued.json()["operation_id"]
+
+        def local_adapter(source, **options):
+            return source_adapter(source, **{**options, "transport": transport})
+
+        with patch.dict(os.environ, {"MJOBS_DATABASE_URL": self.store.url, "MJOBS_OPERATION_MODE": "FIXTURE"}), \
+             patch("services.discovery.sources.collect.source_adapter", side_effect=local_adapter):
+            execute_operation(operation_id)
+
+        with self.store.engine.connect() as db:
+            operation = db.execute(select(m.operations.c.state, m.operations.c.error).where(
+                m.operations.c.id == operation_id)).one()
+            source = db.execute(select(m.job_sources.c.health_status, m.job_sources.c.jobs_seen,
+                                       m.job_sources.c.last_error).where(m.job_sources.c.id == source_id)).one()
+            quality = db.execute(select(m.source_quality_observations.c.enumerated,
+                                        m.source_quality_observations.c.accepted,
+                                        m.source_quality_observations.c.succeeded).where(
+                m.source_quality_observations.c.configured_source_id == source_id)).one()
+            audit = db.execute(select(m.audit.c.payload).where(m.audit.c.entity_id == source_id,
+                m.audit.c.action == "SOURCE_COLLECTION_COMPLETE")).scalar_one()
+            postings = db.execute(select(m.postings.c.application_url)).scalars().all()
+        self.assertEqual(postings, [base["link"]])
+        history, = list_search_history(self.store, "fixture")["runs"]
+        self.assertEqual((history["status"], history["results"], history["new_jobs"], history["duplicates"]),
+                         ("COMPLETED", 1, 1, None))
+        # A complete operation can yield a partial source collection. Feed
+        # repeats count once, and the quarantined identity counts as rejected.
+        self.assertEqual(
+            {"operation": tuple(operation), "source": tuple(source), "quality": tuple(quality), "audit": audit},
+            {"operation": ("COMPLETED", None), "source": ("PARTIAL", 1, None), "quality": (2, 1, True),
+             "audit": {"jobs_seen": 1, "rejected": 1, "provider": "wwr"}},
+        )
 
     # ── Error handling ──────────────────────────────────────────────────
 
@@ -468,6 +536,182 @@ class WeWorkRemotelyTests(unittest.TestCase):
             source_row = conn.execute(select(m.job_sources).where(m.job_sources.c.id == source_id)).mappings().one()
             self.assertEqual(source_row["health_status"], "HEALTHY")
             self.assertEqual(source_row["provider"], "wwr")
+
+    def test_collect_uses_bounded_structured_location_over_generic_description(self):
+        from services.discovery.matching import build_preference_fit_factors
+        from services.discovery.search_semantics import evaluate_search
+        from services.discovery.search_profiles import get_search_profile, save_search_profile
+
+        generic = "Remote opportunity; generic feed copy says available worldwide."
+        rows = [
+            {"title": "US Scope Co: Engineer", "region": "USA Only",
+             "country": "🇺🇸 United States of America", "state": "California",
+             "description": generic, "guid": "https://weworkremotely.com/remote-jobs/us-scope",
+             "link": "https://weworkremotely.com/remote-jobs/us-scope"},
+            {"title": "World Scope Co: Engineer", "region": "Anywhere in the World",
+             "country": "United States", "state": "California", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/world-scope",
+             "link": "https://weworkremotely.com/remote-jobs/world-scope"},
+            {"title": "Country Scope Co: Engineer", "region": "", "country": "Canada",
+             "state": "", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/country-scope",
+             "link": "https://weworkremotely.com/remote-jobs/country-scope"},
+            {"title": "California Scope Co: Engineer", "region": "California", "country": "United States",
+             "state": "California", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/california-scope",
+             "link": "https://weworkremotely.com/remote-jobs/california-scope"},
+            {"title": "State Scope Co: Engineer", "region": "", "country": "",
+             "state": "California", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/state-scope",
+             "link": "https://weworkremotely.com/remote-jobs/state-scope"},
+            {"title": "Unsupported Scope Co: Engineer", "region": "Europe Only",
+             "country": "United States", "state": "California", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/unsupported-scope",
+             "link": "https://weworkremotely.com/remote-jobs/unsupported-scope"},
+            {"title": "Conflicting Scope Co: Engineer", "region": "USA Only",
+             "country": "Canada", "state": "", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/conflicting-scope",
+             "link": "https://weworkremotely.com/remote-jobs/conflicting-scope"},
+            {"title": "Excluded Scope Co: Engineer", "region": "Not USA",
+             "country": "United States", "state": "California", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/excluded-scope",
+             "link": "https://weworkremotely.com/remote-jobs/excluded-scope"},
+            {"title": "Ambiguous Scope Co: Engineer", "region": "CA Only",
+             "country": "", "state": "", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/ambiguous-scope",
+             "link": "https://weworkremotely.com/remote-jobs/ambiguous-scope"},
+            {"title": "Malformed Scope Co: Engineer", "region": "U" * 129,
+             "country": "United States", "state": "California", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/malformed-scope",
+             "link": "https://weworkremotely.com/remote-jobs/malformed-scope"},
+            {"title": "Known Control Co: Engineer", "region": "United Kingdom", "country": "UK",
+             "state": "", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/known-control",
+             "link": "https://weworkremotely.com/remote-jobs/known-control"},
+            {"title": "Unicode Exclusion Co: Engineer", "region": "Worldwide 🌎 except USA",
+             "country": "United States", "state": "California", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/unicode-exclusion",
+             "link": "https://weworkremotely.com/remote-jobs/unicode-exclusion"},
+            {"title": "Punctuation Exclusion Co: Engineer", "region": "Worldwide—except USA",
+             "country": "United States", "state": "California", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/punctuation-exclusion",
+             "link": "https://weworkremotely.com/remote-jobs/punctuation-exclusion"},
+            {"title": "Japanese Exclusion Co: Engineer", "region": "Worldwide 米国を除く",
+             "country": "United States", "state": "California", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/japanese-exclusion",
+             "link": "https://weworkremotely.com/remote-jobs/japanese-exclusion"},
+            {"title": "Canadian Flag Control Co: Engineer", "region": "", "country": "🇨🇦 Canada",
+             "state": "", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/canada-flag-control",
+             "link": "https://weworkremotely.com/remote-jobs/canada-flag-control"},
+            {"title": "Mismatched Flag Control Co: Engineer", "region": "", "country": "🇨🇦 United States",
+             "state": "", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/mismatched-flag-control",
+             "link": "https://weworkremotely.com/remote-jobs/mismatched-flag-control"},
+            {"title": "Reverse Mismatched Flag Control Co: Engineer", "region": "", "country": "🇺🇸 Canada",
+             "state": "", "description": generic,
+             "guid": "https://weworkremotely.com/remote-jobs/reverse-mismatched-flag-control",
+             "link": "https://weworkremotely.com/remote-jobs/reverse-mismatched-flag-control"},
+        ]
+        payload = self.duplicate_fixture(rows)
+        # Real XML shapes which Element.findtext() used to accept partially.
+        malformed_nodes = b'''\
+          <item><title>Duplicate Scope Co: Engineer</title><region>USA Only</region><region>Canada Only</region>
+            <country>United States</country><state>California</state><description>Remote opportunity.</description>
+            <guid>https://weworkremotely.com/remote-jobs/duplicate-region</guid><link>https://weworkremotely.com/remote-jobs/duplicate-region</link></item>
+          <item><title>Nested Scope Co: Engineer</title><region>Worldwide<exception>except USA</exception></region>
+            <country>United States</country><state>California</state><description>Remote opportunity.</description>
+            <guid>https://weworkremotely.com/remote-jobs/nested-region</guid><link>https://weworkremotely.com/remote-jobs/nested-region</link></item>
+          <item><title>Tail Scope Co: Engineer</title><region>Worldwide</region> except USA
+            <country>United States</country><state>California</state><description>Remote opportunity.</description>
+            <guid>https://weworkremotely.com/remote-jobs/tail-region</guid><link>https://weworkremotely.com/remote-jobs/tail-region</link></item>
+        '''
+        payload = payload.replace(b"</channel>", malformed_nodes + b"</channel>")
+        source_id = configure_source(self.store, "default", provider="wwr", poll_interval=300)
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, content=payload,
+            headers={"content-type": "application/rss+xml"}))
+        collect_source(self.store, source_id, "fixture", transport=transport)
+
+        with self.store.engine.connect() as connection:
+            jobs = {row["requisition"]: dict(row) for row in connection.execute(
+                select(m.jobs).where(m.jobs.c.requisition.in_([
+                    "us-scope", "world-scope", "country-scope", "california-scope", "state-scope",
+                    "unsupported-scope", "conflicting-scope", "excluded-scope",
+                    "ambiguous-scope", "malformed-scope", "known-control", "duplicate-region",
+                    "nested-region", "tail-region", "unicode-exclusion", "punctuation-exclusion",
+                    "japanese-exclusion", "canada-flag-control", "mismatched-flag-control",
+                    "reverse-mismatched-flag-control",
+                ]))).mappings()}
+        self.assertEqual(set(jobs), {
+            "us-scope", "world-scope", "country-scope", "state-scope",
+            "california-scope",
+            "unsupported-scope", "conflicting-scope", "excluded-scope",
+            "ambiguous-scope", "malformed-scope", "known-control", "duplicate-region",
+            "nested-region", "tail-region", "unicode-exclusion", "punctuation-exclusion",
+            "japanese-exclusion", "canada-flag-control", "mismatched-flag-control",
+            "reverse-mismatched-flag-control",
+        })
+
+        us_job = jobs["us-scope"]
+        self.assertEqual(us_job["remote_type"], "REMOTE")
+        self.assertEqual(us_job["attributes"]["remote_regions"], ["US"])
+        self.assertEqual(us_job["attributes"]["country"], "US")
+        self.assertEqual(us_job["attributes"]["state"], "CA")
+        self.assertTrue(evaluate_search({"countries": ["US"], "states": ["CA"],
+                                         "remote_regions": ["US"]}, us_job)["matched"])
+        canada_factor = next(factor for factor in build_preference_fit_factors(
+            us_job, {"contact": {"country": "Canada"}, "preferences": {}})
+            if factor["id"] == "remote_location")
+        self.assertEqual(canada_factor["status"], "NO_DIRECT_MATCH")
+
+        world = jobs["world-scope"]["attributes"]
+        self.assertEqual(world["remote_regions"], ["WORLDWIDE"])
+        self.assertEqual(world["country"], "US")
+        self.assertEqual(world["state"], "CA")
+        self.assertEqual(jobs["country-scope"]["attributes"]["remote_regions"], ["CA"])
+        self.assertEqual(jobs["state-scope"]["attributes"]["remote_regions"], [])
+        self.assertEqual(jobs["state-scope"]["attributes"]["country"], None)
+        california = jobs["california-scope"]["attributes"]
+        self.assertEqual(california["remote_regions"], [])
+        self.assertEqual(california["country"], "US")
+        self.assertEqual(california["state"], "CA")
+        self.assertEqual(jobs["known-control"]["attributes"]["remote_regions"], ["GB"])
+        self.assertEqual(jobs["canada-flag-control"]["attributes"]["remote_regions"], ["CA"])
+        for requisition in ("unsupported-scope", "conflicting-scope", "excluded-scope",
+                            "ambiguous-scope", "malformed-scope", "duplicate-region",
+                            "nested-region", "tail-region", "unicode-exclusion",
+                            "punctuation-exclusion", "japanese-exclusion",
+                            "mismatched-flag-control", "reverse-mismatched-flag-control"):
+            with self.subTest(requisition=requisition):
+                attributes = jobs[requisition]["attributes"]
+                self.assertEqual(attributes["remote_regions"], [])
+                self.assertIsNone(attributes["country"])
+                self.assertIsNone(attributes["state"])
+
+        # Exercise saved-profile readback through Store.jobs against persisted
+        # rows, including positive and negative region/state selection.
+        profiles = {
+            "canada": {"remote_regions": ["CA"]},
+            "united-states": {"remote_regions": ["US"]},
+            "worldwide": {"remote_regions": ["WORLDWIDE"]},
+            "california-state": {"countries": ["US"], "states": ["CA"]},
+        }
+        expected = {
+            "canada": {"country-scope", "canada-flag-control"},
+            "united-states": {"us-scope"},
+            "worldwide": {"world-scope"},
+            "california-state": {"us-scope", "california-scope", "world-scope"},
+        }
+        for name, filters in profiles.items():
+            search_id = f"wwr-{name}"
+            save_search_profile(self.store, {
+                "id": search_id, "profile_id": "fixture", "name": f"WWR {name}",
+                "enabled": True, **filters,
+            })
+            saved = get_search_profile(self.store, search_id)
+            results = self.store.jobs(search_criteria=saved["criteria"], limit=100)
+            matched = {row["requisition"] for row in results}
+            self.assertEqual(matched, expected[name], name)
 
     # ── Helper unit tests ───────────────────────────────────────────────
 
