@@ -3512,6 +3512,43 @@
     "main_branch_protected": false,
     "integration": "Locally integrated/tested source; tracker checkpoint current; remote sync pending."
   },
+  "primary_ui_navigation": {
+    "issue": 186,
+    "requirement_id": "MJ-REQ-185",
+    "status": "LOCAL_TARGETED_VERIFICATION_COMPLETE_WITH_LIMITATIONS",
+    "branch": "orchestrator/primary-navigation/primary-ui-navigation",
+    "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "hosted_validation": [
+      "GitHub run 47674496537 on ba1c84d901a3483f29a35e54449e20e93c6b331b: fast CI PASS, including Python/unit, web tests/build, policy/docs, security, dependencies, and required CI",
+      "GitHub run 47674496426 on ba1c84d901a3483f29a35e54449e20e93c6b331b: Integration shards 0-7 and PostgreSQL/Redis summary PASS",
+      "GitHub run 47674496446 on ba1c84d901a3483f29a35e54449e20e93c6b331b: Disposable Compose mock E2E PASS",
+      "GitHub run 47674492143 on ba1c84d901a3483f29a35e54449e20e93c6b331b: Analyze actions, JavaScript/TypeScript, and Python PASS; CodeQL PASS"
+    ],
+    "local_validation": [
+      "npm --prefix apps/web test: 166 files, 1299 tests passed",
+      "npm --prefix apps/web run lint: PASS (316 files)",
+      "npm --prefix apps/web run build: PASS; existing 1,021 KB minified chunk warning",
+      "python -m tools.verification.catalogue: PASS",
+      "python -m tools.verification.progress validate: PASS",
+      "python -m tools.verification.progress_dashboard --check: CURRENT",
+      "python -m tools.verification.agent_skills: PASS",
+      "git diff --check: PASS",
+      "Python navigation helper and connected Activity browser journey: PASS (4 tests)",
+      "Shared UI navigation adapter unit tests: PASS (3 tests)",
+      "Four hosted-failing browser journeys (Pipeline, Profile, Activity): PASS locally (4 tests)",
+      "Python unit subset: 6573 passed, 49 skipped, 21 failed; failures are Windows filesystem, provider-cancellation and subprocess-sharding environment cases"
+    ],
+    "not_run": [
+      "Full Disposable Compose mock E2E: NOT_RUN locally; run 47673426378 failed four browser journeys before the latest test-navigation fix; exact-head hosted rerun 47674496446 passed"
+    ],
+    "limitations": [
+      "Python 3.12 full unit collection needs Pygments; Python 3.11 cannot parse Python 3.12 fixture syntax. The filtered Windows run excluded fcntl/markdown collection blockers and still had 21 unrelated failures.",
+      "Hosted run 47667699287 on 6558cc41 failed at legacy Profile and Activity selectors while Workspace tools was collapsed; local journey updates pass and hosted rerun is pending.",
+      "Hosted run 47671845231 on c441a6bb failed at primary Jobs navigation because the accessible button name includes its visible count; a non-exact primary-nav selector now passes focused tests.",
+      "Hosted run 47673426378 on 8a1209db failed four Disposable Compose journeys because older browser tests still targeted Pipeline, Profile and Activity in the previous navigation location; they now use the shared navigation helper, all four pass locally, and exact-head hosted run 47674496446 passed.",
+      "All required hosted checks passed on exact commit ba1c84d901a3483f29a35e54449e20e93c6b331b; independent review is pending."
+    ]
+  },
   "active_development_issue": {
     "numbers": [],
     "requirement_ids": [],
