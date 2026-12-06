@@ -21,14 +21,28 @@ from services.documents.sensitive_answer_policy import classify_sensitive_catego
 
 
 _MEDICAL = re.compile(
-    r"\b(?:medical\w*|health(?:care)?\s+(?:condition|status|history)|"
+    r"\b(?:medical(?!\s+software\b)\w*|health(?:care)?\s+(?:condition|status|history)|"
+    r"(?:your|my)\s+(?:own\s+)?blood\s+pressure|"
     r"diagnos\w*|illness\w*|disease\w*|medication\w*|treatment\w*)\b", re.IGNORECASE,
+)
+# Recognize an applicant's stated condition without treating a condition used
+# to describe patients, software, or professional work as personal disclosure.
+_PERSONAL_HEALTH_CONTEXT = re.compile(
+    r"\b(?:(?:your|my)\s+(?:own\s+)?|"
+    r"(?:do you (?:currently\s+)?(?:have|live with)|"
+    r"have you (?:ever\s+)?(?:had|experienced|been treated for))\s+)"
+    r"(?:asthma|diabetes|migraines?|seizures?|symptoms?)\b"
+    r"(?!\s+(?:patients?|clients?|registr(?:y|ies)|research|(?:management\s+)?software)\b)",
+    re.IGNORECASE,
 )
 _LEGAL_OR_PRIVATE = re.compile(
     r"\b(?:social security(?: number)?|ssn|national id|arrest\w*|"
     r"expected salary|expected compensation|salary requirements?|"
     r"restrictive covenants?|legal certifications?|"
-    r"(?:at least |over |under )?\d{1,3}\s*(?:years?\s*(?:of age|old|or older)|\+\s*years?)|"
+    r"(?:at least |over |under )?\d{1,3}\s*(?:"
+    # Require the plus before its whitespace so the two runs cannot overlap.
+    r"(?:\+\s*)?years?\s*(?:of age|old|or older)|"
+    r"\+\s*years?\b(?!\s+(?:experience|of\s+(?:[\w.+#/-]+\s+)*experience)\b))|"
     r"permi(?:tted|ssion) to work|allow\w* to work)\b", re.IGNORECASE,
 )
 _BINDING_FIELDS = ("id", "question", "text", "source", "confidence", "verified",
@@ -39,6 +53,7 @@ def is_review_sensitive_question(question):
     """Recognize known private, demographic and legal wording without inference."""
     return isinstance(question, str) and bool(
         _SENSITIVE_TERMS.search(question) or _MEDICAL.search(question)
+        or _PERSONAL_HEALTH_CONTEXT.search(question)
         or _LEGAL_OR_PRIVATE.search(question)
         or classify_sensitive_category(question) is not None
     )
