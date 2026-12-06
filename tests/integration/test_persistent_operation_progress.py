@@ -1,13 +1,19 @@
 """Profile-scoped readback for durable operation progress."""
 from copy import deepcopy
+import asyncio
+import json
 from pathlib import Path
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 from fastapi.testclient import TestClient
 from sqlalchemy import update
+from sqlalchemy import event
 
 from apps.api.main import create_app
+from apps.api.operation_progress import _read_profile_progress, create_operation_progress_router
 from cli.ui_e2e import assert_blocked_mock_operation
 from fixtures.mock_server import fixture_server
 from packages.persistence.store import Store
@@ -184,6 +190,74 @@ class PersistentOperationProgressApiTests(unittest.TestCase):
     def test_unknown_profile_returns_not_found(self):
         response = self.client.get("/profiles/missing-profile/operations/progress")
         self.assertEqual(response.status_code, 404)
+        stream_response = self.client.get("/profiles/missing-profile/operations/progress/events")
+        self.assertEqual(stream_response.status_code, 404)
+
+    def test_progress_event_stream_starts_with_scoped_safe_snapshot(self):
+        operation_id = self._operation("fixture", "PRIVATE_STREAM_PARAMS_SENTINEL")
+        self._operation("other-profile", "PRIVATE_FOREIGN_STREAM_SENTINEL")
+        record_operation_progress(
+            self.store, operation_id, current_step="FETCH_SOURCE", progress=37,
+            state="RUNNING", error="PRIVATE_STREAM_ERROR_SENTINEL")
+        route = next((route for route in create_operation_progress_router(self.store).routes
+                      if getattr(route, "path", None) ==
+                      "/profiles/{profile_id}/operations/progress/events"), None)
+        self.assertIsNotNone(route, "profile progress SSE route should be registered")
+        response = route.endpoint(
+            profile_id="fixture",
+            request=SimpleNamespace(is_disconnected=AsyncMock(return_value=False)),
+            limit=100,
+        )
+        self.assertEqual(response.media_type, "text/event-stream")
+
+        async def first_and_updated_events():
+            try:
+                first = await anext(response.body_iterator)
+                record_operation_progress(
+                    self.store, operation_id, current_step="SCORE_MATCHES", progress=72,
+                    state="RUNNING")
+                second = await asyncio.wait_for(anext(response.body_iterator), timeout=3)
+                return first, second
+            finally:
+                await response.body_iterator.aclose()
+
+        first, second = asyncio.run(first_and_updated_events())
+        serialized = first.decode() if isinstance(first, bytes) else first
+        updated = second.decode() if isinstance(second, bytes) else second
+        self.assertTrue(serialized.startswith("data: "), serialized)
+        payload = json.loads(serialized.removeprefix("data: ").strip())
+        self.assertEqual(set(payload), {"operations"})
+        self.assertEqual([row["operation_id"] for row in payload["operations"]], [operation_id])
+        operation = payload["operations"][0]
+        self.assertEqual(operation["current_step"], "FETCH_SOURCE")
+        self.assertEqual(operation["progress"], 37)
+        self.assertNotIn("params", operation)
+        self.assertNotIn("error", operation)
+        self.assertNotIn("PRIVATE_STREAM_PARAMS_SENTINEL", serialized)
+        self.assertNotIn("PRIVATE_FOREIGN_STREAM_SENTINEL", serialized)
+        self.assertNotIn("PRIVATE_STREAM_ERROR_SENTINEL", serialized)
+        updated_payload = json.loads(updated.removeprefix("data: ").strip())
+        self.assertEqual(updated_payload["operations"][0]["current_step"], "SCORE_MATCHES")
+        self.assertEqual(updated_payload["operations"][0]["progress"], 72)
+
+    def test_profile_progress_snapshot_reads_operation_rows_in_one_query(self):
+        self._operation("fixture", "first")
+        self._operation("fixture", "second")
+        statements = []
+
+        def capture(_connection, _cursor, statement, _parameters, _context, _executemany):
+            statements.append(statement)
+
+        event.listen(self.store.engine, "before_cursor_execute", capture)
+        try:
+            _read_profile_progress(self.store, "fixture", 100)
+        finally:
+            event.remove(self.store.engine, "before_cursor_execute", capture)
+
+        table = m.operations.name.lower()
+        operation_reads = [statement for statement in statements
+                           if f"from {table}" in statement.lower()]
+        self.assertEqual(len(operation_reads), 1, operation_reads)
 
 
 if __name__ == "__main__":

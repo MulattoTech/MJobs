@@ -12,8 +12,17 @@ let container: HTMLDivElement;
 let root: Root;
 let mounted = false;
 
-async function render(profileId: string | null, request: (path: string) => Promise<{operations: OperationProgressRecord[]}>) {
-  await act(async () => root.render(<OperationProgressConnected profileId={profileId} request={request}/>));
+type ProgressStreamStub = {
+  onmessage: ((event: {data: string}) => void) | null;
+  onerror: (() => void) | null;
+  onopen: (() => void) | null;
+  close: () => void;
+};
+
+async function render(profileId: string | null, request: (path: string) => Promise<{operations: OperationProgressRecord[]}>,
+  streamFactory?: (path: string) => ProgressStreamStub) {
+  await act(async () => root.render(<OperationProgressConnected profileId={profileId} request={request}
+    streamFactory={streamFactory}/>));
 }
 async function flush() { await act(async () => { await Promise.resolve(); await Promise.resolve(); }); }
 async function advance(milliseconds: number) { await act(async () => { await vi.advanceTimersByTimeAsync(milliseconds); }); }
@@ -43,18 +52,55 @@ afterEach(async () => {
 });
 
 describe('connected saved operation progress', () => {
-  it('refreshes pending work and stops polling after a terminal result', async () => {
+  it('applies server-sent progress without polling and closes the stream on unmount', async () => {
+    const source: ProgressStreamStub = {onmessage: null, onerror: null, onopen: null, close: vi.fn()};
+    const streamFactory = vi.fn(() => source);
+    const request = vi.fn().mockResolvedValue({operations: []});
+    await render('profile-1', request, streamFactory);
+
+    expect(streamFactory).toHaveBeenCalledWith('/profiles/profile-1/operations/progress/events');
+    expect(request).not.toHaveBeenCalled();
+    await act(async () => source.onmessage?.({data: JSON.stringify({operations: [row('RUNNING')]})}));
+    expect(container.textContent).toContain('In progress');
+    await advance(10000);
+    expect(request).not.toHaveBeenCalled();
+
+    await unmount();
+    expect(source.close).toHaveBeenCalledOnce();
+  });
+
+  it('falls back to saved progress requests when the event stream fails', async () => {
+    const source: ProgressStreamStub = {onmessage: null, onerror: null, onopen: null, close: vi.fn()};
+    const streamFactory = vi.fn(() => source);
+    const request = vi.fn().mockResolvedValue({operations: [row('COMPLETED')]});
+    await render('profile-1', request, streamFactory);
+    expect(streamFactory).toHaveBeenCalledWith('/profiles/profile-1/operations/progress/events');
+    await act(async () => source.onerror?.());
+    await flush();
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('Completed');
+    await advance(10000);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(container.textContent).not.toContain('could not be refreshed');
+  });
+
+  it('refreshes active work promptly and checks for new work slowly after a terminal result', async () => {
     const request = vi.fn()
       .mockResolvedValueOnce({operations: [row('RUNNING')]})
-      .mockResolvedValueOnce({operations: [row('COMPLETED')]});
+      .mockResolvedValueOnce({operations: [row('COMPLETED')]})
+      .mockResolvedValueOnce({operations: [row('QUEUED', 'operation-2')]});
     await render('profile-1', request);
     await flush();
     expect(request).toHaveBeenCalledTimes(1);
     await advance(2000);
     expect(request).toHaveBeenCalledTimes(2);
-    await advance(10000);
-    expect(request).toHaveBeenCalledTimes(2);
     expect(container.textContent).toContain('Completed');
+    await advance(29999);
+    expect(request).toHaveBeenCalledTimes(2);
+    await advance(1);
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(container.textContent).toContain('Queued');
   });
 
   it('keeps saved cards visible while a background refresh is pending', async () => {

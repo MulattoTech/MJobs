@@ -1,0 +1,50 @@
+{
+  "requirement_id": "MJ-REQ-206",
+  "issue_number": 207,
+  "source_commit": "2629915aa639288b271ce0d8215db1f245a75c7c",
+  "result": "PARTIAL",
+  "scope": "Profile-scoped real-time saved-operation progress through Server-Sent Events, with bounded GET fallback.",
+  "checks": [
+    {
+      "command": "python -m pytest -q tests/integration/test_persistent_operation_progress.py",
+      "result": "PASS",
+      "summary": "9 passed; safe, profile-scoped SSE snapshots and persisted progress updates verified."
+    },
+    {
+      "command": "python -m pytest -q tests/integration/test_operation_progress_lifecycle.py tests/unit/test_operation_progress.py",
+      "result": "PASS",
+      "summary": "12 passed and 34 subtests passed."
+    },
+    {
+      "command": "python -m pytest -q tests/browser/test_operation_progress.py",
+      "result": "PASS",
+      "summary": "1 passed; the browser received an SSE update from 47% to 63% without a reload, retained profile scoping, and read persisted state after reload."
+    },
+    {
+      "command": "npm --prefix apps/web test",
+      "result": "PASS",
+      "summary": "165 test files and 1299 tests passed."
+    },
+    {
+      "command": "npm --prefix apps/web run build",
+      "result": "PASS",
+      "summary": "TypeScript check and production build passed; Vite emitted an advisory that the main chunk exceeds 500 kB."
+    },
+    {
+      "command": "python -m tools.verification.catalogue; python -m tools.verification.progress validate; python -m tools.verification.agent_skills; git diff --check",
+      "result": "PASS",
+      "summary": "All four validations passed."
+    },
+    {
+      "command": "python -m pytest -q tests/unit --ignore=tests/unit/test_host_release_deploy.py",
+      "result": "PARTIAL",
+      "summary": "6574 passed, 49 skipped, 23 failed. None of the failures were in operation-progress tests. Failure groups: slow-drip transport timing; protected-configuration filesystem/Windows checks; public-site Markdown checks; Azure/local remote-provider cancellation; pytest subprocess sharding/evidence. The POSIX-only host release deployment test was excluded because fcntl is unavailable on Windows."
+    }
+  ],
+  "limitations": [
+    "The event endpoint reads shared persisted state on a two-second server cadence so worker and API processes remain consistent; each profile snapshot is bounded to at most 200 operations and reads operation rows in one query.",
+    "The browser GET fallback checks every two seconds while work is active and every 30 seconds when all saved work is terminal or idle.",
+    "The full MJ-REQ-206 result remains PARTIAL because broader source/UI/document/product clauses remain open.",
+    "Hosted CI, independent review, protected integration, and any live provider checks were not run at evidence creation."
+  ]
+}

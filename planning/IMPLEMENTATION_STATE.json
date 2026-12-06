@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-02T16:38:42.091786+00:00",
+  "generated_at": "2026-12-06T15:08:45.352149+00:00",
   "baseline": {
     "local_path": "C:\\Tools\\Dev\\MJobs",
     "github_repo": "MulattoTech/MJobs",
@@ -11,8 +11,8 @@
     "current_verified_github_state": "Source PR #875 merged at 07eab582 and pypdf security PR #876 at 25e3f259 after exact proposed-merge gates. Protected acceptance PR #877 records 43 new P1 acceptances and 92/116; its final gates and merge are pending.",
     "current_verified_at": "2026-11-01T06:31:43.869016+00:00"
   },
-  "current_milestone": "MJ-REF-039-RECORDING-VERIFIED-20261120-d9b89794",
-  "current_objective": "Complete protected test-matrix publication and guarded final delivery; then resume remaining literal P0/P1 criteria.",
+  "current_milestone": "MJ-REQ-206-REALTIME-UI-LOCALLY-VERIFIED-20261206",
+  "current_objective": "Resolve PR #1131 integration shard 5 failure, publish the verified fix, and await hosted rerun.",
   "status": "PARTIAL",
   "completed_capabilities": [
     "Control plane reconciled with existing GitHub history",
@@ -201,7 +201,9 @@
     "2026-10-10 MJ-REQ-134 immutable browser-verified document selection"
   ],
   "blocked_capabilities": [],
-  "active_requirements": [],
+  "active_requirements": [
+    "MJ-REQ-206"
+  ],
   "active_prs": [],
   "tests_passed": [
     "28 domain/control-plane unit tests",
@@ -504,7 +506,10 @@
     "2026-10-11 four-feature connected batch at 61305d46: 47 focused Python unit/API/Chromium tests; 27 frontend tests; TypeScript/Vite production build; agent-skill, lane-coordination, JSON and diff validation PASS. Evidence docs/evidence/2026-10-11-connected-four-feature-acceptance.json.",
     "2026-11-02: Source PRs #881/#882/#883 exact proposed-merge required gates 5/5 each; native first merge 90 tests/83 subtests, second merge 168 tests/113 subtests; fixture merge 35 tests/25 subtests without skips; hosted new PostgreSQL categories/capabilities/configuration executed. Overlapping runs are not additive. See docs/evidence/2026-11-02-pro-ops-delivery.json",
     "2026-11-02T16:31:30.298740+00:00 Exact proposed merge PR886:406 PASS/372 subtests/4 skips; PR887:164 PASS/166 subtests/0 skips; PR888:144 PASS/150 subtests/3 skips. Native/hosted platform coverage is explicit; overlapping runs are not summed.",
-    "2026-11-02T16:31:30.298740+00:00 Delivered public DRY_RUN11 and FULL13 exit0 with owned cleanup, stable matching clean source/deployment, observed PostgreSQL/Redis/workers/scheduler/schema and read-only50-table/84-FK production validation."
+    "2026-11-02T16:31:30.298740+00:00 Delivered public DRY_RUN11 and FULL13 exit0 with owned cleanup, stable matching clean source/deployment, observed PostgreSQL/Redis/workers/scheduler/schema and read-only50-table/84-FK production validation.",
+    "MJ-REQ-206 #207: tests/integration/test_persistent_operation_progress.py 9 passed; tests/integration/test_operation_progress_lifecycle.py plus tests/unit/test_operation_progress.py 12 passed and 34 subtests passed; tests/browser/test_operation_progress.py 1 passed with live 47%-to-63% SSE UI update; npm --prefix apps/web test 165 files/1299 tests passed; npm build passed with existing bundle-size advisory.",
+    "MJ-REQ-206 catalogue, progress-journal, agent-skill, and git diff --check validations passed.",
+    "PR #1131 CI recovery at 8a01f8f7ad44219f7fd35cd60dc8c81eb97a22a1: added a regression for profile validation reusing the supplied transaction; search-history unit suites 17 passed and 4 subtests; tests/integration/test_mock_discovery_request_bounds.py 19 passed; original failing deadline parameter 1 passed. Initial shard failure at 1a04ac8 was caused by record_search_history opening an independent profile connection after the durable timeout update; hosted rerun pending."
   ],
   "tests_failed": [
     "MJ-REQ-004 clean-tree guard full local suite: 661 tests, 1 failure, 0 skips. Existing timing-sensitive application-pipeline browser test failed its server-thread shutdown assertion; isolated rerun passed. See docs/evidence/2026-10-06-fact-review-clean-tree.json and %TEMP%\\mjobs-req004-clean-tree-full-suite.log.",
@@ -549,7 +554,8 @@
     "Historical sprint failures retained: fenced confirmation compatibility defect fixed; socket/cancellation timing oracle and Windows monotonic injected-delay fixture corrected; initial debug and capability/WWR observer harness errors preserved. Final qualified source gates and native tests pass; no failed attempt is relabeled. See docs/evidence/2026-11-02-pro-ops-delivery.json",
     "Main f955e1b9f9ebeacf49fc3f96c0f57973c4ff0912 failed Integration run41371046952 and deployment candidate run41371046815 after its protected PR passed. The original pre-transport failure lacked terminal diagnostics, so its precise hosted cause remains unproven. The controlled reproduction and fixture-only correction are preserved separately; original gates remain failures. See docs/evidence/2026-11-02-source-transport-fixture.json and docs/evidence/2026-11-02-pro-ops/ci-history.json",
     "2026-11-02T16:31:30.298740+00:00 Historical resumed-sprint failures retained: PR887 timing runs, protected-backup Windows ctime/private-Temp first run, and main d86 deployment-candidate GitHub HTTPError before imagebuild. See docs/evidence/2026-11-02-pro-resume/delivery.json; none are relabeled PASS.",
-    "2026-11-02T16:38:42.091786+00:00 Required progress record invocation appended exactly once and wrote matching output, then exited1 due to missing args.state in post-write validation. The one-line dispatch fix has14 progress-journal tests passed, including three actual-CLI regression tests; the real record command was not repeated."
+    "2026-11-02T16:38:42.091786+00:00 Required progress record invocation appended exactly once and wrote matching output, then exited1 due to missing args.state in post-write validation. The one-line dispatch fix has14 progress-journal tests passed, including three actual-CLI regression tests; the real record command was not repeated.",
+    "Filtered tests/unit run (excluding POSIX-only test_host_release_deploy.py): 6574 passed, 49 skipped, 23 failed. Failures: test_cli_verification_modes slow-drip header fixture; protected-config filesystem suite; public-site Markdown suite; remote-provider cancellation (Azure/local); shard-evidence and unit-sharding subprocess fixtures. No operation-progress test failed."
   ],
   "tests_not_run": [
     "Remaining full-spec integrations and product/release requirements",
@@ -649,7 +655,8 @@
     "2026-10-10 sprint: full repository Python discovery, PostgreSQL, real ATS, hosted CI/review, hard-crash reservation takeover, and user-personal runtime acceptance NOT_RUN.",
     "2026-10-11: PostgreSQL/Compose runtime, live ATS, hosted CI/review and real submission remain NOT_RUN/OFF; external submission OFF.",
     "Native exact-merge runs retained 16 and 23 skips, principally absent local PostgreSQL plus optional live WWR. Hosted isolated PostgreSQL cases executed separately. Paid AI, employer submission and destructive live restore were not run.",
-    "2026-11-02T16:31:30.298740+00:00 Authenticated public Browser observation NOT_RUN: originating connected browser context unavailable. Physical host restart and the full original292 journey remain unproved; no real employer submissions or paid AI calls."
+    "2026-11-02T16:31:30.298740+00:00 Authenticated public Browser observation NOT_RUN: originating connected browser context unavailable. Physical host restart and the full original292 journey remain unproved; no real employer submissions or paid AI calls.",
+    "tests/unit/test_host_release_deploy.py not run on Windows because its fcntl dependency is POSIX-only; hosted PR CI and independent review pending."
   ],
   "known_external_limitations": [
     "No production search provider is configured; the optional provider abstraction is verified with its disabled default and injected test provider. No production employer site was fetched in MJ-PR-018.",
@@ -778,7 +785,7 @@
     "push_run_id": 36785746644,
     "evidence_path": "docs/evidence/2026-09-30-ci-428-workspace-identity.json"
   },
-  "recommended_resume_step": "Read containing PR final receipt and requery main/deployment/counts. Next004 external acquisition/connect/network/finalization;264 automatic employer-origin discovery;018/017 preference/provider breadth. Do not recount015/174/291 or historical issue cleanup.008 host restart and292 full journey remain open; submissions/paid APIs remainOFF.",
+  "recommended_resume_step": "Commit the locally verified stream and tests with provenance, then run live PR preflight and publish a draft PR for hosted verification.",
   "release_readiness": "UNKNOWN",
   "migrations_applied": [
     "92f0997f753e",
