@@ -3,15 +3,21 @@ import tempfile
 from pathlib import Path
 import unittest
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from fastapi.testclient import TestClient
 
 from packages.persistence import models as m
-from packages.persistence.store import Store, identity, upsert
-from services.company_discovery.sources import upsert_company_job_source
+from packages.persistence.store import Store, identity, now, upsert
+from services.company_discovery.sources import register_ats_tenant, upsert_company_job_source
 from services.company_discovery.domains import record_company_domain
+from services.company_discovery.quality import record_observation
 from services.discovery.company_feed import import_company_feed_jobs
+from services.discovery.sources.collect import configure_source, persist_posting
+from services.dedupe.source_values import (
+    _authority_details, _observed_instant, lock_candidate_job, record_candidate, resolve_job_values,
+)
 from services.documents.generate import prepare, PreparationError
+from services.normalization.jobs import canonical_job_view
 from apps.api.main import create_app
 from tests.integration.test_spine import PROFILE
 
@@ -79,6 +85,279 @@ class SourceValueResolutionTests(unittest.TestCase):
         self.assertEqual(job['description'], '')
         self.assertIsNone(job['salary_min'])
         self.assertEqual(job['attributes']['source_resolution']['authority'], 'VERIFIED_EMPLOYER')
+
+    def test_freshness_survives_winner_change_and_repeated_source_observations(self):
+        record_company_domain(self.store, 'company', 'rich.example', 'FIRST_PARTY_JOB_LINK',
+                              ['Synthetic verified employer origin'])
+        record_company_domain(self.store, 'company', 'sparse.example', 'FIRST_PARTY_JOB_LINK',
+                              ['Synthetic verified employer origin'])
+
+        def collect(source, row):
+            return import_company_feed_jobs(
+                self.store, company_id='company', source_id=source['id'],
+                provider='rss', tenant='company', endpoint=source['endpoint'], strategy='RSS',
+                items=[row], fetch_available=True,
+            )
+
+        collect(self.rich, {'guid': 'same-role', 'title': 'Moderate role',
+                            'location': 'Remote - United States', 'link': '/jobs/one'})
+        collect(self.sparse, {'guid': 'same-role', 'title': 'Sparse role', 'link': '/jobs/one'})
+
+        with self.store.engine.connect() as connection:
+            postings = {row['source_url']: row['id'] for row in connection.execute(
+                select(m.postings).where(m.postings.c.job_id == self.job_id)).mappings()}
+        first = self.store.job(self.job_id)
+        self.assertEqual(first['attributes']['source_resolution']['selected_posting_id'],
+                         postings[self.rich['endpoint']])
+        with self.store.engine.connect() as connection:
+            initial_observed = [dict(row) for row in connection.execute(
+                select(m.posting_value_candidates.c.company_source_id,
+                       m.posting_value_candidates.c.observed_at)
+                .select_from(m.posting_value_candidates.join(
+                    m.postings, m.postings.c.id == m.posting_value_candidates.c.posting_id))
+                .where(m.postings.c.job_id == self.job_id)
+                .order_by(m.posting_value_candidates.c.observed_at,
+                          m.posting_value_candidates.c.id)
+            ).mappings()]
+        initial_by_source = {}
+        for row in initial_observed:
+            initial_by_source.setdefault(row['company_source_id'], row['observed_at'])
+        self.assertEqual(first['attributes']['first_seen_anywhere'], initial_observed[0]['observed_at'])
+        self.assertEqual(first['attributes']['first_seen_first_party'], initial_observed[0]['observed_at'])
+        self.assertEqual(first['attributes']['first_seen_by_source'], initial_by_source)
+        self.assertEqual(set(initial_by_source), {self.rich['id'], self.sparse['id']})
+        self.assertEqual(first['first_seen_anywhere'], initial_observed[0]['observed_at'])
+        self.assertEqual(first['first_seen_first_party'], initial_observed[0]['observed_at'])
+        self.assertEqual(first['first_seen_by_source'], initial_by_source)
+
+        collect(self.sparse, {
+            'guid': 'same-role', 'title': 'Complete role',
+            'description': 'Python engineering. Salary $90,000 - $110,000 per year. Responsibilities: Build Python engineering systems.',
+            'location': 'Remote - United States', 'link': '/jobs/one',
+        })
+        resolved = self.store.job(self.job_id)
+        self.assertEqual(resolved['attributes']['source_resolution']['selected_posting_id'],
+                         postings[self.sparse['endpoint']])
+
+        with self.store.engine.connect() as connection:
+            observed = [dict(row) for row in connection.execute(
+                select(m.posting_value_candidates.c.company_source_id,
+                       m.posting_value_candidates.c.observed_at)
+                .select_from(m.posting_value_candidates.join(
+                    m.postings, m.postings.c.id == m.posting_value_candidates.c.posting_id))
+                .where(m.postings.c.job_id == self.job_id)
+                .order_by(m.posting_value_candidates.c.observed_at,
+                          m.posting_value_candidates.c.id)
+            ).mappings()]
+        first_by_source = {}
+        for row in observed:
+            first_by_source.setdefault(row['company_source_id'], row['observed_at'])
+        first_anywhere = observed[0]['observed_at']
+
+        attributes = resolved['attributes']
+        self.assertEqual(attributes['first_seen_anywhere'], first_anywhere)
+        self.assertEqual(attributes['first_seen_first_party'], first_anywhere)
+        self.assertEqual(attributes['first_seen_by_source'], first_by_source)
+        self.assertEqual(resolved['first_seen_anywhere'], first_anywhere)
+        self.assertEqual(resolved['first_seen_first_party'], first_anywhere)
+        self.assertEqual(resolved['first_seen_by_source'], first_by_source)
+        self.assertEqual(set(first_by_source), {self.rich['id'], self.sparse['id']})
+
+    def test_later_domain_verification_does_not_reclassify_an_earlier_observation(self):
+        self.collect(self.rich, True)
+        record_company_domain(self.store, 'company', 'rich.example', 'FIRST_PARTY_JOB_LINK',
+                              ['Synthetic verified employer origin'])
+        self.collect(self.rich, True, title='Observed after verification')
+
+        with self.store.engine.begin() as connection:
+            first_candidate = connection.execute(
+                select(m.posting_value_candidates)
+                .select_from(m.posting_value_candidates.join(
+                    m.postings, m.postings.c.id == m.posting_value_candidates.c.posting_id))
+                .where(m.postings.c.job_id == self.job_id)
+                .order_by(m.posting_value_candidates.c.observed_at,
+                          m.posting_value_candidates.c.id)
+            ).mappings().first()
+            record_candidate(connection, posting_id=first_candidate['posting_id'],
+                company_source_id=first_candidate['company_source_id'],
+                observation_id=first_candidate['quality_observation_id'],
+                normalized=first_candidate['normalized'])
+            resolve_job_values(connection, self.job_id, at=now())
+
+        with self.store.engine.connect() as connection:
+            candidate_history = [dict(row) for row in connection.execute(
+                select(m.posting_value_candidates.c.observed_at,
+                       m.posting_value_candidates.c.first_party_observed)
+                .select_from(m.posting_value_candidates.join(
+                    m.postings, m.postings.c.id == m.posting_value_candidates.c.posting_id))
+                .where(m.postings.c.job_id == self.job_id)
+                .order_by(m.posting_value_candidates.c.observed_at,
+                          m.posting_value_candidates.c.id)
+            ).mappings()]
+        job = self.store.job(self.job_id)
+        first_anywhere = min(row['observed_at'] for row in candidate_history)
+        first_party_times = [row['observed_at'] for row in candidate_history
+                             if row['first_party_observed'] is True]
+        self.assertEqual(job['attributes']['first_seen_anywhere'], first_anywhere)
+        self.assertEqual(job['attributes']['first_seen_first_party'], min(first_party_times))
+        self.assertEqual(job['attributes']['first_seen_by_source'], {self.rich['id']: first_anywhere})
+        with self.store.engine.connect() as connection:
+            first_party_snapshots = [row['first_party_observed'] for row in connection.execute(
+                select(m.posting_value_candidates.c.first_party_observed)
+                .select_from(m.posting_value_candidates.join(
+                    m.postings, m.postings.c.id == m.posting_value_candidates.c.posting_id))
+                .where(m.postings.c.job_id == self.job_id)
+                .order_by(m.posting_value_candidates.c.observed_at,
+                          m.posting_value_candidates.c.id)
+            ).mappings()]
+        self.assertEqual(sorted(value is True for value in first_party_snapshots), [False, False, True])
+        self.assertEqual(job['first_seen_anywhere'], first_anywhere)
+        self.assertEqual(job['first_seen_first_party'], min(first_party_times))
+        self.assertEqual(job['first_seen_by_source'], {self.rich['id']: first_anywhere})
+
+    def _ats_observation_source(self, provider, tenant, company_id, *, bound):
+        from services.discovery.sources.lever import endpoint as lever_endpoint
+
+        with self.store.engine.begin() as connection:
+            upsert(connection, m.companies, {
+                'id': company_id, 'name': 'Synthetic ATS Company', 'domain': ''})
+        collector_id = configure_source(self.store, tenant, provider=provider)
+        tenant_record = register_ats_tenant(
+            self.store, company_id, provider=provider, tenant_identifier=tenant,
+            evidence=['Synthetic employer ATS binding fixture'])
+        endpoint = (f'https://boards-api.greenhouse.io/v1/boards/{tenant}/jobs'
+                    if provider == 'greenhouse' else lever_endpoint(tenant))
+        source = upsert_company_job_source(
+            self.store, company_id=company_id, provider=provider, tenant_identifier=tenant,
+            career_url='https://rich.example/careers' if bound else None,
+            public_api_url=endpoint, collection_strategy='API', enabled=True,
+            discovered_automatically=bound, ats_tenant_id=tenant_record['id'])
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.company_sources).where(
+                m.company_sources.c.id == source['id']).values(collector_source_id=collector_id))
+            source = dict(connection.execute(select(m.company_sources).where(
+                m.company_sources.c.id == source['id'])).mappings().one())
+        return source
+
+    def _capture_ats_candidate(self, source, suffix):
+        job_id = identity('freshness-ats-job', source['id'], suffix)
+        posting_id = identity('freshness-ats-posting', source['id'], suffix)
+        application_url = f"https://example.test/jobs/{suffix}"
+        at = now()
+        normalized = {
+            'title': 'Synthetic ATS role', 'description': 'Fixture only', 'skills': [],
+            'location': 'Remote', 'remote_type': 'REMOTE',
+            'attributes': {
+                'provider': source['provider'], 'tenant': source['tenant'],
+                'source_id': source['collector_source_id'], 'source_endpoint': source['endpoint'],
+                'collection_strategy': 'API', 'lifecycle_claim': 'ACTIVE',
+            },
+            'requisition': suffix,
+        }
+        with self.store.engine.begin() as connection:
+            lock_candidate_job(connection, {
+                'id': job_id, 'company_id': source['company_id'], 'requisition': suffix,
+                'title': normalized['title'], 'description': normalized['description'],
+                'skills': [], 'location': normalized['location'], 'remote_type': 'REMOTE',
+                'attributes': {},
+            })
+            persist_posting(connection, {
+                'id': posting_id, 'job_id': job_id, 'source': source['endpoint'],
+                'source_job_id': suffix, 'source_url': source['endpoint'],
+                'application_url': application_url, 'raw': {'id': suffix}, 'fetched_at': at,
+            })
+            observation_id = record_observation(
+                connection, configured_source_id=source['collector_source_id'],
+                source_endpoint=source['endpoint'], observed_at=at, succeeded=True,
+                available=True, enumerated=1, accepted=1, completeness_sum=1.0, salary_known=0)
+            record_candidate(connection, posting_id=posting_id,
+                company_source_id=source['id'], observation_id=observation_id, normalized=normalized)
+            return connection.execute(select(m.posting_value_candidates.c.first_party_observed).where(
+                m.posting_value_candidates.c.posting_id == posting_id)).scalar_one()
+
+    def test_first_party_ats_requires_exact_employer_binding(self):
+        native_tenant = 'synthetic-greenhouse-board'
+        native_company = identity('greenhouse', native_tenant)
+        native = self._ats_observation_source(
+            'greenhouse', native_tenant, native_company, bound=False)
+        with self.store.engine.connect() as connection:
+            authority, _, first_party = _authority_details(connection, native)
+        self.assertEqual(authority, 'VERIFIED_ATS')
+        self.assertIsNone(first_party)
+        self.assertIsNone(self._capture_ats_candidate(native, 'native-feed-only'))
+
+        record_company_domain(self.store, 'company', 'rich.example', 'FIRST_PARTY_JOB_LINK',
+                              ['Synthetic verified employer origin'])
+        bound_tenant = 'synthetic-employer-board'
+        bound = self._ats_observation_source('greenhouse', bound_tenant, 'company', bound=True)
+        with self.store.engine.connect() as connection:
+            authority, _, first_party = _authority_details(connection, bound)
+        self.assertEqual(authority, 'VERIFIED_ATS')
+        self.assertIs(first_party, True)
+        self.assertIs(self._capture_ats_candidate(bound, 'bound-greenhouse'), True)
+
+        with self.store.engine.connect() as connection:
+            aggregator = {**self.rich, 'endpoint': 'https://indeed.com/jobs'}
+            authority, _, first_party = _authority_details(connection, aggregator)
+        self.assertEqual(authority, 'AGGREGATOR')
+        self.assertIs(first_party, False)
+
+    def test_first_party_lever_requires_exact_employer_binding(self):
+        record_company_domain(self.store, 'company', 'rich.example', 'FIRST_PARTY_JOB_LINK',
+                              ['Synthetic verified employer origin'])
+        tenant = 'global:synthetic-employer'
+        bound = self._ats_observation_source('lever', tenant, 'company', bound=True)
+        with self.store.engine.connect() as connection:
+            authority, _, first_party = _authority_details(connection, bound)
+        self.assertEqual(authority, 'VERIFIED_ATS')
+        self.assertIs(first_party, True)
+        self.assertIs(self._capture_ats_candidate(bound, 'bound-lever'), True)
+
+        unbound_tenant = 'global:unbound-employer'
+        unbound_company = identity('lever', unbound_tenant)
+        unbound = self._ats_observation_source(
+            'lever', unbound_tenant, unbound_company, bound=False)
+        with self.store.engine.connect() as connection:
+            authority, _, first_party = _authority_details(connection, unbound)
+        self.assertEqual(authority, 'UNKNOWN')
+        self.assertIsNone(first_party)
+        self.assertIsNone(self._capture_ats_candidate(unbound, 'unbound-lever'))
+
+    def test_legacy_freshness_fields_are_unknown_without_derived_provenance(self):
+        view = canonical_job_view({
+            'id': 'legacy-job', 'attributes': {
+                'first_seen_at': '2026-01-01T00:00:00+00:00',
+                'first_seen_anywhere': '2030-01-01T00:00:00+00:00',
+                'first_seen_first_party': '2030-01-01T00:00:00+00:00',
+                'first_seen_by_source': 'malformed legacy value',
+            },
+        })
+        self.assertEqual(view['first_seen_at'], '2026-01-01T00:00:00+00:00')
+        self.assertIsNone(view['first_seen_anywhere'])
+        self.assertIsNone(view['first_seen_first_party'])
+        self.assertEqual(view['first_seen_by_source'], {})
+        self.assertNotIn('first_seen_anywhere', view['attributes'])
+        self.assertNotIn('first_seen_first_party', view['attributes'])
+        self.assertNotIn('first_seen_by_source', view['attributes'])
+
+    def test_freshness_comparison_uses_utc_instants_for_mixed_offsets(self):
+        self.collect(self.rich, True)
+        self.collect(self.sparse, True)
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.posting_value_candidates).where(
+                m.posting_value_candidates.c.company_source_id == self.rich['id']
+            ).values(observed_at='2026-12-01T07:00:00-05:00'))
+            connection.execute(update(m.posting_value_candidates).where(
+                m.posting_value_candidates.c.company_source_id == self.sparse['id']
+            ).values(observed_at='2026-12-01T06:59:00-05:00'))
+            resolve_job_values(connection, self.job_id, at=now())
+        job = self.store.job(self.job_id)
+        expected = '2026-12-01T11:59:00+00:00'
+        self.assertEqual(job['first_seen_anywhere'], expected)
+        self.assertEqual(job['first_seen_by_source'], {
+            self.rich['id']: '2026-12-01T12:00:00+00:00', self.sparse['id']: expected})
+        self.assertEqual(_observed_instant('2026-12-01T12:00:00Z'),
+                         _observed_instant('2026-12-01T12:00:00+00:00'))
 
     def test_repeated_source_refresh_keeps_old_normalized_and_raw_evidence(self):
         self.collect(self.rich, True)
