@@ -141,6 +141,27 @@ class ApplicationCapabilityFilterApiTests(unittest.TestCase):
         self.assertEqual(self.store.count("applications"), before_apps)
         self.assertEqual(self.store.count("application_attempts"), before_attempts)
 
+    def test_jobs_list_exposes_route_authority_and_effective_capability_for_cards(self):
+        response = self.client.get("/jobs", params={"sort": "title"})
+        self.assertEqual(response.status_code, 200, response.text)
+        jobs = {row["id"]: row for row in response.json()["jobs"]}
+
+        fixture_route = jobs["fixture-job-fixture"]["routes"][0]
+        self.assertNotIn("url", fixture_route)
+        self.assertNotIn("tenant", fixture_route)
+        self.assertEqual(jobs["fixture-job-fixture"]["routes"][0]["adapter_knowledge"]["adapter_status"],
+                         "FIXTURE_ONLY")
+        self.assertEqual(jobs["fixture-job-fixture"]["routes"][0]["authority"], "UNKNOWN")
+        self.assertEqual(jobs["fixture-job-review"]["routes"][0]["adapter_knowledge"]["adapter_status"],
+                         "REVIEW_REQUIRED")
+        self.assertEqual(jobs["fixture-job-review"]["routes"][0]["authority"], "AGGREGATOR")
+        self.assertEqual(jobs["fixture-job-unsupported"]["routes"][0]["adapter_knowledge"]["adapter_status"],
+                         "UNSUPPORTED")
+        self.assertFalse(jobs["fixture-job-unsupported"]["routes"][0]["adapter_knowledge"][
+            "external_submission_enabled"])
+        self.assertEqual(jobs["fixture-job-unknown"]["routes"][0]["adapter_knowledge"]["adapter_status"],
+                         "UNKNOWN")
+
     def test_limited_capability_filter_closes_its_database_cursor(self):
         results = []
 

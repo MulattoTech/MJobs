@@ -46,7 +46,7 @@ function provenance(source: unknown): string {
   return 'Recorded salary range (provenance not specified)';
 }
 
-export function JobSalary({job}: {job: JobSalaryData}) {
+export function formatJobSalarySummary(job: JobSalaryData): string | null {
   const canonical = record(job);
   const attributes = record(canonical.attributes);
   // Explicit canonical null/invalid values must not resurrect stale attributes
@@ -60,5 +60,11 @@ export function JobSalary({job}: {job: JobSalaryData}) {
     }) : [];
   const ranges = values.filter((value): value is string => value !== null);
   if (!ranges.length) return null;
-  return <p aria-label="Salary range">{provenance(scalar ? scalar.salary_source : attributes.salary_source)}: {ranges.join('; ')}</p>;
+  return `${provenance(scalar ? scalar.salary_source : attributes.salary_source)}: ${ranges.join('; ')}`;
+}
+
+export function JobSalary({job}: {job: JobSalaryData}) {
+  const summary = formatJobSalarySummary(job);
+  if (!summary) return null;
+  return <p aria-label="Salary range">{summary}</p>;
 }
