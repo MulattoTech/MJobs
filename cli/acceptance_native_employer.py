@@ -20,6 +20,7 @@ from packages.persistence.store import Store, identity
 from services.company_discovery.aggregator_bootstrap import canonical_digest
 from services.company_discovery.domain_acquisition import VERIFIED
 from services.company_discovery.requests import FIXTURE_NATIVE_ACQUISITION, _origin
+from services.discovery.search_history import normalize_posting_activity
 from services.discovery.sources.collect import configure_source
 from workers.dispatch import enqueue_operation
 
@@ -328,7 +329,14 @@ def validate_receipt(receipt, baseline, public, public_sha, runtime, run_id):
     profile_id, profile_version = receipt['profile_id'], receipt['profile_version']
     collection = proof['collection_audit']
     acquisition = proof['acquisition_audit']
+    try:
+        posting_activity = normalize_posting_activity(collection.get('payload', {}).get('posting_activity'), 1)
+        posting_activity_valid = True
+    except (AttributeError, ValueError):
+        posting_activity = None
+        posting_activity_valid = False
     source_payload = dict(jobs_seen=1, rejected=0, provider='greenhouse',
+                          posting_activity=posting_activity,
                           observation_id=link['quality_observation_id'], native_posting_id=JOB_ID,
                           parent_operation_id=proof['collection_operation_id'], parent_operation_attempt=1)
     acquisition_payload = dict(
@@ -369,6 +377,7 @@ def validate_receipt(receipt, baseline, public, public_sha, runtime, run_id):
         and all(SHA256.fullmatch(str(proof[key])) for key in hashes)
         and collection.get('id') == proof['collection_audit_id']
         and collection.get('entity_id') == SOURCE_ID and collection.get('action') == 'SOURCE_COLLECTION_COMPLETE'
+        and posting_activity_valid
         and collection.get('payload') == source_payload and canonical_digest(collection) == proof['collection_audit_sha256']
         and acquisition.get('id') == proof['audit_id']
         and acquisition.get('entity_id') == COMPANY_ID and acquisition.get('action') == 'COMPANY_DOMAIN_ACQUIRED'
