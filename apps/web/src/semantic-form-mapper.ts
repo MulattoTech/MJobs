@@ -45,6 +45,10 @@ export type OfflineCacheEntry = {
   captured_at_ms: number;
 };
 
+const CACHE_KEYS = ['contract', 'contract_version', 'entries'] as const;
+const CACHE_ENTRY_KEYS = ['field_id', 'value', 'verified', 'captured_at_ms'] as const;
+const MAX_FIELD_ID_CHARACTERS = 80;
+
 function normalize(value: string): string {
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -124,46 +128,95 @@ export function resolveOfflineCachedFields(
   nowMs: number = Date.now(),
 ): Array<{ field_id: string; value: string }> {
   if ((taxonomy.offline_policy.opt_in_required && optedIn !== true)
-    || !Number.isFinite(nowMs) || nowMs < 0
-    || !cache || typeof cache !== 'object' || Array.isArray(cache)) return [];
+    || !Number.isFinite(nowMs) || nowMs < 0) return [];
 
-  let cacheBytes: number;
   try {
-    cacheBytes = new TextEncoder().encode(JSON.stringify(cache)).byteLength;
+    if (!isPlainRecord(cache) || !hasExactDataKeys(cache, CACHE_KEYS)) return [];
+    const record = cache;
+    if (record.contract !== TAXONOMY_SCHEMA || record.contract_version !== TAXONOMY_VERSION
+      || !Array.isArray(record.entries)
+      || record.entries.length > taxonomy.offline_policy.max_cache_entries) return [];
+
+    const fields = taxonomyFields();
+    const knownFields = new Map(fields.map(field => [field.id, field]));
+    const safeEntries: Array<{
+      field_id: string;
+      value: string;
+      verified: boolean;
+      captured_at_ms: number;
+    }> = [];
+    const encoder = new TextEncoder();
+    // Count against a canonical bounded projection. Never serialize the raw
+    // cache, which may contain arbitrarily large values or custom toJSON code.
+    let cacheBytes = encoder.encode(JSON.stringify({
+      contract: TAXONOMY_SCHEMA,
+      contract_version: TAXONOMY_VERSION,
+      entries: [],
+    })).byteLength;
+    for (let index = 0; index < record.entries.length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(record.entries, String(index));
+      if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, 'value')
+        || !isPlainRecord(descriptor.value)
+        || !hasExactDataKeys(descriptor.value, CACHE_ENTRY_KEYS)) return [];
+      const candidate = descriptor.value;
+      if (typeof candidate.field_id !== 'string'
+        || candidate.field_id.length > MAX_FIELD_ID_CHARACTERS
+        || typeof candidate.value !== 'string'
+        || candidate.value.length > taxonomy.offline_policy.max_value_characters
+        || typeof candidate.verified !== 'boolean'
+        || typeof candidate.captured_at_ms !== 'number'
+        || !Number.isFinite(candidate.captured_at_ms)) return [];
+
+      const entry = {
+        field_id: candidate.field_id,
+        value: candidate.value,
+        verified: candidate.verified,
+        captured_at_ms: candidate.captured_at_ms,
+      };
+      const entryBytes = encoder.encode(JSON.stringify(entry)).byteLength;
+      cacheBytes += entryBytes + (index === 0 ? 0 : 1);
+      if (cacheBytes > taxonomy.offline_policy.max_cache_bytes) return [];
+      safeEntries.push(entry);
+    }
+
+    const counts = new Map<string, number>();
+    for (const entry of safeEntries) {
+      counts.set(entry.field_id, (counts.get(entry.field_id) || 0) + 1);
+    }
+
+    const selected: Array<{ field_id: string; value: string }> = [];
+    for (const entry of safeEntries) {
+      if (counts.get(entry.field_id) !== 1 || !entry.value.trim()
+        || (taxonomy.offline_policy.verified_entries_only && entry.verified !== true)
+        || entry.captured_at_ms < 0 || entry.captured_at_ms > nowMs
+        || nowMs - entry.captured_at_ms > taxonomy.offline_policy.max_age_seconds * 1_000) continue;
+      const field = knownFields.get(entry.field_id);
+      if (!field?.offline_allowed || field.classification !== 'standard') continue;
+      selected.push({ field_id: field.id, value: entry.value.trim() });
+    }
+    return selected;
   } catch {
     return [];
   }
-  if (cacheBytes > taxonomy.offline_policy.max_cache_bytes) return [];
+}
 
-  const record = cache as { contract?: unknown; contract_version?: unknown; entries?: unknown };
-  if (record.contract !== TAXONOMY_SCHEMA || record.contract_version !== TAXONOMY_VERSION
-    || !Array.isArray(record.entries)
-    || record.entries.length > taxonomy.offline_policy.max_cache_entries) return [];
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
 
-  const fields = taxonomyFields();
-  const knownFields = new Map(fields.map(field => [field.id, field]));
-  const counts = new Map<string, number>();
-  for (const candidate of record.entries) {
-    if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
-      const fieldId = (candidate as Record<string, unknown>).field_id;
-      if (typeof fieldId === 'string') counts.set(fieldId, (counts.get(fieldId) || 0) + 1);
-    }
+function hasExactDataKeys(record: Record<string, unknown>, expected: readonly string[]): boolean {
+  let count = 0;
+  for (const key in record) {
+    if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
+    count += 1;
+    if (count > expected.length || !expected.includes(key)) return false;
+    const descriptor = Object.getOwnPropertyDescriptor(record, key);
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, 'value')) return false;
   }
-
-  const selected: Array<{ field_id: string; value: string }> = [];
-  for (const candidate of record.entries) {
-    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
-    const entry = candidate as Record<string, unknown>;
-    if (typeof entry.field_id !== 'string' || counts.get(entry.field_id) !== 1
-      || typeof entry.value !== 'string' || !entry.value.trim()
-      || entry.value.length > taxonomy.offline_policy.max_value_characters
-      || (taxonomy.offline_policy.verified_entries_only && entry.verified !== true)
-      || typeof entry.captured_at_ms !== 'number' || !Number.isFinite(entry.captured_at_ms)
-      || entry.captured_at_ms < 0 || entry.captured_at_ms > nowMs
-      || nowMs - entry.captured_at_ms > taxonomy.offline_policy.max_age_seconds * 1_000) continue;
-    const field = knownFields.get(entry.field_id);
-    if (!field?.offline_allowed || field.classification !== 'standard') continue;
-    selected.push({ field_id: field.id, value: entry.value.trim() });
-  }
-  return selected;
+  return count === expected.length && expected.every(key => {
+    const descriptor = Object.getOwnPropertyDescriptor(record, key);
+    return !!descriptor && Object.prototype.hasOwnProperty.call(descriptor, 'value');
+  });
 }

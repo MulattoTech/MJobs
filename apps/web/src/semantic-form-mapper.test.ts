@@ -59,6 +59,63 @@ describe('shared semantic form mapper', () => {
       contract_version: 1,
       entries: [{ field_id: 'first_name', value: 'x'.repeat(70_000), verified: true, captured_at_ms: 100 }],
     }, true, 100)).toEqual([]);
+    expect(resolveOfflineCachedFields({
+      contract: 'mjobs.semantic-field-taxonomy',
+      contract_version: 1,
+      entries: Array.from({ length: 20 }, () => ({
+        field_id: 'unknown', value: 'x'.repeat(4_096), verified: true, captured_at_ms: 100,
+      })),
+    }, true, 100)).toEqual([]);
+  });
+
+  it('checks cache limits before serializing or reading unbounded fields', () => {
+    let countCacheSerialized = false;
+    const tooManyEntries = {
+      contract: 'mjobs.semantic-field-taxonomy',
+      contract_version: 1,
+      entries: Array.from({ length: 33 }, (_, index) => ({
+        field_id: 'first_name', value: `Name ${index}`, verified: true, captured_at_ms: 100,
+      })),
+    };
+    Object.defineProperty(tooManyEntries, 'toJSON', {
+      value: () => {
+        countCacheSerialized = true;
+        return { ...tooManyEntries };
+      },
+    });
+    expect(resolveOfflineCachedFields(tooManyEntries, true, 100)).toEqual([]);
+    expect(countCacheSerialized).toBe(false);
+
+    let valueCacheSerialized = false;
+    const oversizedValue = {
+      contract: 'mjobs.semantic-field-taxonomy',
+      contract_version: 1,
+      entries: [{ field_id: 'first_name', value: 'x'.repeat(70_000), verified: true, captured_at_ms: 100 }],
+    };
+    Object.defineProperty(oversizedValue, 'toJSON', {
+      value: () => {
+        valueCacheSerialized = true;
+        return { ...oversizedValue };
+      },
+    });
+    expect(resolveOfflineCachedFields(oversizedValue, true, 100)).toEqual([]);
+    expect(valueCacheSerialized).toBe(false);
+
+    let unboundedFieldRead = false;
+    const hostileField = {
+      contract: 'mjobs.semantic-field-taxonomy',
+      contract_version: 1,
+      entries: [],
+    };
+    Object.defineProperty(hostileField, 'unbounded', {
+      enumerable: true,
+      get: () => {
+        unboundedFieldRead = true;
+        return 'x'.repeat(70_000);
+      },
+    });
+    expect(resolveOfflineCachedFields(hostileField, true, 100)).toEqual([]);
+    expect(unboundedFieldRead).toBe(false);
   });
 
   it('remaps the current control snapshot so newly visible fields are not skipped', () => {
