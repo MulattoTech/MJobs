@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from math import isfinite
 import threading
 import time
 from typing import Generator, Literal, Mapping, TypedDict
@@ -48,11 +49,16 @@ def calculate_token_cost(
         pricing = MODEL_PRICING_PER_MILLION.get(clean_model)
     if pricing is None:
         return None
-    return round(
-        max(0, prompt_tokens) * pricing[0] / 1_000_000
-        + max(0, completion_tokens) * pricing[1] / 1_000_000,
-        6,
-    )
+    try:
+        cost = (
+            max(0, prompt_tokens) * pricing[0] / 1_000_000
+            + max(0, completion_tokens) * pricing[1] / 1_000_000
+        )
+    except OverflowError:
+        return None
+    if not isfinite(cost):
+        return None
+    return round(cost, 6)
 
 
 class AIBudgetExceededError(RuntimeError):

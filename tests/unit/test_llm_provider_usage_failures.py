@@ -297,6 +297,38 @@ class ProviderFailureUsageTests(unittest.TestCase):
                     self.assertEqual(attempt["usage_provenance"], provenance)
                     self.assertIsNone(attempt["estimated_cost"])
 
+    def test_invalid_content_with_oversized_usage_keeps_attempt_and_unknown_cost(self):
+        oversized_prompt_tokens = 10**310
+        for provider_type, module in self._cases():
+            with self.subTest(provider=provider_type.__name__):
+                engine = LLMTelemetryEngine(budget_ceiling_usd=None)
+                provider = provider_type(client_factory=lambda **kwargs: httpx.Client(
+                    transport=httpx.MockTransport(lambda _request: httpx.Response(
+                        200,
+                        json={"choices": [], "usage": {
+                            "prompt_tokens": oversized_prompt_tokens,
+                            "completion_tokens": 0,
+                        }},
+                    )),
+                    **kwargs,
+                ))
+                with patch(f"{module}.get_default_telemetry_engine", return_value=engine):
+                    with self.assertRaises(AIProviderError) as error:
+                        self._generate(provider)
+
+                self.assertEqual(error.exception.code, "AI_PROVIDER_RESPONSE_INVALID")
+                summary = engine.get_summary()
+                self.assertEqual(summary["total_calls"], 1)
+                attempt = summary["recent_attempts"][0]
+                self.assertEqual(attempt["status"], "FAILED")
+                self.assertEqual(attempt["prompt_tokens"], oversized_prompt_tokens)
+                self.assertEqual(attempt["completion_tokens"], 0)
+                self.assertEqual(attempt["usage_provenance"], "PROVIDER_REPORTED")
+                self.assertIsNone(attempt["estimated_cost"])
+                self.assertEqual(attempt["cost_provenance"], "UNAVAILABLE")
+                self.assertEqual(summary["unknown_cost_calls"], 1)
+                self.assertEqual(summary["active_concurrency"], 0)
+
     def test_invalid_json_usage_remains_unknown(self):
         body = b'{"usage":{"prompt_tokens":100},"usage":{"completion_tokens":2}}'
         for provider_type, module in self._cases():
