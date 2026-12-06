@@ -17,7 +17,7 @@ describe('job detail requirements and restrictions', () => {
         certifications: [{ id: 'aws', name: 'AWS Certification', strength: 'PREFERRED' }],
         clearance: { level: 'NONE_STATED', raw: null, clause: null },
         work_authorization: { flags: ['NO_SPONSORSHIP'],
-          statements: [{ raw: 'No visa sponsorship is available', clause: 'No visa sponsorship is available.' }] },
+          statements: [{ flag: 'NO_SPONSORSHIP', raw: 'No visa sponsorship is available', clause: 'No visa sponsorship is available.' }] },
         remote_regions: ['US', 'CA'],
       },
     };
@@ -41,5 +41,14 @@ describe('job detail requirements and restrictions', () => {
     expect(html).toContain('Requirement strength not recorded');
     expect(html).toContain('No structured requirements were extracted from the saved job data.');
     expect(html).toContain('Remote work regions are not specified in the saved job data.');
+  });
+
+  it('shows known work authorization flags when parsed statements are unavailable', () => {
+    const html = renderToStaticMarkup(<JobDetailFacts job={{
+      attributes: { work_authorization: { flags: ['NO_SPONSORSHIP'], statements: [] } },
+    }}/>);
+
+    expect(html).toContain('Visa sponsorship not available');
+    expect(html).not.toContain('No structured requirements were extracted from the saved job data.');
   });
 });

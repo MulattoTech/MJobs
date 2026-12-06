@@ -27,7 +27,7 @@ export type JobDetailFactsData = {
     clearance?: { level?: string; raw?: string | null; clause?: string | null };
     work_authorization?: {
       flags?: string[];
-      statements?: { raw?: string; clause?: string }[];
+      statements?: { flag?: string; raw?: string; clause?: string }[];
     };
     remote_regions?: string[];
   };
@@ -35,6 +35,16 @@ export type JobDetailFactsData = {
 
 function label(value: string): string {
   return value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase());
+}
+
+function workAuthorizationFlagLabel(flag: string): string {
+  const labels: Record<string, string> = {
+    US_CITIZENSHIP_REQUIRED: 'U.S. citizenship required',
+    SPONSORSHIP_AVAILABLE: 'Visa sponsorship available',
+    NO_SPONSORSHIP: 'Visa sponsorship not available',
+    ALREADY_AUTHORIZED_REQUIRED: 'Must already be authorized to work',
+  };
+  return labels[flag] || label(flag);
 }
 
 export function JobDetailFacts({ job }: { job: JobDetailFactsData }) {
@@ -51,9 +61,12 @@ export function JobDetailFacts({ job }: { job: JobDetailFactsData }) {
   const clearance = attributes.clearance;
   const clearanceIsKnown = !!clearance?.raw || (!!clearance?.level && clearance.level !== 'NONE_STATED');
   const authorizationStatements = attributes.work_authorization?.statements || [];
+  const authorizationFlags = attributes.work_authorization?.flags || [];
+  const authorizationFlagsWithoutStatements = authorizationFlags.filter(flag =>
+    !authorizationStatements.some(statement => statement.flag === flag && !!statement.raw));
   const hasRequirements = required.length > 0 || preferred.length > 0 || niceToHave.length > 0
     || experience.length > 0 || !!educationRequirement || certifications.length > 0 || clearanceIsKnown
-    || authorizationStatements.some(statement => !!statement.raw);
+    || authorizationStatements.some(statement => !!statement.raw) || authorizationFlags.length > 0;
   const remoteRegions = attributes.remote_regions || [];
 
   return <>
@@ -80,6 +93,9 @@ export function JobDetailFacts({ job }: { job: JobDetailFactsData }) {
         {clearanceIsKnown && <li>{clearance?.raw || clearance?.clause || `Security clearance: ${label(clearance?.level || 'UNKNOWN')}`}</li>}
         {authorizationStatements.map((statement, index) => statement.raw
           ? <li key={`authorization-${index}`}>{statement.raw}</li> : null)}
+        {authorizationFlagsWithoutStatements.map((flag, index) => <li key={`authorization-flag-${flag}-${index}`}>
+          {workAuthorizationFlagLabel(flag)}
+        </li>)}
         {required.map((skill, index) => <li key={`required-${index}`}>{skill} — Required</li>)}
         {preferred.map((skill, index) => <li key={`preferred-${index}`}>{skill} — Preferred</li>)}
         {niceToHave.map((skill, index) => <li key={`nice-${index}`}>{skill} — Nice to have</li>)}
