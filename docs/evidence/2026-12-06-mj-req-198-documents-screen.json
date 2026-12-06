@@ -1,0 +1,75 @@
+{
+  "timestamp": "2026-12-06T16:21:40Z",
+  "issue": 199,
+  "requirement_id": "MJ-REQ-198",
+  "target": "Dedicated Documents screen with immutable revision management",
+  "result": "LOCAL_SCOPE_PASS_PARTIAL_REQUIREMENT",
+  "requirement_status": "PARTIAL",
+  "branch": "orchestrator/documents-screen/mj-req-198-documents-management",
+  "tested_source_commit": "0158ddf28146bbb4a07edf20fb97aacc8619a2fa",
+  "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+  "checks": [
+    {
+      "command": "npm --prefix apps/web test -- --run src/main.characterization.test.ts src/document-library.test.tsx src/document-history.test.tsx src/document-archive.test.tsx",
+      "result": "PASS",
+      "tests": 23
+    },
+    {
+      "command": "npm --prefix apps/web run build",
+      "result": "PASS",
+      "details": "TypeScript and Vite production build completed; Vite reported the existing large JavaScript chunk advisory."
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m unittest tests.browser.test_document_archive_recovery tests.browser.test_document_history -v",
+      "result": "PASS",
+      "tests": 3,
+      "details": "Connected Chromium verified revised upload/versioning, archive/restore, validated cover-letter comparison, and generated-document navigation to saved-job preparation."
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.commit_provenance --commit HEAD",
+      "result": "PASS",
+      "details": "Provenance complete for 7 source files."
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.catalogue",
+      "result": "PASS"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.progress validate",
+      "result": "PASS"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.progress_dashboard --check",
+      "result": "PASS"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.agent_skills",
+      "result": "PASS"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "not_run": [
+    {
+      "check": "Python unit discovery excluding tests/unit/test_host_release_deploy.py",
+      "result": "NOT_RUN_BY_THIS_WORKER",
+      "reason": "Three matching test processes were already active and their result output was unavailable; no process was terminated."
+    },
+    {
+      "check": "tests/unit/test_host_release_deploy.py",
+      "result": "NOT_RUN",
+      "reason": "The test imports POSIX-only fcntl on this Windows host."
+    },
+    {
+      "check": "Hosted CI and independent review",
+      "result": "PENDING"
+    }
+  ],
+  "limitations": [
+    "The broader MJ-REQ-198 requirement remains PARTIAL pending independent review and protected integration.",
+    "Uploading an edited uploaded resume or cover letter creates a new immutable revision; generated-document edits return the user to the saved-job preparation workflow for reviewed regeneration.",
+    "No canonical PASS or merge claim is made."
+  ]
+}

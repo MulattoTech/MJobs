@@ -199,7 +199,7 @@
     "2026-10-10 MJ-REQ-138 durable mock attempt lifecycle and connected history",
     "2026-10-10 MJ-REQ-144 explicit local receipt-only reconciliation",
     "2026-10-10 MJ-REQ-134 immutable browser-verified document selection",
-    "Issue #199 / MJ-REQ-198 Documents Screen work started from origin/main 6b12b477 on orchestrator/documents-screen/mj-req-198-documents-management. Existing validated previews, downloads, same-application comparisons, and archive/restore are present; this slice adds a dedicated Documents screen and tested version-safe edit/regeneration paths."
+    "Issue #199 / MJ-REQ-198 Documents Screen work started from origin/main 6b12b477 on orchestrator/documents-screen/mj-req-198-documents-management; source commit 0158ddf28146bbb4a07edf20fb97aacc8619a2fa passes focused frontend (23), connected Chromium (3), production build, provenance and planning validators. Existing validated previews, downloads, same-application comparisons, and archive/restore are presented in a dedicated Documents screen with version-safe uploaded edits and a saved-job regeneration route. Overall requirement remains PARTIAL pending independent review and integration."
   ],
   "blocked_capabilities": [],
   "active_requirements": [],
@@ -505,7 +505,8 @@
     "2026-10-11 four-feature connected batch at 61305d46: 47 focused Python unit/API/Chromium tests; 27 frontend tests; TypeScript/Vite production build; agent-skill, lane-coordination, JSON and diff validation PASS. Evidence docs/evidence/2026-10-11-connected-four-feature-acceptance.json.",
     "2026-11-02: Source PRs #881/#882/#883 exact proposed-merge required gates 5/5 each; native first merge 90 tests/83 subtests, second merge 168 tests/113 subtests; fixture merge 35 tests/25 subtests without skips; hosted new PostgreSQL categories/capabilities/configuration executed. Overlapping runs are not additive. See docs/evidence/2026-11-02-pro-ops-delivery.json",
     "2026-11-02T16:31:30.298740+00:00 Exact proposed merge PR886:406 PASS/372 subtests/4 skips; PR887:164 PASS/166 subtests/0 skips; PR888:144 PASS/150 subtests/3 skips. Native/hosted platform coverage is explicit; overlapping runs are not summed.",
-    "2026-11-02T16:31:30.298740+00:00 Delivered public DRY_RUN11 and FULL13 exit0 with owned cleanup, stable matching clean source/deployment, observed PostgreSQL/Redis/workers/scheduler/schema and read-only50-table/84-FK production validation."
+    "2026-11-02T16:31:30.298740+00:00 Delivered public DRY_RUN11 and FULL13 exit0 with owned cleanup, stable matching clean source/deployment, observed PostgreSQL/Redis/workers/scheduler/schema and read-only50-table/84-FK production validation.",
+    "2026-12-06 MJ-REQ-198 at source commit 0158ddf28146bbb4a07edf20fb97aacc8619a2fa: focused Vitest 23/23, connected Chromium 3/3, npm production build, commit provenance, catalogue/progress/dashboard/agent-skills validators and git diff check PASS. Evidence docs/evidence/2026-12-06-mj-req-198-documents-screen.json."
   ],
   "tests_failed": [
     "MJ-REQ-004 clean-tree guard full local suite: 661 tests, 1 failure, 0 skips. Existing timing-sensitive application-pipeline browser test failed its server-thread shutdown assertion; isolated rerun passed. See docs/evidence/2026-10-06-fact-review-clean-tree.json and %TEMP%\\mjobs-req004-clean-tree-full-suite.log.",
@@ -651,7 +652,7 @@
     "2026-10-11: PostgreSQL/Compose runtime, live ATS, hosted CI/review and real submission remain NOT_RUN/OFF; external submission OFF.",
     "Native exact-merge runs retained 16 and 23 skips, principally absent local PostgreSQL plus optional live WWR. Hosted isolated PostgreSQL cases executed separately. Paid AI, employer submission and destructive live restore were not run.",
     "2026-11-02T16:31:30.298740+00:00 Authenticated public Browser observation NOT_RUN: originating connected browser context unavailable. Physical host restart and the full original292 journey remain unproved; no real employer submissions or paid AI calls.",
-    "MJ-REQ-198 Documents Screen candidate checks are pending; no completion claim is made from the existing comparison/archive coverage."
+    "MJ-REQ-198 Python unit discovery was NOT_RUN by this worker because three matching runs excluding only tests/unit/test_host_release_deploy.py were already active and their result output was unavailable; no process was terminated. tests/unit/test_host_release_deploy.py is NOT_RUN because it imports POSIX-only fcntl on this Windows host. Hosted CI and independent review are pending; overall requirement remains PARTIAL."
   ],
   "known_external_limitations": [
     "No production search provider is configured; the optional provider abstraction is verified with its disabled default and injected test provider. No production employer site was fetched in MJ-PR-018.",

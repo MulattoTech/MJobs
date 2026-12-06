@@ -2791,9 +2791,10 @@
         "name": "Dedicated Documents screen with version-safe edit and regeneration flows",
         "issue": 199,
         "requirement_id": "MJ-REQ-198",
-        "status": "IN_PROGRESS",
-        "publication_state": "LOCAL_WORKTREE",
+        "status": "LOCAL_SCOPE_PASS_PENDING_REVIEW",
+        "publication_state": "LOCAL_VERIFIED",
         "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+        "verified_commit": "0158ddf28146bbb4a07edf20fb97aacc8619a2fa",
         "branch": "orchestrator/documents-screen/mj-req-198-documents-management",
         "depends_on": [],
         "parent_dependencies_preserved": [
@@ -2806,10 +2807,12 @@
           "apps/web/src/document-library.tsx",
           "apps/web/src/document-library.test.tsx",
           "apps/web/src/main.characterization.test.ts",
-          "tests/browser/test_document_archive_recovery.py"
+          "tests/browser/test_document_archive_recovery.py",
+          "tests/browser/test_document_history.py"
         ],
         "acceptance": "Provide a top-level Documents screen to view/download/compare resumes and cover letters, archive/restore immutable revisions, upload edited files as new versions, and reopen each generated document application in its job editing/preparation flow for reviewed regeneration. Preserve profile isolation and truthful immutable history.",
-        "verification": "PENDING; implementation has not yet been validated."
+        "evidence_path": "docs/evidence/2026-12-06-mj-req-198-documents-screen.json",
+        "verification": "Source 0158ddf28146bbb4a07edf20fb97aacc8619a2fa: focused Vitest 23/23; connected Chromium 3/3; TypeScript/Vite production build; commit provenance, catalogue, progress, dashboard, agent-skills and diff checks PASS. Python unit suite NOT_RUN by this worker because matching runs excluding only tests/unit/test_host_release_deploy.py were already active without captured results; that POSIX-fcntl test is NOT_RUN. Hosted CI and independent review pending; requirement remains PARTIAL."
       },
       "slice_history": [
         {
