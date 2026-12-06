@@ -304,6 +304,44 @@ class ApiQueueTests(unittest.TestCase):
             self.assertEqual(client.get("/readiness").status_code, 503)
             self.assertEqual(client.get("/settings").json()["external_submission_enabled"], False)
 
+    def test_operations_reports_exact_profile_scoped_queue_depth(self):
+        self.store.bind_workspace_mode("FIXTURE")
+        with self.store.engine.begin() as connection:
+            for identifier, profile_id, state in (
+                    ("queued-own", "profile-a", "QUEUED"),
+                    ("running-own", "profile-a", "RUNNING"),
+                    ("finished-own", "profile-a", "COMPLETED"),
+                    ("queued-other", "profile-b", "QUEUED")):
+                connection.execute(m.operations.insert().values(
+                    id=identifier, kind="DISCOVER", entity_id=profile_id,
+                    params={}, state=state, error=None, updated_at=now(),
+                ))
+
+        with TestClient(create_app(
+                self.store, "http://127.0.0.1:8090", self.root,
+                operation_mode="FIXTURE")) as client:
+            response = client.get("/operations?profile_id=profile-a")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("queue_depth"), {
+            "queued": 1, "running": 1, "total": 2,
+        })
+
+    def test_applications_reports_exact_pending_application_count(self):
+        self.store.bind_workspace_mode("FIXTURE")
+        self.store.save_profile(dict(PROFILE))
+        with fixture_server() as origin:
+            discover(self.store, origin, "fixture")
+            prepare(self.store, self.store.jobs("fixture")[0]["id"], "fixture", self.root)
+
+        with TestClient(create_app(
+                self.store, "http://127.0.0.1:8090", self.root,
+                operation_mode="FIXTURE")) as client:
+            response = client.get("/applications?profile_id=fixture")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("pending_count"), 1)
+
     def test_untrusted_browser_origin_and_string_verification_are_rejected(self):
         with self.assertRaises(ValueError):
             create_app(self.store, "https://external.example", self.root, operation_mode="FIXTURE")
