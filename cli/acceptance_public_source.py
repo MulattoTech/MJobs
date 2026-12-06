@@ -837,8 +837,8 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
             contained(stage)
             return response
 
-        failure_stage = 'SETTINGS_READ'
         phase = 'initial_selection'
+        failure_stage = 'SETTINGS_READ'
         try:
             settings = request('GET', '/settings')
             _require(settings.get('operation_mode') == 'FIXTURE'
@@ -849,8 +849,8 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                 selected_application_job_id=initial_selection['job_id'],
                 selected_application_route_id=initial_selection['route_id'],
                 selected_state_sha256=initial_selection['sha256'])
-            failure_stage = 'CONTAINMENT_PREFLIGHT'
             phase = 'containment_preflight'
+            failure_stage = 'CONTAINMENT_PREFLIGHT'
             contained('preflight')
             if employer_verification:
                 from cli.ui_e2e import validate_employer_verification_witness
@@ -864,8 +864,8 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                 employer_initial = begin_employer(read, baseline['profile_id'], initial_selection['profile_version'], utc_now=utc_now)
                 evidence['employer_verification_requested'] = True
                 evidence['employer_observation'] = {'status': 'NOT_RUN', 'reason': 'CHILDREN_NOT_SETTLED'}
-            failure_stage = 'SOURCE_READBACK'
             phase = 'source_admission'
+            failure_stage = 'SOURCE_READBACK'
             source = _source(read, provider)
             if source is None:
                 _require(_source(read, provider) is None, 'SOURCE_APPEARED_DURING_PREFLIGHT')
@@ -898,6 +898,7 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                 timedelta(seconds=source['poll_interval']) <= now, 'SOURCE_COOLDOWN')
             evidence.update(source_id=source['id'], source_policy_sha256=_policy_fingerprint(source))
             phase = 'before_dispatch'
+            failure_stage = None
             contained('dispatch')
             current = _source(read, provider)
             _require(current is not None and _policy_fingerprint(current) == evidence['source_policy_sha256']
@@ -976,6 +977,11 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
             if evidence['child_discovery']['status'] == 'WAITING':
                 evidence['child_discovery'].update(status='FAIL', reason='CHILD_DISCOVERY_RECORD_INVALID')
         finally:
+            # Preserve the established phase and selection diagnostics. The
+            # finer early-stage code contains no API payload or exception text.
+            if 'error_code' in evidence and failure_stage in (
+                    'SETTINGS_READ', 'BASELINE_SELECTION', 'CONTAINMENT_PREFLIGHT', 'SOURCE_READBACK'):
+                evidence['failure_stage'] = failure_stage
             if operation_id and operation_state not in TERMINAL:
                 # Cancelling this helper's queued operation remains safe even
                 # after lease loss. Never retry a cancellation or collection.
