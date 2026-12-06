@@ -6014,9 +6014,10 @@
     "review_followup": {
       "pull_request": 1139,
       "finding": "The /jobs card route enrichment performed serial authority and adapter-knowledge SELECTs per route.",
-      "status": "IMPLEMENTED_VALIDATION_PENDING_EXACT_HEAD",
-      "validation": "Working-tree focused integration checks passed; the regression measured 318 SELECTs for 45 routes before the fix. Clean committed-HEAD verification is pending.",
-      "next_action": "Commit with machine-readable provenance, rerun focused checks on the clean committed HEAD, push to PR #1139, and obtain independent re-review."
+      "status": "IMPLEMENTED_VERIFIED_AWAITING_INDEPENDENT_REVIEW",
+      "verified_commit": "5fabfa1597ad2bd788312a774e7a19972e9bb6f1",
+      "validation": "On the clean committed code SHA: five related API integration files passed (52 passed, 25 skipped, 24 subtests); Python compilation and git diff --check passed. The regression measured 318 SELECTs for 45 routes before batching and asserts a fixed maximum of 30.",
+      "next_action": "Publish the verified fix to PR #1139 and obtain independent re-review; keep acceptance PARTIAL until it passes."
     },
     "next_action": "Finish the PR #1139 review follow-up, preserve PARTIAL acceptance pending independent review, and complete exact-head verification."
   }
