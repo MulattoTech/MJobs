@@ -2819,8 +2819,8 @@
         "acceptance": "Display all eleven specified dashboard metrics from persisted source data, using the existing Strong match bands and explicit confirmed/user-reported application outcomes.",
         "rationale": "Started from current origin/main. This slice does not consume the parent PR dependencies and preserves them unchanged.",
         "started_at": "2026-12-06T15:38:48Z",
-        "verification": "PASS: API integration tests 2/2; full web Vitest suite 1305/1305; web typecheck/Vite production build; catalogue, progress validate, progress_dashboard --check, git diff --check. LIMITED: full unit suite excluding test_host_release_deploy.py reported 6553 passed, 68 skipped, 26 failed, 2 errors. Failures are unrelated host-sensitive subprocess/deadline and protected-config tests; Discord parametrization hits Windows 32767-character environment limit and teardown fallout. Canonical acceptance remains PARTIAL pending independent review and hosted gates.",
-        "verified_at": "2026-12-06T16:36:48Z"
+        "verification": "PASS: API integration tests 3/3, including old-posting refetch regression; Dashboard Metrics UI Vitest 7/7; full web Vitest suite 1305/1305; web typecheck/Vite production build; catalogue, progress validate, progress_dashboard --check, git diff --check. LIMITED: full unit suite excluding test_host_release_deploy.py reported 6553 passed, 68 skipped, 26 failed, 2 errors. Failures are unrelated host-sensitive subprocess/deadline and protected-config tests; Discord parametrization hits Windows 32767-character environment limit and teardown fallout. Canonical acceptance remains PARTIAL pending independent review and hosted gates.",
+        "verified_at": "2026-12-06T21:50:57Z"
       },
       "slice_history": [
         {
@@ -6411,5 +6411,5 @@
       "incoming_main": "57e524abf4860a57cf6bdd68f4e78759c7d42e89"
     }
   ],
-  "generated_at": "2026-12-06T16:36:48Z"
+  "generated_at": "2026-12-06T21:50:57Z"
 }

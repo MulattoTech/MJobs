@@ -3526,10 +3526,10 @@
     "started_at": "2026-12-06T15:38:37Z",
     "scope": "Profile-scoped dashboard read model and UI for the eleven MJ-REQ-200 metrics.",
     "acceptance_state": "The eleven-metric API and Dashboard view passed focused automated checks. Canonical acceptance remains PARTIAL pending independent review and hosted gates; the full unit suite has unrelated host-sensitive failures.",
-    "verified_at": "2026-12-06T16:36:40Z",
+    "verified_at": "2026-12-06T21:50:57Z",
     "validation": [
-      "PASS: tests/integration/test_dashboard_metrics_api.py (2 passed)",
-      "PASS: full web Vitest suite (1305 passed)",
+      "PASS: tests/integration/test_dashboard_metrics_api.py (3 passed, including the old-posting refetch regression)",
+      "PASS: Dashboard Metrics UI Vitest (7 passed) and full web Vitest suite (1305 passed)",
       "PASS: npm --prefix apps/web run build (typecheck and Vite build)",
       "PASS: catalogue, progress validate, progress_dashboard --check, git diff --check",
       "LIMITED: tests/unit excluding test_host_release_deploy.py: 6553 passed, 68 skipped, 26 failed, 2 errors; failures in host-sensitive subprocess, Windows environment-size, and protected-config setup tests."

@@ -76,6 +76,8 @@ describe('dashboard metrics view', () => {
     ]) expect(html).toContain(label);
     for (let count = 1; count <= 11; count += 1) expect(html).toContain(`>${count}<`);
     expect(html).toContain('2026-12-06 (UTC)');
+    expect(html).toContain('Distinct canonical jobs first observed today (UTC).');
+    expect(html).not.toContain('posting collected today');
     expect(html).toContain('75 or higher');
     expect(html).toContain('user-reported APPLIED status');
     expect(html).toContain('local MOCK confirmations are excluded');

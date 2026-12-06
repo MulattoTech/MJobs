@@ -21,7 +21,7 @@ type MetricDefinition = {
 
 const METRICS: MetricDefinition[] = [
   { key: 'jobs_discovered_today', label: 'Jobs discovered today', scope: 'workspace',
-    description: 'Distinct canonical jobs with a posting collected today (UTC).' },
+    description: 'Distinct canonical jobs first observed today (UTC).' },
   { key: 'unique_jobs', label: 'Unique jobs', scope: 'workspace',
     description: 'Canonical jobs saved in this workspace.' },
   { key: 'duplicates_merged', label: 'Duplicates merged', scope: 'workspace',
