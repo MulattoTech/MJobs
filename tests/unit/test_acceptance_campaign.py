@@ -339,6 +339,10 @@ def _patch_public_boundaries(monkeypatch, application):
             calls.setdefault("owned_calls", []).append((stage, context))
             return {"released": True}
 
+        def capture_stripe_domain(self, context, profile_version, *, read_containment):
+            calls["stripe_profile_version"] = profile_version
+            return read_containment("read", context)
+
     monkeypatch.setattr(httpx, "Client", Client)
     monkeypatch.setattr(acceptance_containment, "DockerCLI", Docker)
     monkeypatch.setattr(acceptance_source_containment, "OwnedPublicSourceContainment", Owned)
@@ -424,6 +428,29 @@ def test_source_setup_wrapper_receives_validated_runtime_and_same_mock_baseline(
     assert kwargs["runtime_identity"] == {
         "source_manifest_sha256": "a" * 64, "images": {"api": IMAGE_ID},
     }
+
+
+def test_stripe_capture_reads_through_the_composed_source_setup_owner(tmp_path, monkeypatch):
+    args, journey, plan = _prepared_plan(tmp_path, monkeypatch, flags=("--source-setup",))
+    # The opt-in witness has separate tests. Exercise the callback after admission.
+    plan["stripe_native_proof"] = True
+    _, application = _bind_public_artifacts(journey, plan)
+    calls = _patch_public_boundaries(monkeypatch, application)
+    additional = {"source_id": "extra-source", "provider": "remotive", "enabled": False}
+
+    class SourceSetup:
+        @staticmethod
+        def compose_owned_public_containment(owned, **_kwargs):
+            def composed(stage, context):
+                return owned(stage, {**context, "additional_source": additional})
+            return composed
+
+    callback = campaign._lazy_containment(plan, args, journey, SourceSetup)
+    context = {"provider": "wwr", "acceptance_run_id": plan["run_id"], "base_url": plan["origin"]}
+    callback("preflight", context)
+    callback.capture_stripe_domain(context, "profile-version")
+    assert calls["stripe_profile_version"] == "profile-version"
+    assert calls["owned_calls"][-1] == ("read", {**context, "additional_source": additional})
 
 
 @pytest.mark.parametrize("provider", ["wwr", "remotive"])
