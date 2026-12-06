@@ -2,7 +2,6 @@
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 import importlib
-import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -24,6 +23,7 @@ from workers.retries import discovery_retry_plan
 
 
 INSTANT = datetime(2030, 1, 1, 12, 0, 0, 500000, tzinfo=timezone.utc)
+ATTEMPTED_AT = INSTANT.replace(microsecond=720000).isoformat()
 
 
 class ReceiptClock(datetime):
@@ -33,6 +33,30 @@ class ReceiptClock(datetime):
 
 
 class SourceRetryAfterPersistenceTests(unittest.TestCase):
+    def assert_retry_after_redacted(self, source, header):
+        self.assertEqual(source["last_attempt"], ATTEMPTED_AT, "Unexpected fixture last_attempt")
+        self.assertIsNone(source["last_success"], "Unexpected fixture last_success")
+
+        def check(value, path):
+            if isinstance(value, dict):
+                for key, child in value.items():
+                    field = (*path, key)
+                    self.assertFalse(
+                        key.casefold().replace("_", "-") == "retry-after" or header in key,
+                        f"Raw Retry-After key at {field}",
+                    )
+                    check(child, field)
+            elif isinstance(value, list):
+                for index, child in enumerate(value):
+                    check(child, (*path, index))
+            else:
+                # Only the verified fixture timestamp may contain coincidental digits.
+                if path == ("last_attempt",) and value == ATTEMPTED_AT and value != header:
+                    return
+                self.assertFalse(header in str(value), f"Raw Retry-After value at {path}")
+
+        check(source, ())
+
     def exercise_cooldown(self, provider, status, *, network_primary=False, header=None):
         collection = importlib.import_module("services.discovery.sources.collect")
         requested = (INSTANT + timedelta(hours=2)).replace(microsecond=0)
@@ -62,6 +86,7 @@ class SourceRetryAfterPersistenceTests(unittest.TestCase):
 
                 with patch.object(retry_after, "datetime", ReceiptClock), \
                         patch.object(collection, "datetime", ReceiptClock), \
+                        patch.object(collection, "now", return_value=ATTEMPTED_AT), \
                         self.assertRaises(SourceError) as failed:
                     collect_source(store, failing, PROFILE["id"], transport=httpx.MockTransport(response))
                 self.assertEqual(len(calls), 2 if provider == "greenhouse" else 1)
@@ -81,7 +106,7 @@ class SourceRetryAfterPersistenceTests(unittest.TestCase):
                     }, failed.exception, INSTANT.isoformat())
                     self.assertEqual(connection.execute(select(m.jobs)).all(), [])
                     self.assertEqual(connection.execute(select(m.postings)).all(), [])
-                    self.assertNotIn(header, json.dumps(source, default=str))
+                    self.assert_retry_after_redacted(source, header)
                 if failed.exception.retry_seconds > retry_after.MAX_RETRY_SECONDS:
                     self.assertFalse(source["enabled"])
                     self.assertIsNone(plan)
@@ -125,6 +150,29 @@ class SourceRetryAfterPersistenceTests(unittest.TestCase):
         for status in (429, 503):
             with self.subTest(status=status):
                 self.exercise_cooldown("greenhouse", status, network_primary=True, header="7200")
+
+    def test_retry_after_redaction_rejects_nested_raw_values_and_keys(self):
+        for leaked in (
+            {"text": "7200"},
+            {"number": 7200},
+            {"message": "Retry in 7200 seconds"},
+            {"rEtRy_AfTeR": "redacted"},
+            {"last_attempt": ATTEMPTED_AT},
+        ):
+            with self.subTest(field=next(iter(leaked))):
+                source = {"last_attempt": ATTEMPTED_AT, "last_success": None, "details": [leaked]}
+                with self.assertRaisesRegex(AssertionError, "Raw Retry-After"):
+                    self.assert_retry_after_redacted(source, "7200")
+
+    def test_retry_after_redaction_rejects_unexpected_fixture_timestamps(self):
+        unexpected = INSTANT.replace(microsecond=172000).isoformat()
+        self.assertIn("7200", unexpected)
+        for field in ("last_success", "last_attempt"):
+            with self.subTest(field=field):
+                source = {"last_attempt": ATTEMPTED_AT, "last_success": None}
+                source[field] = unexpected
+                with self.assertRaisesRegex(AssertionError, f"Unexpected fixture {field}"):
+                    self.assert_retry_after_redacted(source, "7200")
 
     def test_extreme_or_oversized_headers_disable_automatic_collection(self):
         for provider in ("remotive", "remoteok", "wwr", "greenhouse"):

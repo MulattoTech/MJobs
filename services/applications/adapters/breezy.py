@@ -466,9 +466,18 @@ class BreezyApplicationAdapter:
                     timeout_kwargs["timeout"] = max(
                         1, min(10000, int(remaining() * 1000))
                     )
-            states = forms.first.locator("input, select, textarea").evaluate_all(
-                _CONTROL_STATE_SCRIPT, **timeout_kwargs
+            # Keep strict single-form resolution and the cooperative deadline.
+            # Locator.evaluate_all has no timeout argument; this timeout bounds
+            # locator resolution, not JavaScript execution in the renderer.
+            states = forms.evaluate(
+                "form => (" + _CONTROL_STATE_SCRIPT + ")("
+                "Array.from(form.querySelectorAll('input, select, textarea')))",
+                **timeout_kwargs,
             )
+            if check is not None:
+                check()
+            # Playwright locators also count controls inside open shadow roots.
+            control_count = forms.locator("input, select, textarea").count()
             if check is not None:
                 check()
         except (OperationCancelled, OperationTimedOut, OperationControlUnavailable):
@@ -479,7 +488,8 @@ class BreezyApplicationAdapter:
                 check()
             return analysis
         fields = analysis["fields"]
-        if not isinstance(states, list) or len(states) != len(fields):
+        if (control_count != len(fields) or not isinstance(states, list)
+                or len(states) != len(fields)):
             return analysis
         evidence = []
         for index, (field, state) in enumerate(zip(fields, states)):
