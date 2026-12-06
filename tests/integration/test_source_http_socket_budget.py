@@ -446,10 +446,63 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                     self.assertFalse(socket_select.select([], [connecting], [], 0)[1],
                                                      "Connect must still be pending at public cancellation")
                                 requested = time.monotonic()
+                                phases["cancel_post_started_at"] = requested
                                 response = client.post(f"/operations/{identifier}/cancel")
+                                phases["cancel_response_received_at"] = time.monotonic()
                                 self.assertEqual(response.status_code, 202, response.text)
+                                phases["cancel_worker_join_started_at"] = time.monotonic()
                                 worker.join(timeout=.35)
+                                phases["cancel_worker_join_finished_at"] = time.monotonic()
                                 if worker.is_alive():
+                                    join_timeout_at = phases["cancel_worker_join_finished_at"]
+                                    cancellation_observation = {
+                                        "post_ms": round((phases["cancel_response_received_at"]
+                                                           - phases["cancel_post_started_at"]) * 1000, 1),
+                                        "response_to_join_start_ms": round((phases["cancel_worker_join_started_at"]
+                                                                             - phases["cancel_response_received_at"])
+                                                                            * 1000, 1),
+                                        "join_ms": round((join_timeout_at
+                                                          - phases["cancel_worker_join_started_at"]) * 1000, 1),
+                                        "response_to_join_end_ms": round((join_timeout_at
+                                                                          - phases["cancel_response_received_at"])
+                                                                         * 1000, 1),
+                                        "worker_finished_at_join_timeout": "worker_finished_at" in phases,
+                                    }
+                                    if mode == "tls-stall":
+                                        tls_exited_at_join_timeout = tls_exited.is_set()
+                                        cancellation_observation["tls_exited_at_join_timeout"] = (
+                                            tls_exited_at_join_timeout)
+                                        cancellation_observation["tls_exit_at_join_timeout"] = (
+                                            dict(tls_exit) if tls_exited_at_join_timeout else None)
+                                        client_socket = socket_state.get("connecting_socket")
+                                        cancellation_observation["client_fd_at_join_timeout"] = (
+                                            client_socket.fileno() if client_socket is not None else None)
+                                        peer_socket = socket_state.get("connection")
+                                        peer_handoff = socket_state["peer_observation_handoff"].is_set()
+                                        cancellation_observation["peer_observation_handoff"] = peer_handoff
+                                        cancellation_observation["peer_fd_before_observation"] = (
+                                            peer_socket.fileno() if peer_socket is not None else None)
+                                        if peer_handoff and peer_socket is not None:
+                                            phases["cancel_peer_close_observation_started_at"] = time.monotonic()
+                                            try:
+                                                peer_closed = peer_closed_within(peer_socket, .3)
+                                                cancellation_observation["peer_close_observed"] = peer_closed
+                                                if peer_closed:
+                                                    socket_state["peer_closed"].set()
+                                            except (OSError, ValueError) as error:
+                                                cancellation_observation["peer_close_observation_error"] = (
+                                                    f"{type(error).__name__}: {error}")
+                                            finally:
+                                                phases["cancel_peer_close_observation_finished_at"] = time.monotonic()
+                                        else:
+                                            cancellation_observation["peer_close_observed"] = None
+                                        cancellation_observation["peer_fd_after_observation"] = (
+                                            peer_socket.fileno() if peer_socket is not None else None)
+                                        tls_exited_after_peer_observation = tls_exited.is_set()
+                                        cancellation_observation["tls_exited_after_peer_observation"] = (
+                                            tls_exited_after_peer_observation)
+                                        cancellation_observation["tls_exit_after_peer_observation"] = (
+                                            dict(tls_exit) if tls_exited_after_peer_observation else None)
                                     pending = client.get(f"/operations/{identifier}").json()
                                     # Observe natural completion before closing
                                     # the fixture listener, to distinguish a
@@ -460,7 +513,8 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                     self.fail(f"Cancellation stalled {time.monotonic()-requested:.3f}s; "
                                               f"pending={pending['state']}/cancel={pending['cancel_requested']}; "
                                               f"final={completed['state']}/{completed['error']}; "
-                                              f"HTTP_requests={socket_state['requests']}")
+                                              f"HTTP_requests={socket_state['requests']}; "
+                                              f"failure_observation={cancellation_observation}")
                                 self.assertFalse(worker.is_alive(),
                                                  f"Cancellation ignored during {mode} for {time.monotonic()-requested:.3f}s")
                             else:
