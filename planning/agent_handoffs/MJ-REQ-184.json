@@ -6,7 +6,7 @@
   "branch": "orchestrator/mjobs-46/root/error-management-ui",
   "head_sha": "de6412a099eeaf16d55f7af74b60925d050e4d40",
   "routing_state": "VERIFY",
-  "next_action": "Run live PR queue preflight for code commit de6412a099eeaf16d55f7af74b60925d050e4d40; commit the verified state receipt, publish the branch, open a PR and monitor hosted checks.",
+  "next_action": "Monitor hosted CI and native review for PR #1130; address any required findings, and retain MJ-REQ-184 as PARTIAL pending acceptance review and standalone ATS failure-persistence support.",
   "created_at": "2026-12-06T15:07:26.163129+00:00",
   "requirements": [
     "MJ-REQ-184"
