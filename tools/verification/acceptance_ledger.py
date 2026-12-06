@@ -57,6 +57,14 @@ VERIFICATION_KEYS = {
 VERIFICATION_OPTIONAL_KEYS = {
     "job_scope", "resume_imported", "stage_lineage", "employer_discovery_lineage",
 }
+VERIFICATION_PRODUCER_RECEIPTS = {
+    8: "saved_it_search_reload",
+    34: "generated_resume_comparison",
+    36: "prepared_document_pair",
+    53: "application_audit_trace",
+}
+PUBLIC_JOB_LIST_VERIFICATION_STEPS = {12, 13, 14}
+PREPROFILE_STEPS = {1, 2}
 REVIEW_OPTIONAL_KEYS = {"evidence_sha256"}
 MERGE_OPTIONAL_KEYS = {"evidence_artifact", "evidence_sha256"}
 REQUIRED_PROTECTED_CONTEXTS = {
@@ -72,7 +80,7 @@ JOURNEY_BUNDLE_ARTIFACTS = frozenset({
     "monitor_after.json", "recovery-baseline.json", "monitoring-baseline.json",
     "compose-recovery.json", "startup.json", "startup-receipt.json",
     "public-browser.json", "public-observations.json",
-    "public-source-setup.json",
+    "public-source-setup.json", "stripe-native-domain.json",
 })
 JOURNEY_SEGMENT_ARTIFACTS = {
     "ui": "ui.json", "public": "public.json",
@@ -200,7 +208,7 @@ def _validate_pass(step: dict, root: Path, label: str, errors: list[str]) -> Non
         return
     for key in ("tested_commit", "command", "observed_result", "executed_at_utc", "run_id",
                 "evidence_kind", "continuity", "evidence_artifact", "evidence_sha256"):
-        if (key == "continuity" and step.get("number") == 1
+        if (key == "continuity" and step.get("number") in PREPROFILE_STEPS
                 and verification.get(key) == {}):
             continue
         if verification.get(key) in (None, "", {}):
@@ -230,7 +238,7 @@ def _validate_pass(step: dict, root: Path, label: str, errors: list[str]) -> Non
         errors.append(f"{label} requires PUBLIC_READ_ONLY evidence; a controlled fixture is insufficient")
     continuity = verification.get("continuity")
     if (not isinstance(continuity, dict)
-            or step.get("number") != 1 and not continuity):
+            or step.get("number") not in PREPROFILE_STEPS and not continuity):
         errors.append(f"{label} PASS requires nonempty continuity metadata")
     if step.get("missing_behavior"):
         errors.append(f"{label} PASS cannot retain missing_behavior")
@@ -428,10 +436,22 @@ def _is_known_bundle_artifact(name: Any) -> bool:
             and "/" not in name and "\\" not in name and ":" not in name)
 
 
-def _segment_for_step(number: int, *, employer_public: bool = False) -> str:
-    return ("startup" if number == 1 else "public_browser" if number in {11, 16} or employer_public and 23 <= number <= 31
+def _segment_for_step(number: int, *, employer_public: bool = False, public_job_list=()) -> str:
+    return ("startup" if number == 1 else "public_browser" if number in {11, 16} or number in public_job_list
+            or employer_public and 23 <= number <= 31
             else "recovery" if 54 <= number <= 58
             else "monitor_after" if number in {59, 60} else "ui")
+
+
+def _recorded_compose_directory(files):
+    """Read the checkout identity from the first bound Compose path."""
+    if not isinstance(files, list) or not files or not isinstance(files[0], str):
+        return None
+    for flavor in (PureWindowsPath, PurePosixPath):
+        first = flavor(files[0])
+        if first.is_absolute() and first.name == "compose.yml" and ".." not in first.parts:
+            return first.parent
+    return None
 
 
 def _validate_recovery_inventory(report: dict, ui_baseline: dict, recovery_artifact: dict,
@@ -531,7 +551,7 @@ def _validate_journey_result(report: dict, counts: dict[str, int], segments: dic
                 < datetime.fromisoformat(report["started_at_utc"].replace("Z", "+00:00"))):
             errors.append("journey report failed segment predates its run")
         provider, monitoring = report.get("public_source_provider"), report.get("monitoring", False)
-        if provider not in (None, "wwr", "remotive") or type(monitoring) is not bool:
+        if provider not in (None, "wwr", "remotive", "yubhub") or type(monitoring) is not bool:
             errors.append("journey report failure has invalid producer options")
             return
         names = journey._segment_names(provider, monitoring)
@@ -708,12 +728,22 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
     loaded_segments: dict[str, tuple[dict, Path, str, dict[int, dict]]] = {}
     target_base_url = target.get("base_url") if isinstance(target, dict) else None
     employer_public = report.get("employer_observation_segment") == "public_browser"
+    stripe_native = report.get("stripe_native_proof", False)
+    if type(stripe_native) is not bool or (not stripe_native and "stripe_domain_evidence" in report):
+        errors.append("journey Stripe native proof selection is invalid")
+        return False
+    if stripe_native and report.get("employer_verification") is not True:
+        errors.append("journey Stripe native proof requires employer verification")
     if report.get("employer_observation_segment") not in {None, "public_browser"}:
         errors.append("journey employer observation segment is invalid")
     if employer_public and not callable(getattr(journey, "public_employer_identity", None)):
         errors.append("public employer evidence requires the current identity join validator")
         return False
-    relevant_segments = {_segment_for_step(step["number"], employer_public=employer_public) for step in pass_steps}
+    public_job_list = {number for number in PUBLIC_JOB_LIST_VERIFICATION_STEPS
+                       if isinstance(by_number[number].get("verification"), dict)
+                       and by_number[number]["verification"].get("evidence_artifact") == "public-observations.json"}
+    relevant_segments = {_segment_for_step(step["number"], employer_public=employer_public,
+                                           public_job_list=public_job_list) for step in pass_steps}
     if employer_public:
         relevant_segments.add("public_browser")
     relevant_segments.add("ui")
@@ -728,7 +758,7 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
                         if segment in JOURNEY_SEGMENT_ARTIFACTS}
     if "public_browser" in relevant_segments:
         segments_to_load.add("public")
-    if any(step["number"] == 9 for step in pass_steps):
+    if any(step["number"] == 9 for step in pass_steps) or stripe_native:
         segments_to_load.add("public")
     if "monitor_after" in relevant_segments:
         segments_to_load.add("monitor_prepare")
@@ -765,6 +795,11 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
             target = report.get("target", {})
             compose = artifact.get("compose_target", {})
             runtime = report.get("runtime", {})
+            directory = _recorded_compose_directory(runtime.get("compose_files"))
+            actual_directory = compose.get("project_directory") if isinstance(compose, dict) else None
+            matches_directory = (type(directory)(actual_directory) == directory
+                                 if directory is not None and isinstance(actual_directory, str)
+                                 else actual_directory == str(journey.ROOT.resolve()))
             if (artifact.get("result") != "PASS"
                     or artifact.get("external_submission_enabled") is not False
                     or artifact.get("application_id") != continuity.get("application_id")
@@ -772,7 +807,7 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
                     or compose.get("project_name") != target.get("project_name")
                     or compose.get("port") != target.get("port")
                     or compose.get("profile") != "fixture"
-                    or compose.get("project_directory") != str(journey.ROOT.resolve())
+                    or not matches_directory
                     or compose.get("compose_files") != runtime.get("compose_files")):
                 errors.append("journey recovery artifact differs from the owned fixture target")
         try:
@@ -782,7 +817,8 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
                 normalized = []
             else:
                 normalized = journey.numbered_observations(
-                    artifact, segment=segment, run_id=run_id, source=source, identity=continuity)
+                    artifact, segment="public_source" if segment == "public" else segment,
+                    run_id=run_id, source=source, identity=continuity)
         except (AttributeError, KeyError, TypeError, ValueError) as exc:
             errors.append(f"journey {segment} numbered observations are invalid: {exc}")
             continue
@@ -792,6 +828,10 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
                 continue
             if segment == "ui" and number == 9 and any(
                     step["number"] == 9 for step in pass_steps):
+                continue
+            if (segment == "ui" and isinstance(report.get("public_observations"), dict)
+                    and _segment_for_step(number, employer_public=employer_public,
+                                          public_job_list=public_job_list) == "public_browser"):
                 continue
             result_row = by_number[number]
             if result_row.get("observation") != observation:
@@ -836,6 +876,13 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
                                    for key in ("source_manifest_sha256", "images", "compose_files",
                                                "frontend_assets", "dockerfile_sha256"))):
                         errors.append("journey startup runtime differs from the report's exact runtime identity")
+                    directory = _recorded_compose_directory(runtime.get("compose_files"))
+                    if directory is not None:
+                        command = receipt.get("command", [])
+                        observed = [type(directory)(command[index + 1]) for index, arg in enumerate(command[:-1])
+                                    if arg == "--project-directory"]
+                        if observed != [directory]:
+                            errors.append("journey startup project directory differs from the exact runtime")
                     if startup.get("acceptance_observations") != [expected_startup]:
                         errors.append("journey startup numbered observation differs from validated receipt")
                     rows = journey.numbered_observations(
@@ -1033,6 +1080,28 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
             except (AttributeError, KeyError, TypeError, ValueError) as exc:
                 errors.append(f"journey public browser evidence is invalid: {exc}")
 
+    if stripe_native:
+        from cli.acceptance_native_employer import ARTIFACT, validate_receipt
+
+        stripe_loaded = _load_bundle_reference(
+            root, report_path, report.get("stripe_domain_evidence"),
+            "journey_report.stripe_domain_evidence", errors, allowed_names={ARTIFACT})
+        public_data = loaded_segments.get("public")
+        if stripe_loaded is not None and public_data is not None:
+            receipt, _, _ = stripe_loaded
+            try:
+                observation, _ = validate_receipt(
+                    receipt, ui_baseline, public_data[0], public_data[2], runtime, run_id)
+                job_id = observation["continuity"]["job_id"]
+                if not derived_baseline or not any(
+                        row.get("job_id") == job_id for row in derived_baseline["job_inventory"]["jobs"]):
+                    raise ValueError("Stripe observation is missing from its same-run inventory")
+                verification = by_number[25].get("verification") or {}
+                if verification.get("evidence_artifact") == ARTIFACT:
+                    raise ValueError("The separate Stripe proof cannot replace connected employer Step 25")
+            except (AttributeError, KeyError, TypeError, ValueError) as exc:
+                errors.append(f"journey Stripe native evidence is invalid: {exc}")
+
     if report.get("employer_discovery_lineage") != expected_employer_lineage:
         errors.append("journey employer discovery lineage differs from validated producer readback")
 
@@ -1046,7 +1115,11 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
     for step in pass_steps:
         number = step["number"]
         label = f"step {number}"
-        segment = "source_setup" if number == 9 else _segment_for_step(number, employer_public=employer_public)
+        if number == 9:
+            segment = "source_setup"
+        else:
+            segment = _segment_for_step(number, employer_public=employer_public,
+                                        public_job_list=public_job_list)
         segment_data = loaded_segments.get(segment)
         report_row = by_number[number]
         observation = report_row.get("observation")
@@ -1080,6 +1153,17 @@ def _validate_runtime_evidence(data: dict, root: Path, errors: list[str]) -> boo
             errors.append(f"{label} job_scope differs from the runner's observed job scope")
         if "resume_imported" in report_verification and verification.get("resume_imported") != report_verification.get("resume_imported"):
             errors.append(f"{label} resume lineage differs from the runner report")
+        if number in public_job_list:
+            lineage = segment_data[0].get("public_job_list_lineage")
+            if (not isinstance(lineage, dict) or report_verification.get("public_job_list_lineage") != lineage
+                    or verification.get("public_job_list_lineage") != lineage):
+                errors.append(f"{label} public job list lineage differs from the source/browser join")
+        receipt_field = VERIFICATION_PRODUCER_RECEIPTS.get(number)
+        if receipt_field:
+            producer_receipt = ui_data[0].get(receipt_field)
+            if (verification.get(receipt_field) != producer_receipt
+                    or report_verification.get(receipt_field) != producer_receipt):
+                errors.append(f"{label} {receipt_field} differs from the exact producer receipt")
         if 36 <= number <= 53:
             expected_lineage = report_lineage.get(number)
             ui_stage_lineage = ui_data[0].get("stage_lineage")
@@ -1206,9 +1290,14 @@ def validate_ledger(data: Any, root: Path, *,
         else:
             counts[status] += 1
         verification = step.get("verification")
+        optional_verification = set(VERIFICATION_OPTIONAL_KEYS)
+        if number in VERIFICATION_PRODUCER_RECEIPTS:
+            optional_verification.add(VERIFICATION_PRODUCER_RECEIPTS[number])
+        if number in PUBLIC_JOB_LIST_VERIFICATION_STEPS:
+            optional_verification.add("public_job_list_lineage")
         if _is_object(verification, VERIFICATION_KEYS,
                       f"step {number}.verification", errors,
-                      optional=VERIFICATION_OPTIONAL_KEYS):
+                      optional=optional_verification):
             for key in ("tested_commit", "evidence_artifact", "evidence_sha256", "command",
                         "observed_result", "executed_at_utc", "run_id", "evidence_kind"):
                 if (key == "command" and number == 1 and isinstance(verification.get(key), list)):

@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import json
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Event, Thread
 
 import httpx
 import pytest
@@ -10,14 +13,24 @@ from cli import __main__ as maintenance
 
 
 def _transport(handler):
-    return httpx.MockTransport(handler)
+    class MockTransport(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request):
+            response = handler(request)
+            if not response.is_stream_consumed:
+                response.read()
+            return response
+
+        async def aclose(self):
+            pass
+
+    return MockTransport()
 
 
 def test_health_get_only_and_redacted_output(capsys):
     observed = []
 
     def handler(request):
-        observed.append((request.method, request.url.host, request.url.path))
+        observed.append((request.method, request.url.host, request.url.port, request.url.path))
         return httpx.Response(200, json={
             "status": "ok", "check": "liveness", "mode": "LOCAL_FIRST",
             "operation_mode": "FIXTURE", "external_submission_enabled": False,
@@ -26,7 +39,7 @@ def test_health_get_only_and_redacted_output(capsys):
 
     assert maintenance.main(["health"], transport=_transport(handler)) == 0
     output = capsys.readouterr()
-    assert observed == [("GET", "127.0.0.1", "/health")]
+    assert observed == [("GET", "127.0.0.1", 18700, "/health")]
     assert json.loads(output.out) == {
         "check": "liveness", "external_submission_enabled": False,
         "mode": "LOCAL_FIRST", "operation_mode": "FIXTURE", "status": "ok",
@@ -76,16 +89,78 @@ def test_refuses_noncanonical_or_nonloopback_origins(origin, capsys):
     assert "password" not in out.err
 
 
-def test_accepts_canonical_ipv6_loopback(capsys):
+def test_refuses_ipv6_loopback_until_api_host_policy_supports_it(capsys):
+    observed = []
+
     def handler(request):
-        assert request.url.host == "::1"
-        assert request.url.path == "/health"
+        observed.append(request.url.host)
         return httpx.Response(200, json={"status": "ok", "check": "liveness",
             "external_submission_enabled": False, "mode": "LOCAL_FIRST",
             "operation_mode": "PERSONAL"})
     assert maintenance.main(["--base-url", "http://[::1]:4321", "health"],
-                            transport=_transport(handler)) == 0
-    assert json.loads(capsys.readouterr().out)["operation_mode"] == "PERSONAL"
+                            transport=_transport(handler)) == 2
+    out = capsys.readouterr()
+    assert observed == []
+    assert "CLI_ORIGIN_INVALID" in out.err
+
+
+def test_total_deadline_bounds_slow_loopback_response(monkeypatch, capsys):
+    monkeypatch.setattr(maintenance, "REQUEST_TIMEOUT_SECONDS", 0.5, raising=False)
+    finished = Event()
+    observed = []
+
+    class SlowHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            observed.append((self.command, self.path))
+            parts = (
+                b'{"status":"ok",',
+                b'"check":"liveness",',
+                b'"mode":"LOCAL_FIRST",',
+                b'"operation_mode":"FIXTURE",',
+                b'"external_submission_enabled":false}',
+            )
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Transfer-Encoding", "chunked")
+                self.end_headers()
+                for part in parts:
+                    self.wfile.write(f"{len(part):X}\r\n".encode() + part + b"\r\n")
+                    self.wfile.flush()
+                    time.sleep(0.12)
+                self.wfile.write(b"0\r\n\r\n")
+                self.wfile.flush()
+            except OSError:
+                # The client should close its stream when its total deadline expires.
+                pass
+            finally:
+                finished.set()
+
+        def log_message(self, _format, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), SlowHandler)
+    server.daemon_threads = True
+    thread = Thread(target=server.serve_forever, daemon=True)
+    started = time.monotonic()
+    try:
+        thread.start()
+        origin = "http://127.0.0.1:" + str(server.server_address[1])
+        result = maintenance.main(["--base-url", origin, "health"])
+        elapsed = time.monotonic() - started
+        out = capsys.readouterr()
+        assert result == 2
+        assert elapsed < 0.8
+        assert observed == [("GET", "/health")]
+        assert "CLI_REMOTE_UNAVAILABLE" in out.err
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=1)
+        assert not thread.is_alive()
+        assert finished.wait(1)
 
 
 def test_refuses_redirect_without_following_external_location(capsys):

@@ -6,16 +6,17 @@ Only the server's existing liveness and configured-source readbacks are exposed.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import sys
 from urllib.parse import urlsplit
 
 import httpx
 
-
 MAX_RESPONSE_BYTES = 1_048_576
 MAX_SOURCE_ROWS = 1_000
-DEFAULT_BASE_URL = "http://127.0.0.1:8000"
+REQUEST_TIMEOUT_SECONDS = 3.0
+DEFAULT_BASE_URL = "http://127.0.0.1:18700"
 
 
 class CLIError(ValueError):
@@ -36,38 +37,45 @@ def _validated_origin(value: str) -> str:
             or parsed.path not in ("", "/") or parsed.query or parsed.fragment
             or parsed.username is not None or parsed.password is not None):
         raise CLIError("CLI_ORIGIN_INVALID")
-    host = parsed.hostname
-    expected = f"127.0.0.1:{port}" if host == "127.0.0.1" else (
-        f"[::1]:{port}" if host == "::1" else None)
-    if expected is None or parsed.netloc != expected:
+    if parsed.hostname != "127.0.0.1":
+        raise CLIError("CLI_ORIGIN_INVALID")
+    expected = f"127.0.0.1:{port}"
+    if parsed.netloc != expected:
         raise CLIError("CLI_ORIGIN_INVALID")
     return "http://" + expected
 
 
-def _request_json(origin: str, path: str, *, transport=None):
+async def _request_json(origin: str, path: str, *, transport=None):
     try:
-        with httpx.Client(timeout=httpx.Timeout(3.0, connect=1.0),
-                          trust_env=False, follow_redirects=False,
-                          transport=transport) as client:
-            with client.stream("GET", origin + path,
-                               headers={"Accept": "application/json"}) as response:
-                if (response.status_code != 200
-                        or response.headers.get("content-type", "").split(";")[0].strip().lower()
-                        != "application/json"
-                        or response.headers.get("content-encoding", "identity").strip().lower()
-                        not in ("", "identity")):
-                    raise CLIError("CLI_REMOTE_UNAVAILABLE")
-                chunks = bytearray()
-                # An in-memory MockTransport response can already be consumed.
-                # A real streamed response stays raw and is bounded as read.
-                raw_stream = ((response.content,) if response.is_stream_consumed
-                              else response.iter_raw())
-                for chunk in raw_stream:
+        timeout = httpx.Timeout(REQUEST_TIMEOUT_SECONDS,
+                                connect=min(1.0, REQUEST_TIMEOUT_SECONDS))
+        async with (
+            asyncio.timeout(REQUEST_TIMEOUT_SECONDS),
+            httpx.AsyncClient(timeout=timeout, trust_env=False,
+                              follow_redirects=False,
+                              transport=transport) as client,
+            client.stream("GET", origin + path,
+                          headers={"Accept": "application/json"}) as response,
+        ):
+            if (response.status_code != 200
+                    or response.headers.get("content-type", "").split(";")[0].strip().lower()
+                    != "application/json"
+                    or response.headers.get("content-encoding", "identity").strip().lower()
+                    not in ("", "identity")):
+                raise CLIError("CLI_REMOTE_UNAVAILABLE")
+            chunks = bytearray()
+            if response.is_stream_consumed:
+                chunk = response.content
+                if len(chunk) > MAX_RESPONSE_BYTES:
+                    raise CLIError("CLI_RESPONSE_TOO_LARGE")
+                chunks.extend(chunk)
+            else:
+                async for chunk in response.aiter_raw():
                     if len(chunks) + len(chunk) > MAX_RESPONSE_BYTES:
                         raise CLIError("CLI_RESPONSE_TOO_LARGE")
                     chunks.extend(chunk)
         result = json.loads(chunks)
-    except (httpx.RequestError, httpx.StreamError, httpx.DecodingError,
+    except (TimeoutError, httpx.RequestError, httpx.StreamError, httpx.DecodingError,
             UnicodeError, json.JSONDecodeError):
         raise CLIError("CLI_REMOTE_UNAVAILABLE") from None
     if not isinstance(result, dict):
@@ -110,7 +118,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="python -m cli",
         description="Bounded read-only MJobs maintenance against a local API.")
     parser.add_argument("--base-url", default=DEFAULT_BASE_URL,
-                        help="Numeric loopback API origin only (default: 127.0.0.1:8000)")
+                        help="IPv4 loopback API origin only (default: 127.0.0.1:18700)")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("health", help="Read API liveness without changing state")
     source = commands.add_parser("source", help="Configured job source readbacks")
@@ -124,9 +132,11 @@ def main(argv=None, *, transport=None) -> int:
     try:
         origin = _validated_origin(args.base_url)
         if args.command == "health":
-            payload = _health(_request_json(origin, "/health", transport=transport))
+            payload = _health(asyncio.run(
+                _request_json(origin, "/health", transport=transport)))
         elif args.command == "source" and args.source_command == "list":
-            payload = _sources(_request_json(origin, "/sources", transport=transport))
+            payload = _sources(asyncio.run(
+                _request_json(origin, "/sources", transport=transport)))
         else:
             raise CLIError("CLI_UNSUPPORTED_COMMAND")
     except CLIError as error:

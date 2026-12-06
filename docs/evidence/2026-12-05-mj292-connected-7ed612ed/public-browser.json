@@ -1,0 +1,456 @@
+{
+  "acceptance_observations": [
+    {
+      "checks": {
+        "public_jobs_visible_in_same_profile_ui": true
+      },
+      "continuity": {
+        "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+        "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+        "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+        "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6",
+        "selected_application_job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b"
+      },
+      "status": "PASS",
+      "step": 11
+    },
+    {
+      "checks": {
+        "source_remote_restriction_visible": true
+      },
+      "continuity": {
+        "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+        "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+        "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+        "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6",
+        "selected_application_job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b"
+      },
+      "status": "PASS",
+      "step": 16
+    }
+  ],
+  "acceptance_run_id": "mj292-protected-yubhub-7ed612ede926-v2",
+  "application_id": "539a02d9b25c8a12f77cc5ffec23e46668e9c3427d152643f803521457dfb43c",
+  "baseline_readback": {
+    "after_sha256": "ab92a6e2259dfc6cc4beaa542f1649838493f47c7c3740f3d0623dffd7b7c5c5",
+    "before_sha256": "ab92a6e2259dfc6cc4beaa542f1649838493f47c7c3740f3d0623dffd7b7c5c5",
+    "document_ids": [
+      "0e530741369a4569d746dcc39db673e77579b3da413bcce5dfb8f8045695b636",
+      "10f7729b932c1b15967b8e10a9850da0f5adf3713038e7b6ceab3032f8c8a0d7",
+      "4792558858dc702c3b8b6d87c436231aa236290c070664df4366a07263af7f5d",
+      "5d9eadfb2ab9ef93652d0c829786ac8c097c97b8a4a88ed9bad00de2cc12543c",
+      "70bdcc3f96c93a13647c8f23f7e8ef4b6e85126547e350c220cf7cd52b5863cb",
+      "8be001a43e70abc07265cd4a4c7188c01c7352bcff5141c4f56c6c2a4ce1b2d7",
+      "9009d2527d8573364174bd7c3c74248c6db0dcc8027ffbab57a1595437e8669d",
+      "98571ec1667ebc078893575550a0b5511319351c9c5e2103e757c552e63570b9",
+      "a20a776b56a1fd9045652f1545e9c51945fe56c7c01b1a604ca504fb9177f2c2",
+      "d405b6466cfc342f6e7cf2d2e4d010cd48d3d9c541be85e45e6a6dfc958b20eb",
+      "d56c6a685ff04d703b5ff704ce679772579b62a19da1869aaf392c30ebff6b84",
+      "d9b8c3b8e1d78301c231f72741262b944b9ef7b1c3edc733eaeaf079519cf547"
+    ],
+    "profile_version": "5b181b15927038de1fbc0346f94ce37a7cfc462cb11f5b3a9d76957f88b32ce6",
+    "selected_application_job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+    "selected_application_route_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+    "unchanged": true
+  },
+  "browser": {
+    "blocked_write_attempts": 7,
+    "blocked_write_paths": [
+      {
+        "method": "POST",
+        "path": "/profiles/99d4c05c-a227-4a41-9f9c-4bf97d333070/jobs/168c0652eecc6c89926879e665fb62336e629dbd335c55f96afcc8b959368507/view"
+      },
+      {
+        "method": "POST",
+        "path": "/profiles/99d4c05c-a227-4a41-9f9c-4bf97d333070/jobs/47a66ceb94a99cdaae470139c0a0293d16f44c4386d3891b907f5567c5af3fba/view"
+      },
+      {
+        "method": "POST",
+        "path": "/profiles/99d4c05c-a227-4a41-9f9c-4bf97d333070/jobs/5e6b5fb2cb7347e6a4c677d5d194863a907589c72b52febbc71cbaedd9f6af08/view"
+      },
+      {
+        "method": "POST",
+        "path": "/profiles/99d4c05c-a227-4a41-9f9c-4bf97d333070/jobs/605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533/view"
+      },
+      {
+        "method": "POST",
+        "path": "/profiles/99d4c05c-a227-4a41-9f9c-4bf97d333070/jobs/eb86df6dcfb804502d8bf6dfe83507c4d7aa49f71feca0da028bff9d4cd98f34/view"
+      },
+      {
+        "method": "POST",
+        "path": "/profiles/99d4c05c-a227-4a41-9f9c-4bf97d333070/jobs/605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533/view"
+      },
+      {
+        "method": "POST",
+        "path": "/profiles/99d4c05c-a227-4a41-9f9c-4bf97d333070/jobs/3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f/view"
+      }
+    ],
+    "external_requests": 0,
+    "get_head_only": true,
+    "loopback_only": true,
+    "page_errors": 0
+  },
+  "collection_operation_id": "39e17556cf41942b144e593135bb79d487e0c7370c948959bc03ee96410cddd2",
+  "collection_request_id": "public-observation-04550e0f2c9c44b1a8040113fa5f64bd",
+  "employer_observation": {
+    "capture_sha256": "58ca24e5212a350d2431c351f23ae1701362bb5dea629a75965d0be97fe88e12",
+    "checks": {
+      "employer_ats_tenant_identified": true,
+      "employer_careers_page_found": true,
+      "employer_discovery_ran_automatically": true,
+      "employer_duplicate_sources_collapsed": true,
+      "employer_only_opening_observed": true,
+      "employer_openings_enumerated": true,
+      "employer_source_enrolled_automatically": true,
+      "official_employer_domain_verified": true,
+      "previously_unknown_employer_observed": true
+    },
+    "child_source_cleanup_sha256": "004a46d7f781a26fe3042137dfd39fbe2d40c529f12f7da8b0089d1c3aadb134",
+    "company_source_enabled": false,
+    "company_source_id": "9f46254bc42127531e4f9fc1740223c5bc395a7086288077e2afbecc31641b60",
+    "job_ids": [
+      "3231029be77e97fdaed55fec41d937074091971c9f129ccdc459fe8bec88517f",
+      "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533"
+    ],
+    "job_readbacks_sha256": "c1a0d19b2a9e7b01b7e708f9fb8b1e74e6023e4fd10711627f4c334b4de5abf4",
+    "native_source_enabled": false,
+    "schema_version": 1,
+    "sha256": "9b329b3d281e37f27670087a870e9abf678cd1fbce58ea6d654df0dd3a7f1e2a",
+    "source_view_sha256": "0eade53f41d006259bee8ba8c3b929f2c56b427583923ae5efe0c17ad7bf31ca"
+  },
+  "endpoint": "https://api.yubhub.co/search?q=Backend+Engineer&perPage=10&country=US&arrangement=remote",
+  "evidence_kind": "PUBLIC_BROWSER_READ_ONLY",
+  "execution_scope": "LIVE_PUBLIC_READ_ONLY",
+  "job_list_observation": {
+    "admitted_job_ids": [
+      "168c0652eecc6c89926879e665fb62336e629dbd335c55f96afcc8b959368507",
+      "47a66ceb94a99cdaae470139c0a0293d16f44c4386d3891b907f5567c5af3fba",
+      "5e6b5fb2cb7347e6a4c677d5d194863a907589c72b52febbc71cbaedd9f6af08",
+      "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+      "eb86df6dcfb804502d8bf6dfe83507c4d7aa49f71feca0da028bff9d4cd98f34"
+    ],
+    "observations": [
+      {
+        "checks": {
+          "matching_job_visible": true,
+          "nonmatching_job_hidden": true
+        },
+        "probe": {
+          "excluded_job_ids": [
+            "eb86df6dcfb804502d8bf6dfe83507c4d7aa49f71feca0da028bff9d4cd98f34",
+            "5e6b5fb2cb7347e6a4c677d5d194863a907589c72b52febbc71cbaedd9f6af08",
+            "168c0652eecc6c89926879e665fb62336e629dbd335c55f96afcc8b959368507"
+          ],
+          "matching_job_id": "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+          "query_sha256": "ca4c998c318731caa9ccee19c12c8bfc20c6c6605ecfff9551c11748cf464e87",
+          "visible_job_ids": [
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+            "47a66ceb94a99cdaae470139c0a0293d16f44c4386d3891b907f5567c5af3fba"
+          ]
+        },
+        "status": "PASS",
+        "step": 12
+      },
+      {
+        "checks": {
+          "filtered_job_visible": true,
+          "other_title_hidden": true
+        },
+        "probe": {
+          "excluded_job_ids": [
+            "47a66ceb94a99cdaae470139c0a0293d16f44c4386d3891b907f5567c5af3fba",
+            "eb86df6dcfb804502d8bf6dfe83507c4d7aa49f71feca0da028bff9d4cd98f34",
+            "5e6b5fb2cb7347e6a4c677d5d194863a907589c72b52febbc71cbaedd9f6af08",
+            "168c0652eecc6c89926879e665fb62336e629dbd335c55f96afcc8b959368507"
+          ],
+          "expected_job_ids": [
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533"
+          ],
+          "title_sha256": "851d43596fc97328929e8bbf71be27b088ac01f377855bf4fdf6c0814a99d343",
+          "visible_job_ids": [
+            "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533"
+          ]
+        },
+        "status": "PASS",
+        "step": 13
+      },
+      {
+        "checks": {
+          "match_sort_order": true
+        },
+        "ranked_jobs": [
+          {
+            "job_id": "5e6b5fb2cb7347e6a4c677d5d194863a907589c72b52febbc71cbaedd9f6af08",
+            "match_score": 11.76
+          },
+          {
+            "job_id": "168c0652eecc6c89926879e665fb62336e629dbd335c55f96afcc8b959368507",
+            "match_score": 8.33
+          },
+          {
+            "job_id": "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+            "match_score": 0
+          },
+          {
+            "job_id": "47a66ceb94a99cdaae470139c0a0293d16f44c4386d3891b907f5567c5af3fba",
+            "match_score": 0
+          },
+          {
+            "job_id": "eb86df6dcfb804502d8bf6dfe83507c4d7aa49f71feca0da028bff9d4cd98f34",
+            "match_score": 0
+          }
+        ],
+        "status": "PASS",
+        "step": 14,
+        "title_sorted_jobs": [
+          {
+            "job_id": "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+            "match_score": 0
+          },
+          {
+            "job_id": "47a66ceb94a99cdaae470139c0a0293d16f44c4386d3891b907f5567c5af3fba",
+            "match_score": 0
+          },
+          {
+            "job_id": "eb86df6dcfb804502d8bf6dfe83507c4d7aa49f71feca0da028bff9d4cd98f34",
+            "match_score": 0
+          },
+          {
+            "job_id": "5e6b5fb2cb7347e6a4c677d5d194863a907589c72b52febbc71cbaedd9f6af08",
+            "match_score": 11.76
+          },
+          {
+            "job_id": "168c0652eecc6c89926879e665fb62336e629dbd335c55f96afcc8b959368507",
+            "match_score": 8.33
+          }
+        ]
+      }
+    ],
+    "schema_version": 1,
+    "source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca",
+    "source_scoped_job_ids": [
+      "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+      "47a66ceb94a99cdaae470139c0a0293d16f44c4386d3891b907f5567c5af3fba",
+      "eb86df6dcfb804502d8bf6dfe83507c4d7aa49f71feca0da028bff9d4cd98f34",
+      "5e6b5fb2cb7347e6a4c677d5d194863a907589c72b52febbc71cbaedd9f6af08",
+      "168c0652eecc6c89926879e665fb62336e629dbd335c55f96afcc8b959368507"
+    ]
+  },
+  "observations": [
+    {
+      "checks": {
+        "active_profile_matches": true,
+        "application_provider_visible": true,
+        "canonical_job_id_bound_to_selected_detail_readback": true,
+        "job_card_company_visible": true,
+        "job_card_title_visible": true,
+        "job_detail_company_visible": true,
+        "job_detail_title_visible": true,
+        "location_visible": true,
+        "native_posting_id_bound_to_source_snapshot": true,
+        "remote_type_visible": true,
+        "snapshot_hash_visible": true,
+        "source_provider_visible": true,
+        "source_reference_link_visible": true,
+        "source_remote_restriction_visible": false
+      },
+      "company": "GDIT",
+      "job_id": "168c0652eecc6c89926879e665fb62336e629dbd335c55f96afcc8b959368507",
+      "native_posting_id": "job_284d85f2-fa4",
+      "normalized_posting_sha256s": {
+        "993c384504509e80970693b06b9d08b7e7a44e48f657c1139287c6f334a8eb50": "b6bf975ccf03dbd0818e9cf773d623be95295e6db10cd3c30204df2b2f96e399"
+      },
+      "primary_provider": "yubhub",
+      "primary_source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca",
+      "provider": "yubhub",
+      "restriction": null,
+      "selected_job_api_readback_sha256": "2f87a6439b09903f35e9e5a211c8c920bddcc1ba750fdb898a6f1ef106a20f89",
+      "source_endpoint": "https://api.yubhub.co/search?q=Backend+Engineer&perPage=10&country=US&arrangement=remote",
+      "source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca",
+      "title": "Senior Backend Engineer - Microservices"
+    },
+    {
+      "checks": {
+        "active_profile_matches": true,
+        "application_provider_visible": true,
+        "canonical_job_id_bound_to_selected_detail_readback": true,
+        "job_card_company_visible": true,
+        "job_card_title_visible": true,
+        "job_detail_company_visible": true,
+        "job_detail_title_visible": true,
+        "location_visible": true,
+        "native_posting_id_bound_to_source_snapshot": true,
+        "remote_type_visible": true,
+        "snapshot_hash_visible": true,
+        "source_provider_visible": true,
+        "source_reference_link_visible": true,
+        "source_remote_restriction_visible": false
+      },
+      "company": "Spotify",
+      "job_id": "47a66ceb94a99cdaae470139c0a0293d16f44c4386d3891b907f5567c5af3fba",
+      "native_posting_id": "job_308ce388-15b",
+      "normalized_posting_sha256s": {
+        "4a4f0c0cb8edfb9c2f41b3502118df9d4756322a99fb684f07d23533e1165dd3": "1b222c9a5027ec6bee3384a5a26135838907d774e88411249ab4fb6da74143bb"
+      },
+      "primary_provider": "yubhub",
+      "primary_source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca",
+      "provider": "yubhub",
+      "restriction": null,
+      "selected_job_api_readback_sha256": "7ee8ca27dc30e7c8dbcf3dc83488fe224decb8ad85e5313d794e028c23a078bc",
+      "source_endpoint": "https://api.yubhub.co/search?q=Backend+Engineer&perPage=10&country=US&arrangement=remote",
+      "source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca",
+      "title": "Backend Engineer - Data Infrastructure"
+    },
+    {
+      "checks": {
+        "active_profile_matches": true,
+        "application_provider_visible": true,
+        "canonical_job_id_bound_to_selected_detail_readback": true,
+        "job_card_company_visible": true,
+        "job_card_title_visible": true,
+        "job_detail_company_visible": true,
+        "job_detail_title_visible": true,
+        "location_visible": true,
+        "native_posting_id_bound_to_source_snapshot": true,
+        "remote_type_visible": true,
+        "snapshot_hash_visible": true,
+        "source_provider_visible": true,
+        "source_reference_link_visible": true,
+        "source_remote_restriction_visible": false
+      },
+      "company": "Langfuse",
+      "job_id": "5e6b5fb2cb7347e6a4c677d5d194863a907589c72b52febbc71cbaedd9f6af08",
+      "native_posting_id": "job_87bb1661-5c4",
+      "normalized_posting_sha256s": {
+        "f255e720916efbd3e13a45e6ff1c267fadc0224d21e539ce85ae3219349e4b81": "82614f523922f3b57555c7be911b5381b24ec4b5a5d9afe07bd24b07b38d1973"
+      },
+      "primary_provider": "yubhub",
+      "primary_source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca",
+      "provider": "yubhub",
+      "restriction": null,
+      "selected_job_api_readback_sha256": "f8b589512a96266abf34fa0b8c03d87108684a9d4e63746396aa3f1850a69a7f",
+      "source_endpoint": "https://api.yubhub.co/search?q=Backend+Engineer&perPage=10&country=US&arrangement=remote",
+      "source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca",
+      "title": "Langfuse - Senior Backend Engineer (US-East)"
+    },
+    {
+      "checks": {
+        "active_profile_matches": true,
+        "application_provider_visible": true,
+        "canonical_job_id_bound_to_selected_detail_readback": true,
+        "job_card_company_visible": true,
+        "job_card_title_visible": true,
+        "job_detail_company_visible": true,
+        "job_detail_title_visible": true,
+        "location_visible": true,
+        "native_posting_id_bound_to_source_snapshot": true,
+        "remote_type_visible": true,
+        "snapshot_hash_visible": true,
+        "source_provider_visible": true,
+        "source_reference_link_visible": true,
+        "source_remote_restriction_visible": true
+      },
+      "company": "Stripe",
+      "job_id": "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+      "native_posting_id": "job_325efb42-19c",
+      "normalized_posting_sha256s": {
+        "c0eb4a8b81a66485ff940947e72d1730690eeaabced013b95a87b9355c84994a": "2e96766f611ae1fecdc1b49eb9829c823736d0251c21049153f58f8029532501"
+      },
+      "primary_provider": "greenhouse",
+      "primary_source_id": "6ad9247ee5f205283b471a5a020af737ab69bda73ab4469c7d843375d2a6ebb6",
+      "provider": "greenhouse",
+      "restriction": {
+        "claim_scope": "SOURCE_REPORTED_LOCATION_ONLY; NOT_WORK_AUTHORIZATION",
+        "source_field": "location",
+        "source_value": "US-Remote",
+        "visible": true
+      },
+      "selected_job_api_readback_sha256": "fe20a6c59a100c9da6ecc5c1f64e0707d92d704bf850368a88f4962b978faedf",
+      "source_endpoint": "https://api.yubhub.co/search?q=Backend+Engineer&perPage=10&country=US&arrangement=remote",
+      "source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca",
+      "title": "Backend Engineer, Core Technology"
+    },
+    {
+      "checks": {
+        "active_profile_matches": true,
+        "application_provider_visible": true,
+        "canonical_job_id_bound_to_selected_detail_readback": true,
+        "job_card_company_visible": true,
+        "job_card_title_visible": true,
+        "job_detail_company_visible": true,
+        "job_detail_title_visible": true,
+        "location_visible": true,
+        "native_posting_id_bound_to_source_snapshot": true,
+        "remote_type_visible": true,
+        "snapshot_hash_visible": true,
+        "source_provider_visible": true,
+        "source_reference_link_visible": true,
+        "source_remote_restriction_visible": true
+      },
+      "company": "GitLab",
+      "job_id": "eb86df6dcfb804502d8bf6dfe83507c4d7aa49f71feca0da028bff9d4cd98f34",
+      "native_posting_id": "job_a9f5442f-02b",
+      "normalized_posting_sha256s": {
+        "5f9a350700f162b284a3822769c526d7035ef30155680e56a8a5df9f4b15dec5": "d795d4e2b4f4254c499302ed600f67f569205f3ebc298438c5498e3135d98ae1"
+      },
+      "primary_provider": "yubhub",
+      "primary_source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca",
+      "provider": "yubhub",
+      "restriction": {
+        "claim_scope": "SOURCE_REPORTED_LOCATION_ONLY; NOT_WORK_AUTHORIZATION",
+        "source_field": "location",
+        "source_value": "Remote, Canada",
+        "visible": true
+      },
+      "selected_job_api_readback_sha256": "872e627ea5f6c5d637eed2af3f7c5ea7307ca3a876f926bb7bb3fd5fa8846fb4",
+      "source_endpoint": "https://api.yubhub.co/search?q=Backend+Engineer&perPage=10&country=US&arrangement=remote",
+      "source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca",
+      "title": "Backend Engineer, Knowledge Graph (Rust)"
+    }
+  ],
+  "observed_real_job_ids": [
+    "168c0652eecc6c89926879e665fb62336e629dbd335c55f96afcc8b959368507",
+    "47a66ceb94a99cdaae470139c0a0293d16f44c4386d3891b907f5567c5af3fba",
+    "5e6b5fb2cb7347e6a4c677d5d194863a907589c72b52febbc71cbaedd9f6af08",
+    "605d3bca103577bd107849a7e1ae1e9f879f5fc76698376138f8f22190f36533",
+    "eb86df6dcfb804502d8bf6dfe83507c4d7aa49f71feca0da028bff9d4cd98f34"
+  ],
+  "operation_id": "d731fbc998d7c389b6042da32bf304eaedcc9d2cb425d9d48045eeb5780d67e3",
+  "profile_id": "99d4c05c-a227-4a41-9f9c-4bf97d333070",
+  "provider": "yubhub",
+  "request_id": "c37c2994-7177-48ad-a6fd-747f7c9fccc6",
+  "result": "PASS",
+  "runtime_identity": {
+    "dockerfile_sha256": "0571d18fa361738d15fa910bfcf5dc8abdf5bce11d6e7108c82ee450b7e464e4",
+    "frontend_assets": {
+      "assets/index-BYoKyum1.css": "62f0bbf50c044d4ad96b705c424b3178792f69d174ffde337045c6b8232c2539",
+      "assets/index-UynjNX7y.js": "e57cac741a4c173cf37f519235084079bac0b1a029501b8a07df9caed9f3d89e",
+      "index.html": "911868d2e0f4324a576e147c6f635d07757100b0961eb85ba5874278e24af71e"
+    },
+    "images": {
+      "ai-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "api": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "company-discovery-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "document-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "mock": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "postgres": "sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f",
+      "redis": "sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f",
+      "scheduler": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "source-worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc",
+      "worker": "sha256:837a64cc7e15e76ecfa965e2542277c8f329e87efc40625ee516aeb09e0768dc"
+    },
+    "source_manifest_sha256": "f78369841c3312f1d00bb7eff7791bae5592eb9da4bc29290e4c65f0674b1a43"
+  },
+  "runtime_identity_sha256": "d6b020047e1aebfd201a47e98220e8ec7a114c93c2a09277725a10dbc6e1503b",
+  "schema_version": 1,
+  "selected_application_job_id": "9e0abddab52d66c7ac71216822d93122e7d7d0a35610b75c47c3866598bb585b",
+  "sha256": "6ec6aaea851d61aa10ca6645ed350c596114b83ba959efc2261525213a85dd4b",
+  "source": {
+    "commit": "7ed612ede926add62fb7107b617dab32d30d62f2",
+    "tree": "fde0c37c26b56b70e7667727e584ef957a72fdb0",
+    "working_tree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "working_tree_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "source_id": "01ddd4ec6c068aea626c537dd044905c274aa7491ee93e2f412860f68c8ef9ca",
+  "timestamp_utc": "2026-12-05T15:25:35.857954Z"
+}
