@@ -5987,5 +5987,30 @@
     "physical_host_reboot": "NOT_RUN",
     "next_candidate": "Reconcile live Project1 and original #275/MJ-REQ-274 process restart recovery before any new claim. No automatic continuation."
   },
-  "historical_lists_policy": "Cumulative capability/test/limitation lists below retain dated historical observations, including failed and superseded runs. Current authority is CAPABILITY_MATRIX plus last_verified_checkpoint/current_slice and the latest milestone. A historical NOT_RUN/failure is never silently rewritten as a current PASS."
+  "historical_lists_policy": "Cumulative capability/test/limitation lists below retain dated historical observations, including failed and superseded runs. Current authority is CAPABILITY_MATRIX plus last_verified_checkpoint/current_slice and the latest milestone. A historical NOT_RUN/failure is never silently rewritten as a current PASS.",
+  "job_card_slice": {
+    "issue": 188,
+    "requirement_id": "MJ-REQ-187",
+    "status": "SOURCE_VERIFIED",
+    "acceptance_status": "PARTIAL",
+    "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "branch": "orchestrator/job-card/mj-req-187-job-card",
+    "verified_at_utc": "2026-12-06T16:25:22Z",
+    "verification": {
+      "frontend_tests": "PASS: 1,301 passed across 166 files",
+      "frontend_typecheck": "PASS",
+      "frontend_lint": "PASS: 317 files",
+      "frontend_quality": "PASS: 6 checks",
+      "frontend_build": "PASS: Vite build completed with existing large-chunk warning",
+      "api_integration": "PASS: tests/integration/test_application_capability_filter.py, 5 passed",
+      "catalogue_progress_dashboard_skills": "PASS",
+      "unit_suite": "PARTIAL: 6,558 passed, 68 skipped, 21 failed, 2 errored; reproduced failures include unrelated Windows slow-drip transport timing, protected-config temp ACL setup, and pytest oversized environment-variable cases; test_host_release_deploy.py excluded because fcntl is POSIX-only",
+      "git_diff_check": "PASS"
+    },
+    "known_limitations": [
+      "Formal requirement acceptance remains PARTIAL pending independent review and complete acceptance evidence.",
+      "Frontend format:check reports four unchanged baseline files outside this slice."
+    ],
+    "next_action": "Commit with machine-readable provenance, run live PR queue preflight, open a draft PR, and complete independent review."
+  }
 }

@@ -27,7 +27,7 @@ describe('selectable cards in the Jobs and Applications views', () => {
     }
 
     expect({ invalidDescendants, unnamedCards }).toEqual({ invalidDescendants: [], unnamedCards: [] });
-    expect([...mainSource.matchAll(/<SelectableCard\b/g)]).toHaveLength(3);
+    expect([...mainSource.matchAll(/<SelectableCard\b/g)]).toHaveLength(2);
   });
 
   it('renders a named native button with phrasing content only', () => {
