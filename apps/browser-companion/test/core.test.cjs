@@ -22,6 +22,14 @@ test('backend origins are restricted to plain loopback origins', () => {
   }
 });
 
+test('secret-like path keys redact their following value before capture', () => {
+  for (const key of ['api-key', 'access-token']) {
+    const cleaned = cleanPageUrl(`https://jobs.example/${key}/private-value/role/42`);
+    assert.equal(new URL(cleaned).pathname, `/${key}/[REDACTED]/role/42`);
+    assert.equal(cleaned.includes('private-value'), false);
+  }
+});
+
 test('canonical resolution requires one exact title and company match', () => {
   const jobs = [
     { id: 'job-1', title: 'Senior Engineer', company: 'Northstar Labs' },
@@ -65,16 +73,18 @@ test('manual capture payload is allowlisted, bounded, and keeps its retry key', 
     company: 'Example Co',
     description: 'Role description',
     location: 'Remote',
-    pageUrl: 'https://jobs.example/session/path-secret/role?job=123&token=private#details',
+    pageUrl: 'https://jobs.example/api-key/api-secret/access-token/access-secret/session/path-secret/role?job=123&token=private#details',
     extractionSource: 'JOBPOSTING_SCHEMA',
     rawHtml: '<script>private</script>',
   };
   const payload = createManualCapturePayload(capture, 'profile-1', 'request-1');
   assert.equal(payload.request_id, 'request-1');
-  assert.equal(payload.reference_url, 'https://jobs.example/session/[REDACTED]/role?job=123');
+  assert.equal(payload.reference_url, 'https://jobs.example/api-key/[REDACTED]/access-token/[REDACTED]/session/[REDACTED]/role?job=123');
   assert.equal(payload.application_url, null);
   assert.equal(payload.source_details.capture_method, 'BROWSER_COMPANION');
   assert.equal(Object.hasOwn(payload, 'rawHtml'), false);
   assert.equal(JSON.stringify(payload).includes('private'), false);
+  assert.equal(JSON.stringify(payload).includes('api-secret'), false);
+  assert.equal(JSON.stringify(payload).includes('access-secret'), false);
   assert.throws(() => createManualCapturePayload({ ...capture, description: 'x'.repeat(50_001) }, 'profile-1', 'request-1'));
 });

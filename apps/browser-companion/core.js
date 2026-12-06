@@ -3,7 +3,6 @@
 
   const MAX_CAPTURE_TEXT = 50_000;
   const SECRET_QUERY_KEY = /(?:token|session|auth|password|secret|credential|access[_-]?key|api[_-]?key|authorization|cookie|jwt|csrf|xsrf|signature|(?:^|[_-])sig(?:$|[_-]))/i;
-  const SECRET_PATH_SEGMENTS = new Set(['token', 'session', 'auth', 'password', 'secret', 'credential', 'access_key']);
 
   function validateBackendOrigin(value) {
     if (typeof value !== 'string' || !value.trim()) {
@@ -39,7 +38,7 @@
     for (let index = 0; index < segments.length - 1; index += 1) {
       let segment;
       try { segment = decodeURIComponent(segments[index]).toLowerCase(); } catch { segment = ''; }
-      if (SECRET_PATH_SEGMENTS.has(segment)) segments[index + 1] = '[REDACTED]';
+      if (SECRET_QUERY_KEY.test(segment)) segments[index + 1] = '[REDACTED]';
     }
     parsed.pathname = segments.join('/');
     parsed.hash = '';
