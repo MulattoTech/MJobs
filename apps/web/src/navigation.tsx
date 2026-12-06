@@ -1,6 +1,7 @@
-export type Tab = 'Jobs'|'Pipeline'|'Profile'|'Career Stories'|'Learning'|'Sources'|'Applications'|'Review Queue'|'AI Settings'|'Activity';
+export type Tab = 'Dashboard'|'Jobs'|'Pipeline'|'Profile'|'Career Stories'|'Learning'|'Sources'|'Applications'|'Review Queue'|'AI Settings'|'Activity';
 
 export const MAIN_TABS: Tab[] = [
+  'Dashboard',
   'Jobs',
   'Pipeline',
   'Profile',
@@ -14,6 +15,7 @@ export const MAIN_TABS: Tab[] = [
 ];
 
 export function tabTitle(tab: Tab): string {
+  if(tab==='Dashboard')return 'Your opportunities at a glance.';
   if(tab==='Jobs')return 'Find your next opportunity.';
   if(tab==='Pipeline')return 'Move opportunities forward.';
   if(tab==='Profile')return 'Your experience, in your words.';
