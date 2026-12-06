@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from services.applications.adapters.greenhouse import GreenhouseApplicationAdapter
+from services.applications.form_analysis import analyze_controls
 from workers.operations import (
     OperationCancelled, OperationControlUnavailable, OperationTimedOut,
 )
@@ -60,6 +61,16 @@ class GreenhouseApplicationAdapterTests(unittest.TestCase):
         }
 
         self.assertFalse(self.adapter.requires_human_review(analysis))
+
+    def test_recognized_sensitive_document_uploads_are_allowed_but_remain_taxonomy_bound(self):
+        analysis = analyze_controls([
+            {"tag": "input", "name": "resume", "input_type": "file"},
+            {"tag": "input", "name": "cover_letter", "input_type": "file"},
+        ])
+
+        self.assertFalse(self.adapter.requires_human_review(analysis))
+        analysis["fields"][0]["semantic_field_id"] = "ssn"
+        self.assertTrue(self.adapter.requires_human_review(analysis))
 
     def test_unknown_or_malformed_analysis_requires_human_review(self):
         self.assertTrue(self.adapter.requires_human_review({"status": "UNKNOWN", "fields": []}))

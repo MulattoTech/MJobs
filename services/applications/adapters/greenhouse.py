@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 from services.applications.form_analysis import analyze_form_page
+from services.applications.semantic_fields import map_semantic_field, semantic_contract_version
 from services.applications.upload_integrity import (
     UploadSnapshot, attach_verified_files, snapshot_bytes,
 )
@@ -24,6 +25,7 @@ from workers.operations import (
 _GREENHOUSE_HOSTS = {"boards.greenhouse.io", "job-boards.greenhouse.io"}
 _TENANT = re.compile(r"[a-z0-9][a-z0-9_-]{0,79}\Z", re.I | re.ASCII)
 _REQUISITION = re.compile(r"[0-9]{1,20}\Z")
+_DOCUMENT_UPLOAD_FIELD_IDS = ("resume_upload", "cover_letter_upload")
 
 
 class GreenhouseApplicationAdapter:
@@ -237,9 +239,27 @@ class GreenhouseApplicationAdapter:
         fields = analysis.get("fields")
         if not isinstance(fields, list) or not fields:
             return True
+        document_uploads = set()
         for field in fields:
             if not isinstance(field, Mapping):
                 return True
-            if field.get("ambiguous") is not False or field.get("sensitivity") != "STANDARD":
+            if field.get("ambiguous") is not False:
                 return True
+            if field.get("sensitivity") == "STANDARD":
+                continue
+            semantic = map_semantic_field(field)
+            semantic_id = semantic["id"] if semantic else None
+            if (field.get("tag") != "input" or field.get("input_type") != "file"
+                    or semantic_id not in _DOCUMENT_UPLOAD_FIELD_IDS
+                    or semantic_id in document_uploads
+                    or type(field.get("semantic_contract_version")) is not int
+                    or field["semantic_contract_version"] != semantic_contract_version()
+                    or field.get("semantic_field_id") != semantic_id
+                    or field.get("semantic_classification") != "sensitive"
+                    or semantic["classification"] != "sensitive"
+                    or field.get("sensitivity") != "SENSITIVE"
+                    or type(field.get("offline_eligible")) is not bool
+                    or field["offline_eligible"] is not False):
+                return True
+            document_uploads.add(semantic_id)
         return False
