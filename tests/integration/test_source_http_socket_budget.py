@@ -51,6 +51,22 @@ def peer_closed_within(connection, timeout):
             return True
 
 
+def tls_socket_evidence(stream):
+    """Report descriptor state from the stream's current TLS socket, if available."""
+    connection = getattr(stream, "connection", None) if stream is not None else None
+    socket_type = type(connection).__name__ if connection is not None else None
+    if not isinstance(connection, ssl.SSLSocket):
+        return {"available": False, "socket_type": socket_type,
+                "reason": "current stream connection is not an SSLSocket"}
+    try:
+        descriptor = connection.fileno()
+    except (OSError, ValueError) as error:
+        return {"available": False, "socket_type": socket_type, "fileno": None,
+                "reason": f"SSLSocket.fileno unavailable: {type(error).__name__}: {error}"}
+    return {"available": True, "socket_type": socket_type, "fileno": descriptor,
+            "closed": descriptor < 0}
+
+
 @contextmanager
 def tcp_connect_stall():
     """Fill only this listener's accept backlog; never accept a connection."""
@@ -316,11 +332,13 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
 
                 def observe_start_tls(stream, *args, **kwargs):
                     tls_entry["at"] = time.monotonic()
+                    tls_entry["stream"] = stream
                     tls_entered.set()
                     try:
                         return original_start_tls(stream, *args, **kwargs)
                     finally:
                         tls_exit["at"] = time.monotonic()
+                        tls_exit["socket_type"] = type(stream.connection).__name__
                         tls_exit["fileno"] = stream.connection.fileno()
                         tls_exited.set()
 
@@ -440,6 +458,21 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                 self.assertTrue(engaged.wait(3 if mode == "positive-hostname" else 1),
                                                 "Real loopback TCP operation did not engage")
                             if cancel:
+                                if mode == "tls-stall":
+                                    raw_client_socket = socket_state.get("connecting_socket")
+                                    self.assertIsNotNone(raw_client_socket,
+                                                         "TLS fixture did not retain the raw connect socket")
+                                    self.assertLess(raw_client_socket.fileno(), 0,
+                                                    "TLS wrapping should detach the raw connect socket")
+                                    live_tls_socket = tls_socket_evidence(tls_entry.get("stream"))
+                                    self.assertTrue(live_tls_socket["available"],
+                                                    f"Live TLS wrapper evidence unavailable: {live_tls_socket}")
+                                    self.assertEqual(live_tls_socket["socket_type"], "SSLSocket",
+                                                     f"Expected the live TLS wrapper: {live_tls_socket}")
+                                    self.assertGreaterEqual(live_tls_socket["fileno"], 0,
+                                                            "Live TLS wrapper lost its descriptor before cancellation")
+                                    self.assertFalse(live_tls_socket["closed"],
+                                                     "Live TLS wrapper was closed before cancellation")
                                 if mode == "connect-stall":
                                     connecting = socket_state["connecting_socket"]
                                     self.assertGreaterEqual(connecting.fileno(), 0)
@@ -450,40 +483,83 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                 response = client.post(f"/operations/{identifier}/cancel")
                                 phases["cancel_response_received_at"] = time.monotonic()
                                 self.assertEqual(response.status_code, 202, response.text)
-                                phases["cancel_worker_join_started_at"] = time.monotonic()
+                                join_started_at = time.monotonic()
+                                phases["cancel_worker_join_started_at"] = join_started_at
                                 worker.join(timeout=.35)
-                                phases["cancel_worker_join_finished_at"] = time.monotonic()
-                                if worker.is_alive():
-                                    join_timeout_at = phases["cancel_worker_join_finished_at"]
+                                join_boundary_at = time.monotonic()
+                                phases["cancel_worker_join_finished_at"] = join_boundary_at
+                                worker_alive_sampled_after_join = worker.is_alive()
+                                worker_status_sample_after_join_at = time.monotonic()
+                                worker_exit_sample_at_join = phases.get("worker_finished_at")
+                                worker_exited_by_join_boundary = (
+                                    not worker_alive_sampled_after_join
+                                    and worker_exit_sample_at_join is not None
+                                    and worker_exit_sample_at_join <= join_boundary_at)
+                                if not worker_exited_by_join_boundary:
+                                    peer_socket = socket_state.get("connection")
+                                    peer_handoff = socket_state["peer_observation_handoff"].is_set()
+                                    peer_fd_at_join_boundary = (
+                                        peer_socket.fileno() if peer_socket is not None else None)
                                     cancellation_observation = {
                                         "post_ms": round((phases["cancel_response_received_at"]
                                                            - phases["cancel_post_started_at"]) * 1000, 1),
                                         "response_to_join_start_ms": round((phases["cancel_worker_join_started_at"]
                                                                              - phases["cancel_response_received_at"])
                                                                             * 1000, 1),
-                                        "join_ms": round((join_timeout_at
-                                                          - phases["cancel_worker_join_started_at"]) * 1000, 1),
-                                        "response_to_join_end_ms": round((join_timeout_at
+                                        "strict_join_ms": round((join_boundary_at - join_started_at) * 1000, 1),
+                                        "strict_join_limit_ms": 350,
+                                        "response_to_join_end_ms": round((join_boundary_at
                                                                           - phases["cancel_response_received_at"])
                                                                          * 1000, 1),
-                                        "worker_finished_at_join_timeout": "worker_finished_at" in phases,
+                                        "worker_alive_sampled_after_join": worker_alive_sampled_after_join,
+                                        "worker_status_sample_after_join_at": worker_status_sample_after_join_at,
+                                        "worker_exited_by_join_boundary": worker_exited_by_join_boundary,
+                                        "worker_exit_at_join_boundary": (
+                                            worker_exit_sample_at_join
+                                            if worker_exit_sample_at_join is not None
+                                            and worker_exit_sample_at_join <= join_boundary_at else None),
                                     }
                                     if mode == "tls-stall":
-                                        tls_exited_at_join_timeout = tls_exited.is_set()
-                                        cancellation_observation["tls_exited_at_join_timeout"] = (
-                                            tls_exited_at_join_timeout)
-                                        cancellation_observation["tls_exit_at_join_timeout"] = (
-                                            dict(tls_exit) if tls_exited_at_join_timeout else None)
-                                        client_socket = socket_state.get("connecting_socket")
-                                        cancellation_observation["client_fd_at_join_timeout"] = (
-                                            client_socket.fileno() if client_socket is not None else None)
-                                        peer_socket = socket_state.get("connection")
-                                        peer_handoff = socket_state["peer_observation_handoff"].is_set()
+                                        tls_exit_sample_at_join = tls_exit.get("at")
+                                        tls_stream = tls_entry.get("stream")
+                                        tls_socket_sample_at = time.monotonic()
+                                        tls_socket_at_join_boundary = tls_socket_evidence(tls_stream)
+                                        cancellation_observation["tls_entered_at"] = tls_entry.get("at")
+                                        cancellation_observation["tls_exit_at_join_boundary"] = (
+                                            tls_exit_sample_at_join
+                                            if tls_exit_sample_at_join is not None
+                                            and tls_exit_sample_at_join <= join_boundary_at else None)
+                                        cancellation_observation["tls_exit_timestamp_sampled_after_join"] = (
+                                            tls_exit_sample_at_join)
+                                        cancellation_observation["tls_socket_sample_after_join_boundary_at"] = (
+                                            tls_socket_sample_at)
+                                        cancellation_observation["tls_socket_sample_after_join_boundary_ms"] = (
+                                            round((tls_socket_sample_at - join_boundary_at) * 1000, 1))
+                                        cancellation_observation["tls_socket_at_join_boundary"] = (
+                                            tls_socket_at_join_boundary)
                                         cancellation_observation["peer_observation_handoff"] = peer_handoff
-                                        cancellation_observation["peer_fd_before_observation"] = (
-                                            peer_socket.fileno() if peer_socket is not None else None)
+                                        cancellation_observation["fixture_peer_socket_fd_at_join_boundary"] = (
+                                            peer_fd_at_join_boundary)
+                                    if mode in {"connect-stall", "tls-stall"}:
+                                        self.assertEqual(socket_state["requests"], 0,
+                                                         "HTTP request escaped before delayed cancellation diagnostics")
+                                    pending_read_started_at = time.monotonic()
+                                    pending = client.get(f"/operations/{identifier}").json()
+                                    pending_read_finished_at = time.monotonic()
+                                    cancellation_observation["pending_state_read_started_at"] = (
+                                        pending_read_started_at)
+                                    cancellation_observation["pending_state_read_finished_at"] = (
+                                        pending_read_finished_at)
+                                    cancellation_observation["pending_state_read_ms"] = round(
+                                        (pending_read_finished_at - pending_read_started_at) * 1000, 1)
+                                    cancellation_observation["pending_state"] = (
+                                        f"{pending['state']}/cancel={pending['cancel_requested']}")
+                                    if mode == "tls-stall":
                                         if peer_handoff and peer_socket is not None:
-                                            phases["cancel_peer_close_observation_started_at"] = time.monotonic()
+                                            peer_probe_started_at = time.monotonic()
+                                            phases["cancel_peer_close_observation_started_at"] = peer_probe_started_at
+                                            cancellation_observation["pending_read_completed_before_peer_probe"] = (
+                                                pending_read_finished_at <= peer_probe_started_at)
                                             try:
                                                 peer_closed = peer_closed_within(peer_socket, .3)
                                                 cancellation_observation["peer_close_observed"] = peer_closed
@@ -495,28 +571,61 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                             finally:
                                                 phases["cancel_peer_close_observation_finished_at"] = time.monotonic()
                                         else:
+                                            cancellation_observation["pending_read_completed_before_peer_probe"] = None
                                             cancellation_observation["peer_close_observed"] = None
-                                        cancellation_observation["peer_fd_after_observation"] = (
+                                        peer_probe_started_at = phases.get(
+                                            "cancel_peer_close_observation_started_at")
+                                        peer_probe_finished_at = phases.get(
+                                            "cancel_peer_close_observation_finished_at")
+                                        cancellation_observation["peer_close_observation_ms"] = (
+                                            round((peer_probe_finished_at - peer_probe_started_at) * 1000, 1)
+                                            if peer_probe_started_at is not None
+                                            and peer_probe_finished_at is not None else None)
+                                        cancellation_observation["fixture_peer_socket_fd_after_peer_probe"] = (
                                             peer_socket.fileno() if peer_socket is not None else None)
-                                        tls_exited_after_peer_observation = tls_exited.is_set()
-                                        cancellation_observation["tls_exited_after_peer_observation"] = (
-                                            tls_exited_after_peer_observation)
-                                        cancellation_observation["tls_exit_after_peer_observation"] = (
-                                            dict(tls_exit) if tls_exited_after_peer_observation else None)
-                                    pending = client.get(f"/operations/{identifier}").json()
+                                        cancellation_observation["tls_exit_timestamp_after_peer_probe"] = (
+                                            tls_exit.get("at"))
+                                        cancellation_observation["tls_socket_after_peer_probe"] = (
+                                            tls_socket_evidence(tls_stream))
                                     # Observe natural completion before closing
                                     # the fixture listener, to distinguish a
                                     # cancelled-but-blocked connect from failed
                                     # admission or forced test cleanup.
+                                    followup_join_started_at = time.monotonic()
                                     worker.join(timeout=2.2)
+                                    followup_join_finished_at = time.monotonic()
+                                    final_read_started_at = time.monotonic()
                                     completed = client.get(f"/operations/{identifier}").json()
-                                    self.fail(f"Cancellation stalled {time.monotonic()-requested:.3f}s; "
+                                    diagnostic_finished_at = time.monotonic()
+                                    worker_exit_after_join_boundary = phases.get("worker_finished_at")
+                                    cancellation_observation["worker_exit_after_join_boundary"] = (
+                                        worker_exit_after_join_boundary
+                                        if worker_exit_after_join_boundary is not None
+                                        and worker_exit_after_join_boundary > join_boundary_at else None)
+                                    cancellation_observation["worker_alive_after_diagnostics"] = worker.is_alive()
+                                    cancellation_observation["tls_exit_timestamp_after_diagnostics"] = (
+                                        tls_exit.get("at") if mode == "tls-stall" else None)
+                                    cancellation_observation["followup_join_ms"] = round(
+                                        (followup_join_finished_at - followup_join_started_at) * 1000, 1)
+                                    cancellation_observation["final_state_read_ms"] = round(
+                                        (diagnostic_finished_at - final_read_started_at) * 1000, 1)
+                                    diagnostic_total_ms = round(
+                                        (diagnostic_finished_at - join_boundary_at) * 1000, 1)
+                                    cancellation_observation["diagnostic_total_ms"] = diagnostic_total_ms
+                                    if mode in {"connect-stall", "tls-stall"}:
+                                        self.assertEqual(socket_state["requests"], 0,
+                                                         "HTTP request escaped during delayed cancellation diagnostics")
+                                    self.fail(f"Cancellation missed the strict post-response 350ms join "
+                                              f"(strict_join_ms={cancellation_observation['strict_join_ms']}; "
+                                              f"diagnostic_total_ms={diagnostic_total_ms}); "
                                               f"pending={pending['state']}/cancel={pending['cancel_requested']}; "
                                               f"final={completed['state']}/{completed['error']}; "
                                               f"HTTP_requests={socket_state['requests']}; "
                                               f"failure_observation={cancellation_observation}")
-                                self.assertFalse(worker.is_alive(),
-                                                 f"Cancellation ignored during {mode} for {time.monotonic()-requested:.3f}s")
+                                self.assertTrue(worker_exited_by_join_boundary,
+                                                f"Worker did not exit within the strict post-response 350ms join "
+                                                f"for {mode}; strict_join_ms="
+                                                f"{round((join_boundary_at - join_started_at) * 1000, 1)}")
                             else:
                                 if mode == "connect-stall":
                                     self.assertTrue(connect_exited.wait(1.1),
@@ -608,6 +717,21 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                             if mode == "tls-stall":
                                 self.assertTrue(socket_state["peer_closed"].is_set(),
                                                 "TLS peer-close observation was not retained")
+                                tls_stream = tls_entry.get("stream")
+                                self.assertIsNotNone(tls_stream,
+                                                     "TLS observation did not retain the active stream")
+                                self.assertIsNot(tls_stream.connection,
+                                                 socket_state["connecting_socket"],
+                                                 "TLS must inspect the live wrapper, not the detached raw socket")
+                                tls_socket_at_completion = tls_socket_evidence(tls_stream)
+                                self.assertEqual(tls_socket_at_completion["socket_type"], "SSLSocket",
+                                                 f"Expected the live TLS wrapper: {tls_socket_at_completion}")
+                                self.assertTrue(tls_socket_at_completion["available"],
+                                                f"TLS wrapper evidence unavailable: {tls_socket_at_completion}")
+                                self.assertEqual(tls_socket_at_completion["fileno"], -1,
+                                                 "Interrupted TLS wrapper retained its descriptor")
+                                self.assertTrue(tls_socket_at_completion["closed"],
+                                                "Interrupted TLS wrapper was not reported closed")
                             if mode == "body-drip":
                                 self.assertTrue(socket_state["peer_closed"].wait(.3),
                                                 "Remotive body response remained open after worker deadline")
@@ -697,6 +821,23 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
 
     def test_public_cancel_during_real_tls_handshake_stall(self):
         self.run_source("tls-stall", cancel=True, worker_budget=30)
+
+    def test_tls_cancel_timeout_diagnostics_separate_join_and_observation(self):
+        with self.assertRaises(AssertionError) as failure:
+            self.run_source("tls-stall", cancel=True, worker_budget=30,
+                            unwind_delay=.55, hold_tls_peer_observer=True)
+        diagnostic = str(failure.exception)
+        self.assertIn("strict_join_ms=", diagnostic)
+        self.assertIn("diagnostic_total_ms=", diagnostic)
+        self.assertIn("'tls_socket_at_join_boundary': {'available': True", diagnostic)
+        self.assertIn("'socket_type': 'SSLSocket'", diagnostic)
+        self.assertIn("'fileno': -1", diagnostic)
+        self.assertIn("'closed': True", diagnostic)
+        self.assertIn("worker_alive_sampled_after_join': True", diagnostic)
+        self.assertIn("'worker_exit_after_join_boundary': ", diagnostic)
+        self.assertRegex(diagnostic, r"'worker_exit_after_join_boundary': \d+\.\d+")
+        self.assertIn("'pending_read_completed_before_peer_probe': True", diagnostic)
+        self.assertIn("HTTP_requests=0", diagnostic)
 
     def test_worker_deadline_during_real_tls_handshake_stall(self):
         self.run_source("tls-stall", unwind_delay=.8, worker_entry_delay=1.1,
