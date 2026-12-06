@@ -23,6 +23,15 @@ from tests.integration.test_spine import PROFILE
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def fetch_creation_receipt(test, route):
+    # A redirect can replay the confirmation POST outside the route guard.
+    response = route.fetch(max_redirects=0)
+    test.assertEqual(response.status, 201)
+    return response
+
+
 @unittest.skipUnless((ROOT / "apps/web/dist/index.html").is_file(),
                      "Build apps/web before browser acceptance")
 class ManualCaptureReviewReceiptSafetyTests(unittest.TestCase):
@@ -125,8 +134,7 @@ class ManualCaptureReviewReceiptSafetyTests(unittest.TestCase):
                                     else:
                                         # Admit the newly opened job only from the real creation
                                         # receipt, before delivering that receipt to the browser.
-                                        response = route.fetch()
-                                        self.assertEqual(response.status, 201)
+                                        response = fetch_creation_receipt(self, route)
                                         new_job_id = response.json()["job"]["id"]
                                         self.assertNotEqual(new_job_id, job["id"])
                                         visits.expect_open(profile_id, new_job_id)

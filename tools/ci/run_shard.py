@@ -12,6 +12,8 @@ from statistics import median
 
 from tools.ci.integration_split import invocation, target_weights
 from tools.ci.integration_timing_profile import report_timings
+from tools.ci.junit_identity import load_hosted_skips
+from tools.ci.shard_evidence import PROOF_NAME, TEMPLATE_TARGET, verify_shard
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -53,6 +55,7 @@ def main() -> int:
     parser.add_argument('--index', type=int, required=True)
     parser.add_argument('--count', type=int, required=True)
     parser.add_argument('--list', action='store_true')
+    parser.add_argument('--hosted', action='store_true', help='Enforce reviewed hosted skip contract')
     args = parser.parse_args()
     selected = select_files(ROOT, args.suite, args.index, args.count)
     if not selected:
@@ -65,17 +68,34 @@ def main() -> int:
     output.mkdir(parents=True, exist_ok=True)
     report = output / f'{args.suite}-{args.index}.xml'
     report.unlink(missing_ok=True)
+    manifest_path = output / f'{args.suite}-{args.index}-collection.json'
+    manifest_path.unlink(missing_ok=True)
     split = args.suite == 'integration' and (ROOT / 'tools/ci/integration_timings.json').is_file()
     paths, excluded = invocation(selected) if split else (selected, [])
     command = [sys.executable, '-m', 'pytest', '-q', *paths, '--junitxml', str(report)]
     env = os.environ.copy()
+    env['MJOBS_CI_SHARD_COLLECTION_PATH'] = str(manifest_path)
+    env['MJOBS_CI_EXCLUDE_NODES'] = json.dumps(excluded)
+    command.extend(['-p', 'tools.ci.shard_collection'])
+    postgres_template = (args.suite == 'integration'
+                         and env.get('MJOBS_CI_POSTGRES_TEMPLATE') == '1')
+    if TEMPLATE_TARGET in selected:
+        (output / PROOF_NAME).unlink(missing_ok=True)
+        if postgres_template:
+            from fixtures.postgres_ci_template import require_template_inputs
+            require_template_inputs(env)
     if args.suite == 'browser':
         command.extend(['--durations=20', '--durations-min=0.5'])
     if args.suite == 'integration':
-        env['MJOBS_CI_EXCLUDE_NODES'] = json.dumps(excluded)
         command.extend(['-p', 'tools.ci.shard_selection', '--durations=20', '--durations-min=0.5'])
     result = subprocess.run(command, cwd=ROOT, env=env, check=False).returncode
     if result == 0:
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        verify_shard(manifest, report, selected, split=split,
+                     postgres_template=postgres_template,
+                     allowed_skips=load_hosted_skips(ROOT, args.suite) if args.hosted else None)
+        manifest.update(suite=args.suite, index=args.index, count=args.count, targets=selected)
+        manifest_path.write_text(json.dumps(manifest) + '\n', encoding='utf-8')
         observed = report_timings(report, selected, split=split)
         if set(observed) != set(selected):
             raise ValueError(f'Missing integration reports for: {sorted(set(selected) - observed.keys())}')
