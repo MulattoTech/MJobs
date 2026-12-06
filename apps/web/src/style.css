@@ -62,3 +62,9 @@ svg [role="button"]:focus-visible rect {stroke:var(--focus);stroke-width:3px}
 
 /* Filter controls wrap within the page at desktop widths as well. */
 .filters{flex-wrap:wrap}
+
+.sidebar{overflow-y:auto}
+.workspace-tools{margin-top:16px;color:#afc3c8;font-size:13px}
+.workspace-tools summary{cursor:pointer}
+.workspace-tools nav{margin-top:7px;max-height:35vh;overflow-y:auto}
+@media(max-width:780px){.sidebar nav button{flex:0 0 auto;white-space:nowrap}.workspace-tools{margin-top:8px}}
