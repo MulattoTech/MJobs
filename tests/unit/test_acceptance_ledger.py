@@ -183,7 +183,8 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
                         source_setup_schema_version: int = 2,
                         include_source_setup_reference: bool = True,
                         include_public_segment_reference: bool = True,
-                        source_binding=None, source_file_map=None, archive_sha256="1" * 64) -> None:
+                        source_binding=None, source_file_map=None, archive_sha256="1" * 64,
+                        stripe_native=False) -> None:
     """Create typed local fixture evidence; this does not claim real execution."""
     from copy import deepcopy
 
@@ -343,7 +344,7 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
     ui_baseline = {
         "id": "fixture", "name": "Alex Fixture", "email": "alex@example.test",
         "profile_id": "profile-1", "application_id": "application-1",
-        "operation_id": "operation-1", "request_id": "request-1",
+        "operation_id": "9" * 64, "request_id": "request-1",
         "source": source, "acceptance_run_id": run_id, "timestamp": timestamp,
         "result": "PASS", "mode": "ONBOARDING_FIXTURE",
         "target_origin": "http://127.0.0.1:18777", "external_submission_enabled": False,
@@ -361,6 +362,15 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
         "discovery_operation_id": "discovery-operation-1",
         "discovery_request_id": "discovery-request-1",
         "discovery_search_proofs": [{
+            "search_profile_id": "it-search-1",
+            "operation_id": "it-discovery-operation-1",
+            "request_id": "it-discovery-request-1",
+            "profile_id": "profile-1",
+            "profile_version": "f" * 64,
+            "operation_profile_version": "f" * 64,
+            "filtered_titles": [],
+            "result": "PASS",
+        }, {
             "search_profile_id": "data-search-1",
             "operation_id": "discovery-operation-1",
             "request_id": "discovery-request-1",
@@ -371,6 +381,48 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
             "result": "PASS",
         }],
     }
+
+    # These are synthetic producer-shaped receipts for verifier tests only.
+    # Preserve the distinct earlier IT search and selected application stages.
+    if 8 in step_numbers:
+        readback = {"profile_id": "profile-1", "search_profile_id": "it-search-1",
+                    "include_titles": [journey.ui_e2e.REMOTE_IT_SEARCH_TITLE], "remote": "REQUIRED"}
+        ui_baseline["saved_it_search_reload"] = {
+            "before_active_profile_id": "profile-1", "after_active_profile_id": "profile-1",
+            "visible_search_profile_id": "it-search-1",
+            "before_reload": deepcopy(readback), "after_reload": deepcopy(readback),
+        }
+    application_scope = {"profile_id": "profile-1", "application_id": "application-1",
+                         "job_id": "mock-job-1"}
+    if 34 in step_numbers:
+        ui_baseline["generated_resume_comparison"] = {
+            **application_scope,
+            "documents": {
+                "base": {"id": "base-1", "version": 1, "profile_version": "f" * 64,
+                         "sha256": "a" * 64},
+                "tailored": {"id": "tailored-1", "version": 2, "profile_version": "f" * 64,
+                             "sha256": "b" * 64},
+            },
+            "omitted": {"fact_id": "sql-fact", "kind": "skill",
+                        "text_sha256": hashlib.sha256(b"SQL").hexdigest()},
+        }
+    if 36 in step_numbers:
+        ui_baseline["prepared_document_pair"] = {
+            **application_scope, "profile_version": "f" * 64, "document_version": 2,
+            "documents": {"resume": "resume-1", "cover-letter": "letter-1"},
+        }
+    if 53 in step_numbers:
+        from cli.acceptance_audit import application_audit_trace
+
+        events = [
+            {"id": str(index + 1) * 32, "type": kind, "application_id": "application-1",
+             "timestamp": f"2025-12-31T23:59:{59-index:02d}+00:00"}
+            for index, kind in enumerate(("APPLICATION_STATUS_REPORTED", "APPLICATION_CONFIRMED",
+                                         "APPLICATION_SUBMITTED"))
+        ]
+        ui_baseline["application_audit_trace"] = application_audit_trace(
+            {"profile_id": "profile-1", "events": events}, run_id=run_id,
+            source_commit=source["commit"], profile_id="profile-1", application_id="application-1")
 
     def inventory(job_ids, schema_version=recovery_inventory_schema):
         jobs = [{"job_id": job_id, "canonical_sha256": hashlib.sha256(job_id.encode()).hexdigest(),
@@ -404,19 +456,29 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
     monkeypatch.setattr(journey, "_identity", synthetic_identity)
     identity = journey._identity(ui_baseline)
     stage_lineage = [
-        {"step": number, "operation_id": "operation-1", "request_id": "request-1",
+        {"step": number, "operation_id": "8" * 64 if number < 44 else ui_baseline["operation_id"],
+         "request_id": "prepare-request-1" if number < 44 else ui_baseline["request_id"],
          "operation_kind": "PREPARE" if number < 44 else "APPLY_MOCK",
          "application_id": "application-1", "profile_id": "profile-1", "job_id": "mock-job-1"}
         for number in step_numbers if 36 <= number <= 53
     ]
 
     def continuity(number):
+        if number == 2:
+            return {}
         if 23 <= number <= 31:
             return {"profile_id": "profile-1", "operation_id": "employer-operation-1",
                     "request_id": "employer-request-1", "job_id": "browse-job-1"}
         if number in {8, 10}:
             return {"profile_id": "profile-1", "operation_id": "discovery-operation-1",
                     "request_id": "discovery-request-1"}
+        if number in {34, 36, 53}:
+            scoped = dict(application_scope)
+            if number == 34:
+                scoped["document_ids"] = ["base-1", "tailored-1"]
+            elif number == 36:
+                scoped["document_ids"] = ["resume-1", "letter-1"]
+            return scoped
         identifiers = (journey.IDENTIFIERS if not 17 <= number <= 22
                        else ("profile_id",))
         value = {key: ui_baseline[key] for key in identifiers}
@@ -447,6 +509,9 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
                 observation["checks"] = [{"name": "same_profile_public_readonly_jobs_observed",
                                           "passed": True}]
                 segments["public"].append(observation)
+            else:
+                # The UI can record its own controlled witness before the public join.
+                segments["ui"].append(observation)
             continue
         segment = ("recovery" if 54 <= number <= 58
                    else "monitor_after" if number in {59, 60} else "ui")
@@ -466,6 +531,9 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
             "cleanup": {"status": "RESTORED_DISABLED"},
             "acceptance_observations": segments["public"],
         }
+        if stripe_native:
+            public_artifact["profile_version"] = "e" * 64
+            public_artifact["containment"] = {"owner": "owner", "token_sha256": "f" * 64}
         public_path = run_root / "public.json"
         public_sha, _ = _write_json_lf(public_path, public_artifact)
     else:
@@ -477,6 +545,63 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
                "frontend_assets": {"index.html": "c" * 64}}
     target = {"project_name": "mjobs-fixture-123456789abc", "port": 18777,
               "base_url": "http://127.0.0.1:18777"}
+    stripe_ref = None
+    if stripe_native:
+        from cli import acceptance_native_employer as stripe
+        from packages.persistence.store import identity as stable_id
+
+        runtime["containers"]["api"] = "api-container-fixture"
+        profile_version = public_artifact["profile_version"]
+        params = stripe._params(profile_version, run_id)
+        operation = stripe._operation_id("profile-1", profile_version, run_id)
+        stripe_job_id = stable_id(stripe.COMPANY_ID, 'greenhouse', stripe.TENANT, str(stripe.JOB_ID))
+        request_id, child_id = "stripe-domain-request", "stripe-domain-operation"
+        link = dict(website=stripe.EMPLOYER_URL, title=stripe.TITLE, tenant=stripe.TENANT,
+                    provider="greenhouse", endpoint=stripe.BOARD_ENDPOINT, source_id="stripe-source",
+                    collector_source_id=stripe.SOURCE_ID, candidate_id="native-candidate",
+                    snapshot_id="native-snapshot", snapshot_sha256="b" * 64,
+                    quality_observation_id="native-quality", native_job_id=str(stripe.JOB_ID),
+                    profile_id="profile-1", profile_version=profile_version)
+        domain_id = stable_id(stripe.COMPANY_ID, stripe.DOMAIN)
+        domain = dict(id=domain_id, company_id=stripe.COMPANY_ID, domain=stripe.DOMAIN,
+                      verification_method="FIRST_PARTY_JOB_LINK", evidence=[
+                          "Native ATS job URL reciprocally corroborated by employer job page.",
+                          json.dumps(dict(request_id=request_id, **link), sort_keys=True),
+                          "Employer response SHA256: " + "c" * 64,
+                          "Employer apply response SHA256: " + "d" * 64])
+        acquisition = dict(id="stripe-acquisition-audit", entity_id=stripe.COMPANY_ID,
+                           timestamp=timestamp, action="COMPANY_DOMAIN_ACQUIRED", payload=dict(
+                               method="FIRST_PARTY_JOB_LINK", request_id=request_id, snapshot_sha256="b" * 64,
+                               response_sha256="c" * 64, apply_response_sha256="d" * 64))
+        collection = dict(id="stripe-collection-audit", entity_id=stripe.SOURCE_ID,
+                          timestamp=timestamp, action="SOURCE_COLLECTION_COMPLETE", payload=dict(
+                              jobs_seen=1, rejected=0, provider="greenhouse", observation_id="native-quality",
+                              native_posting_id=stripe.JOB_ID, parent_operation_id=operation, parent_operation_attempt=1))
+        proof = dict(collection_operation_id=operation, collection_request_id=params["request_id"],
+                     collection_attempt=1, collection_audit_id=collection["id"], collection_audit=collection,
+                     collection_audit_sha256=stripe.canonical_digest(collection),
+                     posting_id=stable_id(stripe.SOURCE_ID, str(stripe.JOB_ID)), job_id=stripe_job_id,
+                     company_id=stripe.COMPANY_ID, discovery_operation_id=child_id,
+                     discovery_request_id=request_id, discovery_request_revision=2, discovery_attempt=1,
+                     discovery_state="COMPLETED", authority=stripe.VERIFIED, native_job_link=link,
+                     domain=stripe.DOMAIN, domain_id=domain_id,
+                     domain_sha256=hashlib.sha256(json.dumps(domain, sort_keys=True, ensure_ascii=False).encode()).hexdigest(),
+                     acquisition_method="FIRST_PARTY_JOB_LINK", audit_id=acquisition["id"],
+                     audit_sha256=stripe.canonical_digest(acquisition), acquisition_audit=acquisition,
+                     acquired_at=timestamp, employer_response_sha256="c" * 64, apply_response_sha256="d" * 64)
+        capture = dict(proof=proof, cleanup=dict(state="DISABLED", source_id=stripe.SOURCE_ID,
+                                                 company_source_ids=["stripe-source"]),
+                       domain_view=dict(id="stripe-source", profile_id="profile-1", profile_company_associated=True,
+                                        company_id=stripe.COMPANY_ID, company_name=stripe.EMPLOYER,
+                                        official_domain=stripe.DOMAIN, provider="greenhouse", tenant=stripe.TENANT,
+                                        enabled=False, domain_method="FIRST_PARTY_JOB_LINK"),
+                       started_at=timestamp, finished_at=timestamp, owner="owner", token_sha256="f" * 64,
+                       api_container_id="api-container-fixture", scheduler_container_id="scheduler-container-fixture")
+        native_receipt = stripe.build_receipt(capture, ui_baseline, public_artifact, public_sha, runtime, run_id)
+        stripe_row, stripe_lineage = stripe.validate_receipt(
+            native_receipt, ui_baseline, public_artifact, public_sha, runtime, run_id)
+        stripe_sha, _ = _write_json_lf(run_root / stripe.ARTIFACT, native_receipt)
+        stripe_ref = {"artifact": stripe.ARTIFACT, "sha256": stripe_sha}
     source_setup_ref = None
     source_setup_observation = None
     if source_setup_needed:
@@ -585,7 +710,7 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
     monitoring_source_baseline = ui_payload
     if public_artifact is not None and any(54 <= number <= 58 for number in step_numbers):
         derived = deepcopy(ui_payload)
-        derived["job_inventory"] = inventory(["mock-job-1", "real-job-1"])
+        derived["job_inventory"] = inventory(["mock-job-1", "real-job-1"] + ([stripe_job_id] if stripe_native else []))
         derived["baseline_lineage"] = {"ui_sha256": ui_sha, "public_sha256": public_sha}
         derived["baseline_recaptured_at_utc"] = timestamp
         derived_path = run_root / "recovery-baseline.json"
@@ -609,7 +734,7 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
     monitor_payload = {
         "timestamp": timestamp, "source": source, "acceptance_run_id": run_id,
         "profile_id": "profile-1", "application_id": "application-1",
-        "operation_id": "operation-1", "request_id": "request-1",
+        "operation_id": ui_baseline["operation_id"], "request_id": ui_baseline["request_id"],
         "result": "PARTIAL", "external_submission_enabled": False,
         "monitoring_binding": monitoring_binding, "refresh_operation": refresh_operation,
         "refresh_receipt": refresh_receipt, "job_inventory": monitoring_source_baseline["job_inventory"],
@@ -714,14 +839,16 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
     observation_by_step.update({row["step"]: row for row in joined_public_rows})
     for number in step_numbers:
         segment = ("startup" if number == 1 else "source_setup" if number == 9 and source_setup_ref
+                   else "stripe_domain" if number == 25 and stripe_native
                    else "public_browser" if number in {11, 16}
                    else "recovery" if 54 <= number <= 58
                    else "monitor_after" if number in {59, 60} else "ui")
         observation = (startup_observation if number == 1 else
                       source_setup_observation if segment == "source_setup" else
-                      observation_by_step[number])
+                      stripe_row if segment == "stripe_domain" else observation_by_step[number])
         evidence_ref = (startup_ref if segment == "startup" else
                         source_setup_ref if segment == "source_setup" else
+                        stripe_ref if segment == "stripe_domain" else
                         public_observations_ref if segment == "public_browser" else
                         segment_refs[segment])
         verification = {
@@ -735,10 +862,14 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
             **({"job_scope": "SAME_PROFILE_BROWSED_JOB"} if 17 <= number <= 22 else {}),
             **({"job_scope": "SELECTED_APPLICATION_JOB"} if 32 <= number <= 53 else {}),
         }
+        receipt_field = ledger.VERIFICATION_PRODUCER_RECEIPTS.get(number)
+        if receipt_field and receipt_field in ui_payload:
+            verification[receipt_field] = deepcopy(ui_payload[receipt_field])
         if 36 <= number <= 53:
             verification["stage_lineage"] = next(row for row in stage_lineage if row["step"] == number)
         if 23 <= number <= 31:
-            verification["employer_discovery_lineage"] = ui_baseline["employer_discovery_lineage"]
+            verification["employer_discovery_lineage"] = (stripe_lineage if segment == "stripe_domain"
+                                                          else ui_baseline["employer_discovery_lineage"])
         journey_steps[number - 1] = {
             "number": number, "status": "PASS", "observation": observation,
             "verification": verification,
@@ -786,17 +917,21 @@ def build_runtime_proof(root: Path, data: dict, step_numbers: list[int], monkeyp
         report["public_observations"] = public_observations_ref
     if source_setup_ref is not None and include_source_setup_reference:
         report["source_setup"] = source_setup_ref
+    if stripe_native:
+        report.update(stripe_native_proof=True, employer_verification=True, stripe_domain_evidence=stripe_ref)
     report_sha, _ = _write_json_lf(report_path, report)
     report_relative = report_path.relative_to(root).as_posix()
     data["journey_report"] = {"artifact": report_relative, "sha256": report_sha}
     for number in step_numbers:
         step = data["steps"][number - 1]
         segment = ("startup" if number == 1 else "source_setup" if number == 9 and source_setup_ref
+                   else "stripe_domain" if number == 25 and stripe_native
                    else "public_browser" if number in {11, 16}
                    else "recovery" if 54 <= number <= 58
                    else "monitor_after" if number in {59, 60} else "ui")
         evidence_ref = (startup_ref if segment == "startup" else
                         source_setup_ref if segment == "source_setup" else
+                        stripe_ref if segment == "stripe_domain" else
                         public_observations_ref if segment == "public_browser" else
                         segment_refs[segment])
         step["status"] = "PASS"
@@ -1234,6 +1369,43 @@ def test_runtime_evidence_mode_joins_one_pass_to_report_segment_review_and_merge
     assert verified.counts["PASS"] == 1
 
 
+@pytest.mark.parametrize(("number", "field"), [
+    (8, "saved_it_search_reload"),
+    (34, "generated_resume_comparison"),
+    (36, "prepared_document_pair"),
+    (53, "application_audit_trace"),
+])
+def test_runtime_evidence_rejects_matching_copies_that_differ_from_the_emitted_receipt(
+        tmp_path, monkeypatch, number, field):
+    root = prepare_root(tmp_path)
+    data = make_ledger(root)
+    build_runtime_proof(root, data, [number], monkeypatch)
+    verified = ledger.validate_ledger(data, root, require_runtime_evidence=True)
+    assert verified.errors == [], verified.errors
+    report_path = root / data["journey_report"]["artifact"]
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    substituted = {"receipt": "unrelated-receipt"}
+    data["steps"][number - 1]["verification"][field] = substituted
+    report["steps"][number - 1]["verification"][field] = substituted
+    replace_runtime_report(root, data, report)
+
+    validated = ledger.validate_ledger(data, root, require_runtime_evidence=True)
+    assert f"step {number} {field} differs from the exact producer receipt" in validated.errors
+
+
+@pytest.mark.parametrize(("number", "allowed"), [(11, False), (12, True), (13, True), (14, True), (15, False)])
+def test_public_job_list_lineage_is_only_recognized_on_its_numbered_observations(
+        tmp_path, number, allowed):
+    root = prepare_root(tmp_path)
+    data = make_ledger(root)
+    data["steps"][number - 1]["verification"]["public_job_list_lineage"] = {}
+    result = ledger.validate_ledger(data, root)
+    if allowed:
+        assert result.errors == []
+    else:
+        assert any("public_job_list_lineage" in error for error in result.errors)
+
+
 def test_runtime_evidence_uses_real_monitoring_baseline_helper_and_validators(tmp_path, monkeypatch):
     from cli import acceptance_journey as journey
 
@@ -1345,6 +1517,15 @@ def test_runtime_manifest_rejects_wrong_digest_and_archive_digest(tmp_path, monk
     replace_runtime_report(root, data, report)
     verified = ledger.validate_ledger(data, root, require_runtime_evidence=True)
     assert any("exact tested commit file manifest" in error for error in verified.errors)
+
+
+@pytest.mark.parametrize(("file", "directory"), [
+    (r"C:\fixture\checkout\compose.yml", r"C:\fixture\checkout"),
+    ("/fixture/checkout/compose.yml", "/fixture/checkout"),
+])
+def test_replay_recovers_the_recorded_native_compose_directory(file, directory):
+    assert str(ledger._recorded_compose_directory([file])) == directory
+    assert ledger._recorded_compose_directory(["compose.yml"]) is None
 
 
 def test_runtime_evidence_mode_can_validate_all_60_and_remove_permanent_pass_block(tmp_path, monkeypatch):
@@ -1462,6 +1643,49 @@ def test_runtime_evidence_requires_source_setup_reference_for_credited_step_9(tm
     verified = ledger.validate_ledger(data, root, require_runtime_evidence=True)
     assert any("step 9" in error and "source setup" in error.lower()
                for error in verified.errors), verified.errors
+
+
+def test_runtime_evidence_refuses_60_step_claim_with_separate_stripe_employer(tmp_path, monkeypatch):
+    root = prepare_root(tmp_path)
+    data = make_ledger(root)
+    build_runtime_proof(root, data, list(range(1, 61)), monkeypatch, stripe_native=True)
+
+    refused = ledger.validate_ledger(data, root, require_runtime_evidence=True)
+    assert not refused.runtime_evidence_validated
+    assert any("separate Stripe proof cannot replace connected employer Step 25" in error
+               for error in refused.errors), refused.errors
+
+
+def test_runtime_evidence_replays_stripe_as_supplemental_proof(tmp_path, monkeypatch):
+    from cli import acceptance_journey as journey
+    from cli.acceptance_native_employer import ARTIFACT
+
+    root = prepare_root(tmp_path)
+    data = make_ledger(root)
+    steps = [number for number in range(1, 61) if number != 25]
+    build_runtime_proof(root, data, steps, monkeypatch, stripe_native=True)
+    validated = ledger.validate_ledger(data, root, require_runtime_evidence=True)
+    assert validated.errors == []
+    assert validated.counts["PASS"] == 59
+
+    report_path = root / data["journey_report"]["artifact"]
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    bundle = report_path.parent
+    public, public_sha = journey._read_artifact(bundle / "public.json")
+    ui, _ = journey._read_artifact(bundle / "ui.json")
+    observer = journey.JourneyCheckpoint(report_path, deepcopy(report))
+    observer.verify_supplemental_stripe_domain(ui, public, public_sha)
+    assert observer.binding["steps"] == report["steps"]
+    observer.binding["employer_observation_segment"] = "public_browser"
+    observer.verify_supplemental_stripe_domain(ui, public, public_sha)
+    assert observer.binding["steps"] == report["steps"]
+
+    proof_path = bundle / ARTIFACT
+    proof_path.write_bytes(proof_path.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="reference hash mismatch"):
+        observer.verify_supplemental_stripe_domain(ui, public, public_sha)
+    refused = ledger.validate_ledger(data, root, require_runtime_evidence=True)
+    assert any("stripe_domain_evidence" in error and "SHA-256" in error for error in refused.errors)
 
 
 def test_runtime_evidence_rejects_legacy_source_setup_schema(tmp_path, monkeypatch):
