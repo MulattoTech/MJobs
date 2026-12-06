@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 from services.applications.form_analysis import analyze_controls, analyze_form_page
+from services.applications.semantic_fields import map_semantic_field, semantic_contract_version
 from workers.operations import (
     OperationCancelled, OperationControlUnavailable, OperationTimedOut,
 )
@@ -48,7 +49,8 @@ _FORM_ANALYSIS_FIELD_KEYS = {
     "index", "tag", "labels", "name", "id", "placeholder", "aria_label",
     "input_type", "nearby_text", "section_heading", "fieldset_legend", "options",
     "ambiguous", "sensitivity", "user_visible", "user_editable",
-    "unrecognized_metadata",
+    "unrecognized_metadata", "semantic_contract_version", "semantic_field_id",
+    "semantic_classification", "offline_eligible",
 }
 _FORM_ANALYSIS_KEYS = {"status", "reason", "fields"}
 _SAFE_ANALYSIS_REASONS = {
@@ -564,6 +566,21 @@ class BreezyApplicationAdapter:
                 has_unrecognized_metadata = True
             if field.get("sensitivity") not in {"STANDARD", "SENSITIVE", "CREDENTIAL"}:
                 field["sensitivity"] = "UNKNOWN"
+                has_unrecognized_metadata = True
+            semantic = map_semantic_field(field)
+            expected_semantic_id = semantic["id"] if semantic else None
+            expected_semantic_classification = semantic["classification"] if semantic else None
+            expected_offline_eligibility = bool(
+                semantic and semantic["offline_allowed"]
+                and semantic["classification"] == "standard"
+                and field["sensitivity"] == "STANDARD"
+            )
+            if (type(field.get("semantic_contract_version")) is not int
+                    or field["semantic_contract_version"] != semantic_contract_version()
+                    or field.get("semantic_field_id") != expected_semantic_id
+                    or field.get("semantic_classification") != expected_semantic_classification
+                    or type(field.get("offline_eligible")) is not bool
+                    or field["offline_eligible"] != expected_offline_eligibility):
                 has_unrecognized_metadata = True
             labels = field.get("labels", [])
             if not isinstance(labels, list):

@@ -9,6 +9,7 @@ from services.applications.adapters.breezy import (
     _CONTROL_STATE_SCRIPT,
     _SAFE_LABEL_METADATA_SCRIPT,
 )
+from services.applications.form_analysis import analyze_controls
 
 
 class BreezyApplicationAdapterTests(unittest.TestCase):
@@ -190,7 +191,24 @@ class BreezyApplicationAdapterTests(unittest.TestCase):
         self.assertEqual(result["fields"][0]["aria_label"], "email address")
         self.assertIs(result["fields"][0]["user_visible"], True)
         self.assertIs(result["fields"][0]["user_editable"], True)
+        self.assertEqual(result["fields"][0]["semantic_contract_version"], 1)
+        self.assertEqual(result["fields"][0]["semantic_field_id"], "email")
+        self.assertEqual(result["fields"][0]["semantic_classification"], "standard")
+        self.assertFalse(result["fields"][0]["offline_eligible"])
+        self.assertFalse(result["fields"][0]["unrecognized_metadata"])
         self.assertFalse(self.adapter.requires_human_review(result))
+
+    def test_semantic_metadata_must_match_shared_offline_policy(self):
+        analysis = analyze_controls([{
+            "tag": "input", "name": "email", "input_type": "email",
+        }])
+        analysis["fields"][0].update(user_visible=True, user_editable=True,
+                                     offline_eligible=True)
+
+        sanitized = self.adapter._sanitize_analysis_metadata(analysis)
+
+        self.assertIs(sanitized["fields"][0]["unrecognized_metadata"], True)
+        self.assertTrue(self.adapter.requires_human_review(sanitized))
 
     def test_analyze_page_rejects_clipped_and_nearly_transparent_controls(self):
         base_state = {
