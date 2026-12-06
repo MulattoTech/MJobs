@@ -4,22 +4,27 @@
   "objective": "MJ-REF-024 #394: invalidate follow-up drafts after durable application readback changes",
   "owner": "web-20261109T031419Z-b56246f255d3",
   "branch": "web/web-20261109T031419Z-b56246f255d3/MJ-REF-024-durable-readback",
-  "head_sha": "abfa2f9d6a9ee1eb35110519c4b52e9d3de32127",
+  "head_sha": "4b43013b95f8735d06b30160b835bb194ba20ea1",
   "routing_state": "VERIFY",
-  "next_action": "Publish the owned coherent slice through serialized PR admission, then inspect exact-head hosted checks and execute the existing browser workflow when CI capacity permits.",
+  "next_action": "Inspect exact-head hosted checks and obtain independent review; whole-requirement acceptance remains unverified.",
   "created_at": "2026-11-09T03:42:54.773464+00:00",
   "requirements": [],
   "tests": [
     {
-      "command": "14 targeted Vitest tests; 14 backend checks plus 8 subtests with one browser-dependent case explicitly deselected; production build/typecheck; targeted ESLint; catalogue/progress/dashboard/reference provenance/commit provenance; git diff --check",
-      "result": "PASS"
+      "command": "npm --prefix apps/web test -- src/application-follow-up-readback.test.tsx; npm --prefix apps/web run build; C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q tests/browser/test_application_follow_up_drafts.py; C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.commit_provenance --commit HEAD",
+      "result": "PASS on exact tested source head",
+      "tested_commit": "4b43013b95f8735d06b30160b835bb194ba20ea1",
+      "details": "8 Vitest tests; production build; 1 browser test; provenance complete."
     },
     {
-      "command": "Connected browser regression and one existing mock-submission integration case: browser availability/runtime socket restrictions; hosted proof pending",
-      "result": "NOT_RUN"
+      "command": "GitHub hosted checks for PR #986",
+      "result": "PENDING",
+      "tested_commit": "4b43013b95f8735d06b30160b835bb194ba20ea1",
+      "details": "17 queued at latest observation; inspect live PR checks."
     }
   ],
   "blockers": [
     "Whole MJ-REF-024 acceptance is not established; other source/component slices remain separately owned; PR_ONLY integration authority"
-  ]
+  ],
+  "updated_at": "2026-12-06T21:41:38.056473+00:00"
 }
