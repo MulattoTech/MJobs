@@ -2846,10 +2846,10 @@
         "MJ-PR-054",
         "MJ-PR-043"
       ],
-      "status": "QUEUED",
-      "branch": "codex/mj-pr-055-web-api-analytics",
+      "status": "IN_PROGRESS",
+      "branch": "orchestrator/freshness-metrics/root",
       "draft_until_verified": true,
-      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting."
+      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting. Local implementation for MJ-REQ-203 is tested at source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229 on orchestrator/freshness-metrics/root. Reviewer A/B reported provisional product-code APPROVE and independent validator #5 reported focused tests successful; these do not constitute formal acceptance. No external PR or publication exists. Canonical acceptance remains NOT_RUN, not PASS; this note records only the MJ-REQ-203 local slice and does not certify the other bundled requirements."
     },
     {
       "id": "MJ-PR-056",
