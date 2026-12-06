@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "requirement": "MJ-REQ-186",
+  "issue": 187,
+  "recorded_utc": "2026-12-06T15:33:02Z",
+  "tested_source_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+  "tested_branch": "orchestrator/jobs-screen/req-186",
+  "base": "origin/main",
+  "base_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+  "acceptance_status_before": "PARTIAL",
+  "acceptance_status_after": "PARTIAL",
+  "promotion": "No canonical PASS claim; protected integration/reconciliation remains pending.",
+  "criteria": [
+    {
+      "criterion": "search",
+      "result": "PASS",
+      "tests": [
+        "tests.browser.test_job_full_text_search.JobFullTextSearchBrowserTests.test_jobs_ui_searches_skill_and_location_after_database_reopen"
+      ]
+    },
+    {
+      "criterion": "sort",
+      "result": "PASS",
+      "tests": [
+        "tests.browser.test_job_sorting.JobSortingBrowserTests.test_newest_selection_orders_connected_jobs_after_profile_reload"
+      ]
+    },
+    {
+      "criterion": "filters",
+      "result": "PASS",
+      "tests": [
+        "tests.browser.test_saved_search_filters.SavedSearchFiltersBrowserTests.test_saved_filters_restore_controls_results_and_clear_with_profile_isolation",
+        "tests.browser.test_application_link_filter.ApplicationLinkFilterBrowserTests.test_accessible_filter_connects_and_saved_value_survives_reload"
+      ]
+    },
+    {
+      "criterion": "job cards",
+      "result": "PASS",
+      "tests": [
+        "tests.browser.test_job_tracking.JobTrackingBrowserTests.test_save_hide_notes_and_history_survive_reload",
+        "tests.browser.test_manual_job_capture.ManualJobCaptureBrowserTests.test_manual_capture_persists_distinct_jobs_and_prepares_without_fetching"
+      ]
+    },
+    {
+      "criterion": "job detail pane",
+      "result": "PASS",
+      "tests": [
+        "tests.browser.test_job_tracking.JobTrackingBrowserTests.test_save_hide_notes_and_history_survive_reload",
+        "tests.browser.test_job_source_ats_separation.JobSourceAtsSeparationBrowserTests.test_source_and_route_provider_stay_distinct_after_reload"
+      ]
+    }
+  ],
+  "mapped_browser_results": {
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0
+  },
+  "browser_command": "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m pytest -q tests/browser/test_job_full_text_search.py::JobFullTextSearchBrowserTests::test_jobs_ui_searches_skill_and_location_after_database_reopen tests/browser/test_job_sorting.py::JobSortingBrowserTests::test_newest_selection_orders_connected_jobs_after_profile_reload tests/browser/test_saved_search_filters.py::SavedSearchFiltersBrowserTests::test_saved_filters_restore_controls_results_and_clear_with_profile_isolation tests/browser/test_application_link_filter.py::ApplicationLinkFilterBrowserTests::test_accessible_filter_connects_and_saved_value_survives_reload tests/browser/test_job_tracking.py::JobTrackingBrowserTests::test_save_hide_notes_and_history_survive_reload tests/browser/test_manual_job_capture.py::ManualJobCaptureBrowserTests::test_manual_capture_persists_distinct_jobs_and_prepares_without_fetching tests/browser/test_job_source_ats_separation.py::JobSourceAtsSeparationBrowserTests::test_source_and_route_provider_stay_distinct_after_reload",
+  "web_build": {
+    "command": "npm --prefix apps/web run build",
+    "result": "PASS",
+    "detail": "TypeScript and Vite production build succeeded; Vite reported the existing >500 kB chunk advisory."
+  },
+  "tested_paths_sha256": {
+    "apps/web/src/main.tsx": "c2de2bbd6f47087f202ae46241075a28299cc6c7835b8a3a37a16764c243201a",
+    "apps/web/src/selectable-card.tsx": "0b991eec05d27df10af679242e139bc18338e46c900d8314807a15d3ab1099b4",
+    "tests/browser/test_job_full_text_search.py": "1cf6541e8784774bb5f193e7170b09951879e376bb93e7b02f04cf738350ba2a",
+    "tests/browser/test_job_sorting.py": "95eff48d6871d5863f69aa9813c6a5ebcd092f0a39ed1102f80c5db4ad5e6284",
+    "tests/browser/test_saved_search_filters.py": "496a219c516eccf687d77fa7e30e3dedad61dcc8221efa748a2fcf2a1a98db38",
+    "tests/browser/test_application_link_filter.py": "a21f52b6e780395c12565773fb3b5711242a4eae944b7f8a29e3a3030fbbd901",
+    "tests/browser/test_job_tracking.py": "a4768264b894e304b945aa092d45e8ea0f8f6e1fded92aa0bfc102c8b87b4664",
+    "tests/browser/test_manual_job_capture.py": "3b6c2dd657849868384899a9014cee924e1da4ce8c82a8af7a625f178adb5db8",
+    "tests/browser/test_job_source_ats_separation.py": "4f2d0f83438732528e430b70f8eee9b1b7f1cdb7a21306afe1b28f6cbe7fda45"
+  },
+  "worktree_scope_at_test": "Application and test source matched tested_source_sha; only planning files and the task handoff were modified.",
+  "limitations": [
+    "Full browser suite was not run for this scoped acceptance.",
+    "Full unit suite is not green on this Windows host: tests/unit/test_host_release_deploy.py cannot collect because fcntl is unavailable; with that file excluded, 6,578 passed, 48 skipped, 21 failed, 2 errors, and 5,363 subtests passed. Failures were outside the Jobs Screen paths; an oversized Discord environment-variable case exceeds the Windows 32,767-character limit, protected-config filesystem tests fail in their CLI setup, and two slow-deadline failures did not reproduce on focused rerun.",
+    "The progress-dashboard check reports STALE; canonical acceptance matrices were not changed, so the dashboard was not regenerated.",
+    "PostgreSQL/Redis integration and live external providers were not exercised.",
+    "No Jobs Screen product-code change was needed: all five literal criteria were already implemented and existing connected-browser coverage passes on current origin/main.",
+    "Canonical requirement status remains PARTIAL pending protected integration-owner reconciliation."
+  ],
+  "local_validation": [
+    "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.catalogue: PASS",
+    "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.progress validate: PASS",
+    "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.progress_dashboard --check: STALE",
+    "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.agent_skills: PASS",
+    "npm --prefix apps/web run build: PASS (Vite large-chunk advisory)",
+    "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m pytest -q tests/unit/test_pr_queue.py tests/unit/test_catalogue.py tests/unit/test_agent_skills.py: 138 passed, 5 subtests passed",
+    "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m pytest -q tests/unit: NOT_COLLECTED on Windows because test_host_release_deploy.py imports unavailable fcntl",
+    "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m pytest -q tests/unit --ignore=tests/unit/test_host_release_deploy.py: 6,578 passed, 48 skipped, 21 failed, 2 errors, 5,363 subtests passed",
+    "git diff --check: PASS"
+  ],
+  "python_environment": "Isolated venv under %TEMP%\\mjobs-187-clean-venv populated from requirements.txt and .github/test-requirements.txt; no global package changes."
+}
