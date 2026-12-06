@@ -1862,6 +1862,7 @@ function App() {
           availableJobs={jobs.filter(job=>job.match_score!==null).map(job=>({job_id:job.id,title:job.title,company:job.company}))}
           onCompare={request=>jobComparisonClient.compare(
             request.profile_id,request.search_profile_id,request.job_ids,
+            {include_dismissed:showDismissed,include_blacklisted:showBlacklisted},
           )}
         />}
         {profileId&&<RecentlyViewedPanel key={profileId} profileId={profileId} refreshToken={viewsRevision} onOpenJob={jobId=>{void showJob(jobId).catch(error=>setError(String(error)));}}/>}

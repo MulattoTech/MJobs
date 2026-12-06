@@ -55,6 +55,23 @@ describe('web entrypoint characterization', () => {
     );
   });
 
+  it('passes current Jobs visibility choices into comparison scope validation', () => {
+    expect(mainSource).toMatch(
+      /jobComparisonClient\.compare\(\s*request\.profile_id,\s*request\.search_profile_id,\s*request\.job_ids,\s*\{include_dismissed:showDismissed,include_blacklisted:showBlacklisted\},\s*\)/,
+    );
+  });
+
+  it('keeps any-title saved searches editable and unchanged on save', () => {
+    expect(mainSource).toContain('required={!editingSearchId}');
+    expect(mainSource).toContain("const titles=existingTitles&&searchTitles===existingTitles.join('\\n')");
+  });
+
+  it('keeps Jobs-filter snapshots view-only for collection and resume controls', () => {
+    expect(mainSource).toContain('return search?.criteria.job_filters!=null;');
+    expect(mainSource).toContain('viewOnly?<p className="muted">Shows jobs already in this workspace.</p>:<>');
+    expect(mainSource).toContain('{!viewOnly&&<>');
+  });
+
   it('keeps the document root and startup initialization order', () => {
     expect(indexSource).toContain('<div id="root"></div>');
     expect(mainSource).toMatch(

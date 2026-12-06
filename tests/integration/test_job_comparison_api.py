@@ -128,6 +128,10 @@ class JobComparisonApiTests(unittest.TestCase):
                             rejected = client.post(self._url(), json={"job_ids": ids})
                             self.assertEqual(rejected.status_code, 409, rejected.text)
                             self.assertEqual(rejected.json()["detail"]["code"], "JOB_COMPARISON_SCOPE_MISMATCH")
+                            temporarily_visible = client.post(self._url(), json={
+                                "job_ids": ids, flag: True,
+                            })
+                            self.assertEqual(temporarily_visible.status_code, 200, temporarily_visible.text)
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix="mjobs-job-comparison-")
@@ -364,6 +368,27 @@ class JobComparisonApiTests(unittest.TestCase):
                     self.assertEqual(response.json()["detail"]["code"], "JOB_COMPARISON_SCOPE_MISMATCH")
                     self.assertEqual(self.service_calls, [])
                 self.assertEqual(self._snapshot(), before)
+
+    def test_comparison_uses_evaluated_work_location_for_saved_jobs_view(self):
+        with self.store.engine.begin() as connection:
+            connection.execute(m.jobs.update().where(m.jobs.c.id == "job-one").values(
+                location="Remote, United States", description="Maintain hybrid cloud infrastructure.",
+                remote_type="HYBRID", attributes={"provider": "greenhouse", "remote_indicated": True},
+            ))
+            connection.execute(m.jobs.update().where(m.jobs.c.id == "job-two").values(
+                location="Remote, United States", description="This role is fully remote.",
+                remote_type="REMOTE_US", attributes={"provider": "greenhouse", "remote_indicated": True},
+            ))
+            connection.execute(m.search_profiles.update().where(
+                m.search_profiles.c.id == "selected-search",
+            ).values(criteria={"job_filters": {
+                "arrangement_basis": "EVALUATED", "q": "", "remote_type": "REMOTE",
+                "provider": "", "sort": "score",
+            }}))
+
+        response = self.client.post(self._url(), json={"job_ids": ["job-one", "job-two"]})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["job_ids"], ["job-one", "job-two"])
 
     def _prepare_salary_comparison(self, first_salary, second_salary, filters):
         with self.store.engine.begin() as connection:

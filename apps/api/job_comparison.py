@@ -34,6 +34,8 @@ class JobComparisonRequest(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
 
     job_ids: list[str] = Field(min_length=2, max_length=10)
+    include_dismissed: bool | None = None
+    include_blacklisted: bool | None = None
 
     @field_validator("job_ids")
     @classmethod
@@ -159,7 +161,16 @@ def create_job_comparison_router(
                 _error(409, "JOB_COMPARISON_SCOPE_MISMATCH")
 
             try:
-                options, _ = resolve_jobs_query(store, profile_id, search["criteria"], connection=connection)
+                visibility_overrides = {
+                    key: value for key, value in (
+                        ("include_dismissed", request.include_dismissed),
+                        ("include_blacklisted", request.include_blacklisted),
+                    ) if value is not None
+                }
+                options, _ = resolve_jobs_query(
+                    store, profile_id, search["criteria"], overrides=visibility_overrides,
+                    connection=connection,
+                )
                 jobs = store.jobs(profile_id=profile_id, job_ids=request.job_ids,
                                   limit=None, connection=connection, **options)
             except (TypeError, ValueError):

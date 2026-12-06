@@ -1000,6 +1000,19 @@ class SavedSearchFiltersApiTests(unittest.TestCase):
                 self.assertEqual([job["title"] for job in filtered.json()["jobs"]], ["B Annual salary"])
         self.assertEqual(self.store.count("worker_operations"), operations_before)
 
+    def test_salary_period_override_drops_inherited_bounds_from_another_unit(self):
+        saved = self.client.put("/search-profiles", json=self._profile(job_filters={
+            "q": "", "remote_type": "", "provider": "", "sort": "score",
+            "salary_min": "", "salary_max": "45", "salary_period": "HOUR",
+        }))
+        self.assertEqual(saved.status_code, 200, saved.text)
+
+        response = self.client.get("/jobs", params={
+            "profile_id": "fixture", "search_profile_id": "saved-filter",
+            "salary_period": "YEAR", "salary_min": 80000,
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+
     def test_salary_bounds_round_trip_as_profile_scoped_filters_without_side_effects(self):
         filters = {"q": "network", "title": "Developer", "location": "Boston", "company": "Example",
                    "remote_type": "REMOTE", "provider": "greenhouse", "sort": "company",

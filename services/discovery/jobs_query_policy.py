@@ -61,6 +61,11 @@ def resolve_jobs_query(store, profile_id: str | None, criteria: dict | None, *, 
     for key in ("salary_min", "salary_max"):
         options[key] = float(filters[key]) if filters.get(key) else None
     options["salary_period"] = filters.get("salary_period", "YEAR")
+    if ("salary_period" in overrides
+            and overrides["salary_period"] != options["salary_period"]):
+        for key in ("salary_min", "salary_max"):
+            if key not in overrides:
+                options[key] = None
     salary_policy = filters.get("salary_policy", "DEFAULT")
     explicit_salary_policy = "salary_known_only" in overrides or "salary_unknown_allowed" in overrides
     options["salary_known_only"] = not explicit_salary_policy and salary_policy == "KNOWN_ONLY"
