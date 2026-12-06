@@ -109,17 +109,13 @@ function pageCaptureFunction() {
     }
     if (item['@graph'] && typeof item['@graph'] === 'object') queue.push(item['@graph']);
   }
+  const htmlEntityCharacters = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
   const text = value => {
     if (typeof value !== 'string') return '';
     return value
       .replace(/<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
       .replace(/<[^>]{0,1000}>/g, ' ')
-      .replace(/&nbsp;/gi, ' ')
-      .replace(/&amp;/gi, '&')
-      .replace(/&lt;/gi, '<')
-      .replace(/&gt;/gi, '>')
-      .replace(/&quot;/gi, '"')
-      .replace(/&#39;/gi, "'")
+      .replace(/&(nbsp|amp|lt|gt|quot|#39);/gi, (_, entity) => htmlEntityCharacters[entity.toLowerCase()])
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, maxText);

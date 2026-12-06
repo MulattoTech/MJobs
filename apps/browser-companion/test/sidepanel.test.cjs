@@ -8,7 +8,7 @@ const core = require('../core.js');
 
 const script = fs.readFileSync(path.join(__dirname, '..', 'sidepanel.js'), 'utf8');
 
-function createHarness({ fetchResponse } = {}) {
+function createHarness({ fetchResponse, description = '<p>Build durable services</p><script>hidden token</script>' } = {}) {
   const elements = new Map();
   for (const id of [
     'backend-origin', 'connect-button', 'profile-select', 'capture-fields', 'match-button',
@@ -33,7 +33,7 @@ function createHarness({ fetchResponse } = {}) {
   const pageJson = JSON.stringify({
     '@type': 'JobPosting',
     title: 'Systems Engineer',
-    description: '<p>Build durable services</p><script>hidden token</script>',
+    description,
     hiringOrganization: { name: 'Example Employer' },
     jobLocation: { address: { addressLocality: 'Remote' } },
   });
@@ -121,6 +121,14 @@ test('explicit capture returns bounded structured fields without markup or scrip
   assert.equal(harness.elements.get('job-location').value, 'Remote');
   assert.equal(harness.elements.get('job-description').value, 'Build durable services');
   assert.equal(harness.elements.get('capture-fields').hidden, false);
+});
+
+test('capture decodes nested HTML entities only once', async () => {
+  const harness = createHarness({
+    description: '<p>Literal &amp;lt;script&amp;gt; text</p>',
+  });
+  await activate(harness, 'capture-button');
+  assert.equal(harness.elements.get('job-description').value, 'Literal &lt;script&gt; text');
 });
 
 test('saving a capture retries with the same request key after an uncertain response', async () => {
