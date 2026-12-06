@@ -15,7 +15,11 @@ from sqlalchemy import select, update
 from packages.persistence import models as m
 from packages.persistence.store import Store, identity, now, upsert
 from services.company_discovery.domains import record_company_domain
-from services.company_discovery.sources import upsert_company_job_source
+from services.company_discovery.sources import (
+    set_company_source_enabled,
+    set_company_source_pin,
+    upsert_company_job_source,
+)
 from services.discovery.sources.contract import (
     CollectionStrategy, SearchBatch, SourceCapabilities, SourceCapability,
     SourceCompany, SourceItem,
@@ -713,6 +717,92 @@ class GreenhouseTests(unittest.TestCase):
         self.assertEqual(
             {row["attributes"]["application_url_status"] for row in jobs}, {"UNAVAILABLE"},
         )
+
+    def test_configured_refresh_preserves_user_watched_pin(self):
+        source = configure_source(self.store, "example")
+        transport = httpx.MockTransport(self.transport)
+        collect_source(self.store, source, "fixture", transport=transport)
+        with self.store.engine.connect() as connection:
+            company_source = dict(connection.execute(select(m.company_sources).where(
+                m.company_sources.c.collector_source_id == source
+            )).mappings().one())
+
+        pinned = set_company_source_pin(self.store, company_source["id"], pinned=True)
+        self.assertEqual(pinned["origin"], "USER_WATCHED")
+        self.assertEqual(pinned["priority"], "USER_PINNED")
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.job_sources).where(
+                m.job_sources.c.id == source
+            ).values(last_attempt="2000-01-01T00:00:00+00:00"))
+
+        collect_source(self.store, source, "fixture", transport=transport)
+
+        with self.store.engine.connect() as connection:
+            refreshed = dict(connection.execute(select(m.company_sources).where(
+                m.company_sources.c.id == company_source["id"]
+            )).mappings().one())
+        self.assertEqual(refreshed["origin"], "USER_WATCHED")
+        self.assertEqual(refreshed["priority"], "USER_PINNED")
+        self.assertTrue(refreshed["enabled"])
+
+    def test_configured_refresh_does_not_reenable_disabled_company_source(self):
+        source = configure_source(self.store, "example")
+        collect_source(self.store, source, "fixture", transport=httpx.MockTransport(self.transport))
+        with self.store.engine.connect() as connection:
+            company_source = dict(connection.execute(select(m.company_sources).where(
+                m.company_sources.c.collector_source_id == source
+            )).mappings().one())
+        set_company_source_enabled(self.store, company_source["id"], enabled=False)
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.job_sources).where(
+                m.job_sources.c.id == source
+            ).values(last_attempt="2000-01-01T00:00:00+00:00"))
+        requests_before = len(self.requests)
+
+        with self.assertRaisesRegex(SourceError, "COMPANY_SOURCE_DISABLED"):
+            collect_source(
+                self.store, source, "fixture", transport=httpx.MockTransport(self.transport),
+            )
+
+        self.assertEqual(len(self.requests), requests_before)
+        with self.store.engine.connect() as connection:
+            refreshed = dict(connection.execute(select(m.company_sources).where(
+                m.company_sources.c.id == company_source["id"]
+            )).mappings().one())
+        self.assertFalse(refreshed["enabled"])
+
+    def test_configured_refresh_rechecks_disabled_company_source_before_import(self):
+        source = configure_source(self.store, "example")
+        transport = httpx.MockTransport(self.transport)
+        collect_source(self.store, source, "fixture", transport=transport)
+        with self.store.engine.connect() as connection:
+            company_source = dict(connection.execute(select(m.company_sources).where(
+                m.company_sources.c.collector_source_id == source
+            )).mappings().one())
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.job_sources).where(
+                m.job_sources.c.id == source
+            ).values(last_attempt="2000-01-01T00:00:00+00:00"))
+        before = (self.store.count("job_postings"), self.store.count("posting_snapshots"))
+        search = Greenhouse.search
+
+        def disable_after_fetch(adapter):
+            batch = search(adapter)
+            set_company_source_enabled(self.store, company_source["id"], enabled=False)
+            return batch
+
+        with patch.object(Greenhouse, "search", disable_after_fetch):
+            with self.assertRaisesRegex(SourceError, "COMPANY_SOURCE_DISABLED"):
+                collect_source(self.store, source, "fixture", transport=transport)
+
+        self.assertEqual(
+            (self.store.count("job_postings"), self.store.count("posting_snapshots")), before,
+        )
+        with self.store.engine.connect() as connection:
+            refreshed = dict(connection.execute(select(m.company_sources).where(
+                m.company_sources.c.id == company_source["id"]
+            )).mappings().one())
+        self.assertFalse(refreshed["enabled"])
 
     def test_bound_and_unbound_concurrent_collectors_do_not_share_url_policy(self):
         other_directory = tempfile.TemporaryDirectory()

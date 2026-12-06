@@ -113,6 +113,22 @@ class CompanySourceTests(unittest.TestCase):
         self.assertEqual(refreshed["priority"], "HIGH")
         self.assertTrue(refreshed["discovered_automatically"])
 
+    def test_automatic_source_can_be_reprioritized_by_automatic_refresh(self):
+        initial = upsert_company_job_source(
+            self.store, company_id="acme", provider="greenhouse", tenant_identifier="acme",
+            career_url="https://careers.acme.example/engineering",
+            discovered_automatically=True, priority="HIGH",
+        )
+        refreshed = upsert_company_job_source(
+            self.store, company_id="acme", provider="greenhouse", tenant_identifier="acme",
+            career_url="https://careers.acme.example/engineering",
+            discovered_automatically=True, priority="LOW",
+        )
+
+        self.assertEqual(refreshed["id"], initial["id"])
+        self.assertEqual(refreshed["origin"], "AUTO_DISCOVERED")
+        self.assertEqual(refreshed["priority"], "LOW")
+
     def test_unwatched_automatic_source_returns_to_automatic_classification(self):
         source = upsert_company_job_source(
             self.store, company_id="acme", provider="lever", tenant_identifier="acme",

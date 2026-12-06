@@ -645,6 +645,15 @@ def _collection_parent_lineage(connection, source_id, profile, operation_id, att
     return {'parent_operation_id': operation_id, 'parent_operation_attempt': attempt}
 
 
+def _configured_company_source_disabled(connection, source, source_id):
+    if source["provider"] not in {"greenhouse", "lever"}:
+        return False
+    return connection.execute(select(m.company_sources.c.id).where(
+        m.company_sources.c.collector_source_id == source_id,
+        m.company_sources.c.enabled.is_(False),
+    ).limit(1)).first() is not None
+
+
 def collect_source(store, source_id, profile_id, profile_version=None, check=None, transport=None,
                    *, refresh_matches=True, import_guard=None, registry=None,
                    collection_contract=None, parent_operation_id=None, parent_operation_attempt=None,
@@ -670,6 +679,8 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
         from services.company_discovery.ats_enrollment import bound_company_source
         bound = bound_company_source(store, connection, source, lock=True)
         source = dict(connection.execute(select(m.job_sources).where(m.job_sources.c.id == source_id).with_for_update()).mappings().one())
+        if _configured_company_source_disabled(connection, source, source_id):
+            raise SourceError("COMPANY_SOURCE_DISABLED")
         if not source["enabled"]:
             raise SourceError("SOURCE_DISABLED")
         if source["backoff_until"] and source["backoff_until"] > timestamp:
@@ -808,6 +819,8 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
                     import_guard(connection)
                 current_source = connection.execute(select(m.job_sources).where(
                     m.job_sources.c.id == source_id).with_for_update()).mappings().one()
+                if _configured_company_source_disabled(connection, source, source_id):
+                    raise SourceError("COMPANY_SOURCE_DISABLED")
                 if not current_source['enabled']:
                     raise SourceError('SOURCE_DISABLED')
                 if any(current_source[key] != source[key] for key in (
@@ -877,13 +890,23 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
                         connection, company_id, provider=source["provider"], tenant_identifier=source["tenant"],
                         confidence=0.9, evidence=["configured public job source adapter"],
                     )
+                existing_company_source = connection.execute(select(m.company_sources).where(
+                    m.company_sources.c.company_id == company_id,
+                    m.company_sources.c.provider == source["provider"],
+                    m.company_sources.c.tenant == source["tenant"],
+                    m.company_sources.c.career_url.is_(None),
+                    m.company_sources.c.endpoint == batch.endpoint,
+                ).order_by(m.company_sources.c.id).limit(1)).mappings().one_or_none()
                 company_source = upsert_company_job_source(
                     connection, company_id=company_id, provider=source["provider"], tenant_identifier=source["tenant"],
                     public_api_url=batch.endpoint if strategy in {"API", "PUBLIC_JSON"} else None,
                     feed_url=batch.endpoint if strategy == "FEED" else None,
                     search_url=batch.endpoint if strategy in {"PUBLIC_HTML", "BROWSER"} else None,
-                    collection_strategy=strategy, confidence=0.9 if tenant_record else 0.45, enabled=True,
-                    priority="NORMAL", discovered_automatically=False,
+                    collection_strategy=strategy, confidence=0.9 if tenant_record else 0.45,
+                    enabled=existing_company_source["enabled"] if existing_company_source else True,
+                    priority=existing_company_source["priority"] if existing_company_source else "NORMAL",
+                    discovered_automatically=(existing_company_source["discovered_automatically"]
+                                               if existing_company_source else False),
                     ats_tenant_id=tenant_record["id"] if tenant_record else None,
                     last_validation=timestamp, last_success=timestamp,
                 )
