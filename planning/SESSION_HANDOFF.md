@@ -958,3 +958,9 @@ Next: finish composition review, run live existing-PR preflight and one ordinary
 ### Hosted follow-up — rate-clock isolation
 
 Published `4e548e79fa995d6c2375805c4d8b9b4c6c7ea28a` failed one hosted unit: rate7 bootstrap proofNone (5334passed/55skipped/5203subtests). Synthetic Compose passed. A synchronized offline experiment reproduced a matching cause: the test helper patched the process-wide clock, allowing a real monitor thread to consume its fake deadline. The exact historical hosted interleaving is untraced. Test-only repair `c65ca5183ac2719dc981ea7777eab13192a05616` isolates module clock bindings and adds a failing-first negative regression; production budgets/assertions unchanged. Independent review APPROVE;174tests26subtests passed. Combined candidate `4b7a0b19de9fad7a134328d44f4a27d20da2b7a7`:864tests128subtests passed, no reported skips. Exact receipts/hashes appended to the evidence JSON. No numbered acceptance promotion. Wait for previous hosted jobs to finish before admitting corrected candidate; normal nonforce draft update only.
+
+## 2026-12-06 PR #1035 continuation
+
+- Session `mjobs-50` refreshed `web/ef1809b6/route-save-feedback` from `cccd66bb3f40fb106905864847fcab503d94070e` and merged current `origin/main` at `6b12b477e8a80b2e191418d55126435ed5896d38`. Issue #147 / MJ-REQ-146 remains OPEN/PARTIAL; canonical acceptance is unchanged.
+- Local verification on the merged tree: route-discovery Vitest 5 passed; route-save API integration 8 tests/13 subtests passed; pending-save browser race 1 passed; frontend type-check and production build passed.
+- Hosted checks are pending for the pushed update; no integration or acceptance promotion is claimed.
