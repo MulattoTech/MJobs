@@ -1,3 +1,9 @@
+## MJ-REQ-292 acceptance checkpoint
+
+- Protected source 7ed612ede926add62fb7107b617dab32d30d62f2 from PR #1114 passed all 60 steps in guarded run mj292-protected-yubhub-7ed612ede926-v2. The independently approved journey SHA-256 is 33214f3e261920d247ac099cd98cd36e82fcb8c1756a4cb60f74961f36ae1a36.
+- The same Stripe collection verified the official domain and complete 750-job inventory. The restart retained 761 jobs and 764 source copies, and scheduled monitoring resumed. One submission went to the owned local mock. External submissions stayed disabled, and the fixture was removed.
+- [Exact run and receipts](../docs/evidence/2026-12-05-mj292-connected-7ed612ed/journey.json). Replay with `python -B -m tools.verification.acceptance_ledger --check --require-runtime-evidence`.
+
 ## Engineering checkpoint - 2026-11-20T15:22:29.702095+00:00
 
 - **Current main:** PR #1067 independently advanced main to 87ca270f44ada37fa4c0155f725301f170c93eac, tree f5967583bf34ff78d1f345b037f48ccee9e5b44f, through a three-path API-router extraction. Existing PR1069 was privately refreshed through d7d08580; its incremental scope remains the same five test/evidence/handoff paths.

@@ -379,7 +379,7 @@ def _aggregator_bootstrap_pending(connection, request, hint, *, fixture=False, t
             or policy['id'] != source['collector_source_id']
             or policy['provider'] != hint['provider'] or policy['tenant'] != 'default'
             or (hint['provider'] == 'wwr' and policy['strategy'] != 'FEED')
-            or (hint['provider'] == 'remotive' and policy['strategy'] != 'PUBLIC_JSON')
+            or (hint['provider'] in {'remotive', 'yubhub'} and policy['strategy'] != 'PUBLIC_JSON')
             or not endpoint.hostname or endpoint.scheme != 'https'
             or endpoint.hostname != AGGREGATORS[hint['provider']]
             or listing.scheme != 'https' or listing.hostname != endpoint.hostname
@@ -399,8 +399,13 @@ def _aggregator_bootstrap_pending(connection, request, hint, *, fixture=False, t
     # discovery request for the same aggregator candidate.
     if verification_policy is None:
         return None
+    if hint['provider'] == 'yubhub':
+        from services.discovery.sources.yubhub import API_URL
+
+        if source['endpoint'] != API_URL:
+            return None
     if fixture and not ((policy['provider'] == 'wwr' and policy['strategy'] == 'FEED')
-                        or (policy['provider'] == 'remotive' and policy['strategy'] == 'PUBLIC_JSON')):
+                        or (policy['provider'] in {'remotive', 'yubhub'} and policy['strategy'] == 'PUBLIC_JSON')):
         return None
     company_source_snapshot = {key: source[key] for key in SOURCE_FIELDS}
     parent_binding = _parent_collection_binding(connection, request, source['collector_source_id'],

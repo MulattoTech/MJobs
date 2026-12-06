@@ -729,8 +729,13 @@ class SourceInput(BaseModel):
         if self.provider == 'lever':
             from services.discovery.sources.lever import tenant_identity
             self.tenant = tenant_identity(self.tenant)
-        elif self.provider in {"remotive", "remoteok", "wwr"} and self.tenant != "default":
+        elif self.provider in {"remotive", "remoteok", "wwr", "yubhub"} and self.tenant != "default":
             raise ValueError("Global sources use the canonical default tenant")
+        if self.provider == "yubhub":
+            if "rate_limit" not in self.model_fields_set:
+                self.rate_limit = 30
+            elif self.rate_limit > 30:
+                raise ValueError("YubHub permits up to 30 public search requests per minute")
         return self
 
 

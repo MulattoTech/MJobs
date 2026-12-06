@@ -30,7 +30,8 @@ from services.company_discovery.public_client import (
 POLICY_FIELDS = ('id', 'provider', 'tenant', 'strategy', 'capabilities', 'enabled',
                  'request_timeout', 'rate_limit', 'concurrency')
 SOURCE_FIELDS = ('company_id', 'provider', 'tenant', 'endpoint', 'collector_source_id')
-AGGREGATORS = {'wwr': 'weworkremotely.com', 'remotive': 'remotive.com'}
+AGGREGATORS = {'wwr': 'weworkremotely.com', 'remotive': 'remotive.com', 'yubhub': 'api.yubhub.co'}
+AGGREGATOR_HOSTS = set(AGGREGATORS.values()) | {'yubhub.co', 'www.yubhub.co', 'feeds.yubhub.co'}
 NATIVE_HOSTS = {'boards.greenhouse.io', 'job-boards.greenhouse.io'}
 MAX_INPUT_BYTES = 512 * 1024
 MAX_LINKS = 256
@@ -225,7 +226,7 @@ def _links(html, base, *, native_only=False):
         native = _native(target)
         if native:
             natives[native] = target
-        elif looks_apply and url.hostname not in {*AGGREGATORS.values(), 'jobs.lever.co'}:
+        elif looks_apply and url.hostname not in {*AGGREGATOR_HOSTS, 'jobs.lever.co'}:
             employers.add(target)
     if len(natives) > 1 or (not natives and len(employers) > 1):
         raise _Rejected('BOOTSTRAP_LINK_AMBIGUOUS')
@@ -243,14 +244,25 @@ def extract_bootstrap_hint(raw, normalized):
         provider = projection['provider']
         listing = projection['application_url']
         if (provider not in AGGREGATORS or projection['tenant'] != 'default'
-                or _url(listing).hostname != AGGREGATORS[provider]
                 or not all(isinstance(projection[key], str) and projection[key]
-                           for key in ('requisition', 'title', 'company_name'))):
+                           for key in ('requisition', 'title', 'company_name'))
+                or len(json.dumps(raw, ensure_ascii=False, allow_nan=False).encode('utf-8')) > MAX_INPUT_BYTES):
             return None
-        raw_url = raw.get('link', raw.get('guid')) if provider == 'wwr' else raw.get('url')
-        if listing != raw_url or len(json.dumps(raw, ensure_ascii=False, allow_nan=False).encode('utf-8')) > MAX_INPUT_BYTES:
+        if provider == 'yubhub':
+            from services.discovery.sources.yubhub import listing_url
+
+            if (listing != raw.get('source_url') or projection['requisition'] != raw.get('id')
+                    or _native(listing) is None):
+                return None
+            candidate = (listing, 'NATIVE_GREENHOUSE')
+            listing = listing_url(raw)
+        else:
+            raw_url = raw.get('link', raw.get('guid')) if provider == 'wwr' else raw.get('url')
+            if listing != raw_url:
+                return None
+            candidate = _links(raw.get('description', ''), listing) or (listing, 'AGGREGATOR_LISTING')
+        if _url(listing).hostname != AGGREGATORS[provider]:
             return None
-        candidate = _links(raw.get('description', ''), listing) or (listing, 'AGGREGATOR_LISTING')
         return {'schema': 'AGGREGATOR_BOOTSTRAP_HINT_V1', 'version': 1,
                 'provider': provider, 'listing_url': listing,
                 'selected_requisition': projection['requisition'],
@@ -435,6 +447,11 @@ def corroborate_aggregator_job(raw, normalized, source_snapshot, profile_snapsho
                 or _url(source['endpoint']).hostname != AGGREGATORS[source['provider']]
                 or profile_policy.get('company_discovery_enabled', True) is not True):
             return None
+        if source['provider'] == 'yubhub':
+            from services.discovery.sources.yubhub import API_URL
+
+            if source['endpoint'] != API_URL or policy['strategy'] != 'PUBLIC_JSON':
+                return None
         tracker.require_rate_window(read_policy, verification=verification_read_policy,
                                     listing_first=hint['candidate_kind'] == 'AGGREGATOR_LISTING')
         # Hash all immutable inputs before reading; callbacks must not mutate
@@ -456,7 +473,7 @@ def corroborate_aggregator_job(raw, normalized, source_snapshot, profile_snapsho
                     source_origin = canonical_origin(source['endpoint'])
                     native_origin = 'https://boards-api.greenhouse.io'
                     reserved_employer_origins = {'https://' + host for host in {
-                        *AGGREGATORS.values(), *NATIVE_HOSTS, 'boards-api.greenhouse.io', 'jobs.lever.co'}}
+                        *AGGREGATOR_HOSTS, *NATIVE_HOSTS, 'boards-api.greenhouse.io', 'jobs.lever.co'}}
                     if (role not in {'SOURCE_LISTING', 'NATIVE_GREENHOUSE', 'EMPLOYER'}
                             or source_read and canonical != source_origin
                             or role == 'NATIVE_GREENHOUSE' and (canonical != native_origin or canonical == source_origin)
@@ -518,7 +535,7 @@ def corroborate_aggregator_job(raw, normalized, source_snapshot, profile_snapsho
                 return None
             website = native.get('absolute_url')
             host = _url(website).hostname
-            if host in {*AGGREGATORS.values(), *NATIVE_HOSTS, 'boards-api.greenhouse.io', 'jobs.lever.co'}:
+            if host in {*AGGREGATOR_HOSTS, *NATIVE_HOSTS, 'boards-api.greenhouse.io', 'jobs.lever.co'}:
                 return None
             if employer_response is not None and website not in {candidate, str(employer_response.url)}:
                 return None
