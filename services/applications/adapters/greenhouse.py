@@ -191,6 +191,7 @@ class GreenhouseApplicationAdapter:
         fields = current["fields"]
         file_fields = [field for field in fields
                        if (field.get("input_type") or "").casefold() == "file"]
+        locator = page.locator('form input[type="file"]')
         file_count = count_page_selector(
             page, 'input[type="file"]', check=check, scope_selector="form"
         )

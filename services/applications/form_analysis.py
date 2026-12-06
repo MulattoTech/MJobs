@@ -35,6 +35,10 @@ def call_bounded_browser_operation(page, locator, method: str, *args, check=None
             return await asyncio.wait_for(
                 async_operation(*args), timeout=timeout / 1000
             )
+        except OperationTimedOut:
+            # OperationTimedOut subclasses TimeoutError; preserve the durable
+            # worker-control exception instead of treating it as wait_for's timer.
+            raise
         except asyncio.TimeoutError:
             if check is not None:
                 check()
