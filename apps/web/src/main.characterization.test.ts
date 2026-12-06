@@ -19,6 +19,7 @@ describe('web entrypoint characterization', () => {
       ['Review Queue', 'Review application blockers.'],
       ['AI Settings', 'Choose models by task.'],
       ['Activity', 'See what is happening.'],
+      ['Diagnostics', 'Review recorded failures and recovery options.'],
     ]);
   });
 

@@ -2175,8 +2175,7 @@
       "requirements": [
         "MJ-REQ-181",
         "MJ-REQ-182",
-        "MJ-REQ-183",
-        "MJ-REQ-184"
+        "MJ-REQ-183"
       ],
       "target_area": "apps/web; apps/api; services/analytics",
       "depends_on": [
@@ -2185,7 +2184,7 @@
       "status": "QUEUED",
       "branch": "codex/mj-pr-050-web-api-analytics",
       "draft_until_verified": true,
-      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting."
+      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting. Scope split on 2026-12-06: MJ-REQ-184 / issue #185 is tracked independently as MJ-PR-206 to keep the diagnostics UI review focused; remaining queued requirements unchanged."
     },
     {
       "id": "MJ-PR-051",
@@ -6374,6 +6373,20 @@
       ],
       "pr": 920,
       "incoming_main": "57e524abf4860a57cf6bdd68f4e78759c7d42e89"
+    },
+    {
+      "id": "MJ-PR-206",
+      "title": "Web API Analytics: Error Management Diagnostics UI",
+      "domain": "web_api_analytics",
+      "requirements": [
+        "MJ-REQ-184"
+      ],
+      "target_area": "apps/web / tests",
+      "depends_on": [],
+      "status": "VERIFIED_PENDING_FINAL_GATES",
+      "branch": "orchestrator/mjobs-46/root/error-management-ui",
+      "draft_until_verified": true,
+      "notes": "Started from origin/main 6b12b477. Local verification 2026-12-06: frontend 167 files/1301 tests, production build, frontend lint (318 files), 13 focused dead-letter/company-discovery/activity API tests, catalogue/progress/dashboard/agent-skills/diff checks PASS. Full Windows unit suite had 21 unrelated failures and 49 skips; one POSIX fcntl test file was not collectible. Hosted checks and independent review pending."
     }
   ],
   "generated_at": "2026-11-03T08:56:34.375770+00:00"

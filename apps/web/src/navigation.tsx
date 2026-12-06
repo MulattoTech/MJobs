@@ -1,4 +1,4 @@
-export type Tab = 'Jobs'|'Pipeline'|'Profile'|'Career Stories'|'Learning'|'Sources'|'Applications'|'Review Queue'|'AI Settings'|'Activity';
+export type Tab = 'Jobs'|'Pipeline'|'Profile'|'Career Stories'|'Learning'|'Sources'|'Applications'|'Review Queue'|'AI Settings'|'Activity'|'Diagnostics';
 
 export const MAIN_TABS: Tab[] = [
   'Jobs',
@@ -11,6 +11,7 @@ export const MAIN_TABS: Tab[] = [
   'Review Queue',
   'AI Settings',
   'Activity',
+  'Diagnostics',
 ];
 
 export function tabTitle(tab: Tab): string {
@@ -23,6 +24,7 @@ export function tabTitle(tab: Tab): string {
   if(tab==='Applications')return 'Every application, accounted for.';
   if(tab==='Review Queue')return 'Review application blockers.';
   if(tab==='AI Settings')return 'Choose models by task.';
+  if(tab==='Diagnostics')return 'Review recorded failures and recovery options.';
   return 'See what is happening.';
 }
 

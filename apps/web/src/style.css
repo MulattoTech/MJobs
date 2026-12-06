@@ -62,3 +62,6 @@ svg [role="button"]:focus-visible rect {stroke:var(--focus);stroke-width:3px}
 
 /* Filter controls wrap within the page at desktop widths as well. */
 .filters{flex-wrap:wrap}
+
+.diagnostic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,28rem),1fr));gap:18px;align-items:start}
+.diagnostic-grid>.panel{min-width:0;overflow-wrap:anywhere}
