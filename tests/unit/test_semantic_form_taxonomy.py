@@ -10,7 +10,8 @@ class SemanticFormTaxonomyTests(unittest.TestCase):
     def test_playwright_analysis_uses_versioned_semantics_without_capturing_values(self):
         result = analyze_controls([
             {"tag": "input", "name": "first_name", "labels": ["First name"]},
-            {"tag": "input", "name": "profile_url", "labels": ["LinkedIn profile"]},
+            {"tag": "input", "name": "professional_profile_url",
+             "labels": ["Professional profile URL"]},
             {"tag": "input", "name": "work_authorization",
              "labels": ["Are you authorized to work in this country?"]},
         ])
@@ -18,7 +19,7 @@ class SemanticFormTaxonomyTests(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         fields = result["fields"]
         self.assertEqual([field.get("semantic_field_id") for field in fields], [
-            "first_name", "linkedin", "work_authorization",
+            "first_name", "professional_profile_url", "work_authorization",
         ])
         self.assertTrue(all(field.get("semantic_contract_version") == 1 for field in fields))
         self.assertTrue(fields[0].get("offline_eligible"))

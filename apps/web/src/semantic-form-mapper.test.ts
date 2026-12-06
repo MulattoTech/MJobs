@@ -29,7 +29,7 @@ describe('shared semantic form mapper', () => {
       contract_version: 1,
       entries: [
         { field_id: 'first_name', value: 'Morgan', verified: true, captured_at_ms: now - 1_000 },
-        { field_id: 'linkedin', value: 'https://linkedin.example/morgan', verified: true, captured_at_ms: now - 1_000 },
+        { field_id: 'professional_profile_url', value: 'https://profiles.example/morgan', verified: true, captured_at_ms: now - 1_000 },
         { field_id: 'work_authorization', value: 'yes', verified: true, captured_at_ms: now - 1_000 },
         { field_id: 'email', value: 'morgan@example.test', verified: true, captured_at_ms: now - 1_000 },
         { field_id: 'experience', value: 'Engineer', verified: false, captured_at_ms: now - 1_000 },
@@ -40,7 +40,7 @@ describe('shared semantic form mapper', () => {
 
     expect(resolveOfflineCachedFields(cache, true, now)).toEqual([
       { field_id: 'first_name', value: 'Morgan' },
-      { field_id: 'linkedin', value: 'https://linkedin.example/morgan' },
+      { field_id: 'professional_profile_url', value: 'https://profiles.example/morgan' },
     ]);
     expect(resolveOfflineCachedFields(cache, false, now)).toEqual([]);
   });
