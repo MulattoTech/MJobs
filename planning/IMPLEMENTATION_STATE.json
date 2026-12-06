@@ -198,7 +198,8 @@
     "Issue #517 discovered source-site catalogue remains PARTIAL: other provider/browser intake and overall source suitability/integration acceptance are incomplete.",
     "2026-10-10 MJ-REQ-138 durable mock attempt lifecycle and connected history",
     "2026-10-10 MJ-REQ-144 explicit local receipt-only reconciliation",
-    "2026-10-10 MJ-REQ-134 immutable browser-verified document selection"
+    "2026-10-10 MJ-REQ-134 immutable browser-verified document selection",
+    "Issue #199 / MJ-REQ-198 Documents Screen work started from origin/main 6b12b477 on orchestrator/documents-screen/mj-req-198-documents-management. Existing validated previews, downloads, same-application comparisons, and archive/restore are present; this slice adds a dedicated Documents screen and tested version-safe edit/regeneration paths."
   ],
   "blocked_capabilities": [],
   "active_requirements": [],
@@ -649,7 +650,8 @@
     "2026-10-10 sprint: full repository Python discovery, PostgreSQL, real ATS, hosted CI/review, hard-crash reservation takeover, and user-personal runtime acceptance NOT_RUN.",
     "2026-10-11: PostgreSQL/Compose runtime, live ATS, hosted CI/review and real submission remain NOT_RUN/OFF; external submission OFF.",
     "Native exact-merge runs retained 16 and 23 skips, principally absent local PostgreSQL plus optional live WWR. Hosted isolated PostgreSQL cases executed separately. Paid AI, employer submission and destructive live restore were not run.",
-    "2026-11-02T16:31:30.298740+00:00 Authenticated public Browser observation NOT_RUN: originating connected browser context unavailable. Physical host restart and the full original292 journey remain unproved; no real employer submissions or paid AI calls."
+    "2026-11-02T16:31:30.298740+00:00 Authenticated public Browser observation NOT_RUN: originating connected browser context unavailable. Physical host restart and the full original292 journey remain unproved; no real employer submissions or paid AI calls.",
+    "MJ-REQ-198 Documents Screen candidate checks are pending; no completion claim is made from the existing comparison/archive coverage."
   ],
   "known_external_limitations": [
     "No production search provider is configured; the optional provider abstraction is verified with its disabled default and injected test provider. No production employer site was fetched in MJ-PR-018.",

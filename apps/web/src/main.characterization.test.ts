@@ -12,6 +12,7 @@ describe('web entrypoint characterization', () => {
       ['Jobs', 'Find your next opportunity.'],
       ['Pipeline', 'Move opportunities forward.'],
       ['Profile', 'Your experience, in your words.'],
+      ['Documents', 'Review and manage your saved documents.'],
       ['Career Stories', 'Build reusable career stories.'],
       ['Learning', 'Understand your matches.'],
       ['Sources', 'Choose where to look.'],
