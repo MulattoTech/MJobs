@@ -21,6 +21,27 @@ def canonical_job_view(row):
     """Return one provider-neutral representation while retaining compatibility fields."""
     data = dict(row)
     attrs = dict(data.get("attributes") or {})
+    resolution = attrs.get("source_resolution")
+    freshness_is_derived = (isinstance(resolution, dict)
+                            and resolution.get("freshness_metrics_version") == 1)
+    if freshness_is_derived:
+        first_seen_anywhere = attrs.get("first_seen_anywhere")
+        if not isinstance(first_seen_anywhere, str):
+            first_seen_anywhere = None
+        first_seen_first_party = attrs.get("first_seen_first_party")
+        if not isinstance(first_seen_first_party, str):
+            first_seen_first_party = None
+        source_map = attrs.get("first_seen_by_source")
+        first_seen_by_source = ({key: value for key, value in source_map.items()
+                                 if isinstance(key, str) and isinstance(value, str)}
+                                if isinstance(source_map, dict) else {})
+    else:
+        # Legacy/provider-shaped values are not observed-source provenance.
+        for key in ("first_seen_anywhere", "first_seen_first_party", "first_seen_by_source"):
+            attrs.pop(key, None)
+        first_seen_anywhere = None
+        first_seen_first_party = None
+        first_seen_by_source = {}
     canonical = {
         "canonical_job_id": data.get("id"),
         "title": data.get("title"),
@@ -50,12 +71,17 @@ def canonical_job_view(row):
         "remote_regions": list(attrs.get("remote_regions") or []),
         "reported_posted_at": attrs.get("reported_posted_at"),
         "first_seen_at": attrs.get("first_seen_at"),
+        "first_seen_anywhere": first_seen_anywhere,
+        "first_seen_first_party": first_seen_first_party,
+        # Keys are company_job_sources IDs; timestamps are earliest observed_at values.
+        "first_seen_by_source": first_seen_by_source,
         "last_seen_at": attrs.get("last_seen_at"),
         "expires_at": attrs.get("expires_at"),
         "status": attrs.get("status", "UNKNOWN"),
         "lifecycle": attrs.get("lifecycle"),
     }
     # Existing clients still consume id/description/location/attributes and match fields.
+    data["attributes"] = attrs
     data.update(canonical)
     resolution = attrs.get('source_resolution') or {}
     if 'selected_application_url' in resolution:
