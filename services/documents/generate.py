@@ -877,6 +877,10 @@ def prepare(store, job_id, profile_id, output_dir, check=None, profile_version=N
             fact_indices = [index for index in range(first_fact, len(paragraphs))
                             if index not in heading_indices]
             if len(fact_indices) < len(rows):
+                validate_quality_candidate({
+                    'paragraphs': paragraphs,
+                    'fact_ids': [row['fact_id'] for row in rows],
+                })
                 raise PreparationError('UNSUPPORTED_CLAIM', 'Generated resume fact paragraphs are incomplete')
             return {row['fact_id']: paragraphs[index]
                     for row, index in zip(rows, fact_indices)}
