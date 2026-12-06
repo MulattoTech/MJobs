@@ -5987,5 +5987,31 @@
     "physical_host_reboot": "NOT_RUN",
     "next_candidate": "Reconcile live Project1 and original #275/MJ-REQ-274 process restart recovery before any new claim. No automatic continuation."
   },
-  "historical_lists_policy": "Cumulative capability/test/limitation lists below retain dated historical observations, including failed and superseded runs. Current authority is CAPABILITY_MATRIX plus last_verified_checkpoint/current_slice and the latest milestone. A historical NOT_RUN/failure is never silently rewritten as a current PASS."
+  "historical_lists_policy": "Cumulative capability/test/limitation lists below retain dated historical observations, including failed and superseded runs. Current authority is CAPABILITY_MATRIX plus last_verified_checkpoint/current_slice and the latest milestone. A historical NOT_RUN/failure is never silently rewritten as a current PASS.",
+  "worker_health_campaign": {
+    "issue": 184,
+    "requirement": "MJ-REQ-183",
+    "status": "PR_OPEN_CI_PENDING",
+    "branch": "orchestrator/worker-health/root",
+    "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "verified_at": "2026-12-06T14:55:21Z",
+    "scope": "Read-only worker health API and Activity dashboard; adjacent analytics requirements remain untouched.",
+    "validation": {
+      "targeted_python": "16 passed: tests/unit/test_runtime_health.py, tests/integration/test_runtime_readiness_api.py, tests/integration/test_api_main_characterization.py",
+      "web_tests": "1301 passed across 166 files",
+      "web_build": "PASS: TypeScript typecheck and production build; existing large-chunk warning",
+      "web_lint": "PASS: 317 files",
+      "repository_validators": "PASS: catalogue, progress validate, progress_dashboard --check, agent_skills",
+      "full_unit_suite": "FAILED_TO_COLLECT on Windows: tests/unit/test_host_release_deploy.py imports unavailable fcntl; tests/unit/test_public_site.py lacks markdown",
+      "hosted_ci": "PENDING",
+      "live_redis_rq": "NOT_RUN",
+      "browser_e2e": "NOT_RUN"
+    },
+    "acceptance": "Capability matrix remains PARTIAL until protected integration and exact-head evidence are reviewed.",
+    "verified_source_commit": "10fd63d7612224ea6425e334ce35e4660b2d009c",
+    "pr": "https://github.com/MulattoTech/MJobs/pull/1126",
+    "pr_head_commit": "208a2a3c3d9cadfb69ec1e02cef62339296a6fae",
+    "hosted_ci": "PENDING",
+    "native_review": "FIRST_ATTEMPT_ENDED_WITHOUT_SUBMISSION; RETRY_PENDING"
+  }
 }

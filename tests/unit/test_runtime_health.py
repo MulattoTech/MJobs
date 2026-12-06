@@ -3,11 +3,13 @@ from datetime import datetime, timedelta, timezone
 import json
 import unittest
 from unittest.mock import patch
+from types import SimpleNamespace
 
 from services.runtime_health import (
     SCHEDULER_HEARTBEAT_KEY,
     publish_scheduler_heartbeat,
     read_runtime_health,
+    read_worker_health,
 )
 from workers.operations import QUEUES
 
@@ -164,6 +166,119 @@ class RuntimeHealthTests(unittest.TestCase):
         self.assertFalse(result["workers"]["mjobs-company-discovery"])
         self.assertFalse(result["workers"]["mjobs-application"])
         self.assertFalse(result["workers"]["mjobs-discovery"])
+
+
+class WorkerHealthTests(unittest.TestCase):
+    def test_worker_health_reports_fresh_and_stale_workers_and_bounded_queue_metrics(self):
+        now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+        registry_calls = []
+        fetched = []
+
+        class Registry:
+            def __init__(self, count, job_ids=()):
+                self.value = count
+                self.job_ids = list(job_ids)
+
+            def get_job_count(self, *, cleanup=True):
+                registry_calls.append(("count", self.value, cleanup))
+                return self.value
+
+            def get_job_ids(self, start=0, end=-1, desc=False, cleanup=True):
+                registry_calls.append(("ids", start, end, desc, cleanup))
+                return self.job_ids[start:end + 1 if end >= 0 else None]
+
+        class QueueRecord:
+            def __init__(self, name, *, connection):
+                self.name = name
+                self.connection = connection
+                self.count = 7 if name == "mjobs-ai" else 0
+                self.started_job_registry = Registry(2 if name == "mjobs-ai" else 0)
+                self.failed_job_registry = Registry(3 if name == "mjobs-ai" else 0)
+                job_ids = [f"job-{index}" for index in range(150)] if name == "mjobs-ai" else []
+                self.finished_job_registry = Registry(150 if name == "mjobs-ai" else 0, job_ids)
+
+        class Job:
+            @staticmethod
+            def fetch_many(job_ids, *, connection):
+                fetched.append((job_ids, connection))
+                return [
+                    SimpleNamespace(started_at=now - timedelta(seconds=10), ended_at=now - timedelta(seconds=7)),
+                    SimpleNamespace(started_at=now - timedelta(seconds=20), ended_at=now - timedelta(seconds=11)),
+                    None,
+                    SimpleNamespace(started_at=now + timedelta(seconds=10), ended_at=now + timedelta(seconds=15)),
+                    SimpleNamespace(started_at=now - timedelta(seconds=4), ended_at=now - timedelta(seconds=7)),
+                ]
+
+        def worker(name, queues, heartbeat, state="busy"):
+            return SimpleNamespace(
+                name=name,
+                queue_names=lambda: queues,
+                get_state=lambda: state,
+                last_heartbeat=heartbeat,
+                worker_ttl=420,
+            )
+
+        workers = [
+            worker("fresh-worker", ["mjobs-ai", "unconfigured-private-queue"], now - timedelta(seconds=30)),
+            worker("stale-worker", ["mjobs-document"], now - timedelta(seconds=500)),
+        ]
+        connection = object()
+        with patch("services.runtime_health._worker_health_dependencies",
+                   return_value=(QueueRecord, SimpleNamespace(all=lambda *, connection: workers), Job, 420)):
+            result = read_worker_health(connection, now=now)
+
+        self.assertEqual(result["observed_at"], now.isoformat())
+        self.assertEqual(result["workers"], [
+            {"name": "fresh-worker", "queues": ["mjobs-ai"], "state": "busy",
+             "heartbeat": (now - timedelta(seconds=30)).isoformat(), "stale": False},
+            {"name": "stale-worker", "queues": ["mjobs-document"], "state": "busy",
+             "heartbeat": (now - timedelta(seconds=500)).isoformat(), "stale": True},
+        ])
+        by_name = {item["name"]: item for item in result["queues"]}
+        self.assertEqual(by_name["mjobs-ai"], {
+            "name": "mjobs-ai", "worker_heartbeat": (now - timedelta(seconds=30)).isoformat(),
+            "active_workers": 1, "stale_workers": 0, "running_tasks": 2,
+            "queue_depth": 7, "failed_tasks": 3, "average_duration_seconds": 6.0,
+        })
+        self.assertEqual(by_name["mjobs-document"]["stale_workers"], 1)
+        self.assertEqual(by_name["mjobs-document"]["worker_heartbeat"],
+                         (now - timedelta(seconds=500)).isoformat())
+        self.assertEqual(len(fetched), 1)
+        self.assertEqual(len(fetched[0][0]), 100)
+        self.assertEqual(fetched[0][1], connection)
+        self.assertIn(("ids", 0, 99, True, False), registry_calls)
+        self.assertTrue(all(call[-1] is False for call in registry_calls))
+
+    def test_worker_health_marks_missing_or_malformed_heartbeats_stale(self):
+        now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+
+        class Registry:
+            def get_job_count(self, *, cleanup=True):
+                return 0
+
+            def get_job_ids(self, start=0, end=-1, desc=False, cleanup=True):
+                return []
+
+        class QueueRecord:
+            count = 0
+            started_job_registry = failed_job_registry = finished_job_registry = Registry()
+
+            def __init__(self, name, *, connection):
+                self.name = name
+
+        workers = [
+            SimpleNamespace(name="missing", queue_names=lambda: ["mjobs-ai"], get_state=lambda: "idle",
+                            worker_ttl=420),
+            SimpleNamespace(name="malformed", queue_names=lambda: ["mjobs-document"], get_state=lambda: "idle",
+                            last_heartbeat="not-a-timestamp", worker_ttl=420),
+        ]
+        with patch("services.runtime_health._worker_health_dependencies",
+                   return_value=(QueueRecord, SimpleNamespace(all=lambda *, connection: workers), object, 420)):
+            result = read_worker_health(object(), now=now)
+
+        self.assertTrue(all(worker["stale"] for worker in result["workers"]))
+        self.assertIsNone(result["workers"][0]["heartbeat"])
+        self.assertIsNone(result["workers"][1]["heartbeat"])
 
 
 if __name__ == "__main__":
