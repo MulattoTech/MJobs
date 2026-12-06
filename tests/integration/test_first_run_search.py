@@ -59,6 +59,36 @@ class FirstRunSearchApiTests(unittest.TestCase):
             ).scalar_one()
         self.assertEqual(params["source_id"], self.source_id)
         self.assertEqual(params["search_profile_id"], "wizard-search")
+        snapshot = params["campaign_snapshot"]
+        self.assertEqual(snapshot["id"], "wizard-search")
+        self.assertEqual(snapshot["name"], "Systems administrator roles")
+        self.assertEqual(snapshot["criteria"]["include_titles"], ["Systems Administrator"])
+        self.assertEqual(snapshot["criteria"]["remote"], "REQUIRED")
+        self.assertEqual(snapshot["source_ids"], [self.source_id])
+        self.assertTrue(snapshot["updated_at"])
+
+        save_search_profile(self.store, {
+            "id": "wizard-search",
+            "profile_id": "fixture",
+            "name": "Systems administrator roles, revised",
+            "enabled": True,
+            "include_titles": ["Network Administrator"],
+            "remote": "ANY",
+            "source_ids": [self.source_id],
+        })
+        with self.store.engine.connect() as connection:
+            queued_snapshot = connection.execute(
+                select(m.operations.c.params).where(
+                    m.operations.c.id == response.json()["operation_id"],
+                )
+            ).scalar_one()["campaign_snapshot"]
+            current_search = connection.execute(select(m.search_profiles).where(
+                m.search_profiles.c.id == "wizard-search",
+            )).mappings().one()
+        self.assertEqual(queued_snapshot["name"], "Systems administrator roles")
+        self.assertEqual(queued_snapshot["criteria"]["include_titles"], ["Systems Administrator"])
+        self.assertEqual(current_search["name"], "Systems administrator roles, revised")
+        self.assertEqual(current_search["criteria"]["include_titles"], ["Network Administrator"])
 
     def test_collect_rejects_saved_search_from_another_profile_before_queueing(self):
         other_profile = {**PROFILE, "id": "other", "name": "Other profile", "email": "other@example.test"}

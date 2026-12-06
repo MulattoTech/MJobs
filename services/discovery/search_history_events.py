@@ -126,7 +126,7 @@ def build_search_history_record(
             return None
         errors = [*errors, operation_error]
 
-    return {
+    record = {
         "run_id": run_id,
         "profile_id": profile_id,
         "source": source,
@@ -138,6 +138,13 @@ def build_search_history_record(
         **counts,
         "errors": [error.strip() for error in errors],
     }
+    campaign_id = _as_text(params.get("search_profile_id"))
+    campaign_snapshot = params.get("campaign_snapshot")
+    if (campaign_id is not None and isinstance(campaign_snapshot, dict)
+            and campaign_snapshot.get("id") == campaign_id):
+        record["campaign_id"] = campaign_id
+        record["campaign_snapshot"] = campaign_snapshot
+    return record
 
 
 __all__ = ["build_search_history_record"]
