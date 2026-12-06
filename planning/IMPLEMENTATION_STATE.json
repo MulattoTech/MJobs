@@ -201,7 +201,9 @@
     "2026-10-10 MJ-REQ-134 immutable browser-verified document selection"
   ],
   "blocked_capabilities": [],
-  "active_requirements": [],
+  "active_requirements": [
+    "MJ-REQ-192"
+  ],
   "active_prs": [],
   "tests_passed": [
     "28 domain/control-plane unit tests",
@@ -778,7 +780,7 @@
     "push_run_id": 36785746644,
     "evidence_path": "docs/evidence/2026-09-30-ci-428-workspace-identity.json"
   },
-  "recommended_resume_step": "Read containing PR final receipt and requery main/deployment/counts. Next004 external acquisition/connect/network/finalization;264 automatic employer-origin discovery;018/017 preference/provider breadth. Do not recount015/174/291 or historical issue cleanup.008 host restart and292 full journey remain open; submissions/paid APIs remainOFF.",
+  "recommended_resume_step": "MJ-REQ-192 / issue #193 has a focused source-verified slice on orchestrator/job-actions/job-actions. Run candidate live PR preflight, publish the focused PR, and obtain independent review. Keep external submission OFF; the broader Python unit suite remains unresolved on this Windows host.",
   "release_readiness": "UNKNOWN",
   "migrations_applied": [
     "92f0997f753e",
@@ -5127,7 +5129,7 @@
     "external_submission": "OFF",
     "original_pass_requires_all_criteria": true
   },
-  "updated_at": "2026-11-02T19:25:56.674927+00:00",
+  "updated_at": "2026-12-06T16:16:42Z",
   "current_verified_local_state": "All72 original291 scenarios match65 passing exact-source selectors; native final deletion suite17PASS/19subtests/0SKIP. New publication proposed-merge/CI/deployment still required.",
   "current_verified_github_state": "PR890 protected merged/deployed at e67c5dfcb14bfb126a93170819e2f5bd875665ec. PR891 protected merged at821171122a44332853339a798d717c5c11dd9ad5 with exact proposed-tree equality; main/deployment verified separately.",
   "next_candidates": [
