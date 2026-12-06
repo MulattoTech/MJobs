@@ -1,0 +1,71 @@
+"""Navigation helpers used by the connected browser acceptance journey."""
+from unittest.mock import Mock, call
+
+from cli.ui_e2e import navigate_to_tab
+
+
+def _page_for_workspace_tab(*, visible):
+    page = Mock()
+    main_navigation = Mock()
+    main_button = Mock()
+    main_button.count.return_value = 0
+    main_navigation.get_by_role.return_value = main_button
+    workspace_navigation = Mock()
+    workspace_button = Mock()
+    workspace_navigation.get_by_role.return_value = workspace_button
+    disclosure = Mock()
+    page.get_by_role.side_effect = [main_navigation, workspace_navigation]
+    details = Mock()
+    details.evaluate.return_value = visible
+    details.locator.return_value = disclosure
+    page.locator.return_value = details
+    return page, main_navigation, workspace_navigation, workspace_button, disclosure, details
+
+
+def test_navigate_to_tab_uses_primary_navigation_when_destination_is_present():
+    page = Mock()
+    main_navigation = Mock()
+    primary_button = Mock()
+    primary_button.count.return_value = 1
+    main_navigation.get_by_role.return_value = primary_button
+    page.get_by_role.return_value = main_navigation
+
+    navigate_to_tab(page, "Applications")
+
+    page.get_by_role.assert_called_once_with("navigation", name="Main navigation")
+    main_navigation.get_by_role.assert_called_once_with("button", name="Applications", exact=True)
+    primary_button.click.assert_called_once_with()
+    page.locator.assert_not_called()
+
+
+def test_navigate_to_tab_opens_collapsed_workspace_tools_before_clicking_profile():
+    page, main_navigation, workspace_navigation, workspace_button, disclosure, details = (
+        _page_for_workspace_tab(visible=False))
+
+    navigate_to_tab(page, "Profile")
+
+    main_navigation.get_by_role.assert_called_once_with("button", name="Profile", exact=True)
+    main_navigation.get_by_role.return_value.count.assert_called_once_with()
+    page.locator.assert_called_once_with("details.workspace-tools")
+    details.evaluate.assert_called_once_with("element => element.open")
+    details.locator.assert_called_once_with("summary")
+    disclosure.click.assert_called_once_with()
+    workspace_navigation.get_by_role.assert_called_once_with("button", name="Profile", exact=True)
+    workspace_button.click.assert_called_once_with()
+
+
+def test_navigate_to_tab_does_not_toggle_open_workspace_tools_closed():
+    page, _, workspace_navigation, workspace_button, disclosure, details = (
+        _page_for_workspace_tab(visible=True))
+
+    navigate_to_tab(page, "Profile")
+
+    assert page.get_by_role.call_args_list == [
+        call("navigation", name="Main navigation"),
+        call("navigation", name="Workspace tools"),
+    ]
+    details.evaluate.assert_called_once_with("element => element.open")
+    details.locator.assert_not_called()
+    disclosure.click.assert_not_called()
+    workspace_navigation.get_by_role.assert_called_once_with("button", name="Profile", exact=True)
+    workspace_button.click.assert_called_once_with()
