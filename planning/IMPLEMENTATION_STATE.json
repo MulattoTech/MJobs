@@ -11,8 +11,8 @@
     "current_verified_github_state": "Source PR #875 merged at 07eab582 and pypdf security PR #876 at 25e3f259 after exact proposed-merge gates. Protected acceptance PR #877 records 43 new P1 acceptances and 92/116; its final gates and merge are pending.",
     "current_verified_at": "2026-11-01T06:31:43.869016+00:00"
   },
-  "current_milestone": "MJ-REF-039-RECORDING-VERIFIED-20261120-d9b89794",
-  "current_objective": "Complete protected test-matrix publication and guarded final delivery; then resume remaining literal P0/P1 criteria.",
+  "current_milestone": "MJ-REQ-202-SOURCE-ATTRIBUTION-20261206",
+  "current_objective": "Implement and locally verify the focused source attribution analytics slice for issue #203.",
   "status": "PARTIAL",
   "completed_capabilities": [
     "Control plane reconciled with existing GitHub history",
@@ -201,9 +201,19 @@
     "2026-10-10 MJ-REQ-134 immutable browser-verified document selection"
   ],
   "blocked_capabilities": [],
-  "active_requirements": [],
-  "active_prs": [],
+  "active_requirements": [
+    "MJ-REQ-202 (#203): source attribution analytics; focused implementation on orchestrator/source-attribution/mj-req-202."
+  ],
+  "active_prs": [
+    {
+      "number": 1136,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1136",
+      "branch": "orchestrator/source-attribution/mj-req-202",
+      "status": "OPEN_DRAFT_HOSTED_PENDING"
+    }
+  ],
   "tests_passed": [
+    "MJ-REQ-202 source attribution: API integration 2/2; affected frontend tests 6/6; full web suite 1,299 tests across 167 files; npm build, frontend lint (318 files), catalogue/progress/agent-skills validators, ownership-index check, repository-policy check, and 7-page static-site build passed.",
     "28 domain/control-plane unit tests",
     "Live backlog synchronization: 366 mapped; rerun 0 created",
     "Catalogue validation: PASS",
@@ -552,6 +562,7 @@
     "2026-11-02T16:38:42.091786+00:00 Required progress record invocation appended exactly once and wrote matching output, then exited1 due to missing args.state in post-write validation. The one-line dispatch fix has14 progress-journal tests passed, including three actual-CLI regression tests; the real record command was not repeated."
   ],
   "tests_not_run": [
+    "MJ-REQ-202 broad Python unit suite has no passing full-suite result on this Windows host: tests/unit/test_host_release_deploy.py cannot collect because fcntl is unavailable; the compatible subset reached 2,533 passed, 14 skipped and 1,617 subtests before unchanged baseline test_cli_verification_modes::test_real_slow_drip_is_stopped_by_absolute_runtime_deadline[headers] failed. It reproduces alone because the 250 ms fixture deadline expires before loopback accept. The first hosted Repository / policy and docs check failed because the generated ownership index omitted the new AREA contract; the index was regenerated and local policy/site checks now pass. New-head hosted checks and independent review remain pending.",
     "Remaining full-spec integrations and product/release requirements",
     "Production external employer-site fetching and external search-provider/API calls.",
     "HTML-signature and network-observed endpoint ATS detection (MJ-REQ-064 remains PARTIAL).",
