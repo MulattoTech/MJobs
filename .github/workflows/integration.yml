@@ -100,7 +100,7 @@ jobs:
           SHARD_COUNT: ${{ strategy.job-total }}
           MJOBS_CI_POSTGRES_TEMPLATE: ${{ inputs.postgres_template && '1' || '0' }}
           MJOBS_CI_POSTGRES_DUMP_CONTAINER: ${{ job.services.postgres.id }}
-        run: python -m tools.ci.run_shard --suite integration --index "$SHARD" --count "$SHARD_COUNT"
+        run: python -m tools.ci.run_shard --suite integration --index "$SHARD" --count "$SHARD_COUNT" --hosted
       - name: Test summary
         if: always() && hashFiles('tools/ci/test_summary.py') != ''
         env:
@@ -112,17 +112,20 @@ jobs:
           name: integration-results-${{ matrix.shard }}
           path: |
             outputs/ci/integration-*.xml
+            outputs/ci/integration-*-collection.json
             outputs/ci/postgres-template-proof.json
           retention-days: 7
-          if-no-files-found: ignore
+          if-no-files-found: error
   required:
     name: Integration / PostgreSQL and Redis
     needs: shard
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    timeout-minutes: 5
     env:
       RESULT: ${{ needs.shard.result }}
+      SHARD_COUNT: ${{ inputs.shards || '8' }}
+      POSTGRES_TEMPLATE: ${{ inputs.postgres_template && '1' || '0' }}
     steps:
       - name: Require all integration shards to have passed
         run: |
@@ -131,3 +134,15 @@ jobs:
             exit 1
           fi
           echo 'Every integration shard passed with isolated PostgreSQL and Redis.'
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: integration-results-*
+          path: outputs/ci/matrix
+      - name: Reconcile every exact integration test identity and requested template proof
+        run: |
+          proof=()
+          if [ "$POSTGRES_TEMPLATE" = 1 ]; then proof+=(--postgres-template); fi
+          python -m tools.ci.shard_evidence --suite integration --count "$SHARD_COUNT" --directory outputs/ci/matrix --hosted "${proof[@]}"
