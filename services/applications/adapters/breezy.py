@@ -11,6 +11,9 @@ from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 from services.applications.form_analysis import analyze_controls, analyze_form_page
+from workers.operations import (
+    OperationCancelled, OperationControlUnavailable, OperationTimedOut,
+)
 
 
 _TENANT = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z", re.I)
@@ -463,17 +466,30 @@ class BreezyApplicationAdapter:
                     timeout_kwargs["timeout"] = max(
                         1, min(10000, int(remaining() * 1000))
                     )
-            states = forms.first.locator("input, select, textarea").evaluate_all(
-                _CONTROL_STATE_SCRIPT, **timeout_kwargs
+            # Keep strict single-form resolution and the cooperative deadline.
+            # Locator.evaluate_all has no timeout argument; this timeout bounds
+            # locator resolution, not JavaScript execution in the renderer.
+            states = forms.evaluate(
+                "form => (" + _CONTROL_STATE_SCRIPT + ")("
+                "Array.from(form.querySelectorAll('input, select, textarea')))",
+                **timeout_kwargs,
             )
             if check is not None:
                 check()
+            # Playwright locators also count controls inside open shadow roots.
+            control_count = forms.locator("input, select, textarea").count()
+            if check is not None:
+                check()
+        except (OperationCancelled, OperationTimedOut, OperationControlUnavailable):
+            # Preserve durable stop/control failures instead of returning form metadata.
+            raise
         except Exception:
             if check is not None:
                 check()
             return analysis
         fields = analysis["fields"]
-        if not isinstance(states, list) or len(states) != len(fields):
+        if (control_count != len(fields) or not isinstance(states, list)
+                or len(states) != len(fields)):
             return analysis
         evidence = []
         for index, (field, state) in enumerate(zip(fields, states)):
@@ -639,6 +655,9 @@ class BreezyApplicationAdapter:
             )
             if check is not None:
                 check()
+        except (OperationCancelled, OperationTimedOut, OperationControlUnavailable):
+            # Preserve durable stop/control failures instead of returning form metadata.
+            raise
         except Exception:
             if check is not None:
                 check()
