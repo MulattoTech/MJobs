@@ -3326,7 +3326,7 @@ def run(base_url, evidence_path, onboarding=False, acceptance_run_id=None,
                     },
                     stage_lineage={**final_lineage, "step": 53},
                 )
-            navigation('Profile')
+            navigation('Documents')
             base_resumes_before_library=request('/profiles/'+profile_id+'/resumes')['resumes']
             library=page.get_by_role('region', name='Document library', exact=True)
             library.get_by_label('Document type', exact=True).select_option('CERTIFICATION')
