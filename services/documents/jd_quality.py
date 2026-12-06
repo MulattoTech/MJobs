@@ -14,6 +14,8 @@ MAX_CANDIDATE_CHARS = 1_000_000
 MAX_FACT_TEXT_CHARS = MAX_PARAGRAPH_CHARS
 MAX_FACT_SOURCE_CHARS = 10_000
 MAX_TOTAL_FACT_TEXT_CHARS = 2_000_000
+# Bound pattern-length × scanned-text work across both audit passes.
+MAX_AUDIT_REGEX_WORK = 50_000_000
 _HEX_SHA256 = re.compile(r'^[0-9a-f]{64}$')
 _VALID_CLAIM_DECISIONS = {'PRESERVED_EXACT', 'USER_ATTESTED_FACTUAL_PARAPHRASE'}
 _VALID_VALIDATION_STRATEGIES = {
@@ -111,22 +113,42 @@ def _term_pattern(term):
     return re.compile(r'(?<!\w)' + r'\s+'.join(re.escape(word) for word in words) + r'(?!\w)')
 
 
-def _audit(terms, candidate, fact_rows):
+def _candidate_scan_work(patterns, fact_texts, candidate):
+    """Return folded candidate evidence and a conservative matching-work estimate."""
+    candidate_texts = {
+        identifier: text.casefold()
+        for identifier, text in candidate['fact_paragraphs'].items()
+    }
+    if not patterns:
+        return candidate_texts, 0
+    pattern_chars = sum(len(pattern.pattern) for _, pattern in patterns)
+    scan_chars = (sum(len(text) for text in fact_texts.values())
+                  + sum(len(text) for text in candidate_texts.values()))
+    normalization_chars = sum(len(text) for text in candidate['fact_paragraphs'].values())
+    return candidate_texts, pattern_chars * scan_chars + normalization_chars
+
+
+def _check_audit_work(work_used, additional_work):
+    total_work = work_used + additional_work
+    if total_work > MAX_AUDIT_REGEX_WORK:
+        raise ValueError('JD quality audit exceeds the audit matching work limit')
+    return total_work
+
+
+def _audit(patterns, candidate, fact_texts, candidate_texts):
     selected = set(candidate['fact_ids'])
-    by_id = {row['fact_id']: row for row in fact_rows}
     keyword_mentions = []
     supported_gaps = []
     source_supported_unmentioned = []
     unsupported_gaps = []
-    for term in terms:
-        pattern = _term_pattern(term)
-        supporting = [row['fact_id'] for row in fact_rows
-                      if pattern.search(row['text'].casefold())]
+    for term, pattern in patterns:
+        supporting = [identifier for identifier, text in fact_texts.items()
+                      if pattern.search(text)]
+        supporting_ids = set(supporting)
         selected_support = [identifier for identifier in candidate['fact_ids']
-                            if identifier in selected
-                            and pattern.search(by_id[identifier]['text'].casefold())]
+                            if identifier in supporting_ids]
         mentioned = [identifier for identifier in selected_support
-                     if pattern.search(candidate['fact_paragraphs'][identifier].casefold())]
+                     if pattern.search(candidate_texts[identifier])]
         if mentioned:
             keyword_mentions.append({'term': term, 'fact_ids': mentioned})
         elif supporting:
@@ -182,13 +204,19 @@ def audit_and_regenerate(*, job_id, profile_version, expected_profile_version,
                        job_fingerprint, expected_job_fingerprint)
     terms = _skill_terms(job_skills)
     fact_rows = _eligible_facts(approved_facts)
+    patterns = [(term, _term_pattern(term)) for term in terms]
+    fact_texts = {row['fact_id']: row['text'].casefold() for row in fact_rows} if patterns else {}
+    work_used = sum(len(row['text']) for row in fact_rows) if patterns else 0
+    work_used += sum(len(pattern.pattern) for _, pattern in patterns)
     approved_ids = {row['fact_id'] for row in fact_rows}
     if not callable(validate_candidate):
         raise ValueError('Candidate validation is required')
 
     current = _candidate(candidate, approved_ids)
+    candidate_texts, scan_work = _candidate_scan_work(patterns, fact_texts, current)
+    work_used = _check_audit_work(work_used, scan_work)
     _validate_candidate(current, validate_candidate)
-    before = _audit(terms, current, fact_rows)
+    before = _audit(patterns, current, fact_texts, candidate_texts)
     after = before
     regeneration_count = 0
     added_fact_ids = []
@@ -216,8 +244,10 @@ def audit_and_regenerate(*, job_id, profile_version, expected_profile_version,
         regeneration_count = 1
         added_fact_ids = additions
         current = regenerated
+        candidate_texts, scan_work = _candidate_scan_work(patterns, fact_texts, current)
+        work_used = _check_audit_work(work_used, scan_work)
         _validate_candidate(current, validate_candidate)
-        after = _audit(terms, current, fact_rows)
+        after = _audit(patterns, current, fact_texts, candidate_texts)
 
     return {
         'schema_version': 1,

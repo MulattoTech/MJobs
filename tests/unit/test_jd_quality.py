@@ -300,6 +300,56 @@ class JDQualityTests(unittest.TestCase):
                 },
             )
 
+    def test_audit_rejects_aggregate_regex_scan_work_above_budget(self):
+        text = 'z' * 100_000
+        long_fact = fact('long', text)
+        terms = [f'skill-{index}-' + 'x' * (90 - len(str(index))) for index in range(3)]
+        candidate = {
+            'paragraphs': ['Alex', text],
+            'fact_ids': ['long'],
+            'fact_paragraphs': {'long': text},
+        }
+
+        with self.assertRaisesRegex(ValueError, 'audit matching work limit'):
+            audit_and_regenerate(
+                **SNAPSHOT,
+                job_skills=terms,
+                candidate=candidate,
+                approved_facts=[long_fact],
+                validate_candidate=lambda value: validate_exact(value, [long_fact]),
+            )
+
+    def test_before_and_after_audits_share_the_regex_scan_work_budget(self):
+        text = 'AWS ' + 'z' * (56_000 - 4)
+        aws = fact('aws', text)
+        terms = [
+            *(f'skill-{index}-' + 'x' * (90 - len(str(index))) for index in range(3)),
+            'AWS',
+        ]
+        regenerated = []
+
+        def regenerate(current_fact_ids, feedback):
+            regenerated.append((current_fact_ids, feedback['missing_supported_skills']))
+            return {
+                'paragraphs': ['Alex', text],
+                'fact_ids': ['aws'],
+                'fact_paragraphs': {'aws': text},
+            }
+
+        with self.assertRaisesRegex(ValueError, 'audit matching work limit'):
+            audit_and_regenerate(
+                **SNAPSHOT,
+                job_skills=terms,
+                candidate={'paragraphs': ['Alex'], 'fact_ids': [], 'fact_paragraphs': {}},
+                approved_facts=[aws],
+                validate_candidate=lambda value: validate_exact(value, [aws]),
+                regenerate_candidate=regenerate,
+            )
+
+        self.assertEqual(len(regenerated), 1)
+        self.assertEqual(regenerated[0][0], ())
+        self.assertEqual(regenerated[0][1], ('AWS',))
+
     def test_approved_fact_can_use_the_existing_paragraph_size_bound(self):
         long_fact = fact('long', 'Python ' + 'approved evidence ' * 800)
         candidate = {
