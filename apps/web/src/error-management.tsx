@@ -55,6 +55,14 @@ type Props = {
 };
 
 const FAILURE_STATES = new Set(['FAILED', 'BLOCKED', 'DEAD_LETTERED']);
+const ATS_FAILURE_CODES = new Set([
+  'COMPANY_ATS_REVIEW_REQUIRED',
+  'COMPANY_ATS_ENUMERATION_UNSUPPORTED',
+]);
+const ATS_FAILURE_MESSAGES = new Set([
+  'The careers system needs a manual review.',
+  'This careers system is not supported yet.',
+]);
 
 function isFailed(operation: DiagnosticOperation): boolean {
   return FAILURE_STATES.has(operation.state) && !!(operation.error || operation.error_category);
@@ -68,9 +76,11 @@ function codeLabel(value: string | null | undefined): string {
 function isCategory(operation: DiagnosticOperation, category: string): boolean {
   const kind = operation.kind.toUpperCase();
   const code = `${operation.error_category || ''} ${operation.error || ''}`.toUpperCase();
+  const atsFailure = ATS_FAILURE_CODES.has(operation.error_category?.toUpperCase() || '')
+    || ATS_FAILURE_CODES.has(operation.error?.toUpperCase() || '');
   if (category === 'source') return kind.startsWith('SOURCE_') || (kind.includes('COLLECT') && !kind.startsWith('COMPANY_')) || code.includes('SOURCE_');
-  if (category === 'company') return kind.startsWith('COMPANY_') || code.includes('COMPANY_DISCOVERY');
-  if (category === 'ats') return kind.includes('ATS') || code.includes('ATS_DETECTION');
+  if (category === 'company') return (kind.startsWith('COMPANY_') || code.includes('COMPANY_DISCOVERY')) && !atsFailure;
+  if (category === 'ats') return kind.includes('ATS') || code.includes('ATS_DETECTION') || atsFailure;
   if (category === 'browser') return kind.includes('BROWSER') || kind === 'MANUAL_AUTH' || kind === 'APPLICATION_DRY_RUN'
     || code.includes('BROWSER_');
   if (category === 'ai') return kind.startsWith('AI_') || code.includes('AI_PROVIDER') || code.includes('AI_EVALUATION');
@@ -125,7 +135,8 @@ export function ErrorManagementDiagnostics(props: Props) {
   const failedSources = sources.filter(source => source.health_status === 'FAILED' || !!source.last_error);
   const failedRequests = discoveryRequests.filter(request => ['FAILED', 'BLOCKED'].includes(request.status));
   const failedATSActivity = discoveryActivity.filter(row => row.details?.error
-    && row.details.confidenceBasis === 'ATS detection');
+    && ATS_FAILURE_MESSAGES.has(row.details.error)
+    && FAILURE_STATES.has(row.details.attemptState || ''));
   const categories: Category[] = [
     {name: 'Source failures', description: 'Collection and configured source health.', operations: failedOperations.filter(operation => isCategory(operation, 'source'))},
     {name: 'Company discovery failures', description: 'Company identity and public feed discovery attempts.', operations: failedOperations.filter(operation => isCategory(operation, 'company'))},

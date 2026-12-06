@@ -33,6 +33,65 @@ const baseProps = () => ({
 });
 
 describe('ErrorManagementDiagnostics', () => {
+  it('classifies ATS failures from safe error metadata rather than detection confidence', () => {
+    const props = baseProps();
+    props.operations = [
+      {
+        id: 'ats-review-required', entity_id: 'company-one', kind: 'COMPANY_DISCOVER',
+        state: 'FAILED', error: 'COMPANY_ATS_REVIEW_REQUIRED', error_category: 'COMPANY_ATS_REVIEW_REQUIRED',
+      },
+      {
+        id: 'ats-enumeration-unsupported', entity_id: 'company-two', kind: 'COMPANY_DISCOVER',
+        state: 'FAILED', error: 'COMPANY_ATS_ENUMERATION_UNSUPPORTED', error_category: 'COMPANY_ATS_ENUMERATION_UNSUPPORTED',
+      },
+      {
+        id: 'company-discovery-failure', entity_id: 'company-three', kind: 'COMPANY_DISCOVER',
+        state: 'FAILED', error: 'COMPANY_DISCOVERY_REVIEW_REQUIRED',
+      },
+    ];
+    props.discoveryActivity = [
+      {
+        id: 'ats-failed-without-match', message: 'Company discovery attempt needs review.', timestamp: null,
+        details: {
+          company: 'Example Employer', triggers: [], attemptState: 'FAILED', attemptCount: 1,
+          atsProvider: null, confidence: null, confidenceBasis: null, evidence: [],
+          sourceCreated: false, results: null, error: 'The careers system needs a manual review.',
+        },
+      },
+      {
+        id: 'ats-unsupported-without-match', message: 'Company discovery attempt needs review.', timestamp: null,
+        details: {
+          company: 'Unsupported Employer', triggers: [], attemptState: 'FAILED', attemptCount: 1,
+          atsProvider: null, confidence: null, confidenceBasis: null, evidence: [],
+          sourceCreated: false, results: null, error: 'This careers system is not supported yet.',
+        },
+      },
+      {
+        id: 'discovery-failure-after-ats-match', message: 'Company discovery attempt needs review.', timestamp: null,
+        details: {
+          company: 'Another Employer', triggers: [], attemptState: 'FAILED', attemptCount: 1,
+          atsProvider: 'Greenhouse', confidence: 0.94, confidenceBasis: 'ATS detection',
+          evidence: ['ATS detected'], sourceCreated: false, results: null,
+          error: 'No official employer website could be verified.',
+        },
+      },
+    ];
+
+    const html = renderToStaticMarkup(<ErrorManagementDiagnostics {...props} />);
+    const rendered = new DOMParser().parseFromString(html, 'text/html');
+    const atsFailures = rendered.querySelector('[aria-label="ATS detection failures"]')?.textContent || '';
+    const companyFailures = rendered.querySelector('[aria-label="Company discovery failures"]')?.textContent || '';
+
+    expect(atsFailures).toContain('COMPANY_ATS_REVIEW_REQUIRED');
+    expect(atsFailures).toContain('COMPANY_ATS_ENUMERATION_UNSUPPORTED');
+    expect(atsFailures).toContain('The careers system needs a manual review.');
+    expect(atsFailures).toContain('This careers system is not supported yet.');
+    expect(atsFailures).not.toContain('No official employer website could be verified.');
+    expect(companyFailures).toContain('COMPANY_DISCOVERY_REVIEW_REQUIRED');
+    expect(companyFailures).not.toContain('COMPANY_ATS_REVIEW_REQUIRED');
+    expect(companyFailures).not.toContain('COMPANY_ATS_ENUMERATION_UNSUPPORTED');
+  });
+
   it('lists all required error categories and presents only safe failure details', () => {
     const props = baseProps();
     props.sources = [{
