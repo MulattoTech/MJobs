@@ -24,7 +24,8 @@ import httpx
 
 
 ENDPOINTS = {'wwr': 'https://weworkremotely.com/remote-jobs.rss',
-             'remotive': 'https://remotive.com/api/remote-jobs'}
+             'remotive': 'https://remotive.com/api/remote-jobs',
+             'yubhub': 'https://api.yubhub.co/search?q=Backend+Engineer&perPage=10&country=US&arrangement=remote'}
 POLICY_FIELDS = ('provider', 'tenant', 'enabled', 'poll_interval', 'concurrency',
                  'request_timeout', 'rate_limit', 'jitter_seconds')
 FINGERPRINT_FIELDS = ('id', *POLICY_FIELDS, 'strategy', 'capabilities')
@@ -34,8 +35,11 @@ API_TIMEOUT_SECONDS = 15
 # The listing-first reciprocal proof needs one source interval plus six seconds
 # inside its unchanged 30-second budget. Only newly owned primaries use this cap.
 PRIMARY_SOURCE_RATE_LIMIT = 5
+PUBLIC_JOB_PROOF_LIMIT = 12
+_INITIAL_PUBLIC_JOB_LIMIT = 5
 LEASE_CONTINUITY_MAX_CHECKS = 128
 LEASE_CONTINUITY_MAX_RECORDS = 16
+YUBHUB_EMPLOYER_CHILD_SECONDS = 210
 SAFE_CONTAINMENT_ERROR_CODES = frozenset({
     'CHILD_READBACK_PARENT_STATE_INVALID', 'CHILD_READBACK_NOT_FINAL',
     'CHILD_PARENT_OPERATION_MISSING', 'CHILD_PARENT_OPERATION_CHANGED',
@@ -77,6 +81,12 @@ DOMAIN_PROOF_HASH_FIELDS = ('domain_evidence_sha256', 'pending_sha256', 'receipt
 DOMAIN_UNAVAILABLE_REASONS = {'DISCOVERY_OPERATION_UNAVAILABLE', 'DOMAIN_CORROBORATION_UNAVAILABLE',
     'BOOTSTRAP_RECEIPT_NOT_PERSISTED', 'OFFICIAL_DOMAIN_NOT_ACQUIRED',
     'DOMAIN_ACQUISITION_AUDIT_UNAVAILABLE'}
+
+
+def primary_source_rate_limit(provider):
+    # One page and up to ten publisher details fit below YubHub's documented
+    # public allocation of thirty requests per minute.
+    return 15 if provider == 'yubhub' else PRIMARY_SOURCE_RATE_LIMIT
 
 
 class ObservationError(ValueError):
@@ -192,31 +202,80 @@ def _policy_fingerprint(source):
     return _digest({key: source[key] for key in FINGERPRINT_FIELDS})
 
 
-def _selection(request, baseline):
+_SELECTION_FIELDS = {
+    'profile': ('id', 'version', 'facts', 'employer_verification'),
+    'application': ('id', 'profile_id', 'job_id', 'route_id', 'target', 'state',
+                    'confirmation', 'attempts', 'documents', 'route_choices', 'adapter_knowledge'),
+    'job': ('id', 'attributes', 'routes', 'postings', 'match', 'applied', 'saved', 'updated_at'),
+}
+
+
+def _selection(request, baseline, trace):
     profile_id = baseline['profile_id']
+    trace.update(witness='profile', check='read')
     profile = request('GET', '/profiles/' + quote(profile_id, safe=''))
+    trace.update(check='id')
+    _require(profile['id'] == profile_id, 'BASELINE_SELECTION_CHANGED')
+    trace.update(witness='application', check='read')
     app = request('GET', '/profiles/' + quote(profile_id, safe='') + '/applications/' +
                   quote(baseline['application_id'], safe=''))
-    _require(profile['id'] == profile_id and app['id'] == baseline['application_id']
-        and app['profile_id'] == profile_id and app['target'] == 'MOCK', 'BASELINE_SELECTION_CHANGED')
-    for key, actual in (('profile_version', profile['version']),
-                        ('selected_application_job_id', app['job_id']),
-                        ('selected_application_route_id', app['route_id'])):
+    for key, expected in (('id', baseline['application_id']), ('profile_id', profile_id),
+                          ('target', 'MOCK')):
+        trace.update(check=key)
+        _require(app[key] == expected, 'BASELINE_SELECTION_CHANGED')
+    for key, witness, field, actual in (
+            ('profile_version', 'profile', 'version', profile['version']),
+            ('selected_application_job_id', 'application', 'job_id', app['job_id']),
+            ('selected_application_route_id', 'application', 'route_id', app['route_id']),
+            ('confirmation', 'application', 'confirmation', app.get('confirmation'))):
+        trace.update(witness=witness, check=field)
         _require(key not in baseline or baseline[key] == actual, 'BASELINE_SELECTION_CHANGED')
-    _require('confirmation' not in baseline or baseline['confirmation'] == app.get('confirmation'),
-             'BASELINE_SELECTION_CHANGED')
+    trace.update(witness='job', check='read')
     job = request('GET', '/jobs/' + quote(app['job_id'], safe=''), params={'profile_id': profile_id})
+    trace.update(check='id')
+    _require(job['id'] == app['job_id'], 'BASELINE_SELECTION_CHANGED')
+    trace.update(check='attributes')
+    _require(job['attributes'].get('fictional') is True, 'BASELINE_SELECTION_CHANGED')
+    trace.update(check='routes')
     routes = [route for route in job['routes'] if route['id'] == app['route_id']]
-    _require(job['id'] == app['job_id'] and job['attributes'].get('fictional') is True
-        and len(routes) == 1 and routes[0]['provider'] == 'mock-ats', 'BASELINE_SELECTION_CHANGED')
+    _require(len(routes) == 1 and routes[0]['provider'] == 'mock-ats', 'BASELINE_SELECTION_CHANGED')
+    trace.update(witness='selection', check='digest')
+    projections = {'profile': profile, 'application': app, 'job': job}
+    components = {}
+    for name, fields in _SELECTION_FIELDS.items():
+        value = projections[name]
+        components[name] = (_digest(value), {
+            key: _digest((key in value, value.get(key))) for key in fields})
     return dict(profile_version=profile['version'], job_id=job['id'], route_id=app['route_id'],
-        sha256=_digest({'profile': profile, 'application': app, 'job': job}))
+                sha256=_digest(projections), components=components)
 
 
-def _source_copy_identity(job, posting, provider, source_id, endpoint):
-    """Normalize immutable source data without assuming it wins canonical values."""
+def _observe_selection(request, baseline, evidence, phase, initial=None):
+    """Keep fail-closed comparison and retain only allowlisted diagnostic names."""
+    trace = {'phase': phase}
+    try:
+        observed = _selection(request, baseline, trace)
+        if initial is not None and observed != initial:
+            changed = {}
+            for name, (digest, fields) in observed['components'].items():
+                previous_digest, previous_fields = initial['components'][name]
+                if digest != previous_digest:
+                    changed[name] = [key for key in fields if fields[key] != previous_fields[key]] or ['other']
+            trace.update(changed=changed)
+            raise ObservationError('BASELINE_SELECTION_CHANGED')
+        return observed
+    except Exception as error:
+        trace['error_code'] = ('SELECTION_READ_FAILED' if trace.get('check') == 'read'
+                               else 'BASELINE_SELECTION_CHANGED'
+                               if isinstance(error, ObservationError) else 'SELECTION_RECORD_INVALID')
+        evidence.setdefault('selection_failures', []).append(trace)
+        raise
+
+
+def _source_copy_proof(job, posting, provider, source_id, endpoint):
+    """Bind a durable source copy to its adapter normalization and native ID."""
     from packages.persistence.store import identity
-    from services.discovery.sources import remotive, wwr
+    from services.discovery.sources import remotive, wwr, yubhub
     from services.discovery.sources.collect import _legacy_company_label
     from services.discovery.sources.errors import SourceError
 
@@ -225,9 +284,16 @@ def _source_copy_identity(job, posting, provider, source_id, endpoint):
         'PUBLIC_JOB_PROVENANCE_INVALID')
     raw = posting.get('raw')
     try:
-        adapter = {'wwr': wwr.WeWorkRemotely, 'remotive': remotive.Remotive}[provider]()
+        adapter = {'wwr': wwr.WeWorkRemotely, 'remotive': remotive.Remotive,
+                   'yubhub': yubhub.YubHub}[provider]()
         normalized = adapter.normalize(raw)
-        _, company_id = _legacy_company_label(provider, raw)
+        if provider == 'yubhub':
+            company = yubhub.company_identity(raw)
+            company_id = identity(*company.identity_parts)
+            _require(company_id and company.name == normalized['attributes'].get('company_name'),
+                     'PUBLIC_JOB_PROVENANCE_INVALID')
+        else:
+            _, company_id = _legacy_company_label(provider, raw)
     except (SourceError, ValueError, TypeError, KeyError):
         raise ObservationError('PUBLIC_JOB_PROVENANCE_INVALID') from None
     native_id = normalized['attributes']['native_posting_id']
@@ -239,13 +305,61 @@ def _source_copy_identity(job, posting, provider, source_id, endpoint):
         and posting.get('job_id') == job.get('id')
         and posting.get('source') == endpoint and posting.get('source_job_id') == storage_id
         and posting.get('id') == identity(source_id, storage_id), 'PUBLIC_JOB_PROVENANCE_INVALID')
-    return native_id
+    return native_id, _digest(normalized)
+
+
+def _source_copy_identity(job, posting, provider, source_id, endpoint):
+    """Compatibility projection for callers that need only the native ID."""
+    return _source_copy_proof(job, posting, provider, source_id, endpoint)[0]
+
+
+def _public_job_rows(request, source_id, profile_id):
+    def read(limit):
+        rows = request('GET', '/jobs', params={'profile_id': profile_id,
+            'job_source_id': source_id, 'limit': limit})['jobs']
+        _require(isinstance(rows, list) and len(rows) <= limit
+                 and all(isinstance(row, dict) and isinstance(row.get('id'), str) for row in rows),
+                 'PUBLIC_JOB_RESPONSE_INVALID')
+        return rows
+
+    rows = read(_INITIAL_PUBLIC_JOB_LIMIT)
+    if len(rows) != _INITIAL_PUBLIC_JOB_LIMIT:
+        return rows
+    score = rows[0].get('match_score')
+    if (type(score) not in (int, float) or not 0 <= score <= 100
+            or not all(type(row.get('match_score')) in (int, float) and row['match_score'] == score
+                       for row in rows)):
+        return rows
+
+    # A tied top five cannot show that the UI orders distinct scores.
+    # Extend the same ranked prefix only through its first lower score.
+    expanded = read(PUBLIC_JOB_PROOF_LIMIT)
+    expected = [(row['id'], row['match_score']) for row in rows]
+    _require([(row['id'], row.get('match_score')) for row in expanded[:len(rows)]] == expected,
+             'PUBLIC_JOB_COHORT_CHANGED')
+    for index, row in enumerate(expanded[len(rows):], start=len(rows)):
+        match_score = row.get('match_score')
+        if type(match_score) in (int, float) and 0 <= match_score < score:
+            if all(type(value.get('match_score')) in (int, float) and value['match_score'] == score
+                   for value in expanded[len(rows):index]):
+                return expanded[:index + 1]
+            break
+    return rows
+
+
+def public_job_proof_limit(receipt):
+    """Permit the expanded prefix only when the source receipt records the score witness."""
+    rows = receipt.get('observations')
+    if isinstance(rows, list) and _INITIAL_PUBLIC_JOB_LIMIT < len(rows) <= PUBLIC_JOB_PROOF_LIMIT:
+        scores = [row.get('ranked_match_score') if isinstance(row, dict) else None for row in rows]
+        if (all(type(score) in (int, float) and 0 <= score <= 100 for score in scores)
+                and all(score == scores[0] for score in scores[:-1]) and scores[-1] < scores[0]):
+            return PUBLIC_JOB_PROOF_LIMIT
+    return _INITIAL_PUBLIC_JOB_LIMIT
 
 
 def _public_jobs(request, source, operation, selection, profile_id, endpoint):
-    rows = request('GET', '/jobs', params={'profile_id': profile_id,
-        'job_source_id': source['id'], 'limit': 5})['jobs']
-    _require(isinstance(rows, list) and len(rows) <= 5, 'PUBLIC_JOB_RESPONSE_INVALID')
+    rows = _public_job_rows(request, source['id'], profile_id)
     _require(rows, 'PUBLIC_JOBS_NOT_OBSERVED')
     seen, observed = set(), []
     for row in rows:
@@ -264,19 +378,26 @@ def _public_jobs(request, source, operation, selection, profile_id, endpoint):
             if (posting.get('fetched_at') != source.get('last_attempt')
                     or _timestamp(posting['fetched_at']) < _timestamp(operation['started_at'])):
                 continue
-            native_ids.append(_source_copy_identity(job, posting, source['provider'], source['id'], endpoint))
+            native_id, normalized_sha = _source_copy_proof(
+                job, posting, source['provider'], source['id'], endpoint)
+            native_ids.append(native_id)
             raw_hash = _digest(posting.get('raw'))
             snapshots = [item for item in posting.get('snapshots', []) if item.get('sha256') == raw_hash]
             if not snapshots or not isinstance(posting.get('raw'), dict):
                 continue
-            proofs.append(dict(posting_id=posting['id'], fetched_at=posting['fetched_at'],
+            proof = dict(posting_id=posting['id'], fetched_at=posting['fetched_at'],
                 raw_sha256=raw_hash, snapshots=[{key: item[key] for key in ('id', 'sha256', 'retrieved_at')}
-                                             for item in snapshots]))
+                                             for item in snapshots])
+            if source['provider'] == 'yubhub':
+                proof['normalized_sha256'] = normalized_sha
+            proofs.append(proof)
         _require(proofs and native_ids and all(value == native_ids[0] for value in native_ids),
             'PUBLIC_JOB_PROVENANCE_INVALID')
         observed.append(dict(job_id=job['id'], native_posting_id=native_ids[0],
             primary_source_id=attrs.get('source_id'), primary_provider=attrs.get('provider'),
             source_id=source['id'], source_endpoint=endpoint, fictional=False, postings=proofs))
+        if len(rows) > _INITIAL_PUBLIC_JOB_LIMIT:
+            observed[-1]['ranked_match_score'] = row['match_score']
         seen.add(job['id'])
     return observed
 
@@ -307,6 +428,33 @@ def child_containment_context(evidence):
         owned_child_request_ids=sorted(row['request_id'] for row in rows),
         owned_child_lineage_sha256=child.get('lineage_sha256'),
         owned_child_sources=deepcopy(child.get('enrolled_sources') or []))
+
+
+def validate_child_source_cleanup(evidence):
+    """Validate the owned cleanup summary against the exact captured enrollment."""
+    if 'child_source_cleanup' not in evidence:
+        return None
+    cleanup = evidence['child_source_cleanup']
+    child = evidence['child_discovery']
+    context = child_containment_context(evidence)
+    children = child['children']
+    all_completed = bool(children and all(row['state'] == 'COMPLETED' for row in children))
+    fields = {'lineage_sha256', 'acceptance_result', 'acceptance_success',
+              'company_sources_disabled', 'global_sources_disabled'}
+    _require(isinstance(cleanup, dict) and set(cleanup) == fields and children
+        and all(row['state'] in CHILD_TERMINAL for row in children)
+        and cleanup['lineage_sha256'] is not None
+        and cleanup['lineage_sha256'] == context['owned_child_lineage_sha256']
+        and cleanup['acceptance_result'] == ('PASS' if all_completed else 'PARTIAL')
+        and cleanup['acceptance_success'] is all_completed, 'CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED')
+    for field, enrolled_id in (('company_sources_disabled', 'company_source_id'),
+                               ('global_sources_disabled', 'source_id')):
+        ids = cleanup[field]
+        allowed_ids = {item[enrolled_id] for item in context['owned_child_sources']}
+        _require(isinstance(ids, list) and len(ids) <= 2
+            and all(isinstance(value, str) and value in allowed_ids for value in ids)
+            and ids == sorted(set(ids)), 'CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED')
+    return cleanup
 
 
 def _observe_children(read, evidence, selection, source, *, timeout_seconds, poll_interval, monotonic, sleep):
@@ -385,7 +533,7 @@ def _observe_children(read, evidence, selection, source, *, timeout_seconds, pol
         enrolled = current_sources
         if identity is None:
             # The child can come from any of this collection's jobs, not just
-            # the at-most-five public cards sampled earlier by this helper.
+            # the bounded public cards sampled earlier by this helper.
             for row in ordered:
                 job = read('GET', '/jobs/' + quote(row['trigger_job_id'], safe=''),
                            params={'profile_id': evidence['profile_id']})
@@ -540,7 +688,7 @@ def _observe_domain_proofs(read, evidence, source):
 def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
         containment_preflight, request=None, execution_scope='LIVE_PUBLIC_READ_ONLY',
         employer_verification=False,
-        timeout_seconds=90, child_timeout_seconds=90, poll_interval=.25, monotonic=time.monotonic, sleep=time.sleep,
+        timeout_seconds=90, child_timeout_seconds=None, poll_interval=.25, monotonic=time.monotonic, sleep=time.sleep,
         utc_now=lambda: datetime.now(timezone.utc)):
     """Return and save a truthful receipt; never retry a collection or submit forms.
 
@@ -563,13 +711,20 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
     operator-owned directory kept stable throughout this run.
     """
     url = urlsplit(base_url)
+    # The YubHub qualification reads a complete employer inventory. Allow the
+    # single bound child attempt to finish (a live 750-row board took 148 s).
+    extended_child_wait = provider == 'yubhub' and employer_verification is True
+    child_timeout_limit = YUBHUB_EMPLOYER_CHILD_SECONDS if extended_child_wait else 120
+    if child_timeout_seconds is None:
+        child_timeout_seconds = child_timeout_limit if extended_child_wait else 90
     if (url.scheme != 'http' or url.hostname not in {'localhost', '127.0.0.1', '::1'}
             or url.username is not None or url.password is not None or url.query or url.fragment
             or url.path not in ('', '/') or provider not in ENDPOINTS
             or execution_scope not in {'LIVE_PUBLIC_READ_ONLY', 'CONTROLLED_TRANSPORT'}
             or type(employer_verification) is not bool
             or not callable(containment_preflight) or not 2 <= timeout_seconds <= 120
-            or type(child_timeout_seconds) not in (int, float) or not 2 <= child_timeout_seconds <= 120
+            or type(child_timeout_seconds) not in (int, float)
+            or not 2 <= child_timeout_seconds <= child_timeout_limit
             or not .05 <= poll_interval <= 2):
         raise ValueError('PUBLIC_OBSERVATION_CONFIGURATION_INVALID')
     if request is not None and execution_scope != 'CONTROLLED_TRANSPORT':
@@ -649,6 +804,13 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                             callback_started_at=callback_started_at.isoformat(), checked_at=now.isoformat(),
                             lease_expires_at=expires.isoformat(), witness=witness, sha256=_digest(witness)))
                 ownership, lease_expiry = current, expires
+                if (stage in {'finalize', 'cleanup'} and 'child_source_cleanup' in proof
+                        and evidence.get('employer_observation', {}).get('status') == 'COMPLETE'):
+                    cleanup = proof['child_source_cleanup']
+                    _require(evidence.get('child_source_cleanup', cleanup) == cleanup,
+                             'CHILD_SOURCE_CLEANUP_EVIDENCE_CHANGED')
+                    transport_evidence = {**evidence, 'child_source_cleanup': cleanup}
+                    evidence['child_source_cleanup'] = deepcopy(validate_child_source_cleanup(transport_evidence))
             except Exception as error:
                 # Imported only at runtime: containment also imports this module.
                 # Never persist arbitrary exception text, payloads or credentials.
@@ -675,15 +837,17 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
             contained(stage)
             return response
 
+        phase = 'initial_selection'
         try:
             settings = request('GET', '/settings')
             _require(settings.get('operation_mode') == 'FIXTURE'
                 and settings.get('external_submission_enabled') is False, 'FIXTURE_READ_ONLY_REQUIRED')
-            initial_selection = _selection(request, baseline)
+            initial_selection = _observe_selection(request, baseline, evidence, 'initial')
             evidence.update(profile_version=initial_selection['profile_version'],
                 selected_application_job_id=initial_selection['job_id'],
                 selected_application_route_id=initial_selection['route_id'],
                 selected_state_sha256=initial_selection['sha256'])
+            phase = 'containment_preflight'
             contained('preflight')
             if employer_verification:
                 from cli.ui_e2e import validate_employer_verification_witness
@@ -697,11 +861,13 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                 employer_initial = begin_employer(read, baseline['profile_id'], initial_selection['profile_version'], utc_now=utc_now)
                 evidence['employer_verification_requested'] = True
                 evidence['employer_observation'] = {'status': 'NOT_RUN', 'reason': 'CHILDREN_NOT_SETTLED'}
+            phase = 'source_admission'
             source = _source(read, provider)
             if source is None:
                 _require(_source(read, provider) is None, 'SOURCE_APPEARED_DURING_PREFLIGHT')
                 policy = dict(provider=provider, tenant='default', enabled=True, poll_interval=604800,
-                    concurrency=1, request_timeout=10, rate_limit=PRIMARY_SOURCE_RATE_LIMIT, jitter_seconds=0)
+                    concurrency=1, request_timeout=10, rate_limit=primary_source_rate_limit(provider),
+                    jitter_seconds=0)
                 from services.discovery.sources.registry import source_adapter
                 capabilities = source_adapter(policy).capabilities()
                 contained('enable')
@@ -727,12 +893,14 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
             _require(not source.get('last_attempt') or _timestamp(source['last_attempt']) +
                 timedelta(seconds=source['poll_interval']) <= now, 'SOURCE_COOLDOWN')
             evidence.update(source_id=source['id'], source_policy_sha256=_policy_fingerprint(source))
+            phase = 'before_dispatch'
             contained('dispatch')
             current = _source(read, provider)
             _require(current is not None and _policy_fingerprint(current) == evidence['source_policy_sha256']
                 and current.get('last_attempt') == source.get('last_attempt')
                 and current.get('backoff_until') == source.get('backoff_until'), 'SOURCE_CONFIGURATION_CHANGED')
-            _require(_selection(read, baseline) == initial_selection, 'BASELINE_SELECTION_CHANGED')
+            _observe_selection(read, baseline, evidence, 'before_dispatch', initial_selection)
+            phase = 'collection'
             collection_request_id = 'public-observation-' + uuid4().hex
             contained('dispatch')
             queued = request('POST', '/sources/' + quote(source['id'], safe='') + '/collect',
@@ -763,32 +931,41 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                      'PUBLIC_COLLECTION_RETRIED')
             evidence['collection_operation_attempt'] = operation['attempt_count']
             evidence['collection_started_at'] = operation['started_at']
+            phase = 'source_readback'
             source = _source(read, provider)
             _require(source is not None and source['id'] == evidence['source_id']
                 and source.get('last_success') == source.get('last_attempt'), 'SOURCE_RECEIPT_CHANGED')
             _require(_policy_fingerprint(source) == evidence['source_policy_sha256'], 'SOURCE_CONFIGURATION_CHANGED')
             evidence['source_record_sha256'] = _digest(source)
-            _require(_selection(read, baseline) == initial_selection, 'BASELINE_SELECTION_CHANGED')
-            evidence['observations'] = _public_jobs(read, source, operation, initial_selection,
-                baseline['profile_id'], ENDPOINTS[provider])
-            evidence['observed_real_job_ids'] = sorted(row['job_id'] for row in evidence['observations'])
+            phase = 'after_collection'
+            _observe_selection(read, baseline, evidence, phase, initial_selection)
+            phase = 'child_discovery'
             _observe_children(read, evidence, initial_selection, source, timeout_seconds=child_timeout_seconds,
-                              poll_interval=poll_interval, monotonic=monotonic, sleep=sleep)
+                              poll_interval=2 if child_timeout_seconds > 120 else poll_interval,
+                              monotonic=monotonic, sleep=sleep)
             _observe_domain_proofs(read, evidence, source)
             if employer_verification and (evidence['domain_proof_readback']['status'] == 'CAPTURED'
                     or not evidence['child_discovery']['children']):
                 from cli.acceptance_public_employer import capture as capture_employer
                 evidence['employer_observation'] = capture_employer(read, evidence, source, employer_initial)
+            # The native import can attach a source copy and update ranks. Read
+            # public cards after the bound children settle so the UI sees this
+            # same canonical state while remaining scoped to the parent feed.
+            phase = 'public_jobs'
+            evidence['observations'] = _public_jobs(read, source, operation, initial_selection,
+                baseline['profile_id'], ENDPOINTS[provider])
+            evidence['observed_real_job_ids'] = sorted(row['job_id'] for row in evidence['observations'])
+            phase = 'finalize'
             _require(read('GET', '/health').get('external_submission_enabled') is False,
                      'EXTERNAL_SUBMISSION_SETTING_CHANGED')
             contained('finalize')
             evidence['result'] = 'PASS'
         except ObservationError as error:
-            evidence['error_code'] = str(error)
+            evidence.update(error_code=str(error), failure_phase=phase)
             if evidence['child_discovery']['status'] == 'WAITING':
                 evidence['child_discovery'].update(status='FAIL', reason=str(error))
         except Exception:
-            evidence['error_code'] = 'PUBLIC_OBSERVATION_API_OR_RECORD_INVALID'
+            evidence.update(error_code='PUBLIC_OBSERVATION_API_OR_RECORD_INVALID', failure_phase=phase)
             if evidence['child_discovery']['status'] == 'WAITING':
                 evidence['child_discovery'].update(status='FAIL', reason='CHILD_DISCOVERY_RECORD_INVALID')
         finally:
@@ -817,20 +994,28 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                             and all(restored[key] == value for key, value in
                                     {**policy, 'enabled': False}.items()), 'SOURCE_RESTORE_UNCONFIRMED')
                         evidence['cleanup'] = {'status': 'RESTORED_DISABLED'}
-                except ObservationError:
+                except ObservationError as error:
+                    code = str(error)
                     evidence['cleanup'] = {'status': 'PRESERVED_OWNERSHIP_CHANGED'}
+                    evidence['cleanup_error_code'] = code if code in {
+                        'SOURCE_CONTAINMENT_LOST', 'SOURCE_CONTAINMENT_LEASE_EXPIRED',
+                        'SOURCE_CONTAINMENT_LEASE_INVALID', 'SOURCE_OWNERSHIP_CHANGED',
+                        'SOURCE_RESTORE_UNCONFIRMED', 'SCHEDULER_CONTAINMENT_REQUIRED',
+                    } else 'CLEANUP_OWNERSHIP_UNCONFIRMED'
                 except Exception:
                     evidence['cleanup'] = {'status': 'RESTORE_UNCONFIRMED'}
+                    evidence['cleanup_error_code'] = 'CLEANUP_API_OR_RECORD_INVALID'
                 if evidence['cleanup']['status'] != 'RESTORED_DISABLED':
                     evidence['result'] = 'FAIL'
             if initial_selection:
                 try:
-                    _require(_selection(request if containment_lost else read, baseline) == initial_selection,
-                             'BASELINE_SELECTION_CHANGED')
-                except ObservationError as error:
-                    evidence.update(result='FAIL', error_code=str(error))
+                    _observe_selection(request if containment_lost else read, baseline, evidence,
+                                       'final', initial_selection)
                 except Exception:
-                    evidence.update(result='FAIL', error_code='BASELINE_SELECTION_CHANGED')
+                    final_code = evidence['selection_failures'][-1]['error_code']
+                    evidence.update(result='FAIL', final_selection_error_code=final_code)
+                    evidence.setdefault('error_code', final_code)
+                    evidence.setdefault('failure_phase', 'final')
     accepted = evidence['result'] == 'PASS' and execution_scope == 'LIVE_PUBLIC_READ_ONLY'
     evidence['acceptance_observations'] = [dict(step=11,
         status=('PASS' if accepted else 'NOT_RUN' if execution_scope == 'CONTROLLED_TRANSPORT' else 'FAIL'),

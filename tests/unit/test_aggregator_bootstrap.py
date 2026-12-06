@@ -542,7 +542,8 @@ def test_v2_same_origin_redirect_counts_actual_http_without_resetting_lane():
 
 
 @pytest.mark.parametrize('host', ['weworkremotely.com', 'remotive.com', 'boards.greenhouse.io',
-    'job-boards.greenhouse.io', 'boards-api.greenhouse.io', 'jobs.lever.co'])
+    'job-boards.greenhouse.io', 'boards-api.greenhouse.io', 'jobs.lever.co',
+    'api.yubhub.co', 'yubhub.co', 'feeds.yubhub.co'])
 @pytest.mark.parametrize('alias', ['{host}.', '{host_upper}.:443', '{host}:443', '{host_upper}'])
 def test_v2_reserved_employer_hint_aliases_cannot_create_any_public_client(host, alias):
     authority = alias.format(host=host, host_upper=host.upper())
@@ -562,7 +563,8 @@ def test_v2_reserved_employer_hint_aliases_cannot_create_any_public_client(host,
 
 
 @pytest.mark.parametrize('host', ['weworkremotely.com', 'remotive.com', 'boards.greenhouse.io',
-    'job-boards.greenhouse.io', 'boards-api.greenhouse.io', 'jobs.lever.co'])
+    'job-boards.greenhouse.io', 'boards-api.greenhouse.io', 'jobs.lever.co',
+    'api.yubhub.co', 'yubhub.co', 'feeds.yubhub.co'])
 @pytest.mark.parametrize('alias', ['{host}.', '{host_upper}.:443', '{host}:443', '{host_upper}'])
 def test_v2_reserved_native_absolute_url_never_creates_an_employer_client(host, alias):
     values, policy = v2_inputs()
@@ -674,3 +676,46 @@ def test_v2_five_per_minute_listing_still_refuses_consumed_authorization_window(
         resolve_with_real_rate_gate(values, clock=clock, check=check, trace=trace,
                                    verification_policy=policy, pending_sha256='c' * 64)
     assert trace == {'clients': [], 'requests': []}
+
+
+def yubhub_inputs():
+    raw, normalized, source, policy, profile = inputs()
+    native_url = 'https://job-boards.greenhouse.io/example/jobs/123'
+    raw = {'id': 'job_325efb42-19c', 'title': 'Engineer', 'company': 'Example',
+           'source_url': native_url}
+    normalized.update(requisition=raw['id'], application_url=native_url)
+    normalized['attributes']['provider'] = 'yubhub'
+    source.update(provider='yubhub', endpoint=(
+        'https://api.yubhub.co/search?q=Backend+Engineer&perPage=10&country=US&arrangement=remote'))
+    policy.update(provider='yubhub', strategy='PUBLIC_JSON')
+    return raw, normalized, source, policy, profile
+
+
+def test_yubhub_source_link_starts_a_reciprocally_corroborated_read():
+    values = yubhub_inputs()
+    raw, normalized, _, _, _ = values
+    hint = subject.extract_bootstrap_hint(raw, normalized)
+    assert hint is not None
+    assert hint['listing_url'] == 'https://api.yubhub.co/stats/job/job_325efb42-19c'
+    assert hint['candidate_url'] == raw['source_url']
+    assert hint['candidate_kind'] == 'NATIVE_GREENHOUSE'
+    receipt, seen = resolve(values)
+    assert receipt is not None
+    assert receipt['native']['job_id'] == '123'
+    assert receipt['employer_url'] == EMPLOYER
+    assert not any('yubhub.co' in url for url in seen)
+
+
+@pytest.mark.parametrize('mutation', ['substituted_link', 'other_provider', 'wrong_endpoint'])
+def test_yubhub_does_not_authorize_mismatched_source_identity(mutation):
+    values = yubhub_inputs()
+    raw, normalized, source, _, _ = values
+    if mutation == 'substituted_link':
+        normalized['application_url'] = 'https://boards.greenhouse.io/example/jobs/999'
+    if mutation == 'other_provider':
+        raw['source_url'] = normalized['application_url'] = 'https://jobs.lever.co/example/123'
+    if mutation == 'wrong_endpoint':
+        source['endpoint'] = 'https://api.yubhub.co/search?q=Unrelated'
+    receipt, seen = resolve(values)
+    assert receipt is None
+    assert seen == []

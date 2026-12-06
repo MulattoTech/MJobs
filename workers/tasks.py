@@ -335,6 +335,12 @@ def execute_operation(operation_id, *, registry_module=None,
                         collection_options["registry"] = source_registry
                     if collection_contract is not None:
                         collection_options["collection_contract"] = collection_contract
+                    if "native_posting_id" in params:
+                        if (operation_mode != "FIXTURE" or search_profile is not None
+                                or params.get("profile_ids") or type(params["native_posting_id"]) is not int
+                                or params["native_posting_id"] <= 0):
+                            raise FixtureOperationDisabled()
+                        collection_options["native_posting_id"] = params["native_posting_id"]
                     collection_started_at = time.monotonic()
                     collection_result = collect_source(
                         store, params["source_id"], primary, check=check,

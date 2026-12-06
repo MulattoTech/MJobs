@@ -32,6 +32,7 @@ def _launch_console_summary(plan, args):
     return {
         "source_setup": args.source_setup is True,
         "monitoring": args.monitoring is True,
+        **({"stripe_native_proof": True} if plan.get("stripe_native_proof") is True else {}),
         "public_source_provider": plan["public_source_provider"],
         "source_commit": plan["source"]["commit"],
         "source_tree": plan["source"]["tree"],
@@ -61,7 +62,7 @@ def build_parser():
                         help="Operator-recorded frontend build receipt for the same source and immutable image")
     parser.add_argument("--source-label", default="https://github.com/MulattoTech/MJobs")
     parser.add_argument("--lease-seconds", type=int, default=120)
-    parser.add_argument("--public-source-provider", choices=("wwr", "remotive"), default="wwr",
+    parser.add_argument("--public-source-provider", choices=("wwr", "remotive", "yubhub"), default="wwr",
                         help="Use one supported public source for this run; never retry or switch providers automatically")
     parser.add_argument("--resume", action="store_true",
                         help="Resume only a valid checkpoint in the same evidence directory")
@@ -73,6 +74,8 @@ def build_parser():
                         help="Explicitly include same-profile natural fixture monitoring and restart observations")
     parser.add_argument("--employer-verification", action="store_true",
                         help="Explicitly save the profile's employer-verification checkbox during the UI segment")
+    parser.add_argument("--stripe-native-proof", action="store_true",
+                        help="Capture the exact Stripe requisition's native domain proof under the public source lease")
     parser.add_argument("--validate-only", action="store_true",
                         help="Validate receipts and checkout bindings without Docker, API or journey execution")
     return parser
@@ -98,7 +101,10 @@ def validate_plan(args, *, journey=None, root=None):
     employer_verification = getattr(args, "employer_verification", False)
     if type(employer_verification) is not bool:
         raise ValueError("Employer-verification opt-in must be boolean")
-    if args.public_source_provider not in {"wwr", "remotive"}:
+    stripe_native_proof = getattr(args, "stripe_native_proof", False)
+    if type(stripe_native_proof) is not bool or (stripe_native_proof and not employer_verification):
+        raise ValueError("Stripe native proof requires the employer-verification opt-in")
+    if args.public_source_provider not in {"wwr", "remotive", "yubhub"}:
         raise ValueError("Unsupported public source provider")
     if journey is None:
         from cli import acceptance_journey as journey
@@ -179,6 +185,7 @@ def validate_plan(args, *, journey=None, root=None):
         "port": port, "origin": origin, "image_id": image_id,
         "compose_files": compose_files, "public_source_provider": args.public_source_provider,
         "employer_verification": employer_verification,
+        "stripe_native_proof": stripe_native_proof,
     }
 
 
@@ -212,6 +219,12 @@ def _lazy_containment(plan, args, journey, source_setup):
     class LazyOwnedContainment:
         def __init__(self):
             self.instance = None
+            self.owned = None
+
+        def capture_stripe_domain(self, context, profile_version):
+            if self.owned is None or not plan["stripe_native_proof"]:
+                raise ValueError("Stripe native producer was not admitted")
+            return self.owned.capture_stripe_domain(context, profile_version, read_containment=self)
 
         def __call__(self, stage, context):
             if (context.get("provider") != provider
@@ -285,6 +298,7 @@ def _lazy_containment(plan, args, journey, source_setup):
                     baseline=owned_baseline, repository_root=root,
                     owner="mj292-" + run_id, lease_seconds=args.lease_seconds,
                 )
+                self.owned = owned
                 if source_setup is not None:
                     self.instance = source_setup.compose_owned_public_containment(
                         owned, base_url=origin, baseline=owned_baseline,
@@ -334,6 +348,7 @@ def run_campaign(args, *, journey=None):
         public_source_provider=plan["public_source_provider"], public_source_preflight=preflight,
         monitoring=args.monitoring,
         employer_verification=plan["employer_verification"],
+        **({"stripe_native_proof": True} if plan["stripe_native_proof"] else {}),
     )
     print(json.dumps({
         "result": _campaign_status(report.get("result")),

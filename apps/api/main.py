@@ -620,7 +620,7 @@ class CompanyContextReviewInput(BaseModel):
 class ApplicationPipelineStatusInput(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     status: Literal["SAVED", "READY", "APPLIED", "RECRUITER_CONTACT", "INTERVIEW",
-                    "TECHNICAL_INTERVIEW", "FINAL_INTERVIEW", "OFFER", "REJECTED", "WITHDRAWN"]
+                    "TECHNICAL_INTERVIEW", "FINAL_INTERVIEW", "OFFER", "REJECTED", "WITHDRAWN"] | None
     request_id: str = Field(min_length=1, max_length=64)
 
     @model_validator(mode="after")
@@ -729,8 +729,13 @@ class SourceInput(BaseModel):
         if self.provider == 'lever':
             from services.discovery.sources.lever import tenant_identity
             self.tenant = tenant_identity(self.tenant)
-        elif self.provider in {"remotive", "remoteok", "wwr"} and self.tenant != "default":
+        elif self.provider in {"remotive", "remoteok", "wwr", "yubhub"} and self.tenant != "default":
             raise ValueError("Global sources use the canonical default tenant")
+        if self.provider == "yubhub":
+            if "rate_limit" not in self.model_fields_set:
+                self.rate_limit = 30
+            elif self.rate_limit > 30:
+                raise ValueError("YubHub permits up to 30 public search requests per minute")
         return self
 
 
