@@ -1,5 +1,6 @@
 """Shared semantic field taxonomy regressions for #389."""
 import json
+from pathlib import Path
 import unittest
 
 from services.applications.form_analysis import analyze_controls
@@ -7,6 +8,12 @@ from services.applications.form_review import analyze_form_html
 
 
 class SemanticFormTaxonomyTests(unittest.TestCase):
+    def test_docker_web_build_includes_the_repository_root_taxonomy_contract(self):
+        root = Path(__file__).resolve().parents[2]
+        dockerfile = (root / "infra/docker/Dockerfile").read_text(encoding="utf-8")
+
+        self.assertIn("COPY contracts/ /contracts/", dockerfile)
+
     def test_playwright_analysis_uses_versioned_semantics_without_capturing_values(self):
         result = analyze_controls([
             {"tag": "input", "name": "first_name", "labels": ["First name"]},
