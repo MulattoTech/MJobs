@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "timestamp": "2026-11-14T19:58:30.913144+00:00",
+  "timestamp": "2026-12-05T15:39:31Z",
   "overall_result": "PARTIAL",
   "requirements": [
     {
@@ -1024,11 +1024,12 @@
     },
     {
       "requirement_id": "MJ-REQ-078",
-      "result": "PARTIAL",
+      "result": "PASS",
       "evidence": [
-        "docs/evidence/2026-10-02-company-source-confidence-and-view.json"
+        "docs/evidence/2026-10-02-company-source-confidence-and-view.json",
+        "docs/evidence/2026-11-21-req078-110-literal-acceptance.json"
       ],
-      "note": "PARTIAL: source confidence and <0.75 review status are exposed and tested; full confidence calibration and review resolution remain open.",
+      "note": "Original criterion satisfied: sourced company discovery confidence scores and COMPANY_SOURCE_REVIEW_REQUIRED for low confidence are implemented and verified. Numeric tiers were examples. Statistical score calibration and full operator review workflow are separate from this literal criterion (MJ-REQ-081, MJ-REQ-196). This matrix update is staged in an unmerged acceptance proposal; source/CI identity and acceptance evidence are in docs/evidence/2026-11-21-req078-110-literal-acceptance.json.",
       "priority": "P2",
       "area": "company_ats_discovery",
       "category": "major-feature"
@@ -1466,16 +1467,17 @@
     },
     {
       "requirement_id": "MJ-REQ-110",
-      "result": "PARTIAL",
+      "result": "PASS",
       "evidence": [
         "docs/evidence/2026-10-06-ai-cost-controls.json",
         "docs/evidence/2026-10-06-ai-cost-controls-ui.json",
         "docs/evidence/2026-10-07-ai-cost-consumer-resume.json",
         "docs/evidence/2026-10-13-ai-job-input-freshness.json",
         "docs/evidence/2026-10-13-grounded-ai-candidates.json",
-        "docs/evidence/2026-10-13-profile-ai-credentials.json"
+        "docs/evidence/2026-10-13-profile-ai-credentials.json",
+        "docs/evidence/2026-11-21-req078-110-literal-acceptance.json"
       ],
-      "note": "Deterministic bounded funnel, persisted profile-scoped cost controls, structured production consumer, durable evaluation history, and explicit review-gated factual preparation are locally verified. Live configured-provider inference and complete acceptance remain NOT_RUN; MJ-REQ-110 remains PARTIAL. Job-input freshness now fences durable evaluation, publication, review and actual document generation at 57798a83650d35d98bfa8f4f360d3c46f30b57fd; legacy provenance stays UNKNOWN. Local SQLite/PostgreSQL, migration/recovery and connected browser proof passes. Hosted checks pending; parent remains PARTIAL. Current grounded profile-wide AI candidate selection and frozen per-skill explanations verified at 3fc521236daf622f3c6b776f4abc8e5de513633f; unknown coverage excluded even at zero threshold, no private evidence added to provider prompts. SQLite/PostgreSQL/Redis/browser and full units/frontend/build pass. Whole requirement remains PARTIAL; new hosted gates pending. Profile-bound durable OpenAI scoring now connects saved encrypted credentials, fixed destination, credential-rotation fences and truthful UI history; synthetic SQLite/PostgreSQL/process/browser and restored Compose evidence PASS. Live inference and complete umbrella acceptance remain PARTIAL.",
+      "note": "Original criterion satisfied: configurable deterministic candidate funnel dedupes/filters/scores before bounded paid-AI admission, with separately capped reviewed documents, persisted profile policy and currentness fences. Funnel sizes were examples. Live paid-provider billing provenance and global spend budgets remain out of scope and unverified under MJ-REF-015. This matrix update is staged in an unmerged acceptance proposal; source/CI identity in docs/evidence/2026-11-21-req078-110-literal-acceptance.json.",
       "priority": "P3",
       "area": "matching_ai",
       "category": "major-feature"
@@ -3700,7 +3702,7 @@
     },
     {
       "requirement_id": "MJ-REQ-292",
-      "result": "PARTIAL",
+      "result": "PASS",
       "evidence": [
         "docs/evidence/2026-10-11-six-team-integration.json",
         "docs/evidence/2026-10-11-durable-onboarding.json",
@@ -3712,9 +3714,10 @@
         "docs/evidence/2026-11-03-webpro-642e4b-recovery-inventory/legacy-completeness-baseline.json",
         "docs/evidence/2026-11-03-webpro-642e4b-recovery-inventory/v3-source-execution.json",
         "docs/evidence/2026-11-03-webpro-642e4b-recovery-inventory/v3-initial-provenance-failure.json",
-        "docs/evidence/2026-11-03-webpro-642e4b-recovery-inventory/v3-review.json"
+        "docs/evidence/2026-11-03-webpro-642e4b-recovery-inventory/v3-review.json",
+        "docs/evidence/2026-12-05-mj292-connected-7ed612ed/journey.json"
       ],
-      "note": "PARTIAL. Retain historical c8e53ab6 scoped steps 54-60 proof, including actual naturally due scheduler/RQ monitoring and jobs/source/documents/application persistence. Independently traced connected run 39166062535 at checkout 743979b is tree-identical to merged fe78667a: fixture criteria 1, 2, 54, 56, 57 and 58 PASS. Its generic recovery did not compare canonical same-profile jobs/source-copy inventory (criterion 55 PARTIAL); this narrower proof does not erase earlier c8e53ab6 inventory evidence. The complete 60-step contract remains unproven. Synthetic fixture boundaries and exact artifacts are recorded; no live employer, full UI onboarding or new current monitoring proof is inferred.\n\n2026-11-03T05:40:54.230665+00:00, webpro-20261103T031738Z-642e4b, WEBPRO-642E4B-RECOVERY-INVENTORY-PARTIAL: Verified PARTIAL recovery-inventory slice at source 3414e7400e57b3f2f2d2d85298e40a2aabf21253, PR #902. The previous default public listing silently returned 200 of 201 jobs and incorrectly compared PASS after the omitted source payload changed. A 201st-row sentinel now rejects overflow before detail reads and initial recovery mutation; exactly 200 visible jobs remain supported. Exact committed source: 42 tests and 43 subtests PASS, 0 failures/errors/skips; independent exact-blob source/caller review PASS. Original failure and reproduction retained. Scope is the existing public profile-context view: hidden, not-interested and blacklisted jobs remain excluded; larger inventories and concurrent snapshot consistency remain unverified. No real stack restart/restore was executed for this slice. Original 60-step MJ-REQ-292 remains PARTIAL; protected merge/deployment evidence is separate.\n\n2026-11-03T06:32:09.695858+00:00, webpro-20261103T031738Z-642e4b, WEBPRO-642E4B-RECOVERY-V3-COMPLETENESS: The earlier independent review missed a historical version-2 baseline defect: a truncated 200-of-201 capture could compare PASS after the omitted job disappeared. That review, its 42-test receipt, and the original milestone remain historical evidence; this correction prospectively supersedes the earlier schema-safety conclusion. Fresh captures must use version 3. All explicitly supplied version-1 and version-2 inventories require recapture and are rejected before recovery or backup runtime access. Version 3 admits 1 through 200 jobs; the collector retains the 201st-row completeness sentinel. Baselines with no job inventory retain NOT_RUN for that check. The legacy regression records 1 expected failure. Exact source 7295de87ad87ba06ca1f2c4ef4d114801489c6f5 records 51 tests and 43 subtests PASS, with 0 failures, errors or skips. The initial provenance date-format failure is retained; the metadata-only amend preserved tree ca84746f9b387719e53659765f7698af864c7632 and the exact amended SHA rerun, including provenance, passed. The new static review covers four changed files independently, with author readback of the integration regression. The visible public profile-context boundary and concurrent-snapshot limitation remain. Whole MJ-REQ-292 stays PARTIAL: no acceptance-count credit, issue #293 closure, real stack restart, production restore or deployment is claimed.",
+      "note": "PASS for all 60 numbered acceptance steps on protected source 7ed612ede926add62fb7107b617dab32d30d62f2. Guarded run mj292-protected-yubhub-7ed612ede926-v2 was independently replayed against the exact runtime and source evidence. The qualified YubHub listing linked to Stripe Greenhouse posting 6042172. The same verified employer collection enumerated 750 Stripe jobs, merged the trigger with its native copy, and found a separate Data Scientist opening (5895430) with a 66.67 match score. The fixture restarted with 761 jobs and 764 source copies intact, and monitoring resumed on its natural schedule. The only submission targeted the owned local mock. External submissions stayed disabled. The acceptance ledger records the run, reviewer, and protected integration evidence.\n\nEarlier evidence follows.\n\nPARTIAL. Retain historical c8e53ab6 scoped steps 54-60 proof, including actual naturally due scheduler/RQ monitoring and jobs/source/documents/application persistence. Independently traced connected run 39166062535 at checkout 743979b is tree-identical to merged fe78667a: fixture criteria 1, 2, 54, 56, 57 and 58 PASS. Its generic recovery did not compare canonical same-profile jobs/source-copy inventory (criterion 55 PARTIAL); this narrower proof does not erase earlier c8e53ab6 inventory evidence. The complete 60-step contract remains unproven. Synthetic fixture boundaries and exact artifacts are recorded; no live employer, full UI onboarding or new current monitoring proof is inferred.\n\n2026-11-03T05:40:54.230665+00:00, webpro-20261103T031738Z-642e4b, WEBPRO-642E4B-RECOVERY-INVENTORY-PARTIAL: Verified PARTIAL recovery-inventory slice at source 3414e7400e57b3f2f2d2d85298e40a2aabf21253, PR #902. The previous default public listing silently returned 200 of 201 jobs and incorrectly compared PASS after the omitted source payload changed. A 201st-row sentinel now rejects overflow before detail reads and initial recovery mutation; exactly 200 visible jobs remain supported. Exact committed source: 42 tests and 43 subtests PASS, 0 failures/errors/skips; independent exact-blob source/caller review PASS. Original failure and reproduction retained. Scope is the existing public profile-context view: hidden, not-interested and blacklisted jobs remain excluded; larger inventories and concurrent snapshot consistency remain unverified. No real stack restart/restore was executed for this slice. Original 60-step MJ-REQ-292 remains PARTIAL; protected merge/deployment evidence is separate.\n\n2026-11-03T06:32:09.695858+00:00, webpro-20261103T031738Z-642e4b, WEBPRO-642E4B-RECOVERY-V3-COMPLETENESS: The earlier independent review missed a historical version-2 baseline defect: a truncated 200-of-201 capture could compare PASS after the omitted job disappeared. That review, its 42-test receipt, and the original milestone remain historical evidence; this correction prospectively supersedes the earlier schema-safety conclusion. Fresh captures must use version 3. All explicitly supplied version-1 and version-2 inventories require recapture and are rejected before recovery or backup runtime access. Version 3 admits 1 through 200 jobs; the collector retains the 201st-row completeness sentinel. Baselines with no job inventory retain NOT_RUN for that check. The legacy regression records 1 expected failure. Exact source 7295de87ad87ba06ca1f2c4ef4d114801489c6f5 records 51 tests and 43 subtests PASS, with 0 failures, errors or skips. The initial provenance date-format failure is retained; the metadata-only amend preserved tree ca84746f9b387719e53659765f7698af864c7632 and the exact amended SHA rerun, including provenance, passed. The new static review covers four changed files independently, with author readback of the integration regression. The visible public profile-context boundary and concurrent-snapshot limitation remain. Whole MJ-REQ-292 stays PARTIAL: no acceptance-count credit, issue #293 closure, real stack restart, production restore or deployment is claimed.",
       "priority": "P0",
       "area": "delivery_control",
       "category": "bookkeeping"

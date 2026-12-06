@@ -35,10 +35,12 @@ POLICY = {
 
 
 def source_setup_extra_provider(primary_provider):
-    """Allow exactly the two existing public sources, in opposite roles."""
+    """Use the other established public source for a contained step 9 setup."""
     if primary_provider == "wwr":
         return "remotive"
     if primary_provider == "remotive":
+        return "wwr"
+    if primary_provider == "yubhub":
         return "wwr"
     raise SourceSetupError("PUBLIC_PRIMARY_PROVIDER_UNSUPPORTED")
 
