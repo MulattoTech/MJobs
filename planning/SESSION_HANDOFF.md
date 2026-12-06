@@ -958,3 +958,10 @@ Next: finish composition review, run live existing-PR preflight and one ordinary
 ### Hosted follow-up — rate-clock isolation
 
 Published `4e548e79fa995d6c2375805c4d8b9b4c6c7ea28a` failed one hosted unit: rate7 bootstrap proofNone (5334passed/55skipped/5203subtests). Synthetic Compose passed. A synchronized offline experiment reproduced a matching cause: the test helper patched the process-wide clock, allowing a real monitor thread to consume its fake deadline. The exact historical hosted interleaving is untraced. Test-only repair `c65ca5183ac2719dc981ea7777eab13192a05616` isolates module clock bindings and adds a failing-first negative regression; production budgets/assertions unchanged. Independent review APPROVE;174tests26subtests passed. Combined candidate `4b7a0b19de9fad7a134328d44f4a27d20da2b7a7`:864tests128subtests passed, no reported skips. Exact receipts/hashes appended to the evidence JSON. No numbered acceptance promotion. Wait for previous hosted jobs to finish before admitting corrected candidate; normal nonforce draft update only.
+
+
+## 2026-12-06 MJ-REF-012 / #382 delivery checkpoint
+
+- Feature branch `orchestrator/e2e-quality-monitor/mj-ref-012` starts at refreshed `origin/main` `078b134af43671e02f0cf439cca84ce96513ecf3`. Implementation commit `30e1d112c2f8c531b87f8efef5ffb4ee3fa6f505` adds the explicitly enabled isolated manifest scorer, sanitized evidence/private diagnostics, baseline diff and reviewed-update guard, synthetic fixtures, runbook, and reference provenance. Shared acceptance matrices and the requirement index were not changed.
+- Focused pre-checkpoint validation passed: seven monitor tests; Ruff; reference provenance; catalogue; synthetic CLI capture; and `git diff --check`. The source does not launch the app, call an AI provider, or participate in CI. The checked evidence uses fictional fixture text only.
+- Next: validate the checkpoint commit on a clean HEAD, run live PR capacity preflight, open the focused PR, and notify `mjobs-114`. Native goal `01a24d52-9176-7301-823f-5d6b60084eed` remains ACTIVE pending independent review; no acceptance status promotion is claimed.
