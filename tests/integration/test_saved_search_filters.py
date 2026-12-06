@@ -1001,10 +1001,18 @@ class SavedSearchFiltersApiTests(unittest.TestCase):
         self.assertEqual(self.store.count("worker_operations"), operations_before)
 
     def test_salary_period_override_drops_inherited_bounds_from_another_unit(self):
-        saved = self.client.put("/search-profiles", json=self._profile(job_filters={
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.jobs).where(m.jobs.c.title == "Data Engineer").values(
+                attributes={"salary_min": 100000, "salary_max": 120000,
+                            "salary_currency": "USD", "salary_period": "YEAR"},
+            ))
+        profile = self._profile(job_filters={
             "q": "", "remote_type": "", "provider": "", "sort": "score",
             "salary_min": "", "salary_max": "45", "salary_period": "HOUR",
-        }))
+        })
+        profile["include_titles"] = []
+        profile["remote"] = "ANY"
+        saved = self.client.put("/search-profiles", json=profile)
         self.assertEqual(saved.status_code, 200, saved.text)
 
         response = self.client.get("/jobs", params={
@@ -1012,6 +1020,7 @@ class SavedSearchFiltersApiTests(unittest.TestCase):
             "salary_period": "YEAR", "salary_min": 80000,
         })
         self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn("Data Engineer", [job["title"] for job in response.json()["jobs"]])
 
     def test_salary_bounds_round_trip_as_profile_scoped_filters_without_side_effects(self):
         filters = {"q": "network", "title": "Developer", "location": "Boston", "company": "Example",
