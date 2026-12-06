@@ -25,7 +25,8 @@ class ApplicationFormReviewFlowTests(unittest.TestCase):
         self.store = self._new_store()
         self.store.bind_workspace_mode("FIXTURE")
         self.store.save_profile(dict(PROFILE))
-        with fixture_server() as origin:
+        # Keep discovery bootstrap independent of pooled socket idle timing.
+        with fixture_server(close_connections=True) as origin:
             discover(self.store, origin, "fixture")
             job = next(row for row in self.store.jobs("fixture") if row["requisition"] == "B")
             self.application_id = prepare(self.store, job["id"], "fixture", self.root)
