@@ -2205,7 +2205,20 @@
       "status": "QUEUED",
       "branch": "codex/mj-pr-051-web-api-analytics",
       "draft_until_verified": true,
-      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting."
+      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting.",
+      "active_slice": {
+        "issue_number": 189,
+        "requirement_id": "MJ-REQ-188",
+        "status": "VERIFIED_LOCAL_SLICE",
+        "branch": "orchestrator/job-detail/mj-req-188-detail-history",
+        "scope": "Complete Job Detail's structured requirements, remote-region restrictions, linked application history, and generated-document readback.",
+        "validation": [
+          "Frontend suite 167 files / 1301 tests PASS; production build and lint PASS.",
+          "Connected application pipeline browser test PASS for linked history and generated resume.",
+          "Catalogue, progress, dashboard, and agent skill validators PASS.",
+          "Full Python unit suite result unconfirmed in concurrent project-venv runs; host release deploy test requires POSIX fcntl and cannot collect on Windows."
+        ]
+      }
     },
     {
       "id": "MJ-PR-052",
