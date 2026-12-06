@@ -290,8 +290,10 @@
       "evidence": []
     },
     "MJ-REF-041": {
-      "result": "NOT_RUN",
-      "evidence": []
+      "result": "PARTIAL",
+      "evidence": [
+        "docs/evidence/2026-12-06-mj-ref-041-jd-quality-audit.json"
+      ]
     },
     "MJ-REF-042": {
       "result": "NOT_RUN",
