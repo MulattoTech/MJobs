@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "materials": [
+    {
+      "text": "PROFILE SUMMARY\nSystems engineer with fictional, verified test experience.\n\nSELECTED EXPERIENCE\n- Built a local synthetic monitoring service.\n- Wrote repeatable tests for isolated job workflows.\n- Documented baseline review and recovery steps.\n\nSKILLS\n- Python\n- PostgreSQL\n- Playwright\n"
+    },
+    {
+      "text": "COVER LETTER\n\nI am interested in the fictional systems role. My synthetic project work includes repeatable local testing and clear operational documentation.\n\nThank you for reviewing this sample.\n"
+    }
+  ]
+}
