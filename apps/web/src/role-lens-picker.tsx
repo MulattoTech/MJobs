@@ -131,7 +131,8 @@ export function RoleLensPicker({
 
   return <section className="panel" aria-label="Role lens selection">
     <h2>Role lens for this job</h2>
-    <p>A role lens changes the order or emphasis of existing evidence for a job. It does not create career facts.</p>
+    <p>A role lens changes the order or emphasis of existing evidence for this job’s documents. It does not create career facts or change the match score.</p>
+    <p className="muted">The confirmed choice is reused when preparing a resume or cover letter for this job.</p>
 
     {loading
       ? <p role="status" aria-live="polite">Loading supported role lenses…</p>

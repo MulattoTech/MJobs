@@ -31,7 +31,15 @@ FIXTURE_PROFILES = {
         "id": "fixture", "name": "Synthetic Cloud Profile",
         "email": "cloud-browser@example.test", "contact": {},
         "preferences": {"desired_roles": [], "avoid_terms": []},
-        "facts": [], "answers": [],
+        "facts": [{
+            "id": "fixture-systems-fact",
+            "text": "Administered Windows Server and configured Active Directory.",
+            "kind": "technology_experience",
+            "source": "synthetic-browser-fixture",
+            "verified": True,
+            "user_approved": True,
+            "confidence": 95,
+        }], "answers": [],
     },
     "other": {
         "id": "other", "name": "Synthetic Network Profile",
@@ -395,6 +403,30 @@ class MatchingExplanationWorkflowBrowserTests(unittest.TestCase):
                     expect(explanation).to_contain_text("Synthetic approved skill evidence gives this job a 80 signal.")
                     expect(explanation).to_contain_text("UNKNOWN")
                     expect(explanation).to_contain_text("ai_intensity is UNKNOWN")
+
+                    match_context=page.locator(".matching-explanation-with-lens")
+                    expect(match_context).to_be_visible()
+                    expect(match_context.get_by_role(
+                        "heading",name="Role lens for this job",
+                    )).to_be_visible()
+                    expect(match_context).to_contain_text("does not create career facts or change the match score")
+                    expect(match_context).to_contain_text("reused when preparing a resume or cover letter")
+                    expect(match_context).to_contain_text("Suggested lens: Cloud (version 1)")
+                    lens_picker=match_context.get_by_label("Role lens for this job",exact=True)
+                    with page.expect_response(lambda response:
+                        urlsplit(response.url).path.endswith("/role-lenses/selection")
+                        and "role_lens_id=systems" in response.url
+                    ) as selected_lens_response:
+                        lens_picker.select_option(label="Systems · version 1")
+                    self.assertEqual(selected_lens_response.value.status,200)
+                    expect(match_context).to_contain_text(
+                        "Selected lens: Systems (version 1) is confirmed for this job.",
+                    )
+                    expect(match_context).to_contain_text(
+                        "Fact fixture-systems-fact · verified evidence fingerprint",
+                    )
+                    expect(match_context).to_contain_text("emphasized by this lens")
+                    expect(match_context).to_contain_text("83")
 
                     with page.expect_response(lambda response:
                         urlsplit(response.url).path.endswith("/cloud-two/match-explanation")
