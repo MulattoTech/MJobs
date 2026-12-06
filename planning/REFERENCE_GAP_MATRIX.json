@@ -241,6 +241,7 @@
     "MJ-REF-031": {
       "result": "PASS",
       "evidence": [
+        "docs/evidence/2026-12-06-mj-ref-031-extraction-fixtures.json",
         "docs/evidence/2026-10-09-browser-extraction-review-receipt.json"
       ]
     },
