@@ -127,7 +127,10 @@ def _matches_topic(topic: str, text: str) -> bool:
     for match in re.finditer(re.escape(topic), normalized):
         start, end = match.span()
         if start and (_identifier_character(normalized[start - 1])
-                      or normalized[start - 1] == "."
+                      # A leading dot is punctuation in names such as .NET;
+                      # a dot following an identifier remains an internal boundary.
+                      or (normalized[start - 1] == "." and start > 1
+                          and _identifier_character(normalized[start - 2]))
                       or (unicodedata.category(normalized[start - 1]) == "Pd" and start > 1
                           and _identifier_character(normalized[start - 2]))):
             continue
