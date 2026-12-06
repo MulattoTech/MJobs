@@ -4,6 +4,7 @@ These records never submit an application or infer a provider response. A bindin
 is an explicit report of the document used, not proof of employer receipt.
 """
 
+import re
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -15,6 +16,7 @@ from packages.persistence.store import identity, now
 OUTCOME_KINDS = frozenset({"RESPONSE", "SCREEN", "INTERVIEW", "OFFER", "REJECTED", "WITHDRAWN"})
 _CATEGORIES = ("response", "screen", "interview", "outcome")
 _SPARSE_MINIMUM = 5
+_TEXT_SHA256 = re.compile(r"^[0-9a-f]{64}$", re.IGNORECASE)
 
 
 class ResumeOutcomeConflict(ValueError):
@@ -44,9 +46,20 @@ def _public_binding(row) -> dict:
         "application_id": row["application_id"],
         "document_id": row["document_id"],
         "document_version": row["document_version"],
+        "variant_id": row["variant_id"],
         "reported_at": row["reported_at"],
         "attribution": "USER_REPORTED",
     }
+
+
+def _resume_variant_id(profile_id: str, binding_id: str, document_sha256) -> str:
+    """Group exact resume text within one profile without exposing its raw digest."""
+    hashes = document_sha256 if isinstance(document_sha256, dict) else {}
+    text_digest = hashes.get("txt")
+    if isinstance(text_digest, str) and _TEXT_SHA256.fullmatch(text_digest):
+        return identity("resume-variant-v1", profile_id, text_digest.lower())
+    # Never merge records whose immutable snapshot cannot prove a shared variant.
+    return identity("resume-variant-unavailable-v1", profile_id, binding_id)
 
 
 def report_submitted_resume_version(store, profile_id: str, application_id: str,
@@ -82,6 +95,7 @@ def report_submitted_resume_version(store, profile_id: str, application_id: str,
             "application_id": application_id, "document_id": document_id,
             "document_version": document["version"],
             "document_sha256": document["sha256"],
+            "variant_id": _resume_variant_id(profile_id, binding_id, document["sha256"]),
             "reported_at": reported_at, "request_id": request_id,
             "created_at": now(),
         }
@@ -116,12 +130,13 @@ def record_observed_outcome(store, profile_id: str, application_id: str,
                 id=event_id, binding_id=binding_id, kind=kind,
                 observed_at=observed_at, request_id=request_id, created_at=now()))
     return {"application_id": application_id, "document_id": binding["document_id"],
+            "variant_id": binding["variant_id"],
             "kind": kind, "observed_at": observed_at, "attribution": "USER_REPORTED"}
 
 
 def analyze_resume_outcomes(store, profile_id: str, since: str | None = None,
                             until: str | None = None) -> dict:
-    """Count observed milestones by pinned document; absent evidence stays unknown."""
+    """Count observed milestones by immutable resume variant; absent evidence stays unknown."""
     since = _utc(since) if since is not None else None
     until = _utc(until) if until is not None else None
     if since is not None and until is not None and since > until:
@@ -147,23 +162,35 @@ def analyze_resume_outcomes(store, profile_id: str, since: str | None = None,
             else "outcome")
     grouped = {}
     for row in selected:
-        item = grouped.setdefault(row["document_id"], {
-            "document_id": row["document_id"],
-            "document_version": row["document_version"],
+        hashes = row["document_sha256"] if isinstance(row["document_sha256"], dict) else {}
+        text_digest = hashes.get("txt")
+        has_shared_text_identity = (isinstance(text_digest, str)
+                                    and _TEXT_SHA256.fullmatch(text_digest) is not None)
+        variant_id = row["variant_id"] or _resume_variant_id(
+            row["profile_id"], row["id"], row["document_sha256"])
+        item = grouped.setdefault(variant_id, {
+            "variant_id": variant_id,
+            "variant_identity": "TEXT_SHA256" if has_shared_text_identity else "DOCUMENT_SCOPED",
+            "document_versions": set(),
             "sample_size": 0,
             "counts": {key: 0 for key in _CATEGORIES},
         })
         item["sample_size"] += 1
+        item["document_versions"].add(row["document_version"])
         for category in observed[row["id"]]:
             item["counts"][category] += 1
     versions = []
     for key in sorted(grouped):
         item = grouped[key]
+        item["document_versions"] = sorted(item["document_versions"])
         item["unknown"] = {category: item["sample_size"] - item["counts"][category]
                            for category in _CATEGORIES}
         item["rates"] = {category: item["counts"][category] / item["sample_size"]
                          for category in _CATEGORIES}
-        item["warnings"] = ["SPARSE_SAMPLE"] if item["sample_size"] < _SPARSE_MINIMUM else []
+        item["warnings"] = ([] if item["variant_identity"] == "TEXT_SHA256"
+                             else ["VARIANT_IDENTITY_UNAVAILABLE"])
+        if item["sample_size"] < _SPARSE_MINIMUM:
+            item["warnings"].append("SPARSE_SAMPLE")
         versions.append(item)
     totals = {"counts": {category: sum(item["counts"][category] for item in versions)
                           for category in _CATEGORIES}}

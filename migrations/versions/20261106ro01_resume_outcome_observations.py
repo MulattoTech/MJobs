@@ -1,8 +1,7 @@
 """Persist user-reported submitted resume bindings and observed outcomes."""
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 revision = "20261106ro01"
 down_revision = "20261104rv01"
@@ -19,6 +18,7 @@ def upgrade():
         sa.Column("document_id", sa.String(128), nullable=False),
         sa.Column("document_version", sa.Integer(), nullable=False),
         sa.Column("document_sha256", sa.JSON(), nullable=False),
+        sa.Column("variant_id", sa.String(128), nullable=False),
         sa.Column("reported_at", sa.String(64), nullable=False),
         sa.Column("request_id", sa.String(64), nullable=False),
         sa.Column("created_at", sa.String(64), nullable=False),

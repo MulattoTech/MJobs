@@ -1,9 +1,9 @@
 """Real PostgreSQL retries must serialize without rewriting reported history."""
-from concurrent.futures import ThreadPoolExecutor
 import os
+import unittest
+from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from time import monotonic
-import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -14,7 +14,10 @@ from sqlalchemy import event, inspect, select, text
 
 from packages.persistence.resume_outcomes import bindings, events
 from packages.persistence.store import Store, identity
-from services.tracking.resume_outcomes import ResumeOutcomeConflict, record_observed_outcome
+from services.tracking.resume_outcomes import (
+    ResumeOutcomeConflict,
+    record_observed_outcome,
+)
 from tests.integration.test_lever_form_review_flow import _disposable_postgres_url
 from tests.integration.test_spine import PROFILE
 
@@ -42,11 +45,13 @@ class ResumeOutcomeRetryPostgresTests(unittest.TestCase):
             connection.execute(bindings.insert(), [self.binding, self.other_binding])
 
     def _binding(self, application_id):
+        binding_id = identity("resume-outcome-binding", self.profile_id, application_id)
         return {
-            "id": identity("resume-outcome-binding", self.profile_id, application_id),
+            "id": binding_id,
             "profile_id": self.profile_id, "application_id": application_id,
             "document_id": "reported-document-" + application_id,
             "document_version": 3, "document_sha256": {"resume": "synthetic-digest"},
+            "variant_id": identity("resume-variant-unavailable-v1", self.profile_id, binding_id),
             "reported_at": "2026-11-01T00:00:00+00:00", "request_id": "binding",
             "created_at": "2026-11-01T00:00:00+00:00",
         }

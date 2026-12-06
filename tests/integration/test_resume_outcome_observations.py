@@ -1,9 +1,9 @@
 """Synthetic resume-version outcome observations retain exact reported lineage."""
 
-from pathlib import Path
 import os
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from alembic import command
@@ -47,6 +47,62 @@ class ResumeOutcomeObservationTests(unittest.TestCase):
             self.resume_document()["id"], "2026-11-01T10:00:00+00:00", request_id,
         )
 
+    def second_application_resume_document(self):
+        """Copy one immutable resume artifact into a distinct application scope."""
+        second_application_id = "resume-outcome-second-application"
+        second_job_id = "resume-outcome-second-job"
+        second_document_id = "resume-outcome-second-document"
+        base_document_id = self.resume_document()["id"]
+        with self.store.engine.begin() as connection:
+            application = dict(connection.execute(select(m.applications).where(
+                m.applications.c.id == self.application_id)).mappings().one())
+            job = dict(connection.execute(select(m.jobs).where(
+                m.jobs.c.id == application["job_id"])).mappings().one())
+            job["id"] = second_job_id
+            job["requisition"] = f"{job['requisition']}-second"
+            connection.execute(m.jobs.insert().values(**job))
+
+            application["id"] = second_application_id
+            application["job_id"] = second_job_id
+            application["document_version"] = 2
+            connection.execute(m.applications.insert().values(**application))
+
+            document = dict(connection.execute(select(m.documents).where(
+                m.documents.c.id == base_document_id)).mappings().one())
+            document["id"] = second_document_id
+            document["application_id"] = second_application_id
+            document["version"] = 2
+            document["sha256"] = {
+                **document["sha256"], "docx": "b" * 64, "pdf": "c" * 64,
+            }
+            connection.execute(m.documents.insert().values(**document))
+        return second_application_id, second_document_id
+
+    def test_same_resume_variant_aggregates_across_applications(self):
+        first = self.bind()
+        second_application_id, second_document_id = self.second_application_resume_document()
+        second = report_submitted_resume_version(
+            self.store, "fixture", second_application_id, second_document_id,
+            "2026-11-01T10:00:00+00:00", "bind-second",
+        )
+        self.assertNotEqual(first["document_id"], second["document_id"])
+        self.assertEqual(first["variant_id"], second["variant_id"])
+        record_observed_outcome(self.store, "fixture", self.application_id,
+                                "RESPONSE", "2026-11-02T10:00:00+00:00", "response-first")
+        record_observed_outcome(self.store, "fixture", second_application_id,
+                                "SCREEN", "2026-11-03T10:00:00+00:00", "screen-second")
+
+        analysis = analyze_resume_outcomes(self.store, "fixture")
+        self.assertEqual(len(analysis["versions"]), 1)
+        variant = analysis["versions"][0]
+        self.assertEqual(variant["variant_id"], first["variant_id"])
+        self.assertEqual(variant["variant_identity"], "TEXT_SHA256")
+        self.assertEqual(variant["sample_size"], 2)
+        self.assertEqual(variant["counts"]["response"], 1)
+        self.assertEqual(variant["counts"]["screen"], 1)
+        self.assertEqual(variant["document_versions"], [1, 2])
+        self.assertEqual(analysis["sample_size"], 2)
+
     def test_exact_version_and_observations_survive_reprepare_and_restart(self):
         original = self.resume_document()
         bound = self.bind()
@@ -69,7 +125,7 @@ class ResumeOutcomeObservationTests(unittest.TestCase):
                                          "2026-11-01T00:00:00+00:00",
                                          "2026-11-04T00:00:00+00:00")
         self.assertEqual(before["sample_size"], 1)
-        self.assertEqual(before["versions"][0]["document_version"], original["version"])
+        self.assertEqual(before["versions"][0]["document_versions"], [original["version"]])
         self.assertEqual(before["versions"][0]["counts"], {
             "response": 1, "screen": 1, "interview": 0, "outcome": 0,
         })
@@ -160,6 +216,7 @@ class ResumeOutcomeObservationTests(unittest.TestCase):
         created = self.client.post(base + "/binding", json=binding)
         self.assertEqual(created.status_code, 200, created.text)
         self.assertEqual(created.json()["document_id"], binding["document_id"])
+        self.assertRegex(created.json()["variant_id"], r"^[a-f0-9]{64}$")
         self.assertEqual(created.json()["attribution"], "USER_REPORTED")
         self.assertEqual(self.client.post(base + "/binding", json=binding).json(), created.json())
 
@@ -248,9 +305,10 @@ class ResumeOutcomeMigrationTests(unittest.TestCase):
                                                 "VALUES ('synthetic', 'Synthetic', 'synthetic@example.invalid', 'v1')"))
                         connection.execute(text("INSERT INTO resume_outcome_bindings "
                             "(id, profile_id, application_id, document_id, document_version, "
-                            "document_sha256, reported_at, request_id, created_at) VALUES "
+                            "document_sha256, variant_id, reported_at, request_id, created_at) VALUES "
                             "('binding-1', 'synthetic', 'application-1', 'document-1', 1, "
-                            "'{}', '2026-11-01T00:00:00+00:00', 'report-1', '2026-11-01T00:00:00+00:00')"))
+                            "'{}', 'variant-1', '2026-11-01T00:00:00+00:00', 'report-1', "
+                            "'2026-11-01T00:00:00+00:00')"))
                     with self.assertRaisesRegex(RuntimeError, "Refusing to discard resume outcome history"):
                         command.downgrade(config, "20261104rv01")
                     self.assertTrue(inspect(store.engine).has_table("resume_outcome_bindings"))

@@ -1,10 +1,18 @@
 """Durable tables for explicit resume-version reports and outcome observations."""
 
-from sqlalchemy import (CheckConstraint, Column, ForeignKey, Index, Integer, JSON,
-                        String, Table, UniqueConstraint)
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    Column,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Table,
+    UniqueConstraint,
+)
 
 from packages.persistence.models import metadata
-
 
 bindings = Table(
     "resume_outcome_bindings", metadata,
@@ -14,6 +22,7 @@ bindings = Table(
     Column("document_id", String(128), nullable=False),
     Column("document_version", Integer, nullable=False),
     Column("document_sha256", JSON, nullable=False),
+    Column("variant_id", String(128), nullable=False),
     Column("reported_at", String(64), nullable=False),
     Column("request_id", String(64), nullable=False),
     Column("created_at", String(64), nullable=False),
