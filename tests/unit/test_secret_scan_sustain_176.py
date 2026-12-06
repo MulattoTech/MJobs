@@ -94,6 +94,8 @@ class SecretScanSustain176Tests(unittest.TestCase):
             self.assertEqual(download.call_args.kwargs, {"timeout": 60})
             self.assertEqual(response.read_limits, [50 * 1024 * 1024 + 1])
             self.assertIn("--redact", command)
+            self.assertIn("--log-opts=--full-history", command)
+            self.assertNotIn("--log-opts=--all", command)
             report_path = Path(command[command.index("--report-path") + 1])
             self.assertEqual(report_path, root / "outputs/ci/secret-scan-redacted.json")
             self.assertEqual(kwargs["timeout"], 600)

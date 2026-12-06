@@ -37,7 +37,7 @@ def main() -> int:
             executable.chmod(0o700)
         output = ROOT / 'outputs/ci'
         output.mkdir(parents=True, exist_ok=True)
-        result = subprocess.run([str(executable), 'git', str(ROOT), '--log-opts=--all',
+        result = subprocess.run([str(executable), 'git', str(ROOT), '--log-opts=--full-history',
                                  '--redact', '--no-banner', '--report-format', 'json',
                                  '--report-path', str(output / 'secret-scan-redacted.json'),
                                  '--gitleaks-ignore-path', str(ROOT / '.gitleaksignore')],
