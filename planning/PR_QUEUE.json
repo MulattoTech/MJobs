@@ -2849,7 +2849,34 @@
       "status": "QUEUED",
       "branch": "codex/mj-pr-055-web-api-analytics",
       "draft_until_verified": true,
-      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting."
+      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting.",
+      "active_slice": {
+        "name": "Source attribution analytics",
+        "issue": 203,
+        "requirement_id": "MJ-REQ-202",
+        "status": "LOCAL_VERIFIED_HOSTED_PENDING",
+        "publication_state": "LOCAL_VERIFIED",
+        "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+        "branch": "orchestrator/source-attribution/mj-req-202",
+        "depends_on": [],
+        "parent_dependencies_preserved": ["MJ-PR-054", "MJ-PR-043"],
+        "owned_paths": [
+          "services/analytics/source_attribution.py",
+          "services/analytics/__init__.py",
+          "apps/api/main.py",
+          "tests/integration/test_source_attribution_analytics.py",
+          "apps/web/src/source-attribution-analytics.tsx",
+          "apps/web/src/source-attribution-analytics.test.tsx",
+          "apps/web/src/navigation.tsx",
+          "apps/web/src/navigation.analytics.test.tsx",
+          "apps/web/src/main.tsx",
+          "apps/web/src/main.characterization.test.ts",
+          "services/analytics/AREA.md"
+        ],
+        "acceptance": "Expose per-job earliest observed discovery source and time from persisted source-value candidate observations; report the saved authoritative selected posting and authority; report the profile's selected application route source; rank discovery speed only across jobs observed by multiple named sources, with ties and sample sizes explicit. Missing or ambiguous evidence remains unknown, and source endpoints/raw posting data are not exposed.",
+        "rationale": "The existing records support a read-only projection without schema changes. This issue-specific slice keeps the umbrella MJ-PR-055 requirements and original dependencies intact.",
+        "verification": "API integration 2/2 and affected frontend tests 6/6 PASS; full web suite 1,299 tests across 167 files PASS; web production build and frontend lint (318 files) PASS; catalogue, progress and agent-skills validators PASS. Broad Windows unit suite is not a full pass: it stops at an unchanged baseline 250ms loopback readiness fixture; the fcntl-dependent host-release module cannot collect. Await hosted PR checks and independent review."
+      }
     },
     {
       "id": "MJ-PR-056",

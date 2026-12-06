@@ -15,6 +15,7 @@ describe('web entrypoint characterization', () => {
       ['Career Stories', 'Build reusable career stories.'],
       ['Learning', 'Understand your matches.'],
       ['Sources', 'Choose where to look.'],
+      ['Analytics', 'Understand where discovery begins.'],
       ['Applications', 'Every application, accounted for.'],
       ['Review Queue', 'Review application blockers.'],
       ['AI Settings', 'Choose models by task.'],

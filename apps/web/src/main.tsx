@@ -91,6 +91,7 @@ import { CompanyDiscoveryPolicy, type CompanyDiscoveryPolicyValue } from './comp
 import { ApplicationRoutePreference, type ApplicationRoutePreferenceValue } from './application-route-preference';
 import { FirstRunWizard, type FirstRunWizardStep } from './first-run-wizard';
 import {MainNavigation, firstRunNavigationTarget, tabTitle, type Tab} from './navigation';
+import {SourceAttributionAnalytics} from './source-attribution-analytics';
 import {
   CareerFactRejection, CareerFactReviewReload,
   FACT_REVIEW_VERSION_MISMATCH_MESSAGE, assertProfileDraftUnchanged, factReviewMatchesProfileVersion,
@@ -1707,6 +1708,7 @@ function App() {
       {busy&&<div role="status" className="notice">{busy}… {activeOp&&<button className="quiet" onClick={()=>void api('/operations/'+activeOp+'/cancel',{method:'POST'}).then(()=>setNotice('Cancellation requested.')).catch(e=>setError(String(e)))}>Cancel operation</button>}</div>}
       {tab==='Review Queue'&&<ApplicationReviewQueue applications={reviewQueueApplications} profileId={profileId} loading={reviewQueueLoading} loadError={reviewQueueLoadError} onReview={applicationId=>void showApp(applicationId).catch(e=>setError(String(e)))}/>}
       {tab==='Pipeline'&&<PipelineWorkbench profileId={profileId} onOpenApplication={id=>void showApp(id).catch(e=>setError(String(e)))}/>}
+      {tab==='Analytics'&&<SourceAttributionAnalytics profileId={profileId}/>}
       {tab==='Learning'&&<>
         {!profileId?<section className="panel"><h2>Learning and match insights</h2><p>Select a profile to view profile-scoped match evidence.</p></section>:<SkillGapHeatmap status={skillGapStatus} data={skillGapData} error={skillGapError} onRetry={()=>void loadSkillGapHeatmap(profileId)}/>}
       </>}
