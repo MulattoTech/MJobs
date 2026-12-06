@@ -97,6 +97,17 @@ def _shape(value: object, aliases: _Aliases, depth: int = 0) -> dict:
     return {"type": kind}
 
 
+def _form_shape(names: list[object], aliases: _Aliases) -> dict:
+    properties: dict[str, dict] = {}
+    for name in names[:MAX_FIELDS]:
+        field = aliases.get("field", name)
+        if field not in properties:
+            properties[field] = {"type": "string"}
+        elif properties[field]["type"] == "string":
+            properties[field] = {"type": "array", "items": [{"type": "string"}], "truncated": False}
+    return {"type": "object", "properties": properties, "truncated": len(names) > MAX_FIELDS}
+
+
 def _body(value: dict, aliases: _Aliases) -> tuple[str, str]:
     if value.get("encoding"):
         return "", "omitted-encoded"
@@ -104,10 +115,7 @@ def _body(value: dict, aliases: _Aliases) -> tuple[str, str]:
     if not isinstance(text, str):
         params = value.get("params")
         if isinstance(params, list):
-            shape = {"type": "object", "properties": {
-                aliases.get("field", _object(item).get("name")): {"type": "string"}
-                for item in params[:MAX_FIELDS]
-            }, "truncated": len(params) > MAX_FIELDS}
+            shape = _form_shape([_object(item).get("name") for item in params], aliases)
             return json.dumps(shape, separators=(",", ":")), "schema-only"
         return "", "omitted-unavailable"
     if len(text.encode("utf-8")) > MAX_BODY:
@@ -117,7 +125,9 @@ def _body(value: dict, aliases: _Aliases) -> tuple[str, str]:
         if mime == "application/json":
             parsed = json.loads(text)
         elif mime == "application/x-www-form-urlencoded":
-            parsed = dict(parse_qsl(text, keep_blank_values=True, max_num_fields=MAX_FIELDS))
+            pairs = parse_qsl(text, keep_blank_values=True, max_num_fields=MAX_FIELDS)
+            shape = _form_shape([name for name, _ in pairs], aliases)
+            return json.dumps(shape, separators=(",", ":")), "schema-only"
         else:
             return "", "omitted-unclassified"
         return json.dumps(_shape(parsed, aliases), separators=(",", ":")), "schema-only"
