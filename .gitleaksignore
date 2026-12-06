@@ -338,6 +338,9 @@ c5339366e7372f9a5fca24c4c0410edacf8a6b2d:docs/evidence/2026-11-05-web-30d19610-p
 # Reviewed source SHA-256 false positive; exact Git blob independently verified.
 # MJ-REF-002 implementation 951ab7d7d48a2982a4508e2a57d1822e3a0249e3; no rule or path-wide exclusion.
 20fea5e07086c8180beff97f5307e0ef3ce2aa89:docs/evidence/2026-11-07-ref002-bounded-story-import.json:generic-api-key:45
+# Rebased evidence commit's SHA-256 digest of the API test; independently verified against the file.
+# Exact historical fingerprint only; scanner rules and path-wide coverage remain unchanged.
+4d58fc492c1b1593a20873da5fe180a1891285cf:docs/evidence/2026-11-07-ref002-bounded-story-import.json:generic-api-key:45
 
 # PR1013: five Git SHA-1 blob/commit IDs proven against GitHub objects, not keys.
 # Proof: docs/evidence/2026-11-09-mission-secret-scan-fingerprint-review.md

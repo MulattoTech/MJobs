@@ -962,3 +962,7 @@ Published `4e548e79fa995d6c2375805c4d8b9b4c6c7ea28a` failed one hosted unit: rat
 ## 2026-12-06T23:37:50Z — PR #977 rebase checkpoint
 
 User-authorized rebase of PR #977: original head e83219f418017a840069184f7a94d8d447ecc786 replayed onto origin/main 2868b4b058c1f11bbc14d2de66f9b99acb75a90f; local head 4d58fc492c1b1593a20873da5fe180a1891285cf. The SESSION_HANDOFF conflict kept current main history; the .gitleaksignore conflict kept main's file because the exact story-import fingerprint is already present there, so its duplicate-only commit was omitted. Focused story-import tests passed (11 tests, 13 subtests); diff check and commit provenance passed. Next: record this checkpoint, publish with a lease against the verified original head, and inspect hosted checks.
+
+### PR #977 secret-scan rebase follow-up — 2026-12-06
+
+Hosted secret scan on the rebased evidence commit `4d58fc492c1b1593a20873da5fe180a1891285cf` flagged its line-45 test-file digest under a new commit fingerprint. Independently verified the recorded digest against `tests/integration/test_career_story_import_api.py`; added only that exact commit/path/rule/line fingerprint to `.gitleaksignore`. The local wrapper is Linux x64 only, so local secret scanning is NOT_RUN on Windows; hosted scan and publication are pending.
