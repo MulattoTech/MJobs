@@ -11,8 +11,8 @@
     "current_verified_github_state": "Source PR #875 merged at 07eab582 and pypdf security PR #876 at 25e3f259 after exact proposed-merge gates. Protected acceptance PR #877 records 43 new P1 acceptances and 92/116; its final gates and merge are pending.",
     "current_verified_at": "2026-11-01T06:31:43.869016+00:00"
   },
-  "current_milestone": "MJ-REQ-206-REALTIME-UI-LOCALLY-VERIFIED-20261206",
-  "current_objective": "Publish and verify the profile-scoped real-time operation progress slice for issue #207.",
+  "current_milestone": "MJ-REQ-206-CI-RECOVERY-20261206",
+  "current_objective": "Resolve PR #1131 integration shard 5 failure, publish the verified fix, and await hosted rerun.",
   "status": "PARTIAL",
   "completed_capabilities": [
     "Control plane reconciled with existing GitHub history",
@@ -508,7 +508,8 @@
     "2026-11-02T16:31:30.298740+00:00 Exact proposed merge PR886:406 PASS/372 subtests/4 skips; PR887:164 PASS/166 subtests/0 skips; PR888:144 PASS/150 subtests/3 skips. Native/hosted platform coverage is explicit; overlapping runs are not summed.",
     "2026-11-02T16:31:30.298740+00:00 Delivered public DRY_RUN11 and FULL13 exit0 with owned cleanup, stable matching clean source/deployment, observed PostgreSQL/Redis/workers/scheduler/schema and read-only50-table/84-FK production validation.",
     "MJ-REQ-206 #207: tests/integration/test_persistent_operation_progress.py 9 passed; tests/integration/test_operation_progress_lifecycle.py plus tests/unit/test_operation_progress.py 12 passed and 34 subtests passed; tests/browser/test_operation_progress.py 1 passed with live 47%-to-63% SSE UI update; npm --prefix apps/web test 165 files/1299 tests passed; npm build passed with existing bundle-size advisory.",
-    "MJ-REQ-206 catalogue, progress-journal, agent-skill, and git diff --check validations passed."
+    "MJ-REQ-206 catalogue, progress-journal, agent-skill, and git diff --check validations passed.",
+    "PR #1131 CI recovery at 8a01f8f7ad44219f7fd35cd60dc8c81eb97a22a1: added a regression for profile validation reusing the supplied transaction; search-history unit suites 17 passed and 4 subtests; tests/integration/test_mock_discovery_request_bounds.py 19 passed; original failing deadline parameter 1 passed. Initial shard failure at 1a04ac8 was caused by record_search_history opening an independent profile connection after the durable timeout update; hosted rerun pending."
   ],
   "tests_failed": [
     "MJ-REQ-004 clean-tree guard full local suite: 661 tests, 1 failure, 0 skips. Existing timing-sensitive application-pipeline browser test failed its server-thread shutdown assertion; isolated rerun passed. See docs/evidence/2026-10-06-fact-review-clean-tree.json and %TEMP%\\mjobs-req004-clean-tree-full-suite.log.",
