@@ -39,6 +39,7 @@ on:
       - 'apps/web/src/recently-viewed-*'
       - 'apps/web/src/selectable-card.tsx'
       - 'fixtures/browser_ports.py'
+      - 'tests/browser/visit_oracle.py'
       - 'tests/browser/test_role_scoring_profile_editor.py'
       - 'tests/browser/test_preference_weighting.py'
       - 'tests/browser/test_manual_requirement_section_strength.py'
