@@ -99,6 +99,27 @@ class HarSanitizeTests(unittest.TestCase):
                 self.assertNotIn(SECRET, output.decode())
                 self.assertNotIn(EMAIL, output.decode())
 
+    def test_repeated_form_fields_preserve_anonymous_array_shape(self):
+        bodies = (
+            {"mimeType": "application/x-www-form-urlencoded",
+             "text": f"email={EMAIL}&email={SECRET}"},
+            {"mimeType": "multipart/form-data",
+             "params": [{"name": "email", "value": EMAIL}, {"name": "email", "value": SECRET}]},
+        )
+        for body in bodies:
+            with self.subTest(mime=body["mimeType"]):
+                data = fixture()
+                data["log"]["entries"][0]["request"]["postData"] = body
+                output, _ = sanitize_bytes(json.dumps(data).encode())
+                post = json.loads(output)["log"]["entries"][0]["request"]["postData"]
+                shape = json.loads(post["text"])
+                self.assertEqual(post["_bodyRepresentation"], "schema-only")
+                self.assertEqual(len(shape["properties"]), 1)
+                field_shape = next(iter(shape["properties"].values()))
+                self.assertEqual(field_shape, {"type": "array", "items": [{"type": "string"}], "truncated": False})
+                self.assertNotIn(SECRET, output.decode())
+                self.assertNotIn(EMAIL, output.decode())
+
     def test_body_depth_and_field_limits_are_explicit_and_safe(self):
         data = fixture()
         value = {f"{SECRET}{i}": EMAIL for i in range(200)}
