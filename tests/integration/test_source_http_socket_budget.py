@@ -206,6 +206,96 @@ def tcp_source(mode, *, tls_context=None, hold_tls_peer_observer=False):
 
 
 class SourceHttpSocketBudgetTests(unittest.TestCase):
+    def test_remotive_small_body_chunk_after_deadline_closes_response_before_check(self):
+        closed = threading.Event()
+        body_started = []
+
+        class SmallChunkBody(httpx.SyncByteStream):
+            def __iter__(self):
+                body_started.append(time.monotonic())
+                for index in range(400):
+                    if index == 70:
+                        time.sleep(.2)
+                    yield b" " * 8
+                    time.sleep(.01)
+
+            def close(self):
+                closed.set()
+
+        def check():
+            if (threading.current_thread() is threading.main_thread() and body_started
+                    and time.monotonic() - body_started[0] >= .85):
+                raise AssertionError("body deadline must be checked before durable control")
+
+        check.remaining_seconds = lambda: .8
+        transport = httpx.MockTransport(lambda request: httpx.Response(
+            200, headers={"content-type": "application/json"}, stream=SmallChunkBody()))
+        adapter = Remotive(transport=transport, check=check, request_timeout=2)
+
+        started = time.monotonic()
+        with self.assertRaisesRegex(SourceError, "SOURCE_TIME_LIMIT"):
+            adapter._request()
+        elapsed = time.monotonic() - started
+
+        self.assertTrue(closed.is_set(), "Expired Remotive response was not closed")
+        self.assertLess(elapsed, 2.5, f"Body deadline did not stop promptly: {elapsed:.3f}s")
+
+    def test_transport_close_closes_owned_pending_connect_socket(self):
+        connect_check_entered = threading.Event()
+        release_connect_check = threading.Event()
+        created_sockets = []
+        errors = []
+        checks = 0
+
+        class ConnectCancelled(Exception):
+            pass
+
+        def check():
+            nonlocal checks
+            checks += 1
+            if checks == 2:
+                connect_check_entered.set()
+                if not release_connect_check.wait(2):
+                    raise AssertionError("Connect check was not released")
+                raise ConnectCancelled()
+
+        with tcp_connect_stall() as (endpoint, _attempted, _state):
+            host, port = endpoint.removeprefix("http://").split("/")[0].split(":")
+            transport = http_transport.SourceTransport(check)
+            backend = transport._pool._network_backend
+            original_socket = socket.socket
+
+            def record_socket(*args, **kwargs):
+                connection = original_socket(*args, **kwargs)
+                created_sockets.append(connection)
+                return connection
+
+            def connect():
+                try:
+                    backend.connect_tcp(host, int(port), timeout=5)
+                except BaseException as error:
+                    errors.append(error)
+
+            with patch.object(http_transport.socket, "socket", side_effect=record_socket):
+                worker = threading.Thread(target=connect, name="mjobs-owned-pending-connect")
+                worker.start()
+                try:
+                    self.assertTrue(connect_check_entered.wait(2), "TCP connect did not reach pending poll")
+                    self.assertEqual(len(created_sockets), 1)
+                    connection = created_sockets[0]
+                    self.assertGreaterEqual(connection.fileno(), 0)
+
+                    transport.close()
+
+                    self.assertEqual(connection.fileno(), -1,
+                                     "Closing the source transport left its pending TCP socket open")
+                finally:
+                    release_connect_check.set()
+                    worker.join(timeout=1)
+            self.assertFalse(worker.is_alive(), "Owned pending connect thread did not finish")
+            self.assertEqual(len(errors), 1)
+            self.assertIsInstance(errors[0], ConnectCancelled)
+
     def run_source(self, mode, *, cancel=False, worker_budget=.8, setup_delay=0,
                    unwind_delay=0, worker_entry_delay=0,
                    retryable_failure_after_transport=False, log_context_delay=0,
