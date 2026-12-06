@@ -6,6 +6,10 @@ import re
 from workers.operations import (
     OperationCancelled, OperationControlUnavailable, OperationTimedOut,
 )
+from services.applications.semantic_fields import (
+    map_semantic_field,
+    semantic_contract_version,
+)
 
 
 MAX_CONTROLS = 100
@@ -184,6 +188,18 @@ def analyze_controls(controls) -> dict:
                         field["fieldset_legend"], field["options"])):
                 raise ValueError("UNIDENTIFIABLE_CONTROL")
             field["sensitivity"] = _sensitivity(field)
+            semantic = map_semantic_field(field)
+            if (semantic and semantic["classification"] == "sensitive"
+                    and field["sensitivity"] == "STANDARD"):
+                field["sensitivity"] = "SENSITIVE"
+            field["semantic_contract_version"] = semantic_contract_version()
+            field["semantic_field_id"] = semantic["id"] if semantic else None
+            field["semantic_classification"] = semantic["classification"] if semantic else None
+            field["offline_eligible"] = bool(
+                semantic and semantic["offline_allowed"]
+                and semantic["classification"] == "standard"
+                and field["sensitivity"] == "STANDARD"
+            )
             fields.append(field)
     except ValueError as error:
         return _unknown(str(error) or "INVALID_CONTROL_METADATA")
@@ -210,6 +226,9 @@ def analyze_controls(controls) -> dict:
             ambiguous = True
             for field in rows:
                 field["ambiguous"] = True
+    for field in fields:
+        if field["ambiguous"]:
+            field["offline_eligible"] = False
     return {
         "status": "UNKNOWN" if ambiguous else "PASS",
         "reason": "AMBIGUOUS_CONTROL_IDENTITY" if ambiguous else None,

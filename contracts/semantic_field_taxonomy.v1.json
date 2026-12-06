@@ -1,0 +1,40 @@
+{
+  "schema": "mjobs.semantic-field-taxonomy",
+  "version": 1,
+  "offline_policy": {
+    "opt_in_required": true,
+    "verified_entries_only": true,
+    "max_cache_entries": 32,
+    "max_cache_bytes": 65536,
+    "max_value_characters": 4096,
+    "max_age_seconds": 86400
+  },
+  "fields": [
+    {"id": "first_name", "classification": "standard", "offline_allowed": true, "aliases": ["first name", "given name", "first_name", "given_name"]},
+    {"id": "middle_name", "classification": "standard", "offline_allowed": true, "aliases": ["middle name", "middle_name"]},
+    {"id": "last_name", "classification": "standard", "offline_allowed": true, "aliases": ["last name", "family name", "surname", "last_name", "family_name"]},
+    {"id": "full_name", "classification": "standard", "offline_allowed": true, "aliases": ["full name", "applicant name", "name on application", "full_name"]},
+    {"id": "email", "classification": "standard", "offline_allowed": false, "aliases": ["email address", "contact email", "work email", "email"]},
+    {"id": "phone", "classification": "standard", "offline_allowed": false, "aliases": ["phone number", "mobile phone", "telephone", "phone"]},
+    {"id": "address", "classification": "standard", "offline_allowed": false, "aliases": ["street address", "mailing address", "home address", "address"]},
+    {"id": "city", "classification": "standard", "offline_allowed": false, "aliases": ["city", "town"]},
+    {"id": "state", "classification": "standard", "offline_allowed": false, "aliases": ["state", "province", "region"]},
+    {"id": "postal_code", "classification": "standard", "offline_allowed": false, "aliases": ["postal code", "zip code", "postcode", "postal_code"]},
+    {"id": "country", "classification": "standard", "offline_allowed": false, "aliases": ["country", "country of residence"]},
+    {"id": "linkedin", "classification": "standard", "offline_allowed": true, "aliases": ["linkedin", "linkedin profile", "linkedin url"]},
+    {"id": "github", "classification": "standard", "offline_allowed": true, "aliases": ["github", "github profile", "github url"]},
+    {"id": "portfolio", "classification": "standard", "offline_allowed": true, "aliases": ["portfolio", "portfolio url", "personal website", "website"]},
+    {"id": "current_company", "classification": "standard", "offline_allowed": true, "aliases": ["current company", "current employer", "current_company"]},
+    {"id": "current_title", "classification": "standard", "offline_allowed": true, "aliases": ["current title", "current job title", "current position", "current_title"]},
+    {"id": "work_authorization", "classification": "sensitive", "offline_allowed": false, "aliases": ["work authorization", "authorized to work", "legally authorized to work", "eligible to work", "work_authorization"]},
+    {"id": "sponsorship", "classification": "sensitive", "offline_allowed": false, "aliases": ["visa sponsorship", "sponsorship", "require sponsorship"]},
+    {"id": "desired_salary", "classification": "sensitive", "offline_allowed": false, "aliases": ["desired salary", "salary expectation", "expected salary", "desired_salary"]},
+    {"id": "travel", "classification": "sensitive", "offline_allowed": false, "aliases": ["willing to travel", "travel"]},
+    {"id": "relocation", "classification": "sensitive", "offline_allowed": false, "aliases": ["willing to relocate", "relocation"]},
+    {"id": "remote", "classification": "standard", "offline_allowed": false, "aliases": ["remote work", "remote", "work location"]},
+    {"id": "education", "classification": "standard", "offline_allowed": false, "aliases": ["education", "degree", "education history"]},
+    {"id": "experience", "classification": "standard", "offline_allowed": false, "aliases": ["work experience", "years of experience", "experience"]},
+    {"id": "resume_upload", "classification": "sensitive", "offline_allowed": false, "aliases": ["resume upload", "upload resume", "resume"]},
+    {"id": "cover_letter_upload", "classification": "sensitive", "offline_allowed": false, "aliases": ["cover letter upload", "upload cover letter", "cover letter"]}
+  ]
+}

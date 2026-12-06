@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { mapSemanticFormFields, resolveOfflineCachedFields } from './semantic-form-mapper';
+
+describe('shared semantic form mapper', () => {
+  it('maps the versioned taxonomy and sends sensitive matches through review', () => {
+    const fields = mapSemanticFormFields([
+      { name: 'first_name', label: 'First name' },
+      { name: 'work_authorization', label: 'Are you authorized to work in this country?' },
+      { name: 'first_name', label: 'Last name' },
+    ]);
+
+    expect(fields.map(field => field?.field_id ?? null)).toEqual([
+      'first_name', 'work_authorization', null,
+    ]);
+    expect(fields[0]).toMatchObject({
+      contract_version: 1, classification: 'standard', offline_eligible: true,
+      online_suggestion_requires_review: false,
+    });
+    expect(fields[1]).toMatchObject({
+      classification: 'sensitive', offline_eligible: false,
+      online_suggestion_requires_review: true,
+    });
+  });
+
+  it('returns only verified, fresh, taxonomy-approved offline values after explicit opt-in', () => {
+    const now = 100_000_000;
+    const cache = {
+      contract: 'mjobs.semantic-field-taxonomy',
+      contract_version: 1,
+      entries: [
+        { field_id: 'first_name', value: 'Morgan', verified: true, captured_at_ms: now - 1_000 },
+        { field_id: 'linkedin', value: 'https://linkedin.example/morgan', verified: true, captured_at_ms: now - 1_000 },
+        { field_id: 'work_authorization', value: 'yes', verified: true, captured_at_ms: now - 1_000 },
+        { field_id: 'email', value: 'morgan@example.test', verified: true, captured_at_ms: now - 1_000 },
+        { field_id: 'experience', value: 'Engineer', verified: false, captured_at_ms: now - 1_000 },
+        { field_id: 'education', value: 'BSc', verified: true, captured_at_ms: now - 1_000 },
+        { field_id: 'github', value: 'https://github.example/morgan', verified: true, captured_at_ms: now - 86_400_001 },
+      ],
+    };
+
+    expect(resolveOfflineCachedFields(cache, true, now)).toEqual([
+      { field_id: 'first_name', value: 'Morgan' },
+      { field_id: 'linkedin', value: 'https://linkedin.example/morgan' },
+    ]);
+    expect(resolveOfflineCachedFields(cache, false, now)).toEqual([]);
+  });
+
+  it('rejects malformed or over-limit cache snapshots as a whole', () => {
+    const entries = Array.from({ length: 33 }, (_, index) => ({
+      field_id: 'first_name', value: `Name ${index}`, verified: true, captured_at_ms: 100,
+    }));
+    expect(resolveOfflineCachedFields({ contract_version: 1, entries }, true, 100)).toEqual([]);
+    expect(resolveOfflineCachedFields({ contract_version: 2, entries: [] }, true, 100)).toEqual([]);
+    expect(resolveOfflineCachedFields({
+      contract: 'other.field-contract', contract_version: 1,
+      entries: [{ field_id: 'first_name', value: 'Morgan', verified: true, captured_at_ms: 100 }],
+    }, true, 100)).toEqual([]);
+    expect(resolveOfflineCachedFields({
+      contract_version: 1,
+      entries: [{ field_id: 'first_name', value: 'x'.repeat(70_000), verified: true, captured_at_ms: 100 }],
+    }, true, 100)).toEqual([]);
+  });
+
+  it('remaps the current control snapshot so newly visible fields are not skipped', () => {
+    const beforeFill = mapSemanticFormFields([{ name: 'current_title', label: 'Current title' }]);
+    const afterFill = mapSemanticFormFields([
+      { name: 'current_title', label: 'Current title' },
+      { name: 'work_authorization', label: 'Authorized to work?' },
+    ]);
+
+    expect(beforeFill.map(field => field?.field_id ?? null)).toEqual(['current_title']);
+    expect(afterFill.map(field => field?.field_id ?? null)).toEqual(['current_title', 'work_authorization']);
+  });
+});
