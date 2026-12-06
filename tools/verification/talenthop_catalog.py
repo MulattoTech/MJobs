@@ -12,6 +12,13 @@ IMPLEMENTATION = {"ALREADY EXISTS", "PARTIAL", "MISSING", "BLOCKED", "VERIFIED I
 VERIFICATION_STATES = {"NOT_RUN", "PASS", "FAIL", "BLOCKED"}
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 EVIDENCE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
+DELIVERY_EVIDENCE_KINDS = {"TEST_RUN", "PULL_REQUEST", "MERGE_COMMIT",
+                           "DEPLOYMENT_READBACK", "PARITY_ACCEPTANCE"}
+GITHUB_DELIVERY_REFERENCE = re.compile(
+    r"https://github\.com/MulattoTech/(?:MJobs|Fleet-Control-Hub)/"
+    r"(?:actions/runs/[0-9]+|pull/[0-9]+(?:#issuecomment-[0-9]+)?|"
+    r"issues/[0-9]+(?:#issuecomment-[0-9]+)?|commit/[0-9a-f]{40})\Z"
+)
 
 
 # Match the deployed Fleet projection contract; extend both consumers together.
@@ -77,6 +84,46 @@ def _ui_evidence_ids(evidence: list[dict], root: Path, errors: list[str]) -> set
     return verified
 
 
+def _valid_delivery_reference(value: object, root: Path) -> bool:
+    if not isinstance(value, str) or not 0 < len(value) <= 500:
+        return False
+    if GITHUB_DELIVERY_REFERENCE.fullmatch(value):
+        return True
+    if (not re.fullmatch(r"docs/evidence/[A-Za-z0-9_./-]+", value)
+            or ".." in PurePosixPath(value).parts
+            or PurePosixPath(value).is_absolute()):
+        return False
+    try:
+        candidate = (root / value).resolve()
+        return (candidate.is_relative_to(root.resolve()) and candidate.is_file()
+                and candidate.stat().st_size <= 1_000_000)
+    except (OSError, ValueError):
+        return False
+
+
+def _delivery_evidence_ids(value: object, root: Path, errors: list[str]) -> set[str]:
+    if not isinstance(value, list) or len(value) > 500:
+        errors.append("DELIVERY_EVIDENCE_INVALID")
+        return set()
+    ids = []
+    for item in value:
+        if not isinstance(item, dict) or set(item) != {"id", "kind", "reference"}:
+            errors.append("DELIVERY_EVIDENCE_INVALID")
+            continue
+        ident = item.get("id")
+        if not isinstance(ident, str) or not EVIDENCE_ID.fullmatch(ident):
+            errors.append("DELIVERY_EVIDENCE_INVALID")
+        else:
+            ids.append(ident)
+        kind = item.get("kind")
+        if (not isinstance(kind, str) or kind not in DELIVERY_EVIDENCE_KINDS
+                or not _valid_delivery_reference(item.get("reference"), root)):
+            errors.append("DELIVERY_EVIDENCE_INVALID")
+    if len(set(ids)) != len(ids):
+        errors.append("DELIVERY_EVIDENCE_INVALID")
+    return set(ids)
+
+
 def validate_catalog(data: object, root: Path) -> list[str]:
     errors = []
     if not isinstance(data, dict) or data.get("schema_version") != 1 or data.get("initiative_id") != "MJ-TH":
@@ -105,6 +152,7 @@ def validate_catalog(data: object, root: Path) -> list[str]:
         return errors + ["EVIDENCE_IDS_INVALID"]
     evidence_ids = {item["id"] for item in evidence}
     ui_evidence_ids = _ui_evidence_ids(evidence, root, errors)
+    delivery_evidence_ids = _delivery_evidence_ids(data.get("delivery_evidence"), root, errors)
     graph = {}
     for row in rows:
         if row.get("discovery_state") not in DISCOVERY or row.get("implementation_state") not in IMPLEMENTATION:
@@ -167,7 +215,7 @@ def validate_catalog(data: object, root: Path) -> list[str]:
             and all(isinstance(value, str) and EVIDENCE_ID.fullmatch(value)
                     for value in acceptance_evidence)
             and len(set(acceptance_evidence)) == len(acceptance_evidence)
-            and set(acceptance_evidence) <= evidence_ids
+            and set(acceptance_evidence) <= delivery_evidence_ids
         )
         if not valid_acceptance_evidence:
             errors.append("FEATURE_ACCEPTANCE_EVIDENCE_INVALID")

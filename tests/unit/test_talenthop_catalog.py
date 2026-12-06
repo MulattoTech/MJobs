@@ -40,12 +40,17 @@ class TalentHopCatalogTests(unittest.TestCase):
         data = copy.deepcopy(self.data)
         row = data["features"][0]
         row["implementation_state"] = "DEPLOYED"
+        data["delivery_evidence"] = [{
+            "id": "TEST-RUN-001",
+            "kind": "TEST_RUN",
+            "reference": "https://github.com/MulattoTech/MJobs/actions/runs/123",
+        }]
         row["verification"].update(
             status="PASS",
             pr=None,
             merge_sha="1" * 40,
             deployed_sha="2" * 40,
-            acceptance_evidence=["TH-AUTH-002"],
+            acceptance_evidence=["TEST-RUN-001"],
         )
         errors = validate_catalog(data, ROOT)
         self.assertIn("FEATURE_PULL_REQUEST_INVALID", errors)
@@ -67,6 +72,30 @@ class TalentHopCatalogTests(unittest.TestCase):
                     "FEATURE_ACCEPTANCE_EVIDENCE_INVALID",
                     validate_catalog(data, ROOT),
                 )
+
+    def test_acceptance_evidence_uses_the_separate_delivery_ledger(self):
+        data = copy.deepcopy(self.data)
+        verification = data["features"][0]["verification"]
+        verification["status"] = "PASS"
+        verification["acceptance_evidence"] = ["TH-AUTH-002"]
+        self.assertIn("FEATURE_ACCEPTANCE_EVIDENCE_INVALID", validate_catalog(data, ROOT))
+
+        data["delivery_evidence"] = [{
+            "id": "TEST-RUN-001",
+            "kind": "TEST_RUN",
+            "reference": "https://github.com/MulattoTech/MJobs/actions/runs/123",
+        }]
+        verification["acceptance_evidence"] = ["TEST-RUN-001"]
+        self.assertEqual(validate_catalog(data, ROOT), [])
+
+    def test_malformed_delivery_evidence_is_reported_without_raising(self):
+        data = copy.deepcopy(self.data)
+        data["delivery_evidence"] = [{
+            "id": "TEST-RUN-001",
+            "kind": [],
+            "reference": "https://github.com/MulattoTech/MJobs/actions/runs/123",
+        }]
+        self.assertIn("DELIVERY_EVIDENCE_INVALID", validate_catalog(data, ROOT))
 
     def test_duplicate_ids_cycles_invalid_sources_and_unknown_states_fail(self):
         mutations = [
