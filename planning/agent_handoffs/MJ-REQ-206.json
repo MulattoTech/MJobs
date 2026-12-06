@@ -4,36 +4,20 @@
   "objective": "Implement profile-scoped real-time operation progress for issue #207",
   "owner": "Codex mjobs-48",
   "branch": "orchestrator/realtime-ui-updates/mj-req-206",
-  "head_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
-  "routing_state": "VERIFY",
-  "next_action": "Commit locally verified code and tests with provenance; run PR preflight and publish a draft PR for hosted verification",
-  "created_at": "2026-12-06T15:09:14.247943+00:00",
+  "head_sha": "1f0e2c20cd1c697dec4b9a46e572f72d65ad084e",
+  "routing_state": "INTEGRATE",
+  "next_action": "Run live PR queue preflight, push the feature branch, open a draft PR, then resolve hosted CI and native review feedback",
+  "created_at": "2026-12-06T15:12:07.227795+00:00",
   "requirements": [
     "MJ-REQ-206"
   ],
   "tests": [
     {
-      "command": "API integration tests: 9 passed",
+      "command": "Current head 1f0e2c20: API integration 9 passed; progress unit/lifecycle 12 passed and 34 subtests; browser SSE 1 passed; web 1299 passed; npm build passed with bundle-size advisory; catalogue/progress/skills/dashboard/provenance/diff checks passed",
       "result": "PASS"
     },
     {
-      "command": "Operation progress unit/lifecycle: 12 passed, 34 subtests passed",
-      "result": "PASS"
-    },
-    {
-      "command": "Browser acceptance: 1 passed with live SSE 47%-to-63% update",
-      "result": "PASS"
-    },
-    {
-      "command": "Web tests: 1299 passed; npm build passed with bundle advisory",
-      "result": "PASS"
-    },
-    {
-      "command": "Catalogue, progress journal, agent skills, and diff check passed",
-      "result": "PASS"
-    },
-    {
-      "command": "Filtered full unit suite: 6574 passed, 49 skipped, 23 failures outside operation progress; POSIX-only deploy test excluded on Windows; hosted CI/review pending",
+      "command": "Filtered full unit suite: 6574 passed, 49 skipped, 23 failures outside operation progress; POSIX-only deploy test excluded on Windows; see validation report and exact limitations",
       "result": "NOT_RUN"
     }
   ],
