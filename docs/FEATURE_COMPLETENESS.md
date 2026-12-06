@@ -151,3 +151,9 @@ PR476 is merged at `8240e471260ebeb60bde9932368651da410f3148` after exact-head P
 ## Project-scoped agent skills - 2026-10-04
 
 MJ-REF-029 is PASS locally: MJobs now versions a project-scoped `mjobs-delivery` router with six lazily loaded playbooks covering database migrations, source adapters, application adapters, privacy/security, LLM prompt/provider work, and release verification. `tools.verification.agent_skills` fails when required playbooks, repository paths, or referenced Python command modules disappear. Reference accounting is now 1 PASS, 0 PARTIAL, 58 NOT_RUN. Evidence: `docs/evidence/2026-10-04-project-agent-skills.json`.
+
+## Local reference-slice evidence — 2026-12-06
+
+MJ-REF-026 / issue #396 remains **PARTIAL**. On tested revision `b72322c8794905aa4ae47892faa2b37247184aff`, the deterministic heatmap presents evidence-gap frequency, user-reported application gaps, and user-reported interview gaps as accessible meters on a common scored-job scale. Counts remain raw and separate; the existing transparent lexicographic priority order is preserved. The deterministic view works independently of AI availability.
+
+Executed checks on that revision: frontend heatmap/recovery tests **10 passed**; Python heatmap aggregation/API regressions **15 passed**; frontend lint **PASS** (315 files); TypeScript and production build **PASS**; commit provenance **PASS**; reference provenance **PASS**. The build emitted an advisory for a JavaScript chunk above 500 kB. AI learning-theme clustering, full-reference acceptance, hosted checks, and independent review are not established by this slice. Evidence: [`2026-12-06-ref026-heatmap-visualization.json`](evidence/2026-12-06-ref026-heatmap-visualization.json).

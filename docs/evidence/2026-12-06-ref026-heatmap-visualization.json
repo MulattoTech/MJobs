@@ -1,0 +1,55 @@
+{
+  "requirement_id": "MJ-REF-026",
+  "issue": 396,
+  "status": "PARTIAL",
+  "tested_revision": "b72322c8794905aa4ae47892faa2b37247184aff",
+  "scope": "Accessible frontend visualization of deterministic skill-gap frequency and user-reported application/interview relevance.",
+  "behavior": [
+    "Shows raw distinct-job counts for evidence-gap frequency, application-reported gaps, and interview-reported gaps.",
+    "Scales all meters against the number of scored jobs and caps visual values at that ceiling.",
+    "Preserves the documented lexicographic priority order and does not calculate a composite score.",
+    "The deterministic heatmap remains independent of AI availability."
+  ],
+  "checks": [
+    {
+      "command": "npm --prefix apps/web test -- src/skill-gap-heatmap.test.tsx src/skill-gap-heatmap.recovery.test.tsx",
+      "result": "PASS: 2 test files, 10 tests passed."
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q tests/unit/test_skill_gap_heatmap.py tests/unit/test_skill_gap_heatmap_unknowns.py tests/integration/test_skill_gap_heatmap_api.py tests/integration/test_skill_gap_heatmap_profile_isolation.py",
+      "result": "PASS: 15 tests passed."
+    },
+    {
+      "command": "npm --prefix apps/web run lint",
+      "result": "PASS: frontend lint across 315 files."
+    },
+    {
+      "command": "npm --prefix apps/web run build",
+      "result": "PASS: TypeScript check and production build; large-chunk advisory emitted."
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.commit_provenance --commit HEAD",
+      "result": "PASS: provenance complete for 3 source files."
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.reference_provenance",
+      "result": "PASS."
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.catalogue",
+      "result": "PASS."
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.progress validate",
+      "result": "PASS."
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.progress_dashboard --check",
+      "result": "CURRENT."
+    }
+  ],
+  "limitations": [
+    "AI learning-theme clustering is not implemented in this slice.",
+    "Full-reference acceptance, hosted CI, and independent review are pending."
+  ]
+}
