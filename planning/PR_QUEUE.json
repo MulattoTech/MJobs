@@ -2854,8 +2854,10 @@
         "name": "Source attribution analytics",
         "issue": 203,
         "requirement_id": "MJ-REQ-202",
-        "status": "LOCAL_VERIFIED_HOSTED_PENDING",
-        "publication_state": "LOCAL_VERIFIED",
+        "status": "PUBLISHED_HOSTED_PENDING",
+        "publication_state": "PR_OPEN",
+        "pr": 1136,
+        "pr_url": "https://github.com/MulattoTech/MJobs/pull/1136",
         "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
         "branch": "orchestrator/source-attribution/mj-req-202",
         "depends_on": [],
@@ -2871,11 +2873,12 @@
           "apps/web/src/navigation.analytics.test.tsx",
           "apps/web/src/main.tsx",
           "apps/web/src/main.characterization.test.ts",
-          "services/analytics/AREA.md"
+          "services/analytics/AREA.md",
+          "docs/OWNERSHIP_INDEX.json"
         ],
         "acceptance": "Expose per-job earliest observed discovery source and time from persisted source-value candidate observations; report the saved authoritative selected posting and authority; report the profile's selected application route source; rank discovery speed only across jobs observed by multiple named sources, with ties and sample sizes explicit. Missing or ambiguous evidence remains unknown, and source endpoints/raw posting data are not exposed.",
         "rationale": "The existing records support a read-only projection without schema changes. This issue-specific slice keeps the umbrella MJ-PR-055 requirements and original dependencies intact.",
-        "verification": "API integration 2/2 and affected frontend tests 6/6 PASS; full web suite 1,299 tests across 167 files PASS; web production build and frontend lint (318 files) PASS; catalogue, progress and agent-skills validators PASS. Broad Windows unit suite is not a full pass: it stops at an unchanged baseline 250ms loopback readiness fixture; the fcntl-dependent host-release module cannot collect. Await hosted PR checks and independent review."
+        "verification": "API integration 2/2 and affected frontend tests 6/6 PASS; full web suite 1,299 tests across 167 files PASS; web production build and frontend lint (318 files) PASS; catalogue, progress, agent-skills, ownership-index, repository-policy, static-site, commit-provenance and diff validators PASS. Broad Windows unit suite is not a full pass: it stops at an unchanged baseline 250ms loopback readiness fixture; the fcntl-dependent host-release module cannot collect. The first hosted policy check found the missing generated ownership index; the index is now regenerated and local repository policy passes. Await checks for the updated head and independent review."
       }
     },
     {

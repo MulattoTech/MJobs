@@ -354,6 +354,15 @@
       "sha256": "f4b107214d3ff68865cb24038dc5997c70fa3eec83acb41983ebfa0916d015fe"
     },
     {
+      "path": "services/analytics/AREA.md",
+      "title": "Source attribution analytics",
+      "summary": "Own read-only analytics projections over persisted job-source observations, canonical source-value selection, and profile-scoped application routes.",
+      "requirements": [
+        "MJ-REQ-202"
+      ],
+      "sha256": "f27a95067ae2ede110ad6b3e603185e8bec4fd8a930a11789c80344db4c5adc8"
+    },
+    {
       "path": "services/applications/AREA.md",
       "title": "Mock application adapter",
       "summary": "Own the explicit local mock ATS headless two-page flow, upload integrity, validation, intervention stop, dry-run and receipt-confirmed mock submission. Interface: apply_mock(store, application_id, mock_origin, output_dir, submit=False). Requirements: MJ-REQ-121, 124, 139, 145, 146, 148, 158, 208, 213. Depend on domain policy, persistence and Playwright. One worker/browser at a time. All HTTP/browser requests are restricted to configured mock origin. No real ATS submission is implemented or enabled. Persist SUBMITTING before click; failed receipt lookup yields SUBMISSION_UNCONFIRMED and never a blind retry. Persistent browser sessions reside only in private output storage. Test: python -m unittest tests.browser.test_mock_application.",
