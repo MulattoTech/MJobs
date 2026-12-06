@@ -1490,7 +1490,7 @@ def run(base_url, evidence_path, onboarding=False, acceptance_run_id=None,
                 preview = page.get_by_role("region", name="Resume keyword alignment preview", exact=True)
                 preview.get_by_role("button", name="Preview keyword alignment", exact=True).click()
                 expect(preview.get_by_role("status")).to_contain_text("Read-only preview")
-            prepare_button = page.get_by_role("button", name="Prepare documents", exact=True)
+            prepare_button = page.get_by_role("button", name="Prepare Application", exact=True)
             if (acceptance_run_id is not None and onboarding
                     and first_prepare["lineage"] is None):
                 with page.expect_response(lambda response:
