@@ -2,11 +2,9 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import stat
@@ -17,13 +15,14 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path, PurePosixPath
 
 from packages.persistence import models
 from packages.persistence.store import Store
-from services.credentials.vault import CredentialCipher, CredentialConfigurationError
-from services.applications.configuration import configured_submission_policy
 from services.applications.browser_profiles import validate_browser_profile_name
-
+from services.applications.configuration import configured_submission_policy
+from services.credentials.vault import CredentialCipher, CredentialConfigurationError
 
 PROJECT = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -46,6 +45,8 @@ CONFIGURATION_FILES = frozenset((
     "configuration/compose.yml",
     "configuration/runtime.json",
 ))
+PRIVATE_RETENTION_PATH = "configuration/retention.json"
+MAX_RETENTION_CONFIGURATION_BYTES = 16 * 1024
 RUNTIME_SETTING_BOUNDS = {
     "MJOBS_SOURCE_COLLECTION_CONCURRENCY": (1, 4),
     "MJOBS_COMPANY_DISCOVERY_CONCURRENCY": (1, 2),
@@ -226,6 +227,91 @@ def _read_runtime_configuration(path: Path, operation_mode: str) -> dict:
     return snapshot
 
 
+def _validate_retention_configuration(raw: str) -> dict:
+    """Validate archived container POSIX syntax, never host/runtime eligibility."""
+    from services.privacy.transient_retention import _PROTECTED_COMPONENTS, _valid_rule
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError()
+            result[key] = value
+        return result
+
+    def absolute(value):
+        if not isinstance(value, str) or not value or "\x00" in value:
+            raise ValueError()
+        path = PurePosixPath(value)
+        if not path.is_absolute() or ".." in path.parts:
+            raise ValueError()
+        return path
+
+    try:
+        if not isinstance(raw, str) or not raw or len(raw.encode("utf-8")) > MAX_RETENTION_CONFIGURATION_BYTES:
+            raise ValueError()
+        value = json.loads(raw, object_pairs_hook=unique)
+        required = {"configured_root", "allowed_roots", "rules", "summary_path"}
+        if not isinstance(value, dict) or not required <= set(value) or set(value) - required - {"dry_run", "prune_enabled"}:
+            raise ValueError()
+        root = absolute(value["configured_root"])
+        allowed = value["allowed_roots"]
+        if not isinstance(allowed, list) or not allowed or any(absolute(item) != root for item in allowed):
+            raise ValueError()
+        summary = absolute(value["summary_path"])
+        relative_summary = summary.relative_to(root)
+        if summary == root or any(part.casefold() in _PROTECTED_COMPONENTS for part in relative_summary.parts):
+            raise ValueError()
+        rules = value["rules"]
+        if not isinstance(rules, list) or not rules:
+            raise ValueError()
+        identities, roots = set(), set()
+        for rule in rules:
+            validated = _valid_rule(rule)
+            if validated is None:
+                raise ValueError()
+            identity, _, relative, _, _ = validated
+            if identity in identities or relative.casefold() in roots:
+                raise ValueError()
+            identities.add(identity); roots.add(relative.casefold())
+            if summary.is_relative_to(root / relative):
+                raise ValueError()
+        if any(type(value.get(name, default)) is not bool
+               for name, default in (("dry_run", True), ("prune_enabled", False))):
+            raise ValueError()
+        return value
+    except (UnicodeError, ValueError, TypeError, RecursionError):
+        raise BackupError("Private retention configuration is missing or invalid") from None
+
+
+def _retention_configuration_snapshot(container: str) -> dict:
+    raw = _run(["docker", "inspect", "--format", '{{json .Config.Env}}', container],
+               action="Inspect opted-in private retention configuration")
+    try:
+        entries = json.loads(raw.decode("utf-8"))
+        if not isinstance(entries, list) or any(not isinstance(item, str) or "=" not in item for item in entries):
+            raise ValueError()
+        values = [item.split("=", 1)[1] for item in entries
+                  if item.split("=", 1)[0] == "MJOBS_TRANSIENT_RETENTION_CONFIG"]
+        if len(values) != 1:
+            raise ValueError()
+        return _validate_retention_configuration(values[0])
+    except (UnicodeError, ValueError, TypeError, RecursionError):
+        raise BackupError("Private retention configuration is missing or invalid") from None
+
+
+def _require_private_configuration_archive(path: Path, *, complete: bool = False) -> None:
+    from cli.migration_precondition import (
+        MigrationRefused,
+        require_private_archive,
+        require_private_parent,
+    )
+    try:
+        (require_private_archive if complete else require_private_parent)(path)
+    except (MigrationRefused, OSError):
+        raise BackupError("Opted-in retention configuration requires a private owned archive") from None
+
+
 def _is_reparse_point(path: Path) -> bool:
     return path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction())
 
@@ -270,10 +356,12 @@ def verify_backup(archive: Path) -> dict:
     files = manifest.get("files")
     if not isinstance(files, dict) or "database.dump" not in files:
         raise BackupError("Backup database dump is missing from manifest")
+    if PRIVATE_RETENTION_PATH in files:
+        _require_private_configuration_archive(archive, complete=True)
     for name, expected in files.items():
         allowed = (isinstance(name, str)
                    and (name == "database.dump" or name.startswith("documents/")
-                        or (schema_version >= 2 and name in CONFIGURATION_FILES)
+                        or (schema_version >= 2 and name in CONFIGURATION_FILES | {PRIVATE_RETENTION_PATH})
                         or (schema_version == 3 and name == RECEIPT_PATH)))
         if not allowed:
             raise BackupError("Backup manifest contains an invalid path")
@@ -285,6 +373,8 @@ def verify_backup(archive: Path) -> dict:
         path = archive.joinpath(*parts)
         if _has_link_ancestor(path) or not path.is_file() or not path.resolve().is_relative_to(archive):
             raise BackupError("Backup file is missing or unsafe: " + name)
+        if name == PRIVATE_RETENTION_PATH and path.stat().st_size > MAX_RETENTION_CONFIGURATION_BYTES:
+            raise BackupError("Private retention configuration is missing or invalid")
         if checksum(path) != expected:
             raise BackupError("Backup checksum mismatch: " + name)
     actual = set()
@@ -320,6 +410,12 @@ def verify_backup(archive: Path) -> dict:
         if checksum(compose_path) != manifest["compose_sha256"]:
             raise BackupError("Archived Compose source does not match its recorded hash")
         _read_runtime_configuration(configuration_dir / "runtime.json", manifest["operation_mode"])
+        if PRIVATE_RETENTION_PATH in files:
+            retention = archive / PRIVATE_RETENTION_PATH
+            try:
+                _validate_retention_configuration(retention.read_text(encoding="utf-8"))
+            except (OSError, UnicodeError):
+                raise BackupError("Private retention configuration is missing or invalid") from None
     return manifest
 
 
@@ -458,7 +554,7 @@ def _sql(project: str, query: str, environment: dict[str, str]) -> str:
     return result
 
 
-def create_backup(project: str, archive: Path) -> dict:
+def create_backup(project: str, archive: Path, *, include_retention_config: bool = False) -> dict:
     if not PROJECT.fullmatch(project):
         raise BackupError("Invalid source project name")
     if _has_link_ancestor(archive):
@@ -468,6 +564,10 @@ def create_backup(project: str, archive: Path) -> dict:
     parent = archive.absolute().parent.resolve()
     if not parent.is_dir():
         raise BackupError("Backup parent directory does not exist")
+    if type(include_retention_config) is not bool:
+        raise BackupError("Private retention configuration capture requires explicit opt-in")
+    if include_retention_config:
+        _require_private_configuration_archive(parent)
     environment = _config()
     states = _service_states(project, environment)
     require_stopped_writers(states)
@@ -477,6 +577,12 @@ def create_backup(project: str, archive: Path) -> dict:
         raise BackupError("Database operation mode is not bound")
     revision = _sql(project, "SELECT version_num FROM alembic_version", environment)
     _require_quiescent(states, mode)
+    retention = _retention_configuration_snapshot(container) if include_retention_config else None
+    retention_payload = None
+    if retention is not None:
+        retention_payload = (json.dumps(retention, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        if len(retention_payload) > MAX_RETENTION_CONFIGURATION_BYTES:
+            raise BackupError("Private retention configuration is missing or invalid")
     stage = Path(tempfile.mkdtemp(prefix=".mjobs-backup-", dir=parent))
     try:
         with (stage / "database.dump").open("wb") as stream:
@@ -522,6 +628,10 @@ def create_backup(project: str, archive: Path) -> dict:
             json.dumps(runtime_configuration, indent=2) + "\n", encoding="utf-8")
         for name in sorted(CONFIGURATION_FILES):
             files[name] = checksum(stage.joinpath(*name.split("/")))
+        if retention_payload is not None:
+            retention_path = stage / PRIVATE_RETENTION_PATH
+            retention_path.write_bytes(retention_payload)
+            files[PRIVATE_RETENTION_PATH] = checksum(retention_path)
         if mode == "FIXTURE":
             required = _required_receipt_ids(project, environment)
             receipt_directory = stage / "mock"
@@ -847,6 +957,8 @@ def main() -> int:
     backup = commands.add_parser("backup")
     backup.add_argument("--project", required=True)
     backup.add_argument("--archive", type=Path, required=True)
+    backup.add_argument("--include-retention-config", action="store_true",
+                        help="Retain validated private retention paths in a private archive for manual review only")
     restore = commands.add_parser("restore")
     restore.add_argument("--archive", type=Path, required=True)
     restore.add_argument("--target-project", required=True)
@@ -862,9 +974,12 @@ def main() -> int:
             if manifest["schema_version"] == 2:
                 print("Configuration snapshot: configuration/runtime.json (manual review only; settings are not applied)")
         elif args.command == "backup":
-            manifest = create_backup(args.project, args.archive)
+            manifest = (create_backup(args.project, args.archive, include_retention_config=True)
+                        if args.include_retention_config else create_backup(args.project, args.archive))
             print(f"Backup created: {len(manifest['files'])} files; mode {manifest['operation_mode']}")
             print("Configuration snapshot: non-secret runtime settings saved for manual review")
+            if PRIVATE_RETENTION_PATH in manifest["files"]:
+                print("Private retention configuration retained for manual review only; never applied")
         elif args.command == "restore":
             manifest = restore_backup(args.archive, args.target_project, args.port)
             print(f"Restored {manifest['operation_mode']} project {args.target_project} at 127.0.0.1:{args.port}")
