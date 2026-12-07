@@ -218,7 +218,9 @@ def test_form_review_survives_store_and_app_reopen_with_safe_exact_and_latest_re
             )).mappings().one()["payload"]
         assert operation["state"] == "COMPLETED"
         assert private_value not in str(operation["params"])
+        assert audit["analysis"] == exact.json()["analysis"]
         assert private_value not in str(audit)
+        assert reopened.application(application_id)["confirmation"] is None
     finally:
         reopened_client.close()
         reopened.engine.dispose()
@@ -299,9 +301,46 @@ def test_form_review_route_change_during_interruption_dead_letters_without_fetch
             operation = connection.execute(select(m.operations).where(
                 m.operations.c.id == operation_id,
             )).mappings().one()
+            review_audits = connection.execute(select(m.audit.c.id).where(
+                m.audit.c.entity_id == application_id,
+                m.audit.c.action == "APPLICATION_FORM_REVIEW",
+            )).all()
+        assert review_audits == []
         assert operation["state"] == "DEAD_LETTERED"
         assert operation["error"] == "FORM_REVIEW_INPUT_STALE"
         assert private_value not in str(operation["params"])
     finally:
         reopened_client.close()
         reopened.engine.dispose()
+
+
+def test_form_review_rejects_invalid_and_cross_origin_routes_before_queueing(tmp_path, request):
+    root = tmp_path
+    _, store, application_id, _ = _form_review_fixture(root)
+    request.addfinalizer(store.engine.dispose)
+    client = _review_client(store, root)
+    request.addfinalizer(client.close)
+    path = f"/profiles/fixture/applications/{application_id}/form-reviews"
+    route_id = store.application(application_id)["route_id"]
+    with store.engine.begin() as connection:
+        connection.execute(update(m.routes).where(
+            m.routes.c.id == route_id,
+        ).values(url="https://untrusted.example/apply"))
+
+    cross_origin = client.post(path, json={"request_id": "t20-cross-origin"})
+    invalid_id = client.post(path, json={"request_id": "invalid request id"})
+
+    assert cross_origin.status_code == 409, cross_origin.text
+    assert cross_origin.json()["detail"]["code"] == "FORM_REVIEW_ROUTE_UNSUPPORTED"
+    assert invalid_id.status_code == 422, invalid_id.text
+    with store.engine.connect() as connection:
+        operations = connection.execute(select(m.operations.c.id).where(
+            m.operations.c.kind == "APPLICATION_FORM_REVIEW",
+            m.operations.c.entity_id == application_id,
+        )).all()
+        audits = connection.execute(select(m.audit.c.id).where(
+            m.audit.c.entity_id == application_id,
+            m.audit.c.action == "APPLICATION_FORM_REVIEW",
+        )).all()
+    assert operations == []
+    assert audits == []
