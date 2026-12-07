@@ -6,6 +6,7 @@ import io
 import json
 from pathlib import Path
 import subprocess
+import shlex
 import tarfile
 import tempfile
 import unittest
@@ -102,6 +103,52 @@ class SecretScanSustain176Tests(unittest.TestCase):
             self.assertEqual(stdout.getvalue(), "Scanner result: PASS\n")
             self.assertEqual(stderr.getvalue(), "")
             self.assertNotIn(SYNTHETIC_CANARY, stdout.getvalue() + stderr.getvalue())
+
+
+    def test_main_includes_commits_reachable_only_from_another_ref(self):
+        archive = _archive()
+        real_run = subprocess.run
+        observed_commits = []
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = self._root(directory, archive)
+
+            def git(*arguments):
+                return real_run(
+                    ["git", "-c", "user.name=MJobs fixture",
+                     "-c", "user.email=fixture@example.invalid",
+                     "-c", "commit.gpgsign=false", *arguments],
+                    cwd=root, check=True, capture_output=True, text=True, timeout=10,
+                ).stdout.strip()
+
+            git("init", "--initial-branch=main")
+            git("commit", "--allow-empty", "-m", "Synthetic base")
+            git("switch", "-c", "unmerged-review")
+            git("commit", "--allow-empty", "-m", "Synthetic unmerged history")
+            unmerged_commit = git("rev-parse", "HEAD")
+            git("switch", "main")
+            git("commit", "--allow-empty", "-m", "Synthetic checked-out history")
+            checked_out_commit = git("rev-parse", "HEAD")
+            self.assertNotIn(unmerged_commit, git("rev-list", "HEAD").splitlines())
+
+            def inspect_scan(command, **kwargs):
+                log_options = next(value.removeprefix("--log-opts=")
+                                   for value in command if value.startswith("--log-opts="))
+                observed_commits.extend(git("log", "--format=%H", *shlex.split(log_options)).splitlines())
+                report = Path(command[command.index("--report-path") + 1])
+                report.write_text("[]", encoding="utf-8")
+                return subprocess.CompletedProcess(command, 0)
+
+            with patch.object(secret_scan, "ROOT", root), patch.object(
+                    secret_scan.platform, "system", return_value="Linux"), patch.object(
+                    secret_scan.platform, "machine", return_value="x86_64"), patch.object(
+                    secret_scan, "urlopen", return_value=_Response(archive)), patch.object(
+                    secret_scan.subprocess, "run", side_effect=inspect_scan), redirect_stdout(io.StringIO()):
+                self.assertEqual(secret_scan.main(), 0)
+
+            self.assertIn(checked_out_commit, observed_commits)
+            self.assertIn(unmerged_commit, observed_commits,
+                          "Secret scan must retain history from all existing refs")
 
     def test_checksum_mismatch_stops_before_archive_or_execution(self):
         archive = _archive()

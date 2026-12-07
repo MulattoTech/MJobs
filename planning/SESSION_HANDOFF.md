@@ -1036,3 +1036,10 @@ Focused MJ-REF-033 validation on the merge candidate: 51 tests passed in 9.47 se
 After the initial #975 update, main advanced to `078b134af43671e02f0cf439cca84ce96513ecf3`. Merged that current head normally into the PR branch; no conflicts occurred. The exact-head `Repository / policy and docs` run reported `Ownership index stale: docs/OWNERSHIP_INDEX.json`; regenerated the index with `python -m tools.ownership_index --write`, which refreshed one AREA contract hash.
 
 Focused MJ-REF-033 validation on this refreshed merge candidate: 51 tests passed in 16.03 seconds; `tools.ci.check_repository`, ownership-index check, catalogue, progress validation, dashboard, reference provenance, and diff checks all pass. The separate secret-scan finding is from the exact head of PR #1152 and remains with its active owner; scanner policy was not changed. Live update preflight/push awaits GitHub API rate-limit recovery.
+
+
+## 2026-12-06 MJ-REF-012 / #382 delivery checkpoint
+
+- Feature branch `orchestrator/e2e-quality-monitor/mj-ref-012` starts at refreshed `origin/main` `078b134af43671e02f0cf439cca84ce96513ecf3`. Implementation commit `30e1d112c2f8c531b87f8efef5ffb4ee3fa6f505` adds the explicitly enabled isolated manifest scorer, sanitized evidence/private diagnostics, baseline diff and reviewed-update guard, synthetic fixtures, runbook, and reference provenance. Shared acceptance matrices and the requirement index were not changed.
+- Focused pre-checkpoint validation passed: seven monitor tests; Ruff; reference provenance; catalogue; synthetic CLI capture; and `git diff --check`. The source does not launch the app, call an AI provider, or participate in CI. The checked evidence uses fictional fixture text only.
+- Next: validate the checkpoint commit on a clean HEAD, run live PR capacity preflight, open the focused PR, and notify `mjobs-114`. Native goal `01a24d52-9176-7301-823f-5d6b60084eed` remains ACTIVE pending independent review; no acceptance status promotion is claimed.

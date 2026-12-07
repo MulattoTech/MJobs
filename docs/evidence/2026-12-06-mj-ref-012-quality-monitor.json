@@ -1,0 +1,107 @@
+{
+  "baseline_diff": {
+    "added_materials": [],
+    "available": true,
+    "baseline_sha256": "63d7450745589faba685b42e4072d7db65671557552a804ce24a708f10ac3c42",
+    "materials": [
+      {
+        "changed_metrics": {
+          "bullet_count": {
+            "baseline": 1,
+            "current": 6,
+            "delta": 5
+          },
+          "heading_count": {
+            "baseline": 1,
+            "current": 3,
+            "delta": 2
+          },
+          "line_count": {
+            "baseline": 3,
+            "current": 12,
+            "delta": 9
+          },
+          "structural_score": {
+            "baseline": 37,
+            "current": 73,
+            "delta": 36
+          },
+          "word_count": {
+            "baseline": 20,
+            "current": 34,
+            "delta": 14
+          }
+        },
+        "id": "material-1"
+      },
+      {
+        "changed_metrics": {
+          "heading_count": {
+            "baseline": 0,
+            "current": 1,
+            "delta": 1
+          },
+          "line_count": {
+            "baseline": 2,
+            "current": 5,
+            "delta": 3
+          },
+          "structural_score": {
+            "baseline": 22,
+            "current": 37,
+            "delta": 15
+          },
+          "word_count": {
+            "baseline": 10,
+            "current": 28,
+            "delta": 18
+          }
+        },
+        "id": "material-2"
+      }
+    ],
+    "removed_materials": []
+  },
+  "baseline_update": {
+    "review_metadata_present": false,
+    "updated": false
+  },
+  "captured_at_utc": "2026-12-06T21:52:19.214Z",
+  "deterministic_outcome": "evidence-captured",
+  "informational_judge": {
+    "assessment": null,
+    "gates_deterministic_result": false,
+    "present": false,
+    "source": null
+  },
+  "interpretation": "Structural metrics are informational and do not establish product acceptance or CI PASS.",
+  "materials": [
+    {
+      "id": "material-1",
+      "metrics": {
+        "bullet_count": 6,
+        "duplicate_line_count": 0,
+        "heading_count": 3,
+        "line_count": 12,
+        "structural_score": 73,
+        "word_count": 34
+      }
+    },
+    {
+      "id": "material-2",
+      "metrics": {
+        "bullet_count": 0,
+        "duplicate_line_count": 0,
+        "heading_count": 1,
+        "line_count": 5,
+        "structural_score": 37,
+        "word_count": 28
+      }
+    }
+  ],
+  "monitor_version": "1",
+  "run_id": "20261206T215219Z-dee012e8b4bb",
+  "schema_version": 1,
+  "scorer_version": "structural-v1",
+  "timing_ms": 109
+}
