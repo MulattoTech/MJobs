@@ -16,7 +16,7 @@ import uvicorn
 from apps.api.main import create_app
 from fixtures.browser_ports import bound_browser_socket
 from packages.persistence.store import Store
-from workers.transient_retention import CONFIG_ENV
+from workers.transient_retention import CONFIG_ENV, preview_with_config
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -130,13 +130,38 @@ class TransientRetentionBrowserTests(unittest.TestCase):
                         expect(panel).to_contain_text("1 item ·")
                         expect(panel).to_contain_text("Last sweep: Not run yet")
                         self.assertEqual(second_response.json()["preview"]["removed_count"], 0)
+
+                        row = panel.get_by_role("row").filter(has_text="Debug screenshots")
+                        for observed, expected in ((False, "Unavailable"), (True, "Observed: 0 items · 0 B")):
+                            def partial_scan(_root, _rules, *, allowed_roots, dry_run):
+                                self.assertTrue(dry_run)
+                                categories = {"DEBUG_SCREENSHOT": {"candidate_count": 0, "candidate_bytes": 0}} if observed else {}
+                                return {"status": "PARTIAL", "dry_run": dry_run, "by_category": categories,
+                                        "errors": ["SCAN_FAILED", "private scan failure detail"]}
+
+                            def injected_preview(config, **options):
+                                return preview_with_config(config, engine=partial_scan, **options)
+
+                            with patch("apps.api.transient_retention.preview_with_config", side_effect=injected_preview):
+                                with page.expect_response(lambda response:
+                                        response.request.method == "GET"
+                                        and urlsplit(response.url).path == "/retention/preview") as partial:
+                                    panel.get_by_role("button", name="Refresh status and preview").click()
+                                response = partial.value
+                                self.assertEqual(response.status, 200, response.text())
+                                result = response.json()["preview"]
+                                self.assertEqual(result["status"], "PARTIAL")
+                                self.assertEqual(result["errors"], ["SCAN_FAILED"])
+                                self.assertEqual("DEBUG_SCREENSHOT" in result["by_category"], observed)
+                                expect(row.get_by_role("cell").last).to_have_text(expected)
+                                expect(panel).not_to_contain_text("Delete listed temporary data")
+
                         self.assertTrue(stale.is_file(), "reload and preview must remain read-only")
                         self.assertTrue(unmatched.is_file())
                         self.assertTrue(core_history.is_file())
                         self.assertFalse(summary.exists())
                         self.assertFalse(external, "browser traffic must remain local")
-                        self.assertEqual(retention_methods, [("GET", "/retention/preview"),
-                                                             ("GET", "/retention/preview")])
+                        self.assertEqual(retention_methods, [("GET", "/retention/preview")] * 4)
                         context.close()
                         browser.close()
                 finally:
