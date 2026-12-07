@@ -349,9 +349,11 @@ def _walk_text(payload: Mapping[str, Any]) -> tuple[str, list[tuple[str, str]]]:
 def _received_at(headers: Mapping[str, Any], internal_date: Any = None) -> str | None:
     value = _header(headers, "date")
     try:
-        moment = parsedate_to_datetime(value) if value else None
-        if moment is None and isinstance(internal_date, str) and internal_date.isdigit():
-            moment = datetime.fromtimestamp(int(internal_date) / 1000, tz=timezone.utc)
+        # Gmail receipt time is more reliable than the sender-controlled Date header.
+        moment = (datetime.fromtimestamp(int(internal_date) / 1000, tz=timezone.utc)
+                  if isinstance(internal_date, str) and internal_date.isdigit() else None)
+        if moment is None and value:
+            moment = parsedate_to_datetime(value)
         if moment is None:
             return None
         if moment.tzinfo is None:
@@ -397,7 +399,10 @@ def extract_verification_candidate(
     code = None
     text_without_urls = _URL.sub(" ", content)
     for pattern in _CODE_PATTERNS:
-        match = pattern.search(text_without_urls)
+        # A token made only of letters can be ordinary prose ("below",
+        # "required"). Infer only bounded codes containing at least one digit.
+        match = next((match for match in pattern.finditer(text_without_urls)
+                      if any(character.isdigit() for character in match.group(1))), None)
         if match:
             code = match.group(1).upper()
             break

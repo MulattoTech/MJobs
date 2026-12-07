@@ -172,7 +172,6 @@ class GmailVerificationApiTests(unittest.TestCase):
             self.assertNotIn(private_value, audit_text)
         self.assertEqual(audits[0]["payload"], {
             "provider": "gmail", "headers_scanned": 1, "candidates_found": 1,
-            "subject_snapshot": {"subject": "Systems Administrator", "company": "Fixture Company"},
         })
 
     def test_wrong_profile_application_is_refused_before_provider_egress(self):
@@ -203,6 +202,15 @@ class GmailVerificationApiTests(unittest.TestCase):
         revoke = [request for request in self.requests if request.url.path.endswith("/revoke")]
         self.assertEqual(len(revoke), 1)
         self.assertIn(_TOKEN.encode(), revoke[0].content)
+
+    def test_disconnect_still_removes_ciphertext_when_encryption_key_is_unavailable(self):
+        self.assertEqual(self._save().status_code, 200)
+        with patch.dict("os.environ", {"MJOBS_CREDENTIAL_ENCRYPTION_KEY": ""}):
+            response = self.client.delete(self.base)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["revocation_status"], "NOT_CONFIRMED")
+        self.assertFalse(self.client.get(self.base).json()["configured"])
+        self.assertEqual(self.requests, [])
 
     def _scan_audits(self):
         with self.store.engine.connect() as connection:

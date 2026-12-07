@@ -161,3 +161,26 @@ def test_mailbox_refuses_broader_oauth_scope_before_gmail_access():
         mailbox.scan()
 
     assert requests == ["oauth2.googleapis.com"]
+
+
+@pytest.mark.parametrize("text,expected_code", [
+    ("Your verification code is below.", None),
+    ("Your code is required for verification.", None),
+    ("Your verification code is AB12CD.", "AB12CD"),
+])
+def test_verification_prose_is_not_mistaken_for_a_code(text, expected_code):
+    headers = {"from": "jobs@greenhouse.io", "subject": "Application verification",
+               "date": "Tue, 01 Dec 2026 12:30:00 +0000"}
+    result = extract_verification_candidate(headers, _payload(text))
+    if expected_code is None:
+        assert result is None
+    else:
+        assert result["code"] == expected_code
+
+
+def test_gmail_receipt_timestamp_precedes_untrusted_date_header():
+    headers = {"from": "jobs@greenhouse.io", "subject": "Application verification",
+               "date": "Mon, 01 Jan 2001 12:30:00 +0000"}
+    result = extract_verification_candidate(headers, _payload("Use verification code 738214."),
+                                            internal_date="1796128200000")
+    assert result["received_at"] == "2026-12-01T12:30:00+00:00"

@@ -106,7 +106,11 @@ def create_gmail_verification_router(store, *, client_factory=None) -> APIRouter
 
         revocation_status = "NOT_CONFIRMED"
         try:
-            refresh_token = _cipher().decrypt(profile_id, _CIPHER_PROVIDER, encrypted)
+            # Disconnect removes local ciphertext even when the key has changed or
+            # is unavailable. Do not translate this best-effort decrypt into HTTP 503.
+            refresh_token = CredentialCipher.from_environment().decrypt(
+                profile_id, _CIPHER_PROVIDER, encrypted,
+            )
             if _configuration() is not None:
                 revocation_status = (
                     "REVOKED" if revoke_gmail_refresh_token(refresh_token, client_factory)
