@@ -12,7 +12,7 @@
     "current_verified_at": "2026-11-01T06:31:43.869016+00:00"
   },
   "current_milestone": "MJ-REF-039-RECORDING-VERIFIED-20261120-d9b89794",
-  "current_objective": "Complete and reconcile existing MJobs Orchestrator work into protected GitHub main, preserve local source and sessions, then consolidate authorized MJobs directories.",
+  "current_objective": "Finish and qualify existing MJobs work, integrate reviewed source into protected main, preserve sessions and private state, then consolidate verified source folders for user cleanup.",
   "status": "PARTIAL",
   "current_task": {
     "requirement": "MJ-REQ-205",
@@ -220,7 +220,8 @@
     "2026-10-10 MJ-REQ-138 durable mock attempt lifecycle and connected history",
     "2026-10-10 MJ-REQ-144 explicit local receipt-only reconciliation",
     "2026-10-10 MJ-REQ-134 immutable browser-verified document selection",
-    "2026-12-06 Issue #204 / MJ-REQ-203: local first-party freshness implementation at source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229; metrics use full candidate history and capture-time verified employer/ATS provenance, and native Greenhouse authority survives disabled polling. Exact-SHA focused tests pass; Reviewer A/B reported provisional product-code APPROVE and independent validator #5 reported focused tests successful. These are source-verification results only. Legacy candidates without captured trust proof and jobs without candidate history remain unknown. No external PR; formal acceptance remains NOT_RUN, not PASS."
+    "2026-12-06 Issue #204 / MJ-REQ-203: local first-party freshness implementation at source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229; metrics use full candidate history and capture-time verified employer/ATS provenance, and native Greenhouse authority survives disabled polling. Exact-SHA focused tests pass; Reviewer A/B reported provisional product-code APPROVE and independent validator #5 reported focused tests successful. These are source-verification results only. Legacy candidates without captured trust proof and jobs without candidate history remain unknown. No external PR; formal acceptance remains NOT_RUN, not PASS.",
+    "Issue #199 / MJ-REQ-198 Documents Screen work started from origin/main 6b12b477 on orchestrator/documents-screen/mj-req-198-documents-management; source commit 0158ddf28146bbb4a07edf20fb97aacc8619a2fa passes focused frontend (23), connected Chromium (3), production build, provenance and planning validators. Existing validated previews, downloads, same-application comparisons, and archive/restore are presented in a dedicated Documents screen with version-safe uploaded edits and a saved-job regeneration route. Overall requirement remains PARTIAL pending independent review and integration."
   ],
   "blocked_capabilities": [],
   "active_requirements": [
@@ -530,7 +531,8 @@
     "2026-11-02T16:31:30.298740+00:00 Exact proposed merge PR886:406 PASS/372 subtests/4 skips; PR887:164 PASS/166 subtests/0 skips; PR888:144 PASS/150 subtests/3 skips. Native/hosted platform coverage is explicit; overlapping runs are not summed.",
     "2026-11-02T16:31:30.298740+00:00 Delivered public DRY_RUN11 and FULL13 exit0 with owned cleanup, stable matching clean source/deployment, observed PostgreSQL/Redis/workers/scheduler/schema and read-only50-table/84-FK production validation.",
     "2026-12-06 Exact source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229: python -m pytest -q tests/integration/test_source_value_resolution.py tests/integration/test_source_value_integrity.py tests/unit/test_normalization_contract.py -> 29 passed + 8 subtests; python -m pytest -q tests/integration/test_greenhouse.py tests/integration/test_lever_autodiscovery.py -> 52 passed + 2 subtests; standalone disable-then-resolve regression -> 1 passed; commit provenance PASS for 2 source files; Alembic head f203a91c57d0.",
-    "MJ-REQ-186 current origin/main 6b12b477e8a80b2e191418d55126435ed5896d38: 7 mapped connected Chromium cases passed across search, sort, filters, cards and detail pane; web build and focused repository validators passed. Full unit suite limitations and dashboard stale state recorded in docs/evidence/2026-12-06-mj-req-186-jobs-screen-current-main.json; canonical requirement remains PARTIAL."
+    "MJ-REQ-186 current origin/main 6b12b477e8a80b2e191418d55126435ed5896d38: 7 mapped connected Chromium cases passed across search, sort, filters, cards and detail pane; web build and focused repository validators passed. Full unit suite limitations and dashboard stale state recorded in docs/evidence/2026-12-06-mj-req-186-jobs-screen-current-main.json; canonical requirement remains PARTIAL.",
+    "2026-12-06 MJ-REQ-198 at source commit 0158ddf28146bbb4a07edf20fb97aacc8619a2fa: focused Vitest 23/23, connected Chromium 3/3, npm production build, commit provenance, catalogue/progress/dashboard/agent-skills validators and git diff check PASS. Evidence docs/evidence/2026-12-06-mj-req-198-documents-screen.json."
   ],
   "tests_failed": [
     "MJ-REQ-004 clean-tree guard full local suite: 661 tests, 1 failure, 0 skips. Existing timing-sensitive application-pipeline browser test failed its server-thread shutdown assertion; isolated rerun passed. See docs/evidence/2026-10-06-fact-review-clean-tree.json and %TEMP%\\mjobs-req004-clean-tree-full-suite.log.",
@@ -678,7 +680,8 @@
     "2026-10-11: PostgreSQL/Compose runtime, live ATS, hosted CI/review and real submission remain NOT_RUN/OFF; external submission OFF.",
     "Native exact-merge runs retained 16 and 23 skips, principally absent local PostgreSQL plus optional live WWR. Hosted isolated PostgreSQL cases executed separately. Paid AI, employer submission and destructive live restore were not run.",
     "2026-11-02T16:31:30.298740+00:00 Authenticated public Browser observation NOT_RUN: originating connected browser context unavailable. Physical host restart and the full original292 journey remain unproved; no real employer submissions or paid AI calls.",
-    "Issue #204 / MJ-REQ-203 hosted required checks, protected PR publication/gates, and formal canonical acceptance remain NOT_RUN; no external PR was created or published."
+    "Issue #204 / MJ-REQ-203 hosted required checks, protected PR publication/gates, and formal canonical acceptance remain NOT_RUN; no external PR was created or published.",
+    "MJ-REQ-198 Python unit discovery was NOT_RUN by this worker because three matching runs excluding only tests/unit/test_host_release_deploy.py were already active and their result output was unavailable; no process was terminated. tests/unit/test_host_release_deploy.py is NOT_RUN because it imports POSIX-only fcntl on this Windows host. Hosted CI and independent review are pending; overall requirement remains PARTIAL."
   ],
   "known_external_limitations": [
     "No production search provider is configured; the optional provider abstraction is verified with its disabled default and injected test provider. No production employer site was fetched in MJ-PR-018.",

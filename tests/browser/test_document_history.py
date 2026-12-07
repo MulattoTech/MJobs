@@ -144,6 +144,15 @@ class DocumentHistoryBrowserTests(unittest.TestCase):
                     page.get_by_role('button',name='Compare selected cover letters',exact=True).click()
                     expect(comparison.get_by_role('alert')).to_contain_text('Cover-letter validation failed')
                     self.assertEqual(store.application(application_id)['document_version'],2)
+                    page.get_by_role('button',name='Documents',exact=True).click()
+                    generated_library=page.get_by_role('region',name='Document library',exact=True)
+                    generated_library.get_by_role(
+                        'button',
+                        name=f"Edit or regenerate documents for {first_job['title']} at {first_job['company']}",
+                        exact=True,
+                    ).click()
+                    expect(page.get_by_role('heading',name=first_job['title'],exact=True)).to_be_visible()
+                    expect(page.get_by_role('button',name='Prepare documents',exact=True)).to_be_visible()
                     self.assertFalse(external)
                     context.close();browser.close()
             finally:
@@ -208,7 +217,7 @@ class DocumentHistoryBrowserTests(unittest.TestCase):
                     self.assertFalse(external)
                     profile_before=store.profile('fixture')
                     page.get_by_role('navigation',name='Main navigation',exact=True).get_by_role(
-                        'button',name='Profile',exact=True).click()
+                        'button',name='Documents',exact=True).click()
                     library=page.get_by_role('region',name='Document library',exact=True)
                     expect(library.get_by_text('Generated application documents',exact=True)).to_be_visible()
                     expect(library.get_by_role('region',name='resume version 1',exact=True)).to_be_visible()
@@ -233,7 +242,7 @@ class DocumentHistoryBrowserTests(unittest.TestCase):
                     page.reload()
                     expect(page.get_by_role('heading',name='Application details',exact=True)).to_be_visible()
                     page.get_by_role('navigation',name='Main navigation',exact=True).get_by_role(
-                        'button',name='Profile',exact=True).click()
+                        'button',name='Documents',exact=True).click()
                     group=page.get_by_role('region',name='CERTIFICATION example collection',exact=True)
                     expect(page.get_by_role('region',name='Document library',exact=True)).to_be_visible()
                     expect(group.get_by_role('link',name='Download original version 1',exact=True)).to_be_visible()
