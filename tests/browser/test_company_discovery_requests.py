@@ -24,6 +24,7 @@ from services.discovery.sources.collect import collect_source, configure_source
 from tests.integration.test_greenhouse import RAW
 from tests.integration.test_spine import PROFILE
 from workers.tasks import execute_operation
+from cli.ui_navigation import navigate_to_tab
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -146,8 +147,7 @@ class CompanyDiscoveryRequestsBrowserTests(unittest.TestCase):
                                 m.company_discovery_requests.c.id == request["id"],
                             ).values(revision=request["revision"] + 1))
                         page.locator("details.workspace-tools > summary").click()
-                        page.get_by_role("navigation", name="Workspace tools").get_by_role(
-                            "button", name="Activity", exact=True).click()
+                        navigate_to_tab(page, "Activity")
                         held_candidates = []
                         candidate_pattern = "**/source-candidates?profile_id=fixture"
                         page.route(candidate_pattern, lambda route: held_candidates.append(route))

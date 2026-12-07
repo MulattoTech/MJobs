@@ -29,6 +29,7 @@ from tests.integration.test_spine import PROFILE
 from tests.integration.test_fleet_t11_audit_failure_recovery import (
     PRIVATE_ERROR_CANARY, exercise_public_prepare_failure_recovery,
 )
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -154,7 +155,7 @@ class AuditHistoryBrowserTests(unittest.TestCase):
                     page.goto(origin, wait_until="domcontentloaded")
                     page.evaluate("localStorage.setItem('mjobs-profile', 'fixture')")
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="AI Settings", exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     page.get_by_label("Job scoring provider", exact=True).select_option("ollama")
                     page.get_by_label("Job scoring model", exact=True).fill("llama3.2:3b")
                     page.get_by_role("button", name="Save AI task settings", exact=True).click()
@@ -196,7 +197,7 @@ class AuditHistoryBrowserTests(unittest.TestCase):
                             .map(event => event.id);
                     }""")
                     self.assertEqual(after_repeated_cost_policy_ids, after_changed_cost_policy_ids)
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     history = page.get_by_role("list", name="Audit history")
                     expect(history).to_contain_text("A profile setting changed")
                     expect(history).to_contain_text("Job added to this profile's search")
@@ -290,13 +291,13 @@ class AuditHistoryBrowserTests(unittest.TestCase):
                     }""")
                     self.assertEqual(len([event_id for event_id in after_source_settings
                                           if event_id not in before_source_setting_ids]), 4)
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     history = page.get_by_role("list", name="Audit history")
                     expect(history).to_contain_text("A profile setting changed")
                     expect(history).not_to_contain_text("Private synthetic search phrase")
                     expect(history).not_to_contain_text(first_source["id"])
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     reloaded_history = page.get_by_role("list", name="Audit history")
                     expect(reloaded_history).to_contain_text("A profile setting changed")
                     self.assertEqual(reloaded_history.locator("li").filter(
@@ -320,9 +321,9 @@ class AuditHistoryBrowserTests(unittest.TestCase):
                         "Application submitted to the local mock ATS")
                     expect(reloaded_history).to_contain_text(
                         "New source posting attached to an existing job")
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     page.get_by_label("Active profile", exact=True).select_option("other")
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     other_history = page.get_by_role("list", name="Audit history")
                     expect(other_history).to_contain_text("Profile details updated")
                     expect(other_history).not_to_contain_text("A profile setting changed")

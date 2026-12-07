@@ -84,7 +84,7 @@ class RemotiveLinkSafetyBrowserTests(unittest.TestCase):
                             page.locator(".job-list").get_by_role("button", name=re.compile(title)).click()
                             expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
                             expect(page.locator(f'a[href="{unsafe}"]')).to_have_count(0)
-                            link = page.get_by_role("link", name="Open employer application ↗", exact=True)
+                            link = page.get_by_role("link", name="Apply · open saved route ↗", exact=True)
                             saved = page.get_by_role("link", name="Open saved application link ↗", exact=True)
                             if expected_url:
                                 expect(link).to_have_attribute("href", expected_url)

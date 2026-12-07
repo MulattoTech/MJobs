@@ -121,7 +121,7 @@ class UploadedResumeComparisonBrowserTests(unittest.TestCase):
                     expect(page.get_by_role('region', name='Resume keyword alignment preview', exact=True)).to_be_visible()
                     with page.expect_response(lambda response: response.url == origin + '/applications' and
                                               response.request.method == 'POST') as event:
-                        page.get_by_role('button', name='Prepare documents', exact=True).click()
+                        page.get_by_role('button', name="Prepare Application", exact=True).click()
                     operation = event.value.json()
                     with patch.dict('os.environ', MJOBS_DATABASE_URL=database_url,
                                     MJOBS_MOCK_ORIGIN='http://127.0.0.1:1', MJOBS_OUTPUT_DIR=str(root),

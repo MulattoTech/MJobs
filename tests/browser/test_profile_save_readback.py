@@ -16,6 +16,7 @@ from apps.api.main import create_app
 from fixtures.browser_ports import bound_browser_socket
 from packages.persistence.store import Store
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -133,7 +134,7 @@ class ProfileSaveReadbackBrowserTests(unittest.TestCase):
                         self.assertEqual(selector.locator("option:checked").inner_text(), "Synthetic saved profile")
                     page.reload(wait_until="domcontentloaded")
                     expect(selector).to_have_value(saved_id)
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(page.get_by_label("Full name", exact=True)).to_have_value("Synthetic saved profile")
                     # An edit also replaces the existing label without duplicate options.
                     page.get_by_label("Full name", exact=True).fill("Synthetic renamed profile")

@@ -31,7 +31,7 @@ def prepared_application_control_page(outcome, delay_ms=0):
               <section id="job">
                 <h2>Why this match?</h2>
                 <label><input type="checkbox">Order approved skills for this job</label>
-                <button id="prepare">Prepare documents</button>
+                <button id="prepare">Prepare Application</button>
               </section>
               <p id="status" role="status"></p>
               <p id="error" role="alert"></p>
@@ -80,7 +80,7 @@ def prepared_application_control_page(outcome, delay_ms=0):
 class OnboardingBrowserControlTests(unittest.TestCase):
     def test_prepare_waits_past_default_expect_timeout_for_action_completion(self):
         with prepared_application_control_page("COMPLETED", 6500) as page:
-            page.get_by_role("button", name="Prepare documents", exact=True).click()
+            page.get_by_role("button", name="Prepare Application", exact=True).click()
 
             ui_e2e.wait_for_prepared_application_ui(page)
 
@@ -91,7 +91,7 @@ class OnboardingBrowserControlTests(unittest.TestCase):
 
     def test_prepare_keeps_success_and_does_not_click_the_dry_run(self):
         with prepared_application_control_page("COMPLETED") as page:
-            page.get_by_role("button", name="Prepare documents", exact=True).click()
+            page.get_by_role("button", name="Prepare Application", exact=True).click()
 
             ui_e2e.wait_for_prepared_application_ui(page)
 
@@ -101,7 +101,7 @@ class OnboardingBrowserControlTests(unittest.TestCase):
 
     def test_prepare_terminal_failure_does_not_pass_after_busy_clears(self):
         with prepared_application_control_page("FAILED") as page:
-            page.get_by_role("button", name="Prepare documents", exact=True).click()
+            page.get_by_role("button", name="Prepare Application", exact=True).click()
 
             with self.assertRaisesRegex(AssertionError, "Application details"):
                 ui_e2e.wait_for_prepared_application_ui(page)
@@ -111,7 +111,7 @@ class OnboardingBrowserControlTests(unittest.TestCase):
 
     def test_prepare_that_never_completes_stays_bounded(self):
         with prepared_application_control_page("PENDING") as page:
-            page.get_by_role("button", name="Prepare documents", exact=True).click()
+            page.get_by_role("button", name="Prepare Application", exact=True).click()
 
             with self.assertRaisesRegex(AssertionError, "New profile"):
                 ui_e2e.wait_for_prepared_application_ui(page, timeout=120)
@@ -122,7 +122,7 @@ class OnboardingBrowserControlTests(unittest.TestCase):
 
     def test_prepare_still_requires_enabled_dry_run_after_navigation(self):
         with prepared_application_control_page("DRY_RUN_DISABLED") as page:
-            page.get_by_role("button", name="Prepare documents", exact=True).click()
+            page.get_by_role("button", name="Prepare Application", exact=True).click()
 
             with self.assertRaisesRegex(AssertionError, "Run dry-run"):
                 ui_e2e.wait_for_prepared_application_ui(page)

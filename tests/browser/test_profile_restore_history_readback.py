@@ -20,6 +20,7 @@ from fixtures.browser_ports import bound_browser_socket
 from packages.persistence.store import Store
 from services.data_export import export_profile_backup
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -89,7 +90,7 @@ class ProfileRestoreHistoryReadbackBrowserTests(unittest.TestCase):
                     page.on('request', lambda request: requests.append(
                         (request.method, urlsplit(request.url).path)))
                     page.goto(origin, wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
 
                     backup_file = page.get_by_label(
                         'Choose a JSON backup file (maximum 5 MiB)', exact=True)
@@ -157,13 +158,13 @@ class ProfileRestoreHistoryReadbackBrowserTests(unittest.TestCase):
 
                     # Reload must reconstruct the archive from durable API state.
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(page.get_by_label('Active profile', exact=True)).to_have_value(restored_id)
                     expect(history).to_contain_text('HIGH_MATCH_JOB')
                     self.assertEqual(page.request.get(heatmap_url).json(), restored_heatmap)
                     # Tab navigation unmounts ProfileRestore independently of a page reload.
                     page.get_by_role('button', name=re.compile(r'^Jobs\b')).click()
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(history).to_contain_text('HIGH_MATCH_JOB')
 
                     history_url = f'**/profile-restores/{restored_id}/history'
@@ -171,7 +172,7 @@ class ProfileRestoreHistoryReadbackBrowserTests(unittest.TestCase):
                         route.fulfill(status=503, json={'detail': 'PRIVATE_SYNTHETIC_ERROR'})
                     page.route(history_url, fail_read)
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(history.get_by_role('alert')).to_contain_text('could not be loaded')
                     expect(history).not_to_contain_text('HIGH_MATCH_JOB')
                     expect(history).not_to_contain_text('PRIVATE_SYNTHETIC_ERROR')
@@ -184,7 +185,7 @@ class ProfileRestoreHistoryReadbackBrowserTests(unittest.TestCase):
                         pending.append((route, route.fetch()))
                     page.route(history_url, delay_read)
                     page.get_by_role('button', name=re.compile(r'^Jobs\b')).click()
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(history).to_contain_text('Loading recovered history')
                     # Wait on the actual intercepted read, not a timing assumption.
                     deadline = time.monotonic() + 10
@@ -207,7 +208,7 @@ class ProfileRestoreHistoryReadbackBrowserTests(unittest.TestCase):
                     # Late reads after unmount cannot populate a fresh component instance.
                     page.route(history_url, delay_read)
                     page.get_by_role('button', name=re.compile(r'^Jobs\b')).click()
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(history).to_contain_text('Loading recovered history')
                     deadline = time.monotonic() + 10
                     while not pending and time.monotonic() < deadline:
@@ -220,7 +221,7 @@ class ProfileRestoreHistoryReadbackBrowserTests(unittest.TestCase):
                     # Flush fetch completion and a browser presentation cycle before asserting isolation.
                     page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
                     page.unroute(history_url, delay_read)
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(history).to_contain_text('No recovered company discovery history')
                     expect(history).not_to_contain_text('HIGH_MATCH_JOB')
 

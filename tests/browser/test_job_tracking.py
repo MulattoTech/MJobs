@@ -16,6 +16,7 @@ from packages.persistence import models as m
 from packages.persistence.store import Store, upsert
 from services.discovery.manual_capture import capture_manual_job
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 class JobTrackingBrowserTests(unittest.TestCase):
@@ -180,7 +181,7 @@ class JobTrackingBrowserTests(unittest.TestCase):
                     expect(detail.get_by_role("list", name="Job tracking history").get_by_text(
                         "Ask about the on-call rotation.", exact=True)).to_have_count(0)
 
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(page.get_by_label("Fact text").first).to_have_value(
                         "Other profile confidential fact")
                     page.get_by_role("button", name="Sources", exact=True).click()
@@ -201,7 +202,7 @@ class JobTrackingBrowserTests(unittest.TestCase):
                     expect(remote_preference).to_have_value("ANY")
                     expect(employment_type).to_have_value("FULL_TIME")
                     self.assertEqual(len(stalled_profile_reads), 1)
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(page.get_by_label("Fact text", exact=True)).to_have_count(0)
                     expect(page.get_by_label("Answer text", exact=True)).to_have_count(0)
                     stalled_profile_reads.pop().continue_()

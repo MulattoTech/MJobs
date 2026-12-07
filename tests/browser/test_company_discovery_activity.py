@@ -20,6 +20,7 @@ from services.company_discovery.domains import record_company_domain
 from services.discovery.sources.collect import collect_source, configure_source
 from tests.integration.test_greenhouse import RAW
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -130,7 +131,7 @@ class CompanyDiscoveryActivityBrowserTests(unittest.TestCase):
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     page.goto(origin, wait_until="domcontentloaded")
                     page.locator("#active-profile").select_option("fixture")
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     activity = page.get_by_role("list", name="Company discovery activity")
                     expect(activity).to_contain_text("Discovered Acme Systems")
                     expect(activity).to_contain_text("Added direct employer source")
@@ -152,15 +153,15 @@ class CompanyDiscoveryActivityBrowserTests(unittest.TestCase):
                         page.get_by_role("button", name="Refresh activity", exact=True).click()
                     expect(activity).to_contain_text("Discovered Acme Systems")
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     reloaded = page.get_by_role("list", name="Company discovery activity")
                     expect(reloaded).to_contain_text("Discovered Acme Systems")
                     expect(reloaded).to_contain_text("Added direct employer source")
                     expect(reloaded).not_to_contain_text("OTHER_PROFILE_BROWSER_SECRET")
 
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     page.get_by_label("Active profile", exact=True).select_option("other")
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     other_activity = page.get_by_role("list", name="Company discovery activity")
                     expect(other_activity).to_contain_text("Discovered Acme Systems")
                     expect(other_activity).not_to_contain_text("Company discovery attempt needs review.")
@@ -177,7 +178,7 @@ class CompanyDiscoveryActivityBrowserTests(unittest.TestCase):
 
                     for destination in ("Activity", "Diagnostics"):
                         with self.subTest(destination=destination):
-                            page.get_by_role("button", name="Profile", exact=True).click()
+                            navigate_to_tab(page, "Profile")
                             page.get_by_label("Active profile", exact=True).select_option("other")
                             page.get_by_role("button", name=destination, exact=True).click()
                             with page.expect_response(lambda response:
@@ -197,7 +198,7 @@ class CompanyDiscoveryActivityBrowserTests(unittest.TestCase):
                             )
                             expect(panel).to_contain_text(expected_failure)
 
-                            page.get_by_role("button", name="Profile", exact=True).click()
+                            navigate_to_tab(page, "Profile")
                             held = []
                             activity_url = f"{origin}/profiles/fixture/company-discovery/activity?*"
 

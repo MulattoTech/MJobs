@@ -121,7 +121,7 @@ class ResumeStoryReuseBrowserTests(unittest.TestCase):
                         lambda response: response.url == origin + "/applications"
                         and response.request.method == "POST"
                     ) as queued:
-                        page.get_by_role("button", name="Prepare documents", exact=True).click()
+                        page.get_by_role("button", name="Prepare Application", exact=True).click()
                     operation = queued.value.json()
                     body = queued.value.request.post_data_json
                     self.assertEqual(body["resume_story_ids"], [story["story_id"]])

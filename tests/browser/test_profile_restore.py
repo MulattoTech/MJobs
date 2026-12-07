@@ -16,6 +16,7 @@ from fixtures.browser_ports import bound_browser_socket
 from packages.persistence.store import Store
 from services.data_export import export_profile_backup
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -73,7 +74,7 @@ class ProfileRestoreBrowserTests(unittest.TestCase):
                     page.on('request', lambda request: requests.append(
                         (request.method, urlsplit(request.url).path)))
                     page.goto(origin, wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
 
                     backup_file = page.get_by_label(
                         'Choose a JSON backup file (maximum 5 MiB)', exact=True)
@@ -117,7 +118,7 @@ class ProfileRestoreBrowserTests(unittest.TestCase):
                                         for row in store.profile(restored_id)['facts']))
 
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(page.get_by_label('Active profile', exact=True)).to_have_value(restored_id)
                     expect(page.get_by_label('Email', exact=True)).to_have_value(source['email'])
                     self.assertEqual(store.profile(restored_id)['email'], source['email'])

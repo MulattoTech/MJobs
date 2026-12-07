@@ -89,7 +89,7 @@ class ResumeExperienceRewriteBrowserTests(unittest.TestCase):
                     self.assertTrue(alignment.json()['read_only'])
                     with page.expect_response(lambda response:response.url==origin+'/applications' and
                                               response.request.method=='POST') as event:
-                        page.get_by_role('button',name='Prepare documents',exact=True).click()
+                        page.get_by_role('button',name="Prepare Application",exact=True).click()
                     operation=event.value.json();payload=event.value.request.post_data_json
                     self.assertEqual(payload['expected_profile_version'],alignment.json()['profile_version'])
                     self.assertEqual(payload['expected_job_fingerprint'],alignment.json()['job_fingerprint'])

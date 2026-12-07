@@ -19,6 +19,7 @@ from services.discovery.pipeline import discover
 from services.documents.generate import prepare
 from services.audit_history import record_job_merged
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -66,7 +67,7 @@ class AuditSubjectHistoryBrowserTests(unittest.TestCase):
                     page.goto(origin)
                     page.evaluate("localStorage.setItem('mjobs-profile','fixture')")
                     page.reload()
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     history = page.get_by_role("list", name="Audit history")
                     discovered = history.get_by_role("listitem").filter(has_text="JOB_DISCOVERED")
                     expect(discovered.first).to_be_visible()
@@ -76,7 +77,7 @@ class AuditSubjectHistoryBrowserTests(unittest.TestCase):
                         connection.execute(update(m.jobs).values(title="Renamed current job"))
                         connection.execute(update(m.companies).values(name="Renamed current employer"))
                     page.reload()
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     history = page.get_by_role("list", name="Audit history")
                     discovered = history.get_by_role("listitem").filter(has_text="JOB_DISCOVERED")
                     expect(discovered.first).to_be_visible()
@@ -87,7 +88,7 @@ class AuditSubjectHistoryBrowserTests(unittest.TestCase):
                             title="Engineer api_key=SYNTHETIC_PRIVATE_ACTIVITY"))
                         record_job_merged(connection, "fixture", job_id, "browser-private-posting")
                     page.reload()
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     history = page.get_by_role("list", name="Audit history")
                     merged = history.get_by_role("listitem").filter(has_text="JOB_MERGED")
                     expect(merged).to_contain_text("Details withheld")
@@ -97,9 +98,9 @@ class AuditSubjectHistoryBrowserTests(unittest.TestCase):
                     before = {e["id"]: e for e in initial_api["events"] if e["type"] == "JOB_DISCOVERED"}
                     after = {e["id"]: e for e in response.json()["events"] if e["type"] == "JOB_DISCOVERED"}
                     self.assertEqual(after, before)
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     page.get_by_label("Active profile", exact=True).select_option("other")
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     other = page.get_by_role("list", name="Audit history")
                     expect(other).to_contain_text("Profile details updated")
                     expect(other).not_to_contain_text("Documents prepared")

@@ -28,6 +28,7 @@ from services.documents.history import application_documents
 from services.documents.uploads import save_resume
 from tests.integration.test_spine import PROFILE
 from workers.tasks import execute_operation
+from cli.ui_navigation import navigate_to_tab
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -130,7 +131,7 @@ class SearchHistoryConnectedBrowserTests(unittest.TestCase):
                         result = execute_operation(op_id)
                     self.assertEqual(result["status"], "COMPLETED", result)
                     expect(page.locator(".job-card").filter(has_text=title)).to_have_count(0)
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     row = page.get_by_role("table", name="Saved search runs for profile fixture").get_by_role(
                         "row", name="Scheduled fixture search", exact=False,
                     )
@@ -318,7 +319,7 @@ class SearchHistoryConnectedBrowserTests(unittest.TestCase):
                         self.assertEqual({item["search_profile_id"] for item in new_runs}, {saved_search_id})
                         with page.expect_response(lambda response:
                                 urlsplit(response.url).path == history_path):
-                            page.get_by_role("button", name="Activity", exact=True).click()
+                            navigate_to_tab(page, "Activity")
                         with page.expect_response(lambda response:
                                 urlsplit(response.url).path == "/operations"):
                             page.get_by_role("button", name="Refresh activity", exact=True).click()
@@ -352,7 +353,7 @@ class SearchHistoryConnectedBrowserTests(unittest.TestCase):
 
                         with page.expect_response(lambda response:
                                 urlsplit(response.url).path == history_path):
-                            page.get_by_role("button", name="Activity", exact=True).click()
+                            navigate_to_tab(page, "Activity")
                         expect(table).to_be_visible()
                         self.assertTrue(all(item["profile_id"] == "fixture" for item in new_runs))
 
@@ -448,7 +449,7 @@ class SearchHistoryConnectedBrowserTests(unittest.TestCase):
                         expect(page.get_by_label("Active profile", exact=True)).to_have_value("fixture")
                         with page.expect_response(lambda response:
                                 urlsplit(response.url).path == history_path):
-                            page.get_by_role("button", name="Activity", exact=True).click()
+                            navigate_to_tab(page, "Activity")
                         reloaded_panel = page.get_by_role("region", name="Search history", exact=True)
                         reloaded_table = reloaded_panel.get_by_role(
                             "table", name="Saved search runs for profile fixture")
@@ -716,7 +717,7 @@ def test_backend_valid_source_labels_survive_api_history_readback_and_reload(rec
         history_url = origin + "/profiles/fixture/search-history?limit=50"
         with page.expect_response(lambda response:
                 response.url == history_url and response.request.method == "GET") as initial:
-            page.get_by_role("button", name="Activity", exact=True).click()
+            navigate_to_tab(page, "Activity")
         initial_table = verify_history(initial.value, "fixture", "initial_readback")
         saved_search_cell = initial_table.get_by_role("cell").filter(has_text="Unicode ID receipt search")
         expect(saved_search_cell.get_by_role("button", name="Review jobs", exact=True)).to_be_visible()
@@ -725,7 +726,7 @@ def test_backend_valid_source_labels_survive_api_history_readback_and_reload(rec
         expect(page.get_by_label("Active profile", exact=True)).to_have_value("fixture")
         with page.expect_response(lambda response:
                 response.url == history_url and response.request.method == "GET") as reloaded:
-            page.get_by_role("button", name="Activity", exact=True).click()
+            navigate_to_tab(page, "Activity")
         verify_history(reloaded.value, "fixture", "reload")
 
         other_url = origin + "/profiles/other/search-history?limit=50"

@@ -19,6 +19,7 @@ from packages.persistence.store import Store
 from services.discovery.pipeline import discover
 from services.documents.generate import prepare
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 class ApplicationNavigationRestoreTests(unittest.TestCase):
@@ -120,8 +121,7 @@ class ApplicationNavigationRestoreTests(unittest.TestCase):
                         context.close()
                         browser.close()
                         return
-                    page.get_by_role('navigation', name='Main navigation').get_by_role(
-                        'button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     heading = page.get_by_role('heading', name='Your experience, in your words.', exact=True)
                     expect(heading).to_be_visible()
                     release.set()

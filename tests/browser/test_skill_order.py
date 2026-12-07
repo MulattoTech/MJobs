@@ -25,7 +25,7 @@ from workers.tasks import execute_operation
 
 class SkillOrderBrowserTests(unittest.TestCase):
     def preview_alignment(self, page, origin, *, explicit=False):
-        prepare_button = page.get_by_role('button', name='Prepare documents', exact=True)
+        prepare_button = page.get_by_role('button', name="Prepare Application", exact=True)
         expect(prepare_button).to_be_disabled()
         with page.expect_response(lambda response:
                                   response.url.endswith('/resume-alignment-preview') and
@@ -108,7 +108,7 @@ class SkillOrderBrowserTests(unittest.TestCase):
                     snapshot = self.preview_alignment(page, origin)
                     with page.expect_response(lambda response: response.url == origin + '/applications' and
                                               response.request.method == 'POST') as event:
-                        page.get_by_role('button', name='Prepare documents', exact=True).click()
+                        page.get_by_role('button', name="Prepare Application", exact=True).click()
                     operation = event.value.json()
                     self.assert_prepared_snapshot(event.value.request.post_data_json, snapshot)
                     with patch.dict('os.environ', MJOBS_DATABASE_URL=store.url,
@@ -143,7 +143,7 @@ class SkillOrderBrowserTests(unittest.TestCase):
                     snapshot = self.preview_alignment(page, origin, explicit=True)
                     with page.expect_response(lambda response: response.url == origin + '/applications' and
                                               response.request.method == 'POST') as event:
-                        page.get_by_role('button', name='Prepare documents', exact=True).click()
+                        page.get_by_role('button', name="Prepare Application", exact=True).click()
                     operation = event.value.json()
                     queued = event.value.request.post_data_json
                     self.assert_prepared_snapshot(queued, snapshot)
@@ -222,7 +222,7 @@ class SkillOrderBrowserTests(unittest.TestCase):
                     expect(opt).not_to_be_checked();opt.check()
                     snapshot = self.preview_alignment(page, origin)
                     with page.expect_response(lambda response:response.url==origin+'/applications' and response.request.method=='POST') as event:
-                        page.get_by_role('button',name='Prepare documents',exact=True).click()
+                        page.get_by_role('button',name="Prepare Application",exact=True).click()
                     operation=event.value.json()
                     self.assert_prepared_snapshot(event.value.request.post_data_json, snapshot)
                     with patch.dict('os.environ',MJOBS_DATABASE_URL=store.url,MJOBS_MOCK_ORIGIN='http://127.0.0.1:1',
@@ -359,13 +359,13 @@ class SkillOrderBrowserTests(unittest.TestCase):
                     page.get_by_label('Include Python',exact=True).uncheck()
                     page.get_by_label('Include Built Python APIs for internal teams.',exact=True).uncheck()
                     operation_count=store.count(m.operations.name)
-                    expect(page.get_by_role('button',name='Prepare documents',exact=True)).to_be_disabled()
+                    expect(page.get_by_role('button',name="Prepare Application",exact=True)).to_be_disabled()
                     expect(page.get_by_text('0 of 3 approved facts selected. Choose at least one.',exact=True)).to_be_visible()
                     self.assertEqual(store.count(m.operations.name),operation_count)
                     page.get_by_label('Include Python',exact=True).check()
                     snapshot = self.preview_alignment(page, origin, explicit=True)
                     with page.expect_response(lambda response:response.url==origin+'/applications' and response.request.method=='POST') as event:
-                        page.get_by_role('button',name='Prepare documents',exact=True).click()
+                        page.get_by_role('button',name="Prepare Application",exact=True).click()
                     operation=event.value.json()
                     self.assert_prepared_snapshot(event.value.request.post_data_json, snapshot)
                     with patch.dict('os.environ',MJOBS_DATABASE_URL=store.url,MJOBS_MOCK_ORIGIN='http://127.0.0.1:1',MJOBS_OUTPUT_DIR=str(root),MJOBS_OPERATION_MODE='FIXTURE'):
@@ -385,7 +385,7 @@ class SkillOrderBrowserTests(unittest.TestCase):
                     contact_option=page.get_by_label('Include saved resume contact details',exact=True)
                     expect(contact_option).not_to_be_checked();contact_option.check()
                     with page.expect_response(lambda response:response.url==origin+'/applications' and response.request.method=='POST') as event:
-                        page.get_by_role('button',name='Prepare documents',exact=True).click()
+                        page.get_by_role('button',name="Prepare Application",exact=True).click()
                     operation=event.value.json()
                     with patch.dict('os.environ',MJOBS_DATABASE_URL=store.url,MJOBS_MOCK_ORIGIN='http://127.0.0.1:1',MJOBS_OUTPUT_DIR=str(root),MJOBS_OPERATION_MODE='FIXTURE'):
                         self.assertEqual(execute_operation(operation['operation_id'])['status'],'COMPLETED')
@@ -416,7 +416,7 @@ class SkillOrderBrowserTests(unittest.TestCase):
                     expect(wording_review.get_by_role('status')).to_contain_text('Every rewrite was explicitly reviewed.')
                     snapshot = self.preview_alignment(page, origin, explicit=True)
                     with page.expect_response(lambda response:response.url==origin+'/applications' and response.request.method=='POST') as event:
-                        page.get_by_role('button',name='Prepare documents',exact=True).click()
+                        page.get_by_role('button',name="Prepare Application",exact=True).click()
                     operation=event.value.json()
                     queued=event.value.request.post_data_json
                     self.assert_prepared_snapshot(queued, snapshot)
@@ -509,7 +509,7 @@ class SkillOrderBrowserTests(unittest.TestCase):
                     expect(wording_review.get_by_role('status')).to_contain_text('Every rewrite was explicitly reviewed.')
                     snapshot=self.preview_alignment(page,origin,explicit=True)
                     with page.expect_response(lambda response:response.url==origin+'/applications' and response.request.method=='POST') as event:
-                        page.get_by_role('button',name='Prepare documents',exact=True).click()
+                        page.get_by_role('button',name="Prepare Application",exact=True).click()
                     operation=event.value.json();queued=event.value.request.post_data_json
                     self.assert_prepared_snapshot(queued,snapshot)
                     self.assertEqual(queued['tailor_fact_rewrites'],[
@@ -586,7 +586,7 @@ class SkillOrderBrowserTests(unittest.TestCase):
                     snapshot = self.preview_alignment(page, origin)
                     with page.expect_response(lambda response:response.url==origin+'/applications' and
                                               response.request.method=='POST') as event:
-                        page.get_by_role('button',name='Prepare documents',exact=True).click()
+                        page.get_by_role('button',name="Prepare Application",exact=True).click()
                     operation=event.value.json()
                     self.assert_prepared_snapshot(event.value.request.post_data_json, snapshot)
                     with patch.dict('os.environ',MJOBS_DATABASE_URL=store.url,MJOBS_MOCK_ORIGIN='http://127.0.0.1:1',

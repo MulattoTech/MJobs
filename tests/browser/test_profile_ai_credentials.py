@@ -14,6 +14,7 @@ from fixtures.browser_ports import bound_browser_socket
 from packages.persistence import models as m
 from tests.integration import test_profile_ai_credentials as contract
 from workers.tasks import execute_operation
+from cli.ui_navigation import navigate_to_tab
 
 
 class ProfileAICredentialBrowserTests(unittest.TestCase):
@@ -64,7 +65,7 @@ class ProfileAICredentialBrowserTests(unittest.TestCase):
                     page.route('**/*', local_only)
                     page.goto(origin, wait_until='domcontentloaded')
                     page.locator('#active-profile').select_option('fixture')
-                    page.get_by_role('button', name='AI Settings', exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     credentials = page.get_by_role('region', name='Provider credentials')
                     openai = credentials.get_by_role('group', name='OpenAI')
                     field = openai.get_by_label('OpenAI credential', exact=True)
@@ -105,7 +106,7 @@ class ProfileAICredentialBrowserTests(unittest.TestCase):
                     self.assertEqual(len(fixture.requests), 1)
                     self.assertEqual(fixture.requests[0].headers['authorization'], 'Bearer synthetic-browser-rotated-key')
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='AI Settings', exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     history = page.get_by_role('region', name='AI evaluation history', exact=True)
                     expect(history).to_contain_text("this profile's saved OpenAI credential")
                     expect(history).to_contain_text('Synthetic controlled transport response')

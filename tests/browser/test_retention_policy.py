@@ -17,6 +17,7 @@ from apps.api.main import create_app
 from fixtures.browser_ports import bound_browser_socket
 from packages.persistence.store import Store
 from workers.transient_retention import CONFIG_ENV
+from cli.ui_navigation import navigate_to_tab
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -93,7 +94,7 @@ class RetentionPolicyBrowserTests(unittest.TestCase):
                         with page.expect_response(lambda response:
                                 response.request.method == "GET"
                                 and urlsplit(response.url).path == "/retention/policy") as initial:
-                            page.get_by_role("button", name="Activity", exact=True).click()
+                            navigate_to_tab(page, "Activity")
                         initial_response = initial.value
                         self.assertEqual(initial_response.status, 200, initial_response.text())
                         self.assertFalse(initial_response.json()["enabled"])
@@ -127,7 +128,7 @@ class RetentionPolicyBrowserTests(unittest.TestCase):
                         with page.expect_response(lambda response:
                                 response.request.method == "GET"
                                 and urlsplit(response.url).path == "/retention/policy") as reloaded:
-                            page.get_by_role("button", name="Activity", exact=True).click()
+                            navigate_to_tab(page, "Activity")
                         reloaded_response = reloaded.value
                         self.assertEqual(reloaded_response.status, 200, reloaded_response.text())
                         self.assertEqual(reloaded_response.json()["revision"], 1)

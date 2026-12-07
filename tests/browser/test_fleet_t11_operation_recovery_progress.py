@@ -16,6 +16,7 @@ from fixtures.browser_ports import bound_browser_socket
 from fixtures.mock_server import fixture_server
 from tests.integration.test_fleet_t11_operation_recovery_progress import RecoveryProgressFixture
 from workers.tasks import execute_operation
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,7 +66,7 @@ class FleetT11OperationRecoveryProgressBrowserTests(unittest.TestCase):
                         def open_activity():
                             page.goto(origin, wait_until="domcontentloaded")
                             with page.expect_response(lambda response: urlsplit(response.url).path == progress_path):
-                                page.get_by_role("button", name="Activity", exact=True).click()
+                                navigate_to_tab(page, "Activity")
                             return page.get_by_role("region", name="Saved operation progress", exact=True)
 
                         def assert_pending(panel):
