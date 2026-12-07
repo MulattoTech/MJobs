@@ -6,6 +6,10 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE_REVISION = "a3551f268e8cadb4152068ca83c1357e71417154"
+LINKEDIN_TAXONOMY_FALSE_POSITIVE = (
+    "214bb9e0ffc8fbe3086070fd386fb54ee3ab9e68:"
+    "contracts/semantic_field_taxonomy.v1.json:linkedin-client-id:24"
+)
 EXACT_FINGERPRINT = re.compile(r"[0-9a-f]{40}:[^:\r\n*?]+:[a-z0-9-]+:[1-9][0-9]*")
 
 
@@ -30,3 +34,9 @@ def test_ignore_file_has_no_rule_path_or_wildcard_exemptions():
     for broad in ("generic-api-key", "docs/evidence/*", "*:path:generic-api-key:1",
                   EVIDENCE_REVISION + ":path:generic-api-key:*"):
         assert EXACT_FINGERPRINT.fullmatch(broad) is None
+
+
+def test_linkedin_taxonomy_false_positive_uses_only_its_exact_fingerprint():
+    entries = fingerprints()
+    assert entries.count(LINKEDIN_TAXONOMY_FALSE_POSITIVE) == 1
+    assert all(EXACT_FINGERPRINT.fullmatch(entry) for entry in entries)

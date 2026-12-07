@@ -1,6 +1,4 @@
 # Reviewed historical false positives only; no rule or directory-wide suppression.
-# Public taxonomy field alias, not a LinkedIn OAuth client ID.
-214bb9e0ffc8fbe3086070fd386fb54ee3ab9e68:contracts/semantic_field_taxonomy.v1.json:linkedin-client-id:24
 # Verified SHA-256 of committed tests/unit/test_agent_dashboard_api.py; not a credential.
 12e9165538d571809af8e5270c39e6eca59d788b:docs/evidence/2026-10-11-dashboard-log-confinement.json:generic-api-key:10
 # Evidence file/container SHA-256 digest; not a credential
