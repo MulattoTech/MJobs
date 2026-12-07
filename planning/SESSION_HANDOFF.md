@@ -11,6 +11,18 @@
 - Local candidate checks passed for catalogue, progress, dashboard, repository policy, agent skills and strict offline MJ-REQ-292 ledger replay (60/60). Product tests are attributed to the validator runs in the evidence record.
 - Awaiting independent review and publication scheduling by the integration coordinator. Full requirement acceptance remains unestablished. The source-policy revocation gap, actual Codex and physical host interruptions, and live provider/ATS continuity remain open. Real external application submission is off.
 
+# 2026-12-06 — MJ-REQ-183 Worker Health
+
+Issue #184 is implemented as a scoped worker health API and Activity dashboard on branch orchestrator/worker-health/root. Draft PR [#1126](https://github.com/MulattoTech/MJobs/pull/1126) is open at 208a2a3c3d9cadfb69ec1e02cef62339296a6fae; the PR queue and task handoff point to this exact head. Acceptance remains PARTIAL pending exact-head hosted checks and independent review.
+
+Local verification on the implementation source: affected Python 16 passed; web tests 1,301 passed; production build/typecheck and lint passed; catalogue, progress validation, dashboard currency, skill validation, provenance and preflight passed. Full tests/unit did not collect on Windows because fcntl is unavailable and markdown is missing. Live Redis/RQ and browser E2E were not run.
+
+Hosted CI is queued/running. The initial Orchestrator review attempt ended without submitting; retry it and monitor CI, then address any actionable findings before marking the task complete.
+
+Earlier checkpoint history follows unchanged.
+
+---
+
 ## MJ-REQ-292 acceptance checkpoint
 
 - Protected source 7ed612ede926add62fb7107b617dab32d30d62f2 from PR #1114 passed all 60 steps in guarded run mj292-protected-yubhub-7ed612ede926-v2. The independently approved journey SHA-256 is 33214f3e261920d247ac099cd98cd36e82fcb8c1756a4cb60f74961f36ae1a36.
