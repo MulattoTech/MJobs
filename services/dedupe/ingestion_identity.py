@@ -1,5 +1,6 @@
 """Conservative attachment of new source postings; never merge existing jobs."""
 import hashlib
+from typing import Literal, NamedTuple
 from urllib.parse import urlsplit
 
 from sqlalchemy import select, text
@@ -39,24 +40,42 @@ def specific_application_url(value):
     return canonical
 
 
-def canonical_ingestion_job(connection, *, company_id, proposed_id, posting_id, application_url,
-                            provider, tenant, requisition, batch_identities):
-    """Return the existing job to retain, or None to create the native identity.
+class CanonicalIngestionDecision(NamedTuple):
+    """Selection evidence with the full legacy job value.
+
+    The container is immutable; its job is an ordinary copied dict, not a deeply
+    immutable snapshot. Reasons describe this lookup, not durable event counts.
+    """
+
+    job: dict | None
+    reason: Literal[
+        'EXISTING_POSTING_BINDING',
+        'EXISTING_PROPOSED_JOB',
+        'UNIQUE_ATS_IDENTITY',
+        'UNIQUE_SPECIFIC_APPLICATION_ROUTE',
+        'NO_SAFE_TARGET',
+    ]
+
+
+def canonical_ingestion_decision(connection, *, company_id, proposed_id, posting_id, application_url,
+                                 provider, tenant, requisition, batch_identities):
+    """Select the existing job and report the evidence used by this lookup.
 
     Callers hold the company ingestion lock. Posting identity and already-created
-    native jobs are sticky. Only an unambiguous exact route within the same stored
-    company can attach a new posting; historic duplicate jobs remain reviewable.
-    Route reads never take locks before the job lock used by application code.
+    proposed jobs are sticky. Selection does not establish a duplicate, creation,
+    source transition, or committed ingestion event. A missing target does not
+    establish that a caller subsequently created a job.
     """
     existing_id = connection.execute(select(m.postings.c.job_id).where(
         m.postings.c.id == posting_id)).scalar_one_or_none()
+    existing_reason = ('EXISTING_POSTING_BINDING' if existing_id else 'EXISTING_PROPOSED_JOB')
     existing_id = existing_id or proposed_id
     existing = connection.execute(select(m.jobs).where(
         m.jobs.c.id == existing_id).with_for_update()).mappings().one_or_none()
     if existing is not None:
         if existing['company_id'] != company_id:
             raise ValueError('SOURCE_VALUE_CANONICAL_IDENTITY_MISMATCH')
-        return dict(existing)
+        return CanonicalIngestionDecision(dict(existing), existing_reason)
     # A stable ATS tenant/requisition pair is stronger than a particular
     # application URL. Employer URLs can change (or an aggregator may expose a
     # different apply URL) while the requisition and canonical job remain the
@@ -75,22 +94,22 @@ def canonical_ingestion_job(connection, *, company_id, proposed_id, posting_id, 
                 m.jobs.c.company_id == company_id,
             ).with_for_update()).mappings().one_or_none()
             if native_target is not None:
-                return dict(native_target)
+                return CanonicalIngestionDecision(dict(native_target), 'UNIQUE_ATS_IDENTITY')
         elif len(native_job_ids) > 1:
-            return None
+            return CanonicalIngestionDecision(None, 'NO_SAFE_TARGET')
     url = specific_application_url(application_url)
     if not url:
-        return None
+        return CanonicalIngestionDecision(None, 'NO_SAFE_TARGET')
     routes = connection.execute(select(m.routes).where(m.routes.c.company_id == company_id)).mappings().all()
     matching = [route for route in routes if specific_application_url(route['url']) == url]
     job_ids = {route['job_id'] for route in matching}
     if len(job_ids) != 1:
-        return None
+        return CanonicalIngestionDecision(None, 'NO_SAFE_TARGET')
     target = connection.execute(select(m.jobs).where(
         m.jobs.c.id == next(iter(job_ids)), m.jobs.c.company_id == company_id
     ).with_for_update()).mappings().one_or_none()
     if target is None:
-        return None
+        return CanonicalIngestionDecision(None, 'NO_SAFE_TARGET')
     # Explicitly different native requisitions from one provider/tenant outrank
     # a reused application URL. Check preserved candidates as well as the route
     # because the first arrival may have been an aggregator.
@@ -102,8 +121,26 @@ def canonical_ingestion_job(connection, *, company_id, proposed_id, posting_id, 
     native_identities.extend((value['attributes'].get('provider'), value['attributes'].get('tenant'),
                               value['requisition']) for value in candidates)
     if any(p == provider and t == tenant and r != requisition for p, t, r in native_identities):
-        return None
+        return CanonicalIngestionDecision(None, 'NO_SAFE_TARGET')
     # A preparation/refresh may have changed the route while we waited for job.
     current_routes = connection.execute(select(m.routes.c.url).where(
         m.routes.c.id.in_([route['id'] for route in matching]))).scalars()
-    return dict(target) if any(specific_application_url(value) == url for value in current_routes) else None
+    return (CanonicalIngestionDecision(dict(target), 'UNIQUE_SPECIFIC_APPLICATION_ROUTE')
+            if any(specific_application_url(value) == url for value in current_routes)
+            else CanonicalIngestionDecision(None, 'NO_SAFE_TARGET'))
+
+
+def canonical_ingestion_job(connection, *, company_id, proposed_id, posting_id, application_url,
+                            provider, tenant, requisition, batch_identities):
+    """Return the existing job to retain, or None to create the native identity.
+
+    Callers hold the company ingestion lock. Posting identity and already-created
+    native jobs are sticky. Only an unambiguous exact route within the same stored
+    company can attach a new posting; historic duplicate jobs remain reviewable.
+    Route reads never take locks before the job lock used by application code.
+    """
+    return canonical_ingestion_decision(
+        connection, company_id=company_id, proposed_id=proposed_id, posting_id=posting_id,
+        application_url=application_url, provider=provider, tenant=tenant,
+        requisition=requisition, batch_identities=batch_identities,
+    ).job
