@@ -3,8 +3,8 @@ import { JSDOM } from 'jsdom';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { getByRole } from '@testing-library/dom';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, getByRole } from '@testing-library/dom';
+import { describe, expect, it, vi } from 'vitest';
 import { SelectableCard } from './selectable-card';
 
 const mainSource = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
@@ -56,8 +56,10 @@ describe('selectable cards in the Jobs and Applications views', () => {
     const dom = new JSDOM('<div id="root"></div>');
     const previousWindow = globalThis.window;
     const previousDocument = globalThis.document;
+    const previousActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
     globalThis.window = dom.window as unknown as Window & typeof globalThis;
     globalThis.document = dom.window.document;
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const root = createRoot(dom.window.document.querySelector('#root')!);
 
     try {
@@ -78,6 +80,41 @@ describe('selectable cards in the Jobs and Applications views', () => {
       await act(async () => root.unmount());
       globalThis.window = previousWindow;
       globalThis.document = previousDocument;
+      (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
+    }
+  });
+
+  it('keeps bulk selection beside the card and does not activate the card when selected', async () => {
+    const onSelect = vi.fn();
+    const onActivate = vi.fn();
+    const dom = new JSDOM('<div id="root"></div>');
+    const previousWindow = globalThis.window;
+    const previousDocument = globalThis.document;
+    const previousActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
+    globalThis.window = dom.window as unknown as Window & typeof globalThis;
+    globalThis.document = dom.window.document;
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const root = createRoot(dom.window.document.querySelector('#root')!);
+
+    try {
+      await act(async () => root.render(<SelectableCard
+        company="Acme Corp"
+        title="Platform Engineer"
+        badge="Ready"
+        summary="Remote"
+        bulkSelection={{ id: 'job-1', selected: false, disabled: false, onChange: onSelect }}
+        onActivate={onActivate}
+      />));
+      const checkbox = getByRole(dom.window.document.body, 'checkbox', { name: 'Select Acme Corp Platform Engineer for bulk actions' });
+      fireEvent.click(checkbox);
+      expect(onSelect).toHaveBeenCalledWith(true);
+      expect(onActivate).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => root.unmount());
+      globalThis.window = previousWindow;
+      globalThis.document = previousDocument;
+      (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
+      dom.window.close();
     }
   });
 });
