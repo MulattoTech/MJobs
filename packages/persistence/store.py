@@ -13,6 +13,7 @@ from sqlalchemy import (
     JSON, DateTime, String, Text, and_, case, cast, create_engine, event, func, literal, literal_column, or_,
     select, text, update,
 )
+from sqlalchemy.exc import NoResultFound
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.dialects.postgresql import JSONB
@@ -500,6 +501,71 @@ class Store:
                 m.provider_credentials.c.profile_id == profile_id,
                 m.provider_credentials.c.provider == provider))
         return result.rowcount == 1
+
+    def gmail_credential(self, profile_id):
+        """Return only masked Gmail connection metadata for one profile."""
+        self.profile(profile_id)
+        with self.engine.connect() as connection:
+            row = connection.execute(select(
+                m.profile_gmail_credentials.c.created_at,
+                m.profile_gmail_credentials.c.updated_at,
+            ).where(m.profile_gmail_credentials.c.profile_id == profile_id)).mappings().one_or_none()
+        if row is None:
+            return {"profile_id": profile_id, "configured": False}
+        return {"profile_id": profile_id, "configured": True, "masked": "********",
+                "created_at": row["created_at"], "updated_at": row["updated_at"]}
+
+    def encrypted_gmail_refresh_token(self, profile_id):
+        """Return encrypted mailbox material only to the server-side mailbox service."""
+        self.profile(profile_id)
+        with self.engine.connect() as connection:
+            return connection.execute(select(
+                m.profile_gmail_credentials.c.encrypted_refresh_token,
+            ).where(m.profile_gmail_credentials.c.profile_id == profile_id)).scalar_one_or_none()
+
+    def save_gmail_refresh_token(self, profile_id, encrypted_refresh_token):
+        if not isinstance(encrypted_refresh_token, bytes) or not encrypted_refresh_token:
+            raise ValueError("GMAIL_CREDENTIAL_INVALID")
+        self.profile(profile_id)
+        timestamp = now()
+        with self.engine.begin() as connection:
+            existing = connection.execute(select(m.profile_gmail_credentials).where(
+                m.profile_gmail_credentials.c.profile_id == profile_id)).mappings().one_or_none()
+            upsert(connection, m.profile_gmail_credentials, {
+                "id": existing["id"] if existing else identity("profile-gmail", profile_id),
+                "profile_id": profile_id,
+                "encrypted_refresh_token": encrypted_refresh_token,
+                "created_at": existing["created_at"] if existing else timestamp,
+                "updated_at": timestamp,
+            }, replace=True)
+        return self.gmail_credential(profile_id)
+
+    def delete_gmail_refresh_token(self, profile_id):
+        self.profile(profile_id)
+        with self.engine.begin() as connection:
+            result = connection.execute(m.profile_gmail_credentials.delete().where(
+                m.profile_gmail_credentials.c.profile_id == profile_id))
+        return result.rowcount == 1
+
+    def record_gmail_verification_scan(self, profile_id, application_id,
+                                       headers_scanned, candidates_found):
+        """Append value-free counts only after confirming profile/application ownership."""
+        if (type(headers_scanned) is not int or not 0 <= headers_scanned <= 10
+                or type(candidates_found) is not int or not 0 <= candidates_found <= 10):
+            raise ValueError("GMAIL_SCAN_AUDIT_INVALID")
+        with self.engine.begin() as connection:
+            application = connection.execute(select(m.applications.c.profile_id).where(
+                m.applications.c.id == application_id)).scalar_one_or_none()
+            if application != profile_id:
+                raise NoResultFound()
+            connection.execute(m.audit.insert().values(
+                id=uuid4().hex,
+                entity_id=application_id,
+                action="GMAIL_VERIFICATION_SCAN",
+                payload={"provider": "gmail", "headers_scanned": headers_scanned,
+                         "candidates_found": candidates_found},
+                timestamp=now(),
+            ))
 
     def ai_cost_policy(self, profile_id):
         """Return the explicitly stored funnel policy for one profile, if set."""
@@ -1360,6 +1426,25 @@ class Store:
     def application(self, application_id):
         with self.engine.connect() as connection:
             return dict(connection.execute(select(m.applications).where(m.applications.c.id == application_id)).mappings().one())
+
+    def application_company_domains(self, profile_id, application_id):
+        """Return only recorded domains for an application owned by this profile."""
+        self.profile(profile_id)
+        with self.engine.connect() as connection:
+            company = connection.execute(select(
+                m.applications.c.profile_id,
+                m.companies.c.id.label("company_id"),
+                m.companies.c.domain,
+            ).join(m.jobs, m.jobs.c.id == m.applications.c.job_id)
+             .join(m.companies, m.companies.c.id == m.jobs.c.company_id)
+             .where(m.applications.c.id == application_id)).mappings().one_or_none()
+            if company is None or company["profile_id"] != profile_id:
+                raise NoResultFound()
+            verified = connection.execute(select(m.company_domains.c.domain).where(
+                m.company_domains.c.company_id == company["company_id"],
+                m.company_domains.c.verified.is_(True),
+            )).scalars().all()
+        return [company["domain"], *verified]
 
     def transition(self, application_id, expected, state, step=None, confirmation=None):
         with self.engine.begin() as connection:
