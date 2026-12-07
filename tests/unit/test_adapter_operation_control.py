@@ -1,4 +1,5 @@
 """Read-only DOM probes must preserve durable operation-control failures."""
+import asyncio
 from copy import deepcopy
 from unittest.mock import patch
 
@@ -30,6 +31,9 @@ class ProbePage:
         if stage == self.failure:
             raise self.error
 
+    def _sync(self, coroutine):
+        return asyncio.run(coroutine)
+
     def locator(self, selector):
         if selector == "form":
             self.read("form_locator")
@@ -40,6 +44,18 @@ class ProbeLocator:
     def __init__(self, page, selector):
         self.page = page
         self.selector = selector
+
+        class Implementation:
+            async def count(inner_self):
+                return self.count()
+
+            async def evaluate(inner_self, expression, arg=None):
+                return self.evaluate(expression, arg)
+
+            async def evaluate_all(inner_self, expression, arg=None):
+                return self.evaluate_all(expression, arg)
+
+        self._impl_obj = Implementation()
 
     @property
     def first(self):
@@ -114,7 +130,7 @@ def invoke(case, page, check):
     name, provider, *_ = case
     if provider == "shared":
         return analyze_form_page(page, check=check)
-    if name in {"breezy_states", "teamtailor_states"}:
+    if name in {"breezy_states", "teamtailor_states", "workable_states"}:
         page.form_evaluation_stage = "control_states"
     analysis = analyze_controls([{
         "tag": "input", "input_type": "email", "label": "Email",
@@ -181,4 +197,6 @@ def test_shared_analyzer_does_not_recheck_away_a_control_failure(error_type):
 
     assert caught.value is error
     assert len(checks) == 2
-    assert page.reads == ["form_locator", "form_count"]
+    # The operation check runs before selector work, so cancellation must not
+    # start the count after the form locator is created.
+    assert page.reads == ["form_locator"]

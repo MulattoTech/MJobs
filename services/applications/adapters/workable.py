@@ -11,7 +11,9 @@ from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 from services.applications.adapters.lever import _known_contact_field
-from services.applications.form_analysis import analyze_form_page
+from services.applications.form_analysis import (
+    analyze_form_page, call_bounded_browser_operation, count_page_selector,
+)
 from workers.operations import (
     OperationCancelled, OperationControlUnavailable, OperationTimedOut,
 )
@@ -116,6 +118,15 @@ _CONTROL_INTERACTIVITY_SCRIPT = r"""nodes => nodes.map(node => {
   };
 })"""
 
+_BUDGETED_CONTROL_INTERACTIVITY_SCRIPT = (
+    "form => { const nodes = []; "
+    "const visit = root => { "
+    "for (const node of root.querySelectorAll('input, select, textarea')) nodes.push(node); "
+    "for (const element of root.querySelectorAll('*')) "
+    "if (element.shadowRoot) visit(element.shadowRoot); }; "
+    "visit(form); return (" + _CONTROL_INTERACTIVITY_SCRIPT + ")(nodes); }"
+)
+
 
 class WorkableApplicationAdapter:
     """Recognize Workable job routes and inspect forms without acting on them."""
@@ -145,7 +156,9 @@ class WorkableApplicationAdapter:
         if check is not None:
             check()
         try:
-            challenge_count = page.locator(_CHALLENGE_SELECTOR).count()
+            challenge_count = count_page_selector(
+                page, _CHALLENGE_SELECTOR, check=check
+            )
         except (OperationCancelled, OperationTimedOut, OperationControlUnavailable):
             # Preserve durable stop/control failures instead of returning form metadata.
             raise
@@ -160,9 +173,15 @@ class WorkableApplicationAdapter:
         if check is not None:
             check()
         try:
-            control_states = page.locator(
-                "form input, form select, form textarea"
-            ).evaluate_all(_CONTROL_INTERACTIVITY_SCRIPT)
+            if check is not None:
+                control_states = call_bounded_browser_operation(
+                    page, page.locator("form"), "evaluate",
+                    _BUDGETED_CONTROL_INTERACTIVITY_SCRIPT, check=check,
+                )
+            else:
+                control_states = page.locator(
+                    "form input, form select, form textarea"
+                ).evaluate_all(_CONTROL_INTERACTIVITY_SCRIPT)
         except (OperationCancelled, OperationTimedOut, OperationControlUnavailable):
             # Preserve durable stop/control failures instead of returning form metadata.
             raise
