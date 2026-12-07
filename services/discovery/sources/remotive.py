@@ -208,23 +208,33 @@ class Remotive:
                         if callable(remaining_budget):
                             body_budget = min(body_budget, remaining_budget())
                         deadline = time.monotonic() + body_budget
+
+                        def enforce_body_deadline():
+                            if time.monotonic() >= deadline:
+                                with self._status_lock:
+                                    self.status = "SOURCE_TIME_LIMIT"
+                                    self._request_failed = True
+                                try:
+                                    response.close()
+                                except Exception:
+                                    pass
+                                raise SourceError("SOURCE_TIME_LIMIT")
+
                         # Do not let HTTPX aggregate a 64 KiB body chunk before
                         # observing cancellation/deadline checks. Slow-drip
                         # responses may otherwise postpone the worker check for
                         # many seconds while yielding individually small parts.
                         for chunk in response.iter_bytes(chunk_size=None):
+                            enforce_body_deadline()
                             self.check()
+                            enforce_body_deadline()
                             content.extend(chunk)
                             if len(content) > 5_000_000:
                                 with self._status_lock:
                                     self.status = "SOURCE_PAYLOAD_LIMIT"
                                     self._request_failed = True
                                 raise SourceError("SOURCE_PAYLOAD_LIMIT")
-                            if time.monotonic() > deadline:
-                                with self._status_lock:
-                                    self.status = "SOURCE_TIME_LIMIT"
-                                    self._request_failed = True
-                                raise SourceError("SOURCE_TIME_LIMIT")
+                        enforce_body_deadline()
                         self.check()
                         if cancellation_errors:
                             raise cancellation_errors[0]
