@@ -1133,12 +1133,17 @@ function App() {
         if(profileRef.current!==selectedProfile)throw new Error('The active profile changed before this item was processed.');
         await perform(id,selectedProfile);
       });
-      const succeeded=outcomes.filter(outcome=>outcome.ok).length;
+      if(profileRef.current!==selectedProfile)return;
+      const succeededIds=new Set(outcomes.filter(outcome=>outcome.ok).map(outcome=>outcome.id));
+      const succeeded=succeededIds.size;
       const failures=outcomes.filter((outcome):outcome is Extract<BulkActionOutcome,{ok:false}>=>!outcome.ok);
       setNotice(`${succeeded} of ${outcomes.length} selected ${selection} completed ${label.toLowerCase()}.`);
       setError(failures.length?`${failures.length} item${failures.length===1?'':'s'} could not be completed: ${failures.slice(0,5).map(outcome=>`${outcome.id}: ${outcome.error}`).join('; ')}${failures.length>5?'; additional failures are not shown':''}`:'');
-      if(selection==='jobs')setSelectedJobIds(current=>current.filter(id=>!ids.includes(id)));
-      else {setSelectedApplicationIds(current=>current.filter(id=>!ids.includes(id)));setBulkApplicationStatus('');}
+      if(selection==='jobs')setSelectedJobIds(current=>current.filter(id=>!succeededIds.has(id)));
+      else {
+        setSelectedApplicationIds(current=>current.filter(id=>!succeededIds.has(id)));
+        if(!failures.length)setBulkApplicationStatus('');
+      }
     });
   }
   function setBulkJobDisposition(ids:string[], disposition:JobTracking['disposition']) {
