@@ -218,7 +218,8 @@
     "MJ-REQ-186",
     "MJ-REQ-201",
     "MJ-REQ-199",
-    "MJ-REQ-206"
+    "MJ-REQ-206",
+    "MJ-REQ-188"
   ],
   "active_prs": [],
   "tests_passed": [
@@ -6103,5 +6104,20 @@
     "verified_source_commit": "23a77ddf2d29027f836d36ff20b8ff1ec0590e0f",
     "evidence": "docs/evidence/2026-12-06-mj-req-199-automation-screen.json",
     "scope": "Read-only Automation Screen with exact profile-scoped queue and pending counts. Focused API/UI checks pass; full unit suite has Windows-specific failures and test_host_release_deploy.py is NOT_RUN (fcntl). Acceptance remains NOT_RUN pending independent review and protected delivery."
+  },
+  "job_detail_campaign": {
+    "requirement_id": "MJ-REQ-188",
+    "issue_number": 189,
+    "status": "VERIFIED_LOCAL_SLICE",
+    "branch": "orchestrator/job-detail/mj-req-188-detail-history",
+    "base_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "scope": "Expose structured job requirements and remote regions, plus profile-scoped linked application history and generated documents in Job Detail.",
+    "validation": [
+      "Frontend suite: 167 files, 1301 tests passed.",
+      "Frontend production build and lint passed; Vite reports the existing large-chunk advisory.",
+      "Connected application pipeline browser test passed: linked job shows reported history and generated resume.",
+      "Catalogue, progress, dashboard, and agent skill validators passed.",
+      "Full Python unit suite result is unconfirmed in this session; concurrent project-venv runs are active. The fcntl-dependent host release test is Windows-incompatible."
+    ]
   }
 }

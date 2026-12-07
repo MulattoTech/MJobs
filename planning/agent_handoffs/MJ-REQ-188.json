@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "task_id": "MJ-REQ-188",
+  "objective": "Complete Job Detail requirement surfaces and linked profile-scoped application history/documents",
+  "owner": "Codex",
+  "branch": "orchestrator/job-detail/mj-req-188-detail-history",
+  "head_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+  "routing_state": "EXECUTE",
+  "next_action": "Inspect diff, create AI-attributed commit, run commit provenance and live PR preflight, push/open PR, then keep goal active through independent review",
+  "created_at": "2026-12-06T16:04:19.367452+00:00",
+  "requirements": [
+    "MJ-REQ-188"
+  ],
+  "tests": [
+    {
+      "command": "npm --prefix apps/web test (167 files, 1301 passed)",
+      "result": "PASS"
+    },
+    {
+      "command": "npm --prefix apps/web run build (PASS; large chunk advisory)",
+      "result": "PASS"
+    },
+    {
+      "command": "npm --prefix apps/web run lint (PASS, 319 files)",
+      "result": "PASS"
+    },
+    {
+      "command": "project-venv pytest connected application pipeline browser test (1 passed)",
+      "result": "PASS"
+    },
+    {
+      "command": "catalogue, progress, dashboard, agent skills, and git diff --check passed",
+      "result": "PASS"
+    },
+    {
+      "command": "Full Python unit suite result unconfirmed; several concurrent project-venv runs active; host release deploy test imports POSIX-only fcntl on Windows",
+      "result": "NOT_RUN"
+    }
+  ],
+  "blockers": []
+}
