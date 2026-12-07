@@ -1,0 +1,10 @@
+{
+  "name": "mjobs-browser-companion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Separately built MV3 Chrome and Edge side-panel companion for MJobs.",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node --test test/*.test.cjs"
+  }
+}

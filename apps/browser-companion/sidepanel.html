@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MJobs Browser Companion</title>
+    <link rel="stylesheet" href="sidepanel.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">MJobs</p>
+        <h1>Browser companion</h1>
+        <p>Capture a job page when you ask. Page details stay here until you review and save them.</p>
+      </header>
+
+      <section aria-labelledby="connection-title">
+        <h2 id="connection-title">Local workspace</h2>
+        <label for="backend-origin">MJobs API origin</label>
+        <div class="inline-control">
+          <input id="backend-origin" type="url" value="http://127.0.0.1:8000" autocomplete="off" spellcheck="false">
+          <button id="connect-button" type="button">Connect</button>
+        </div>
+        <p class="hint">Loopback only. Connect requests access to the local host you entered. No token is stored.</p>
+        <label for="profile-select">Career profile</label>
+        <select id="profile-select" disabled>
+          <option value="">Connect to load profiles</option>
+        </select>
+        <p id="materials-summary" class="hint" role="status">Profile materials are not loaded.</p>
+      </section>
+
+      <section aria-labelledby="capture-title">
+        <h2 id="capture-title">Capture this page</h2>
+        <p class="hint">This reads JobPosting structured data and your selected text only after you press the button. The page is untrusted; review every field.</p>
+        <button id="capture-button" class="primary" type="button">Capture current page</button>
+        <div id="capture-fields" hidden>
+          <label for="job-title">Job title</label>
+          <input id="job-title" maxlength="500" autocomplete="off">
+          <label for="job-company">Company</label>
+          <input id="job-company" maxlength="200" autocomplete="off">
+          <label for="job-location">Location</label>
+          <input id="job-location" maxlength="1000" autocomplete="off">
+          <label for="job-description">Description or selected text</label>
+          <textarea id="job-description" maxlength="50000" rows="8"></textarea>
+          <label for="application-url">Application URL, if verified by you</label>
+          <input id="application-url" type="url" maxlength="2000" autocomplete="off" placeholder="Leave blank if unknown">
+          <p id="source-note" class="hint"></p>
+          <div class="button-stack">
+            <button id="match-button" type="button" disabled>Check for an existing MJobs job</button>
+            <button id="save-button" class="primary" type="button" disabled>Save reviewed capture to MJobs</button>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="autofill-title">
+        <h2 id="autofill-title">Assisted contact fill</h2>
+        <p class="hint">Load contact details from your selected MJobs profile, review the values, choose the fields, then fill blank standard contact inputs on this page. Sensitive and legal questions are skipped.</p>
+        <button id="load-contact-button" type="button" disabled>Load profile contact details</button>
+        <div id="autofill-fields" hidden>
+          <div class="contact-field-grid">
+            <div><label for="profile-name">Full name</label><input id="profile-name" maxlength="200" autocomplete="off"><label class="field-use" for="use-name"><input id="use-name" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-given-name">First name</label><input id="profile-given-name" maxlength="200" autocomplete="off"><label class="field-use" for="use-given-name"><input id="use-given-name" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-additional-name">Middle name</label><input id="profile-additional-name" maxlength="200" autocomplete="off"><label class="field-use" for="use-additional-name"><input id="use-additional-name" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-family-name">Last name</label><input id="profile-family-name" maxlength="200" autocomplete="off"><label class="field-use" for="use-family-name"><input id="use-family-name" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-email">Email</label><input id="profile-email" maxlength="320" autocomplete="off"><label class="field-use" for="use-email"><input id="use-email" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-tel">Phone</label><input id="profile-tel" maxlength="64" autocomplete="off"><label class="field-use" for="use-tel"><input id="use-tel" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-address-line1">Address line 1</label><input id="profile-address-line1" maxlength="250" autocomplete="off"><label class="field-use" for="use-address-line1"><input id="use-address-line1" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-address-line2">Address line 2</label><input id="profile-address-line2" maxlength="250" autocomplete="off"><label class="field-use" for="use-address-line2"><input id="use-address-line2" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-address-level2">City</label><input id="profile-address-level2" maxlength="100" autocomplete="off"><label class="field-use" for="use-address-level2"><input id="use-address-level2" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-address-level1">State or region</label><input id="profile-address-level1" maxlength="100" autocomplete="off"><label class="field-use" for="use-address-level1"><input id="use-address-level1" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-postal-code">Postal code</label><input id="profile-postal-code" maxlength="32" autocomplete="off"><label class="field-use" for="use-postal-code"><input id="use-postal-code" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-country-name">Country</label><input id="profile-country-name" maxlength="100" autocomplete="off"><label class="field-use" for="use-country-name"><input id="use-country-name" type="checkbox"> Fill this field</label></div>
+          </div>
+          <button id="fill-contact-button" class="primary" type="button">Fill selected blank fields on this page</button>
+          <p id="autofill-status" class="hint" role="status" aria-live="polite">Review each value and choose which fields to fill.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="resolution-title">
+        <h2 id="resolution-title">MJobs resolution</h2>
+        <p id="resolution-result" class="hint" role="status">No page captured.</p>
+        <p id="safe-boundary" class="boundary">The companion only fills explicitly selected, blank standard contact fields and never clicks employer controls. Filling shares those values with the page, whose scripts may save them immediately. Use a trusted page and review every value before continuing.</p>
+      </section>
+
+      <p id="status" class="status" role="status" aria-live="polite">Not connected.</p>
+    </main>
+    <script src="core.js"></script>
+    <script src="sidepanel.js"></script>
+  </body>
+</html>

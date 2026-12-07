@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "MJ-REF-018",
+  "objective": "Preserve unpublished contact-fill source and prevent stale backend/profile/page/capture data from authorizing writes.",
+  "owner": "ChatGPT-Web recovery reviewer",
+  "branch": "recovery/mjobs-149-browser-companion",
+  "head_sha": "fa8da9a7c6c200800631859bd6f33e9f4044bea8",
+  "routing_state": "VERIFY",
+  "next_action": "Independent review of the contact and capture scope fixes, followed by protected hosted checks and serialized integration.",
+  "created_at": "2026-12-07T15:24:04.495626+00:00",
+  "requirements": [],
+  "tests": [
+    {
+      "command": "24 Node tests after contact and canonical-lookup scope repairs. Four capture/save regressions failed first against the prior implementation. Prior same-branch package/API 3, Chromium real-DOM fixture 1, build and six-file package passed; exact final-head reruns follow.",
+      "result": "PASS"
+    },
+    {
+      "command": "Live Chrome/Edge extension install and real employer pages: NOT_RUN. The DOM fixture mocks extension permission APIs and uses synthetic profiles. No external application submission.",
+      "result": "NOT_RUN"
+    }
+  ],
+  "blockers": [
+    "Independent review and protected hosted checks remain pending; canonical acceptance unchanged."
+  ]
+}
