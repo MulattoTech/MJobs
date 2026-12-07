@@ -7,7 +7,10 @@ public inbound port, PAT, shell interpretation or real job submission is used.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-import fcntl
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - exercised by the Windows unit suite
+    fcntl = None
 import hashlib
 import json
 import os
@@ -205,6 +208,9 @@ def perform_update(sha: str, previous: dict):
 
 
 def main() -> int:
+    if fcntl is None:
+        log("Deployment blocked: advisory file locking is unavailable on this platform")
+        return 2
     if os.geteuid() != 0:
         log("Root-owned service is required for protected Docker and backup access")
         return 2

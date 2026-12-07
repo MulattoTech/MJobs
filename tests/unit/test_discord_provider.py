@@ -96,7 +96,8 @@ def test_unconfirmed_http_results_are_not_followed_or_retried(tmp_path, status):
     (b"{}", {"Content-Type": "application/json", "Content-Encoding": "gzip"},
      "NOTIFICATION_ACK_ENCODING_UNSUPPORTED"),
     (b"x" * 65537, {"Content-Type": "application/json"}, "NOTIFICATION_ACK_TOO_LARGE"),
-])
+], ids=("invalid-json", "non-object-json", "wrong-content-type",
+        "unsupported-encoding", "oversized-ack"))
 def test_acknowledgements_are_bounded_and_validated(tmp_path, content, headers, code):
     if code == "NOTIFICATION_ACK_ENCODING_UNSUPPORTED":
         class ForbiddenStream(httpx.SyncByteStream):
