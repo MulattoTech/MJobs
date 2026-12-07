@@ -625,3 +625,5 @@ b57e2c4101baf724725ac1d05b735f42db3825dd:docs/evidence/2026-11-13-usajobs-source
 214bb9e0ffc8fbe3086070fd386fb54ee3ab9e68:contracts/semantic_field_taxonomy.v1.json:linkedin-client-id:24
 # SHA-256 of the reviewed source file, verified against commit 4d58fc49; details in the review note.
 4d58fc492c1b1593a20873da5fe180a1891285cf:docs/evidence/2026-11-07-ref002-bounded-story-import.json:generic-api-key:45
+# Reviewed duplicate evidence commit: line 45 is the matching SHA-256 of the test file, not an API key.
+fc322c6b3e5d8c694bb5502acb0a8b255e7acec8:docs/evidence/2026-11-07-ref002-bounded-story-import.json:generic-api-key:45
