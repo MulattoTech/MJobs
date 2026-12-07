@@ -644,19 +644,18 @@ def _validate_application_receipt(step, artifact, continuity, stage, *, run_id, 
     """Require the stage-local receipt in addition to positive UI/readback checks."""
     receipt = artifact.get(APPLICATION_RECEIPTS[step])
     if step == 36:
+        from cli.acceptance_applications import prepared_document_pair_valid
+
         pins = {key: stage[key] for key in ("profile_id", "application_id", "job_id")}
-        if (stage["operation_kind"] != "PREPARE" or not re.fullmatch(r"[a-f0-9]{64}", stage["operation_id"])
+        if (stage["operation_kind"] != "PREPARE"
+                or not isinstance(stage.get("operation_id"), str)
+                or re.fullmatch(r"[a-f0-9]{64}", stage["operation_id"]) is None
                 or set(continuity) != {*pins, "document_ids"}
-                or not isinstance(receipt, dict) or set(receipt) != {*pins, "profile_version", "document_version", "documents"}
-                or any(receipt[key] != value for key, value in pins.items())
-                or not isinstance(receipt["profile_version"], str) or not SAFE_ID.fullmatch(receipt["profile_version"])
-                or type(receipt["document_version"]) is not int or receipt["document_version"] < 1):
+                or any(continuity[key] != value for key, value in pins.items())
+                or not prepared_document_pair_valid(
+                    receipt, profile_id=pins["profile_id"], application_id=pins["application_id"],
+                    job_id=pins["job_id"], document_ids=continuity["document_ids"])):
             raise ValueError("Criterion 36 requires the selected PREPARE stage's prepared document pair")
-        documents = receipt["documents"]
-        if (not isinstance(documents, dict) or set(documents) != {"resume", "cover-letter"}
-                or documents["resume"] == documents["cover-letter"]
-                or continuity["document_ids"] != [documents["resume"], documents["cover-letter"]]):
-            raise ValueError("Criterion 36 prepared document IDs do not match the numbered observation")
         return
 
     if (receipt is None or set(continuity) != {"profile_id", "application_id", "job_id"}

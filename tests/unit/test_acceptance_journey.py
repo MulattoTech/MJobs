@@ -2803,3 +2803,12 @@ def test_ui_save_witness_cannot_predate_the_actual_journey_start(tmp_path):
     checkpoint.binding.update(runtime=RUNTIME, frontend_build={"status": "PASS"})
     with pytest.raises(ValueError, match="predates"):
         checkpoint.complete_segment("ui", state, "f" * 64)
+
+
+@pytest.mark.parametrize("version", ["reviewed", "f" * 63, "g" * 64, "f" * 65])
+def test_step36_prepared_pair_requires_hashed_profile_version(version):
+    artifact = application_receipt_artifact(36)
+    artifact["prepared_document_pair"]["profile_version"] = version
+
+    with pytest.raises(ValueError, match="Criterion 36"):
+        application_receipt_rows(artifact)
