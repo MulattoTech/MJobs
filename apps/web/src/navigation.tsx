@@ -1,4 +1,4 @@
-export type Tab = 'Jobs'|'Pipeline'|'Profile'|'Documents'|'Career Stories'|'Learning'|'Sources'|'Applications'|'Review Queue'|'AI Settings'|'Activity';
+export type Tab = 'Jobs'|'Pipeline'|'Profile'|'Documents'|'Career Stories'|'Learning'|'Sources'|'Applications'|'Review Queue'|'AI Settings'|'Activity'|'Analytics';
 
 export const MAIN_TABS: Tab[] = [
   'Jobs',
@@ -9,6 +9,7 @@ export const MAIN_TABS: Tab[] = [
   'Learning',
   'Sources',
   'Applications',
+  'Analytics',
   'Review Queue',
   'AI Settings',
   'Activity',
@@ -23,6 +24,7 @@ export function tabTitle(tab: Tab): string {
   if(tab==='Learning')return 'Understand your matches.';
   if(tab==='Sources')return 'Choose where to look.';
   if(tab==='Applications')return 'Every application, accounted for.';
+  if(tab==='Analytics')return 'Understand your activity and outcomes.';
   if(tab==='Review Queue')return 'Review application blockers.';
   if(tab==='AI Settings')return 'Choose models by task.';
   return 'See what is happening.';

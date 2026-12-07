@@ -1,0 +1,68 @@
+{
+  "requirement_id": "MJ-REQ-201",
+  "issue": 202,
+  "result": "PARTIAL",
+  "source_commit": "f46b34df1a936df13602d5431ead42167afa9a53",
+  "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+  "metrics_implemented": [
+    "jobs over time",
+    "applications over time",
+    "source effectiveness",
+    "company-source effectiveness",
+    "average match",
+    "interview rate",
+    "rejection rate",
+    "salary distribution",
+    "ATS success rate",
+    "manual-intervention rate"
+  ],
+  "exact_source_checks": [
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q tests/unit/test_analytics_report.py",
+      "result": "PASS",
+      "summary": "5 passed, 2 subtests passed"
+    },
+    {
+      "command": "npm --prefix apps/web test -- --run",
+      "result": "PASS",
+      "summary": "166 test files passed; 1302 tests passed"
+    },
+    {
+      "command": "npm --prefix apps/web run build",
+      "result": "PASS",
+      "summary": "TypeScript check and production build passed; existing bundle-size warning remains"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.catalogue",
+      "result": "PASS"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.progress validate",
+      "result": "PASS"
+    }
+  ],
+  "additional_diagnostics": [
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q tests/unit",
+      "result": "COLLECTION_ERROR",
+      "summary": "test_host_release_deploy.py imports POSIX-only fcntl, unavailable in Windows Python"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q tests/unit --ignore=tests/unit/test_host_release_deploy.py",
+      "result": "FAIL_WITH_UNRELATED_PLATFORM_CASES",
+      "summary": "A preliminary broad run completed 6561 passed, 68 skipped, 22 failed, 2 errors. Failures were in existing process-deadline/slow-drip, actual-Chromium observer, oversized Windows environment-variable, and protected-config filesystem tests; this diagnostic preceded the final source-only metric terminology correction."
+    }
+  ],
+  "metric_definitions": {
+    "source_effectiveness": "Jobs with application records divided by jobs associated with that source in the window; a job can appear in multiple source rows, so associations are exposure observations and not causal attribution.",
+    "interview_and_rejection_rates": "Use applications with a user-reported pipeline outcome as the denominator.",
+    "ats_success_rate": "Confirmed submission outcomes divided by confirmed plus unconfirmed submission outcomes.",
+    "manual_intervention_rate": "Applications currently in review/authentication/user-intervention states divided by applications with recorded attempts.",
+    "salary_distribution": "Salary midpoint/range samples remain grouped by reported currency and pay period; no currency conversion is inferred."
+  },
+  "pending": [
+    "Browser smoke check",
+    "Hosted PR checks on the published head",
+    "Independent PR review"
+  ]
+}

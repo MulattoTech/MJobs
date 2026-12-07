@@ -17,6 +17,7 @@ describe('web entrypoint characterization', () => {
       ['Learning', 'Understand your matches.'],
       ['Sources', 'Choose where to look.'],
       ['Applications', 'Every application, accounted for.'],
+      ['Analytics', 'Understand your activity and outcomes.'],
       ['Review Queue', 'Review application blockers.'],
       ['AI Settings', 'Choose models by task.'],
       ['Activity', 'See what is happening.'],
