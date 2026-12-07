@@ -31,3 +31,19 @@ credential; the value is intentionally not reproduced here.
 Only the corresponding exact commit, path, rule, and line fingerprint was
 added to `.gitleaksignore`. The existing `--all` scan and all other findings
 remain enabled. This review classifies this single finding only.
+
+## Finding from PR #1122 run `47725400756`
+
+The redacted report identified `generic-api-key` at line 45 of
+`docs/evidence/2026-11-07-ref002-bounded-story-import.json` in commit
+`fc322c6b3e5d8c694bb5502acb0a8b255e7acec8`. That line records the SHA-256
+integrity digest for `tests/integration/test_career_story_import_api.py`.
+The digest independently matches that source file's bytes at the finding
+commit; it is not a credential and is intentionally not reproduced here. The
+finding commit is not an ancestor of `origin/main`; the full-history scanner
+can still encounter it through fetched Git refs.
+
+Only this exact commit, path, rule, and line fingerprint was added to
+`.gitleaksignore`. The scanner configuration and all other findings remain
+enabled. This disposition classifies this one historical integrity digest
+only.
