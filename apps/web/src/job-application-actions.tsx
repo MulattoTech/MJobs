@@ -23,8 +23,10 @@ export function JobApplicationActions({
     <h3>Prepare and apply</h3>
     <p>Preparing creates a factual resume and cover letter for review. These actions never submit to an employer.</p>
     <div className="toolbar">
-      <button type="button" className="primary" disabled={disabled || explicitRouteRequired || routeReviewRequired}
-        onClick={() => onPrepare('DEFAULT')}>Prepare Application</button>
+      <button type="button" className="primary" disabled={disabled || (explicitRouteRequired && !selectedRouteId) || routeReviewRequired}
+        onClick={() => explicitRouteRequired
+          ? onPrepare('THIS_ROUTE', selectedRouteId)
+          : onPrepare('DEFAULT')}>Prepare Application</button>
       <button type="button" disabled={disabled || explicitRouteRequired || routeReviewRequired || !directRouteAvailable}
         onClick={() => onPrepare('EMPLOYER_SITE')}>Apply Direct</button>
       <button type="button" disabled={disabled || !selectedRouteId ||

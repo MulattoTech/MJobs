@@ -18,6 +18,7 @@ from playwright.sync_api import expect, sync_playwright
 import uvicorn
 from packages.persistence import models as m
 from packages.persistence.store import Store
+from services.discovery.matching import recalculate
 from services.discovery.search_profiles import save_search_profile
 from sqlalchemy import select, update
 
@@ -39,13 +40,25 @@ FIXTURE_PROFILES = {
             "verified": True,
             "user_approved": True,
             "confidence": 95,
+        }, {
+            "id": "fixture-linux-fact", "text": "Linux", "kind": "skill",
+            "source": "synthetic-browser-fixture", "verified": True,
+            "user_approved": True, "confidence": 95,
+        }, {
+            "id": "fixture-python-fact", "text": "Python", "kind": "skill",
+            "source": "synthetic-browser-fixture", "verified": True,
+            "user_approved": True, "confidence": 95,
         }], "answers": [],
     },
     "other": {
         "id": "other", "name": "Synthetic Network Profile",
         "email": "network-browser@example.test", "contact": {},
         "preferences": {"desired_roles": [], "avoid_terms": []},
-        "facts": [], "answers": [],
+        "facts": [{
+            "id": "other-sql-fact", "text": "SQL", "kind": "skill",
+            "source": "synthetic-browser-fixture", "verified": True,
+            "user_approved": True, "confidence": 95,
+        }], "answers": [],
     },
 }
 
@@ -73,32 +86,6 @@ def _profile_scoring(profile_id,version,role_family,weights):
     }
 
 
-def _resolution(profile_id,version,role_family):
-    return {
-        "selection": "ROLE_FAMILY","profile_id": profile_id,
-        "profile_version": version,"requested_role_family": role_family,
-        "selected_role_family": role_family,
-    }
-
-
-def _known_rows(skill_score,title_score,skill_source,skill_evidence,title_evidence):
-    score=round((70*skill_score+30*title_score)/100,2)
-    return score,[
-        {
-            "dimension":"skills","weight":70.0,"raw_score":float(skill_score),
-            "weighted_contribution":round(70*skill_score/100,2),
-            "explanation":f"Synthetic approved skill evidence gives this job a {skill_score} signal.",
-            "provenance":{"source":skill_source,"evidence_ref":skill_evidence},
-        },
-        {
-            "dimension":"title","weight":30.0,"raw_score":float(title_score),
-            "weighted_contribution":round(30*title_score/100,2),
-            "explanation":f"The saved role-family title comparison scored {title_score}.",
-            "provenance":{"source":"job_title_match","evidence_ref":title_evidence},
-        },
-    ]
-
-
 def _snapshot(store):
     with store.engine.connect() as connection:
         return {
@@ -120,8 +107,6 @@ class MatchingExplanationWorkflowBrowserTests(unittest.TestCase):
             store.bind_workspace_mode("FIXTURE")
             for profile in FIXTURE_PROFILES.values():
                 store.save_profile(deepcopy(profile))
-            fixture_version=store.profile("fixture")["version"]
-            other_version=store.profile("other")["version"]
 
             save_search_profile(store,{
                 "id":"cloud-search","profile_id":"fixture","name":"Cloud search",
@@ -143,11 +128,11 @@ class MatchingExplanationWorkflowBrowserTests(unittest.TestCase):
 
             cloud_config=_profile_scoring(
                 "cloud-scoring-profile","cloud-scoring-v2","Cloud Operations",
-                {"skills":70.0,"title":30.0,"ai_intensity":20.0},
+                {"skills":70.0,"hourly_comp_suitability":30.0,"ai_intensity":20.0},
             )
             network_config=_profile_scoring(
                 "network-scoring-profile","network-scoring-v1","Network Operations",
-                {"skills":70.0,"title":30.0,"ai_intensity":20.0},
+                {"skills":70.0,"hourly_comp_suitability":30.0,"ai_intensity":20.0},
             )
             with store.engine.begin() as connection:
                 for search_id,config in (("cloud-search",cloud_config),
@@ -165,16 +150,31 @@ class MatchingExplanationWorkflowBrowserTests(unittest.TestCase):
                     domain="synthetic.example.test",
                 ))
                 jobs=(
-                    ("cloud-one","Cloud Systems Engineer","Cloud systems and Linux operations"),
-                    ("cloud-two","Platform Cloud Engineer","Platform services and containers"),
-                    ("cloud-stale","Cloud Reliability Engineer","Cloud reliability and operations"),
-                    ("network-one","Network Operations Engineer","Routing and network operations"),
+                    ("cloud-one","Cloud Systems Engineer","Cloud systems and Linux operations",
+                     ["Linux","Python"],90,"fixture:cloud-signal"),
+                    ("cloud-two","Platform Cloud Engineer","Platform services and containers",
+                     ["Linux","Docker"],50,"fixture:platform-signal"),
+                    ("cloud-stale","Cloud Reliability Engineer","Cloud reliability and operations",
+                     ["Linux","Python","Go"],70,"fixture:stale-signal"),
+                    ("network-one","Network Operations Engineer","Routing and network operations",
+                     ["SQL","Python","Linux","Docker"],75,"other:network-signal"),
                 )
-                for job_id,title,description in jobs:
+                for job_id,title,description,skills,signal_score,evidence_ref in jobs:
                     connection.execute(m.jobs.insert().values(
                         id=job_id,company_id="synthetic-employer",requisition=f"fixture-{job_id}",
-                        title=title,description=description,skills=["Linux"],
-                        location="Remote",remote_type="REMOTE",attributes={"fictional":True},
+                        title=title,description=description,skills=skills,
+                        location="Remote",remote_type="REMOTE",attributes={
+                            "fictional":True,
+                            "specialized_signals":{
+                                "hourly_comp_suitability":{
+                                    "score":signal_score,
+                                    "provenance":{
+                                        "source":"EMPLOYER_POSTING_METADATA",
+                                        "evidence_ref":evidence_ref,
+                                    },
+                                },
+                            },
+                        },
                     ))
 
                     connection.execute(m.routes.insert().values(
@@ -184,53 +184,32 @@ class MatchingExplanationWorkflowBrowserTests(unittest.TestCase):
                         url=f"https://match-explanation.example.test/apply/{job_id}",
                     ))
 
-                score,rows=_known_rows(80,90,"approved_profile_skills","fixture:cloud-linux",
-                                       "fixture:cloud-title")
-                connection.execute(m.matches.insert().values(
-                    id="match-cloud-one",job_id="cloud-one",profile_id="fixture",
-                    profile_version=fixture_version,score=score,missing=[],
-                    components={
-                        "matched":["Linux"],"fit_factors":[],"missing":[],
-                        "scoring_profile":_resolution("cloud-scoring-profile","cloud-scoring-v2","Cloud Operations"),
-                        "scoring_contributions":rows,
-                    },
-                ))
-
-                score,rows=_known_rows(40,50,"approved_profile_skills","fixture:platform-skill",
-                                       "fixture:platform-title")
-                connection.execute(m.matches.insert().values(
-                    id="match-cloud-two",job_id="cloud-two",profile_id="fixture",
-                    profile_version=fixture_version,score=score,missing=[],
-                    components={
-                        "matched":["Platform services"],"fit_factors":[],"missing":[],
-                        "scoring_profile":_resolution("cloud-scoring-profile","cloud-scoring-v2","Cloud Operations"),
-                        "scoring_contributions":rows,
-                    },
-                ))
-
-                score,rows=_known_rows(70,70,"approved_profile_skills","fixture:stale-skill",
-                                       "fixture:stale-title")
-                connection.execute(m.matches.insert().values(
-                    id="match-cloud-stale",job_id="cloud-stale",profile_id="fixture",
-                    profile_version=fixture_version,score=score,missing=[],
-                    components={
-                        "matched":["Cloud reliability"],"fit_factors":[],"missing":[],
-                        "scoring_profile":_resolution("cloud-scoring-profile","old-scoring-version","Cloud Operations"),
-                        "scoring_contributions":rows,
-                    },
-                ))
-
-                score,rows=_known_rows(65,75,"approved_profile_skills","other:network-routing",
-                                       "other:network-title")
-                connection.execute(m.matches.insert().values(
-                    id="match-network-one",job_id="network-one",profile_id="other",
-                    profile_version=other_version,score=score,missing=[],
-                    components={
-                        "matched":["Routing"],"fit_factors":[],"missing":[],
-                        "scoring_profile":_resolution("network-scoring-profile","network-scoring-v1","Network Operations"),
-                        "scoring_contributions":rows,
-                    },
-                ))
+            # Persist the positive baseline with the real writer, so its saved
+            # contributions describe current job/profile evidence. Only the
+            # negative stale case below changes the attribution version.
+            for profile_id,search_id,job_ids in (
+                ("fixture","cloud-search",["cloud-one","cloud-two","cloud-stale"]),
+                ("other","network-search",["network-one"]),
+            ):
+                with store.engine.connect() as connection:
+                    search=connection.execute(select(m.search_profiles).where(
+                        m.search_profiles.c.id==search_id,
+                    )).mappings().one()
+                recalculate(store,profile_id,candidate_job_ids=job_ids,
+                            scoring_criteria=search["criteria"])
+            with store.engine.connect() as connection:
+                saved_matches={row["job_id"]:dict(row) for row in connection.execute(
+                    select(m.matches)).mappings()}
+            self.assertEqual({job_id:row["score"] for job_id,row in saved_matches.items()},{
+                "cloud-one":97.0,"cloud-two":50.0,"cloud-stale":67.67,"network-one":40.0,
+            })
+            stale_match_id=saved_matches["cloud-stale"]["id"]
+            stale_components=deepcopy(saved_matches["cloud-stale"]["components"])
+            stale_components["scoring_profile"]["profile_version"]="old-scoring-version"
+            with store.engine.begin() as connection:
+                connection.execute(update(m.matches).where(
+                    m.matches.c.id==stale_match_id,
+                ).values(components=stale_components))
 
             app=create_app(
                 store,"http://127.0.0.1:1",root,"redis://127.0.0.1:1/0",
@@ -387,20 +366,24 @@ class MatchingExplanationWorkflowBrowserTests(unittest.TestCase):
                     ) as first_view:
                         page.locator(".job-card").filter(has_text="Cloud Systems Engineer").click()
                     assert_visit_receipt(first_view.value,0)
-                    self.assertEqual(first_explanation.value.status,200)
+                    self.assertEqual(first_explanation.value.status,200,first_explanation.value.text())
                     first_body=first_explanation.value.json()
                     self.assertEqual(first_body["profile_id"],"fixture")
                     self.assertEqual(first_body["search_profile_id"],"cloud-search")
                     self.assertEqual(first_body["job_id"],"cloud-one")
-                    self.assertEqual(first_body["score"],83.0)
+                    self.assertEqual(first_body["score"],97.0)
+                    self.assertEqual(first_body["scoring_contributions"],
+                                     saved_matches["cloud-one"]["components"]["scoring_contributions"])
                     expect(explanation).to_be_visible()
-                    expect(explanation).to_contain_text("83")
+                    expect(explanation).to_contain_text("97")
                     expect(explanation).to_contain_text("Cloud Operations")
                     expect(explanation).to_contain_text("cloud-scoring-profile")
                     expect(explanation).to_contain_text("cloud-scoring-v2")
-                    expect(explanation).to_contain_text("approved_profile_skills")
-                    expect(explanation).to_contain_text("fixture:cloud-linux")
-                    expect(explanation).to_contain_text("Synthetic approved skill evidence gives this job a 80 signal.")
+                    expect(explanation).to_contain_text("LEGACY_MATCH_BASELINE")
+                    expect(explanation).to_contain_text("EMPLOYER_POSTING_METADATA")
+                    expect(explanation).to_contain_text("fixture:cloud-signal")
+                    expect(explanation).to_contain_text(
+                        "The legacy deterministic match score contributes as the skills baseline.")
                     expect(explanation).to_contain_text("UNKNOWN")
                     expect(explanation).to_contain_text("ai_intensity is UNKNOWN")
 
@@ -426,7 +409,7 @@ class MatchingExplanationWorkflowBrowserTests(unittest.TestCase):
                         "Fact fixture-systems-fact · verified evidence fingerprint",
                     )
                     expect(match_context).to_contain_text("emphasized by this lens")
-                    expect(match_context).to_contain_text("83")
+                    expect(match_context).to_contain_text("97")
 
                     with page.expect_response(lambda response:
                         urlsplit(response.url).path.endswith("/cloud-two/match-explanation")
@@ -437,7 +420,7 @@ class MatchingExplanationWorkflowBrowserTests(unittest.TestCase):
                     views_before_retry=assert_visit_receipt(second_view.value,1)
                     self.assertEqual(transient_failure.value.status,503)
                     expect(explanation.get_by_role("alert")).to_be_visible()
-                    expect(explanation).not_to_contain_text("fixture:cloud-linux")
+                    expect(explanation).not_to_contain_text("fixture:cloud-signal")
                     expect(explanation).not_to_contain_text("cloud-scoring-profile")
                     retry=explanation.get_by_role("button",name=re.compile("retry",re.IGNORECASE))
                     expect(retry).to_be_visible()
@@ -446,11 +429,13 @@ class MatchingExplanationWorkflowBrowserTests(unittest.TestCase):
                     ) as recovered_explanation:
                         retry.click()
                     self.assertEqual(recovered_explanation.value.status,200)
-                    self.assertEqual(recovered_explanation.value.json()["score"],43.0)
-                    expect(explanation).to_contain_text("43")
-                    expect(explanation).to_contain_text("fixture:platform-skill")
-                    expect(explanation).not_to_contain_text("fixture:cloud-linux")
-                    expect(explanation).not_to_contain_text("83")
+                    self.assertEqual(recovered_explanation.value.json()["score"],50.0)
+                    self.assertEqual(recovered_explanation.value.json()["scoring_contributions"],
+                                     saved_matches["cloud-two"]["components"]["scoring_contributions"])
+                    expect(explanation).to_contain_text("50")
+                    expect(explanation).to_contain_text("fixture:platform-signal")
+                    expect(explanation).not_to_contain_text("fixture:cloud-signal")
+                    expect(explanation).not_to_contain_text("97")
                     self.assertEqual(read_visits(),views_before_retry,
                                      "Retrying an explanation must not record another visit")
 
@@ -465,8 +450,8 @@ class MatchingExplanationWorkflowBrowserTests(unittest.TestCase):
                     expect(explanation.get_by_role("alert")).to_contain_text("out of date")
                     refresh_matches=page.get_by_role("button",name="Refresh profile matches",exact=True)
                     expect(refresh_matches).to_be_visible()
-                    expect(explanation).not_to_contain_text("fixture:platform-skill")
-                    expect(explanation).not_to_contain_text("43")
+                    expect(explanation).not_to_contain_text("fixture:platform-signal")
+                    expect(explanation).not_to_contain_text("50")
 
                     with page.expect_request(lambda request:
                         request.method=="POST" and urlsplit(request.url).path=="/matches"
@@ -478,7 +463,10 @@ class MatchingExplanationWorkflowBrowserTests(unittest.TestCase):
                             refresh_matches.click()
                     self.assertEqual(rescore_request.value.post_data_json["profile_id"],"fixture")
                     self.assertEqual(recovered_stale_response.value.status,200)
-                    expect(explanation).to_contain_text("70")
+                    self.assertEqual(recovered_stale_response.value.json()["score"],67.67)
+                    self.assertEqual(recovered_stale_response.value.json()["scoring_contributions"],
+                                     saved_matches["cloud-stale"]["components"]["scoring_contributions"])
+                    expect(explanation).to_contain_text("67.67")
                     self.assertEqual(len(rescore_requests),1)
                     database_after_refresh=_snapshot(store)
                     match_table=m.matches.name
@@ -488,13 +476,13 @@ class MatchingExplanationWorkflowBrowserTests(unittest.TestCase):
                         match_id for match_id in before_matches
                         if before_matches[match_id]!=after_matches[match_id]
                     )
-                    self.assertEqual(changed_matches,["match-cloud-stale"])
+                    self.assertEqual(changed_matches,[stale_match_id])
                     self.assertEqual(
-                        before_matches["match-cloud-stale"]["components"]["scoring_profile"]["profile_version"],
+                        before_matches[stale_match_id]["components"]["scoring_profile"]["profile_version"],
                         "old-scoring-version",
                     )
                     self.assertEqual(
-                        after_matches["match-cloud-stale"]["components"]["scoring_profile"]["profile_version"],
+                        after_matches[stale_match_id]["components"]["scoring_profile"]["profile_version"],
                         "cloud-scoring-v2",
                     )
                     for table_name in database_before_browser:
@@ -530,12 +518,15 @@ class MatchingExplanationWorkflowBrowserTests(unittest.TestCase):
                     other_body=other_profile_response.value.json()
                     self.assertEqual(other_body["profile_id"],"other")
                     self.assertEqual(other_body["search_profile_id"],"network-search")
-                    self.assertEqual(other_body["score"],68.0)
+                    self.assertEqual(other_body["score"],40.0)
+                    self.assertEqual(other_body["scoring_contributions"],
+                                     saved_matches["network-one"]["components"]["scoring_contributions"])
+                    expect(explanation).to_contain_text("other:network-signal")
                     expect(explanation).to_contain_text("Network Operations")
                     expect(explanation).to_contain_text("network-scoring-profile")
                     expect(explanation).not_to_contain_text("Cloud Operations")
-                    expect(explanation).not_to_contain_text("fixture:cloud-linux")
-                    expect(explanation).not_to_contain_text("fixture:platform-skill")
+                    expect(explanation).not_to_contain_text("fixture:cloud-signal")
+                    expect(explanation).not_to_contain_text("fixture:platform-signal")
 
                     self.assertEqual(cloud_two_attempts,1)
                     self.assertGreaterEqual(len(explanation_requests),6)

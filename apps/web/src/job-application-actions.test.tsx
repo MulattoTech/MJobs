@@ -79,6 +79,27 @@ describe('JobApplicationActions', () => {
     }
   });
 
+  it('prepares exactly the selected route after a user-choice selection', () => {
+    const onPrepare = vi.fn();
+    const tree = render({ routePreference: 'USER_CHOICE', onPrepare });
+    const primary = findButton(tree, 'Prepare Application');
+
+    expect(primary?.props.disabled).toBe(false);
+    primary?.props.onClick?.();
+    expect(onPrepare.mock.calls).toEqual([['THIS_ROUTE', 'route-selected']]);
+    expect(findButton(tree, 'Apply Direct')?.props.disabled).toBe(true);
+    expect(findButton(tree, 'Apply via Distinct Routes (2)')?.props.disabled).toBe(true);
+
+    for (const context of [
+      { selectedRouteId: '' },
+      { disabled: true },
+      { routeReviewRequired: true, preservedRouteId: 'route-selected' },
+    ]) {
+      const blocked = render({ routePreference: 'USER_CHOICE', ...context });
+      expect(findButton(blocked, 'Prepare Application')?.props.disabled).toBe(true);
+    }
+  });
+
   it('keeps only the preserved route available while source route review is required', () => {
     const tree = render({ routeReviewRequired: true, preservedRouteId: 'route-selected' });
     expect(findButton(tree, 'Prepare Application')?.props.disabled).toBe(true);
