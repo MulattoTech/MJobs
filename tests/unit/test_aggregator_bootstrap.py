@@ -4,6 +4,7 @@ import json
 import threading
 import time
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -434,7 +435,8 @@ def test_v2_direct_hint_keeps_collector_one_per_minute_and_shared_verification_s
     assert all((p.request_timeout, p.rate_limit, p.concurrency) == (10, 30, 1) for p in observed_policies)
     assert [row['role'] for row in proof['origin_policies']] == ['NATIVE_GREENHOUSE', 'EMPLOYER']
     assert [row['http_requests'] for row in proof['origin_policies']] == [2, 2]
-    assert not any('weworkremotely.com' in url for url, _ in trace['requests'])
+    assert not any(urlsplit(url).hostname == 'weworkremotely.com'
+                   for url, _ in trace['requests'])
     stamps = [stamp for _, stamp in trace['requests']]
     assert len(stamps) == 4 and all(b - a >= 2 - 1e-9 for a, b in zip(stamps, stamps[1:]))
     assert stamps[-1] - stamps[0] < 30
@@ -516,8 +518,10 @@ def test_v2_compatible_listing_keeps_source_lane_and_shared_native_employer_lane
     assert proof['budget']['timeout_seconds'] == 30
     assert trace['requests'][-1][1] - trace['requests'][0][1] < 30
     assert proof['version'] == 2 and len(proof['origin_policies']) == 3
-    source_stamps = [stamp for url, stamp in trace['requests'] if 'weworkremotely.com' in url]
-    verification_stamps = [stamp for url, stamp in trace['requests'] if 'weworkremotely.com' not in url]
+    source_stamps = [stamp for url, stamp in trace['requests']
+                     if urlsplit(url).hostname == 'weworkremotely.com']
+    verification_stamps = [stamp for url, stamp in trace['requests']
+                           if urlsplit(url).hostname != 'weworkremotely.com']
     assert len(source_stamps) == 2 and source_stamps[1] - source_stamps[0] >= 60 / source_rate - 1e-9
     assert len(verification_stamps) == 4
     assert all(b - a >= 2 - 1e-9 for a, b in zip(verification_stamps, verification_stamps[1:]))
