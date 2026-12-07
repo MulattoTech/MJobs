@@ -4,7 +4,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from tools.ci.coverage_gate import CoverageGateError, main, measure
+from tools.ci.coverage_gate import (
+    POLICY as REPOSITORY_POLICY,
+    CoverageGateError,
+    main,
+    measure,
+)
 
 
 POLICY = {
@@ -28,6 +33,25 @@ FRONTEND = {
 
 
 class CoverageGateTests(unittest.TestCase):
+    def test_repository_policy_locks_selected_coverage_scope_and_floors(self):
+        policy = json.loads(REPOSITORY_POLICY.read_text(encoding="utf-8"))
+        self.assertEqual(policy["backend"], {
+            "files": [
+                "services/ai/tasks.py",
+                "services/ai/prompt_versioning.py",
+                "services/ai/structured_output.py",
+                "services/ai/providers/__init__.py",
+            ],
+            "minimum_lines_pct": 85,
+        })
+        self.assertEqual(policy["frontend"], {
+            "files": [
+                "src/ai-provider-settings.tsx",
+                "src/ai-prompt-versioning.tsx",
+            ],
+            "minimum_lines_pct": 60,
+        })
+
     def test_backend_exact_scope_and_threshold(self):
         result = measure("backend", BACKEND, POLICY)
         self.assertEqual(result["status"], "PASS")
