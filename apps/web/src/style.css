@@ -62,3 +62,12 @@ svg [role="button"]:focus-visible rect {stroke:var(--focus);stroke-width:3px}
 
 /* Filter controls wrap within the page at desktop widths as well. */
 .filters{flex-wrap:wrap}
+.bulk-actions{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin:18px 0;padding:16px 18px;border:1px solid var(--border);border-radius:8px;background:var(--surface-subtle)}
+.bulk-actions p{margin:4px 0 0}
+.bulk-action-buttons{display:flex;align-items:end;gap:9px;flex-wrap:wrap}
+.bulk-status-select{min-width:190px}
+.bulk-selectable-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:10px}
+.bulk-selectable-card .job-card{margin-bottom:0}
+.bulk-select{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.bulk-select input{flex:0 0 17px}
+@media(max-width:560px){.bulk-selectable-card{grid-template-columns:1fr}.bulk-action-buttons{align-items:stretch}.bulk-action-buttons button,.bulk-status-select{width:100%}}

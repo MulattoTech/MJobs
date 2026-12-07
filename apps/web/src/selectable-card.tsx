@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { JobRouteProvenance, type JobRouteProvenanceProps } from './job-route-provenance';
+import { BulkSelectCheckbox } from './bulk-actions';
 
 export type SelectableCardFooterItem = {
   text: string;
@@ -16,6 +17,12 @@ export type SelectableCardProps = {
   footerItems?: readonly SelectableCardFooterItem[];
   provenance?: JobRouteProvenanceProps;
   selected?: boolean;
+  bulkSelection?: {
+    id: string;
+    selected: boolean;
+    disabled: boolean;
+    onChange: (selected: boolean) => void;
+  };
   onActivate: () => void;
 };
 
@@ -29,6 +36,7 @@ export function SelectableCard({
   footerItems = [],
   provenance,
   selected = false,
+  bulkSelection,
   onActivate,
 }: SelectableCardProps) {
   const cardId = useId();
@@ -42,7 +50,7 @@ export function SelectableCard({
   if (footerItems.length > 0) descriptionIds.push(footerId);
   if (provenance) descriptionIds.push(provenanceId);
 
-  return <button
+  const card = <button
     type="button"
     data-job-id={jobId}
     className={`job-card${selected ? ' selected' : ''}`}
@@ -61,4 +69,16 @@ export function SelectableCard({
     </span>}
     {provenance && <span id={provenanceId}><JobRouteProvenance {...provenance} /></span>}
   </button>;
+
+  if (!bulkSelection) return card;
+  return <div className="bulk-selectable-card">
+    <BulkSelectCheckbox
+      id={bulkSelection.id}
+      label={`${company} ${title}`}
+      selected={bulkSelection.selected}
+      disabled={bulkSelection.disabled}
+      onChange={(_, next) => bulkSelection.onChange(next)}
+    />
+    {card}
+  </div>;
 }
