@@ -53,6 +53,14 @@ def lineage(step, *, kind=None, app="app-B", profile="profile-B", job="job-B"):
     }
 
 
+def prepared_pair_receipt(*, documents=None):
+    return {
+        "application_id": "app-B", "profile_id": "profile-B", "job_id": "job-B",
+        "profile_version": "f" * 64, "document_version": 4,
+        "documents": documents or {"resume": "resume-B", "cover-letter": "letter-B"},
+    }
+
+
 def assertions_for(step, *, ui=True, readback=True):
     return {name: AssertionEvidence(ui=ui, readback=readback)
             for name in APPLICATION_CHECKS[step]}
@@ -94,6 +102,7 @@ def test_real_evidence_journal_persists_step_and_exact_stage_lineage(tmp_path):
     journal.record_application_readback(
         profile_id="profile-B", application_id="app-B", job_id="job-B",
         documents=[{"id": "resume-B"}, {"id": "letter-B"}])
+    journal.binding["prepared_document_pair"] = prepared_pair_receipt()
 
     result = record_application_step(
         journal, 36,
@@ -114,6 +123,7 @@ def test_real_evidence_journal_persists_step_and_exact_stage_lineage(tmp_path):
     assert payload["stage_lineage"] == [lineage(36, kind="PREPARE")]
     assert payload["acceptance_observations"][0] == result
     assert result["continuity"]["document_ids"] == ["resume-B", "letter-B"]
+    assert payload["prepared_document_pair"] == prepared_pair_receipt()
 
 
 @pytest.mark.parametrize("document_ids", [
@@ -246,3 +256,25 @@ def test_observable_result_rejects_leading_or_trailing_whitespace():
 
     with pytest.raises(ValueError, match="sanitized"):
         record(journal, 36, observable_result="Application result has trailing space ")
+
+
+@pytest.mark.parametrize("change", [
+    "missing", "empty", "swapped", "application", "profile", "job", "unhashed-profile-version",
+    "bool-document-version", "extra",
+])
+def test_step36_requires_bound_durable_preparation_receipt(change):
+    journal = Journal()
+    receipt = prepared_pair_receipt()
+    if change == "empty": receipt = {}
+    if change == "swapped": receipt["documents"] = {"resume": "letter-B", "cover-letter": "resume-B"}
+    if change in {"application", "profile", "job"}: receipt[change + "_id"] = "other-" + change
+    if change == "unhashed-profile-version": receipt["profile_version"] = "reviewed"
+    if change == "bool-document-version": receipt["document_version"] = True
+    if change == "extra": receipt["untrusted"] = "extra"
+    if change != "missing": journal.binding["prepared_document_pair"] = receipt
+
+    result = record(journal, 36, document_ids=["resume-B", "letter-B"])
+
+    assert result["status"] == "PARTIAL"
+    assert not any(check["passed"] for check in result["checks"])
+    assert "document_ids" not in result["continuity"]
