@@ -31,6 +31,18 @@ def enqueue_operation(store, kind, entity_id, params, *, connection=None, prepar
     values = {"id": operation_id, "kind": kind, "entity_id": entity_id,
         "params": saved_params, "state": "QUEUED", "error": None, "updated_at": now()}
     def persist(conn):
+        if kind == "DISCOVER" and params.get("search_profile_id"):
+            # Share deletion\'s profile fence through the actual outbox write.
+            # A stale API validation or replay must not revive tombstoned work.
+            if conn.dialect.name == "sqlite" and not conn.connection.driver_connection.in_transaction:
+                conn.exec_driver_sql("BEGIN IMMEDIATE")
+            conn.execute(select(m.profiles.c.id).where(
+                m.profiles.c.id == entity_id).with_for_update()).first()
+            deleted = conn.execute(select(m.audit.c.id).where(
+                m.audit.c.entity_id == params["search_profile_id"],
+                m.audit.c.action == "SEARCH_PROFILE_DELETION_REQUESTED").limit(1)).first()
+            if deleted:
+                raise ValueError("SAVED_SEARCH_DELETED")
         if kind == "PREPARE" and preparation_priority:
             # Serialize request identity per profile, including across API processes.
             if conn.dialect.name == "sqlite" and not conn.connection.driver_connection.in_transaction:
