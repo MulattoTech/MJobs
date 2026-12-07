@@ -54,11 +54,12 @@ from services.documents.answers import (
 )
 from services.dedupe.reviews import list_duplicate_reviews, record_review_decision
 from services.dedupe.routes import (load_job_routes, list_route_choices, plan_application_routes,
-                                    route_authority, save_verified_redirect_destination,
+                                    qualify_route_authority, route_authority, save_verified_redirect_destination,
                                     source_provenance_inventory)
 from services.dedupe.route_redirects import resolve_aggregator_redirect
 from services.company_discovery.triggers import queue_company_discovery
-from services.applications.knowledge import application_adapter_knowledge
+from services.applications.knowledge import (application_adapter_knowledge,
+                                            application_adapter_knowledge_many)
 from services.applications.provider_registry import (
     ApplicationAdapterRegistry,
     configured_application_registry,
@@ -1979,11 +1980,36 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
                     .distinct()
                     .order_by(m.postings.c.job_id, m.postings.c.source)
                 ).all()
+                raw_routes = [dict(route) for route in connection.execute(
+                    select(m.routes).where(m.routes.c.job_id.in_(job_ids))
+                    .order_by(m.routes.c.job_id, m.routes.c.id)
+                ).mappings()]
+                routes = qualify_route_authority(connection, raw_routes)
+                card_routes = []
+                adapter_knowledge = application_adapter_knowledge_many(
+                    connection, routes, operation_mode=operation_mode)
+                for route, knowledge in zip(routes, adapter_knowledge):
+                    card_routes.append({
+                        "id": route["id"],
+                        "job_id": route["job_id"],
+                        "provider": route["provider"],
+                        "authority": route["authority"],
+                        "adapter_knowledge": {
+                            "provider": knowledge.get("provider"),
+                            "adapter_status": knowledge.get("adapter_status", "UNKNOWN"),
+                            "external_submission_enabled": bool(
+                                knowledge.get("external_submission_enabled", False)),
+                        },
+                    })
             sources_by_job = {}
             for job_id, source in source_rows:
                 sources_by_job.setdefault(job_id, []).append(source)
+            routes_by_job = {}
+            for route in card_routes:
+                routes_by_job.setdefault(route["job_id"], []).append(route)
             for row in rows:
                 row["posting_sources"] = sources_by_job.get(row["id"], [])
+                row["routes"] = routes_by_job.get(row["id"], [])
         return {"jobs": rows}
 
     @app.get("/jobs/{job_id}/routes")
