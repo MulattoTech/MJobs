@@ -210,13 +210,8 @@ class WorkerHealthTests(unittest.TestCase):
                 ]
 
         def worker(name, queues, heartbeat, state="busy"):
-            return SimpleNamespace(
-                name=name,
-                queue_names=lambda: queues,
-                get_state=lambda: state,
-                last_heartbeat=heartbeat,
-                worker_ttl=420,
-            )
+            return {"name": name, "queues": queues, "state": state,
+                    "last_heartbeat": heartbeat, "worker_ttl": 420}
 
         workers = [
             worker("fresh-worker", ["mjobs-ai", "unconfigured-private-queue"], now - timedelta(seconds=30)),
@@ -224,7 +219,8 @@ class WorkerHealthTests(unittest.TestCase):
         ]
         connection = object()
         with patch("services.runtime_health._worker_health_dependencies",
-                   return_value=(QueueRecord, SimpleNamespace(all=lambda *, connection: workers), Job, 420)):
+                   return_value=(QueueRecord, object, Job, 420)), patch(
+                       "services.runtime_health._read_registered_worker_health", return_value=workers):
             result = read_worker_health(connection, now=now)
 
         self.assertEqual(result["observed_at"], now.isoformat())
@@ -267,13 +263,13 @@ class WorkerHealthTests(unittest.TestCase):
                 self.name = name
 
         workers = [
-            SimpleNamespace(name="missing", queue_names=lambda: ["mjobs-ai"], get_state=lambda: "idle",
-                            worker_ttl=420),
-            SimpleNamespace(name="malformed", queue_names=lambda: ["mjobs-document"], get_state=lambda: "idle",
-                            last_heartbeat="not-a-timestamp", worker_ttl=420),
+            {"name": "missing", "queues": ["mjobs-ai"], "state": "idle", "worker_ttl": 420},
+            {"name": "malformed", "queues": ["mjobs-document"], "state": "idle",
+             "last_heartbeat": "not-a-timestamp", "worker_ttl": 420},
         ]
         with patch("services.runtime_health._worker_health_dependencies",
-                   return_value=(QueueRecord, SimpleNamespace(all=lambda *, connection: workers), object, 420)):
+                   return_value=(QueueRecord, object, object, 420)), patch(
+                       "services.runtime_health._read_registered_worker_health", return_value=workers):
             result = read_worker_health(object(), now=now)
 
         self.assertTrue(all(worker["stale"] for worker in result["workers"]))

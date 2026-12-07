@@ -272,6 +272,33 @@ def _completed_duration(job, *, now: datetime) -> float | None:
     return (ended_at - started_at).total_seconds()
 
 
+def _read_registered_worker_health(redis_connection, Worker, default_worker_ttl):
+    """Observe RQ worker hashes without Worker.all cleanup or construction.
+
+    Worker.all removes expired registrations. Worker construction also raises the
+    shared Redis socket timeout to its blocking-worker timeout. Neither belongs
+    in the operator's bounded, read-only health request.
+    """
+    from rq.utils import decode_redis_hash
+
+    prefix = Worker.redis_worker_namespace_prefix
+    for key in Worker.all_keys(connection=redis_connection):
+        if not isinstance(key, str) or not key.startswith(prefix) or key == prefix:
+            raise ValueError("Invalid worker registry key")
+        raw = redis_connection.hgetall(key)
+        if not raw:
+            # Registrations can outlive their worker hash; leave cleanup to RQ.
+            continue
+        data = decode_redis_hash(raw, decode_values=True)
+        yield {
+            "name": key[len(prefix):],
+            "queues": data.get("queues", "").split(","),
+            "state": data.get("state"),
+            "last_heartbeat": data.get("last_heartbeat"),
+            "worker_ttl": default_worker_ttl,
+        }
+
+
 def read_worker_health(redis_connection, *, now: datetime | None = None) -> dict:
     """Read bounded RQ worker and queue summaries without cleaning registries."""
     current = now or datetime.now(timezone.utc)
@@ -279,14 +306,14 @@ def read_worker_health(redis_connection, *, now: datetime | None = None) -> dict
         raise ValueError("Worker health reference time must be timezone-aware")
     current = current.astimezone(timezone.utc)
     Queue, Worker, Job, default_worker_ttl = _worker_health_dependencies()
-    registered_workers = Worker.all(connection=redis_connection)
+    registered_workers = _read_registered_worker_health(redis_connection, Worker, default_worker_ttl)
 
     worker_rows = []
     workers_by_queue = {queue: [] for queue in REQUIRED_QUEUES}
     valid_states = {"started", "busy", "idle", "suspended"}
     for index, worker in enumerate(registered_workers, start=1):
         try:
-            name = getattr(worker, "name", None)
+            name = worker.get("name")
         except Exception:
             name = None
         if not isinstance(name, str) or not name.strip():
@@ -295,12 +322,12 @@ def read_worker_health(redis_connection, *, now: datetime | None = None) -> dict
 
         metadata_valid = True
         try:
-            queue_names = sorted(set(worker.queue_names()).intersection(REQUIRED_QUEUES))
+            queue_names = sorted(set(worker["queues"]).intersection(REQUIRED_QUEUES))
         except Exception:
             queue_names = []
             metadata_valid = False
         try:
-            state = worker.get_state()
+            state = worker.get("state")
         except Exception:
             state = None
             metadata_valid = False
@@ -308,11 +335,11 @@ def read_worker_health(redis_connection, *, now: datetime | None = None) -> dict
             state = "unknown"
             metadata_valid = False
         try:
-            heartbeat = _parse_timestamp(getattr(worker, "last_heartbeat", None))
+            heartbeat = _parse_timestamp(worker.get("last_heartbeat"))
         except Exception:
             heartbeat = None
         try:
-            worker_ttl = getattr(worker, "worker_ttl", default_worker_ttl)
+            worker_ttl = worker.get("worker_ttl", default_worker_ttl)
         except Exception:
             worker_ttl = None
         fresh = (
