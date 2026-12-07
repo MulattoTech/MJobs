@@ -184,6 +184,50 @@ class AnalyticsReportTests(unittest.TestCase):
             "jobs_with_company_source": 0, "jobs_without_company_source": 0,
         })
 
+    def test_unrepresentable_salary_metadata_does_not_break_the_report(self):
+        with self.store.engine.begin() as connection:
+            connection.execute(m.jobs.update().where(m.jobs.c.id == "job-1").values(
+                attributes={"salary_min": 10**400, "salary_currency": "USD",
+                            "salary_period": "YEAR"}))
+        response = self.client.get("/profiles/profile-a/analytics", params={"days": 30})
+        self.assertEqual(response.status_code, 200, response.text)
+        salary = response.json()["salary_distribution"]
+        self.assertEqual(salary, [{
+            "currency": "USD", "period": "YEAR", "sample_size": 2,
+            "minimum": 90000.0, "median": 90000.0, "maximum": 90000.0,
+        }])
+
+    def test_finite_salary_bounds_have_an_overflow_safe_midpoint(self):
+        with self.store.engine.begin() as connection:
+            connection.execute(m.jobs.update().where(m.jobs.c.id == "job-1").values(
+                attributes={"salary_min": 1e308, "salary_max": 1e308,
+                            "salary_currency": "USD", "salary_period": "YEAR"}))
+        response = self.client.get("/profiles/profile-a/analytics", params={"days": 30})
+        self.assertEqual(response.status_code, 200, response.text)
+        salary = response.json()["salary_distribution"][0]
+        self.assertEqual(salary["sample_size"], 3)
+        self.assertEqual(salary["minimum"], 90000.0)
+        self.assertEqual(salary["median"], 90000.0)
+        self.assertEqual(salary["maximum"], 1e308)
+
+    def test_even_salary_median_is_finite_and_preserves_normal_values(self):
+        for values, expected in (((1e308, 1e308), 1e308), ((90000, 120000), 105000)):
+            with self.subTest(values=values):
+                with self.store.engine.begin() as connection:
+                    connection.execute(m.jobs.update().values(attributes={}))
+                    for index, value in enumerate(values, start=1):
+                        connection.execute(m.jobs.update().where(
+                            m.jobs.c.id == f"job-{index}").values(
+                                attributes={"salary_min": value, "salary_currency": "USD",
+                                            "salary_period": "YEAR"}))
+                response = self.client.get("/profiles/profile-a/analytics", params={"days": 30})
+                self.assertEqual(response.status_code, 200, response.text)
+                salary = response.json()["salary_distribution"][0]
+                self.assertEqual(salary["sample_size"], 2)
+                self.assertEqual(salary["minimum"], min(values))
+                self.assertEqual(salary["median"], expected)
+                self.assertEqual(salary["maximum"], max(values))
+
     def test_missing_profile_returns_not_found(self):
         response = self.client.get("/profiles/not-a-profile/analytics")
 

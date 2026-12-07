@@ -4,7 +4,6 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 import math
-from statistics import median
 
 from sqlalchemy import select
 
@@ -36,8 +35,24 @@ def _timestamp(value: object) -> datetime | None:
 def _number(value: object) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    parsed = float(value)
+    try:
+        parsed = float(value)
+    except OverflowError:
+        return None
     return parsed if math.isfinite(parsed) and parsed >= 0 else None
+
+
+def _midpoint(left: float, right: float) -> float:
+    """Average two finite nonnegative values without overflowing their sum."""
+    return left + (right - left) / 2
+
+
+def _median(samples: list[float]) -> float:
+    ordered = sorted(samples)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[middle]
+    return _midpoint(ordered[middle - 1], ordered[middle])
 
 
 def _rate(numerator: int, denominator: int) -> float | None:
@@ -63,7 +78,7 @@ def _salary_distribution(jobs: list[dict]) -> list[dict]:
             continue
         low = _number(attributes.get("salary_min"))
         high = _number(attributes.get("salary_max"))
-        sample = (low + high) / 2 if low is not None and high is not None else low if low is not None else high
+        sample = _midpoint(low, high) if low is not None and high is not None else low if low is not None else high
         if sample is None:
             continue
         currency = attributes.get("salary_currency")
@@ -77,7 +92,7 @@ def _salary_distribution(jobs: list[dict]) -> list[dict]:
             "period": period,
             "sample_size": len(samples),
             "minimum": min(samples),
-            "median": median(samples),
+            "median": _median(samples),
             "maximum": max(samples),
         }
         for (currency, period), samples in sorted(grouped.items())
