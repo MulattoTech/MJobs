@@ -54,6 +54,13 @@ def check_workflows(root: Path) -> list[str]:
         names = {triggers} if isinstance(triggers, str) else set(triggers)
         if 'pull_request_target' in names:
             errors.append(f'{path.name}: privileged PR event is forbidden')
+        pull_request = triggers.get('pull_request') if isinstance(triggers, dict) else None
+        pull_request_types = pull_request.get('types', []) if isinstance(pull_request, dict) else []
+        concurrency = doc.get('concurrency', {})
+        if ('ready_for_review' in pull_request_types and isinstance(concurrency, dict)
+                and str(concurrency.get('cancel-in-progress', '')).lower() == 'true'):
+            errors.append(
+                f'{path.name}: ready_for_review must not cancel an in-progress PR validation run')
         if doc.get('permissions') != {'contents': 'read'}:
             errors.append(f'{path.name}: default token permissions must be contents: read')
         for name, job in doc.get('jobs', {}).items():

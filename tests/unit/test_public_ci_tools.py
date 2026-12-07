@@ -143,6 +143,21 @@ class PublicCITests(unittest.TestCase):
         (folder / 'good.yml').write_text('on: pull_request\npermissions: {contents: read}\njobs:\n  good:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n      - run: echo pass\n')
         self.assertEqual(check_workflows(self.root), [])
 
+    def test_ready_for_review_cannot_cancel_an_inflight_pr_run(self):
+        folder = self.root / '.github/workflows'
+        folder.mkdir(parents=True)
+        (folder / 'duplicate.yml').write_text(
+            'on:\n  pull_request:\n    types: [opened, synchronize, ready_for_review]\n'
+            'permissions: {contents: read}\n'
+            'concurrency: {group: pr-check, cancel-in-progress: true}\n'
+            'jobs:\n  check:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n'
+            '    steps:\n      - run: echo check\n', encoding='utf-8')
+
+        errors = check_workflows(self.root)
+
+        self.assertTrue(any('ready_for_review' in error and 'cancel' in error
+                            for error in errors), errors)
+
     def write_required_ci_contract(self):
         workflows = self.root / '.github/workflows'
         workflows.mkdir(parents=True, exist_ok=True)

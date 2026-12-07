@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
     paths: ['tools/fleet_control/**', '.github/workflows/fleet-control.yml']
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
     paths: ['tools/fleet_control/**', '.github/workflows/fleet-control.yml']
