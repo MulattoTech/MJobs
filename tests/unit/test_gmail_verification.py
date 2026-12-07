@@ -167,6 +167,7 @@ def test_mailbox_refuses_broader_oauth_scope_before_gmail_access():
     ("Your verification code is below.", None),
     ("Your code is required for verification.", None),
     ("Your verification code is AB12CD.", "AB12CD"),
+    ("Your verification code is aB12cD.", "aB12cD"),
 ])
 def test_verification_prose_is_not_mistaken_for_a_code(text, expected_code):
     headers = {"from": "jobs@greenhouse.io", "subject": "Application verification",

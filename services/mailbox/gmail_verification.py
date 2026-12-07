@@ -404,7 +404,8 @@ def extract_verification_candidate(
         match = next((match for match in pattern.finditer(text_without_urls)
                       if any(character.isdigit() for character in match.group(1))), None)
         if match:
-            code = match.group(1).upper()
+            # Copy-only candidates must preserve the received token exactly.
+            code = match.group(1)
             break
 
     sender_domain = _address_domain(_header(headers, "from"))

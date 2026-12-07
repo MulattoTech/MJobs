@@ -1,25 +1,25 @@
 {
   "schema_version": 1,
   "task_id": "MJ-REF-023",
-  "objective": "Recover preserved Gmail verification work and finish an explicit, read-only, profile-scoped review UI with encrypted token storage and safe disconnect.",
+  "objective": "Recover Gmail verification with exact copy-only candidate values, encrypted token storage, and an explicit profile-scoped review UI.",
   "owner": "ChatGPT-Web recovery reviewer",
   "branch": "recovery/mjobs-121-gmail-verification",
-  "head_sha": "e0bcb1b20038739f06bfab3c24bff16de0dee24f",
+  "head_sha": "1f9329b5e212d10be0cc270449842f9998538849",
   "routing_state": "VERIFY",
-  "next_action": "Independent non-author review and protected GitHub checks before integration; retain PARTIAL acceptance until live OAuth provisioning and all canonical criteria are separately qualified.",
-  "created_at": "2026-12-07T15:05:04.151913+00:00",
+  "next_action": "Independent review of the case-preservation follow-up; integration owner must reconcile the Alembic merge head with the current main graph, then run protected checks.",
+  "created_at": "2026-12-07T15:18:48.435932+00:00",
   "requirements": [],
   "tests": [
     {
-      "command": "17 synthetic backend, API, and migration tests; 7 UI tests; production typecheck/build; ESLint; 1 loopback Chromium flow with credential-export exclusion. Browser and lint receipts identify clean source revision e0bcb1b20038739f06bfab3c24bff16de0dee24f; exact final-head reruns follow this documentation checkpoint.",
+      "command": "18 synthetic backend/API/migration tests and 7 UI tests after preserving mixed-case verification codes. The mixed-case case failed first against 1f9329b5 with AB12CD instead of aB12cD. Prior clean-head browser, build, and lint checks remain scoped to unchanged components; final backend/UI committed-head reruns follow.",
       "result": "PASS"
     },
     {
-      "command": "Real Gmail account, live OAuth consent callback, real provider timing, and external application submission: NOT_RUN. Refresh-token provisioning remains manual and no live mailbox was accessed.",
+      "command": "Real Gmail account, OAuth consent callback, real provider timing, and employer submission: NOT_RUN. Manual refresh-token provisioning remains required.",
       "result": "NOT_RUN"
     }
   ],
   "blockers": [
-    "Independent review and hosted protected checks remain pending; canonical acceptance matrices have not been promoted."
+    "Independent follow-up review, current-main migration graph merge, and protected hosted checks remain pending; canonical matrices unchanged."
   ]
 }
