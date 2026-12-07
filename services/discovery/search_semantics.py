@@ -482,12 +482,12 @@ _STATE_EXCLUSIONS = (
 )
 _RESIDENT_SCOPE_END = r"[!?;\r\n]|\.(?=\s|$)|$"
 _RESIDENT_SCOPE = rf"(?:(?!{_RESIDENT_SCOPE_END}).)+?"
-_OPEN_ONLY_TO = re.compile(
-    r"\b(?:open|available)[ \t]+"
-    rf"(?:only[ \t]+to[ \t]+(?P<leading_scope>{_RESIDENT_SCOPE})(?={_RESIDENT_SCOPE_END})|"
-    rf"to[ \t]+(?P<trailing_scope>{_RESIDENT_SCOPE})[ \t]+only\b)",
+_RESIDENT_CLAUSE_BOUNDARIES = re.compile(r"[!?;\r\n]|\.(?=\s|$)")
+_OPEN_ONLY_PREFIX = re.compile(
+    r"\b(?:open|available)[ \t]+(?:(?P<leading>only)[ \t]+to[ \t]+|to[ \t]+)",
     re.I,
 )
+_OPEN_ONLY_SUFFIX = re.compile(r"(?<=[ \t])only\b", re.I)
 _NON_POSITIONAL_ELIGIBILITY_SUBJECT = re.compile(
     r"\b(?:benefits?|training|insurance|coverage|leave|reimbursement|compensation)"
     r"(?:[ \t]+(?:plans?|programs?|options?|polic(?:y|ies)))?[ \t]+"
@@ -503,9 +503,10 @@ _APPLICANT_ALLOWED_STATES = re.compile(
     r"(?:(?:may|can)\s+apply|are\s+eligible)\b",
     re.I,
 )
-_ONLY_RESIDENTS_APPLY = re.compile(
-    rf"\bonly[ \t]+(?P<scope>{_RESIDENT_SCOPE})[ \t]+"
-    rf"(?:(?:may|can)[ \t]+apply\b|are[ \t]+eligible\b(?=[ \t]*(?:to[ \t]+apply\b|{_RESIDENT_SCOPE_END})))",
+_ONLY_RESIDENTS_PREFIX = re.compile(r"\bonly[ \t]+", re.I)
+_ONLY_RESIDENTS_APPLY_SUFFIX = re.compile(
+    r"(?<=[ \t])(?:(?:may|can)[ \t]+apply\b|"
+    rf"are[ \t]+eligible\b(?=[ \t]*(?:to[ \t]+apply\b|{_RESIDENT_SCOPE_END})))",
     re.I,
 )
 _RESIDENCE_REQUIREMENT = re.compile(
@@ -617,6 +618,36 @@ def _stated_us_states(value):
     return {normalize_us_state(token.group()) for token in _STATE_TOKENS.finditer(value)}
 
 
+def _open_only_residence_scopes(text):
+    """Consume each clause/span once, including clauses with no closing 'only'."""
+    for clause in _RESIDENT_CLAUSE_BOUNDARIES.split(text):
+        cursor = 0
+        while prefix := _OPEN_ONLY_PREFIX.search(clause, cursor):
+            if prefix["leading"]:
+                scope = clause[prefix.end():]
+                if scope:
+                    yield clause[cursor:prefix.start()], scope
+                break
+            suffix = _OPEN_ONLY_SUFFIX.search(clause, prefix.end() + 1)
+            if suffix is None:
+                # No later prefix in this clause can acquire a missing suffix.
+                break
+            yield clause[cursor:prefix.start()], clause[prefix.end():suffix.start()]
+            cursor = suffix.end()
+
+
+def _only_residents_apply_scopes(text):
+    """Avoid retrying the same unclosed suffix from every 'only' in a posting."""
+    for clause in _RESIDENT_CLAUSE_BOUNDARIES.split(text):
+        cursor = 0
+        while prefix := _ONLY_RESIDENTS_PREFIX.search(clause, cursor):
+            suffix = _ONLY_RESIDENTS_APPLY_SUFFIX.search(clause, prefix.end() + 1)
+            if suffix is None:
+                break
+            yield clause[prefix.end():suffix.start()]
+            cursor = suffix.end()
+
+
 def _residence_scopes(text):
     for match in _RESIDENCE_REQUIREMENT.finditer(text):
         if not _RESIDENCE_NEGATION.search(text[:match.start()]):
@@ -726,11 +757,10 @@ def _remote_residence_status(job, state, arrangement):
             # unresolved place cannot inherit broad location evidence.
             return "UNKNOWN"
 
-    for policy in _OPEN_ONLY_TO.finditer(text):
-        sentence_prefix = re.split(r"[.!?;\n]", text[:policy.start()])[-1]
+    for sentence_prefix, scope in _open_only_residence_scopes(text):
         if _NON_POSITIONAL_ELIGIBILITY_SUBJECT.search(sentence_prefix):
             continue
-        scope = (policy["leading_scope"] or policy["trailing_scope"]).strip()
+        scope = scope.strip()
         states = re.fullmatch(
             rf"(?P<states>{_STATE_LIST})\s+residents?(?:\s+only)?|"
             rf"residents?\s+of\s+(?P<states_of>{_STATE_LIST})(?:\s+only)?",
@@ -746,8 +776,8 @@ def _remote_residence_status(job, state, arrangement):
         if state not in allowed_states:
             return "EXCLUDED"
         expressly_eligible = True
-    for policy in _ONLY_RESIDENTS_APPLY.finditer(text):
-        scope = policy["scope"].strip()
+    for scope in _only_residents_apply_scopes(text):
+        scope = scope.strip()
         states = re.fullmatch(
             rf"(?P<states>{_STATE_LIST})\s+residents?|"
             rf"residents?\s+of\s+(?P<states_of>{_STATE_LIST})",

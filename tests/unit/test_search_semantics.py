@@ -1,5 +1,7 @@
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
 import unittest
 
 import httpx
@@ -22,6 +24,39 @@ from services.discovery.sources.collect import collect_source, configure_source
 
 
 class SearchSemanticsTests(unittest.TestCase):
+    def test_residence_scanning_is_bounded_for_repeated_unclosed_clauses(self):
+        # Run the public evaluator in a child so a pathological posting cannot
+        # hang the suite. The bound includes interpreter/import startup and is
+        # intentionally generous for a linear scan of these synthetic inputs.
+        script = """
+from services.discovery.search_semantics import evaluate_search
+
+cases = (
+    ("only words " * 10_000, "ELIGIBLE"),
+    ("open to words " * 10_000, "ELIGIBLE"),
+    ("only" + " " * 110_000 + "words", "ELIGIBLE"),
+    ("only words " * 10_000 + "; Only California residents may apply.", "EXCLUDED"),
+    ("open to words " * 10_000 + "; This role is available only to California residents.", "EXCLUDED"),
+)
+for description, expected in cases:
+    result = evaluate_search(
+        {"remote": "REQUIRED", "remote_residence_state": "TX"},
+        {"title": "Engineer", "company": "Example", "description": description,
+         "location": "Remote - US", "remote_type": "REMOTE_US", "attributes": {}},
+    )
+    assert result["remote_residence"]["status"] == expected, result
+    assert result["matched"] is (expected == "ELIGIBLE"), result
+"""
+        try:
+            result = subprocess.run(
+                [sys.executable, "-c", script],
+                cwd=Path(__file__).resolve().parents[2],
+                capture_output=True, text=True, timeout=5, check=False,
+            )
+        except subprocess.TimeoutExpired:
+            self.fail("Residence eligibility scanning exceeded the bounded posting workload")
+        self.assertEqual(result.returncode, 0, result.stderr[-2000:])
+
     def test_collected_arrangements_preserve_role_attendance_and_provider_authority(self):
         location = "Remote, United States"
         remote = {"remote": "REQUIRED", "remote_residence_state": "OK"}
