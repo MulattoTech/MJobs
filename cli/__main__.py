@@ -105,6 +105,7 @@ def _sources(data: dict) -> dict:
             if not isinstance(row.get(key), str) or len(row[key]) > 500:
                 raise CLIError("CLI_SOURCES_INVALID")
         if (type(row.get("enabled")) is not bool
+                or "health_status" not in row
                 or not (row.get("health_status") is None
                         or isinstance(row["health_status"], str))):
             raise CLIError("CLI_SOURCES_INVALID")

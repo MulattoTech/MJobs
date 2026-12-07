@@ -266,3 +266,15 @@ def test_real_owned_loopback_socket_get_and_cleanup(capsys):
         server.server_close()
         thread.join(timeout=3)
     assert not thread.is_alive()
+
+
+def test_source_list_missing_health_status_returns_safe_error(capsys):
+    transport = _transport(lambda _request: httpx.Response(200, json={"sources": [{
+        "id": "source-1", "name": "Fixture Jobs", "provider": "greenhouse",
+        "enabled": True, "private_token": "SYNTHETIC_PRIVATE_MUST_NOT_APPEAR",
+    }]}))
+    assert maintenance.main(["source", "list"], transport=transport) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert output.err.strip() == "CLI_SOURCES_INVALID"
+    assert "SYNTHETIC_PRIVATE_MUST_NOT_APPEAR" not in output.out + output.err
