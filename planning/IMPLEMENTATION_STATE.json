@@ -219,7 +219,8 @@
     "MJ-REQ-201",
     "MJ-REQ-199",
     "MJ-REQ-206",
-    "MJ-REQ-188"
+    "MJ-REQ-188",
+    "MJ-REQ-192"
   ],
   "active_prs": [],
   "tests_passed": [
@@ -814,7 +815,7 @@
     "push_run_id": 36785746644,
     "evidence_path": "docs/evidence/2026-09-30-ci-428-workspace-identity.json"
   },
-  "recommended_resume_step": "Commit the locally verified stream and tests with provenance, then run live PR preflight and publish a draft PR for hosted verification.",
+  "recommended_resume_step": "Qualify the combined reviewed MJobs work, satisfy protected GitHub checks, then preserve and reconcile the Orchestrator board before folder consolidation.",
   "release_readiness": "UNKNOWN",
   "migrations_applied": [
     "92f0997f753e",
@@ -5207,7 +5208,7 @@
     "external_submission": "OFF",
     "original_pass_requires_all_criteria": true
   },
-  "updated_at": "2026-12-07T15:48:37.567Z",
+  "updated_at": "2026-12-07T16:00:39.469Z",
   "current_verified_local_state": "All72 original291 scenarios match65 passing exact-source selectors; native final deletion suite17PASS/19subtests/0SKIP. New publication proposed-merge/CI/deployment still required.",
   "current_verified_github_state": "PR890 protected merged/deployed at e67c5dfcb14bfb126a93170819e2f5bd875665ec. PR891 protected merged at821171122a44332853339a798d717c5c11dd9ad5 with exact proposed-tree equality; main/deployment verified separately.",
   "next_candidates": [
