@@ -62,3 +62,9 @@ svg [role="button"]:focus-visible rect {stroke:var(--focus);stroke-width:3px}
 
 /* Filter controls wrap within the page at desktop widths as well. */
 .filters{flex-wrap:wrap}
+
+.skill-gap-signals{display:grid;gap:9px;padding:14px;background:var(--surface-subtle);border:1px solid var(--border);border-radius:7px}
+.skill-gap-signal{display:grid;grid-template-columns:minmax(155px,1fr) minmax(90px,2fr) auto;align-items:center;gap:12px;font-size:13px}
+.skill-gap-signal meter{width:100%;height:14px;accent-color:var(--primary)}
+.skill-gap-signal output{min-width:4.5em;text-align:right;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+@media(max-width:560px){.skill-gap-signals{padding:11px}.skill-gap-signal{grid-template-columns:minmax(118px,1fr) minmax(55px,1.3fr) auto;gap:7px;font-size:12px}}
