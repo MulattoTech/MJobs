@@ -50,11 +50,25 @@ class AIProviderError(RuntimeError):
         "AI_PROVIDER_TIMEOUT",
         "AI_PROVIDER_UNAVAILABLE",
         "AI_PROVIDER_HTTP_ERROR",
+        "AI_PROVIDER_BUDGET_EXCEEDED",
+        "AI_PROVIDER_CONCURRENCY_LIMIT",
     }
 
     def __init__(self, code: str) -> None:
         self.code = code if code in self._CODES else "AI_PROVIDER_RESPONSE_INVALID"
         super().__init__(self.code)
+
+
+def _check_provider_cancellation(cancellation_event: threading.Event | None) -> None:
+    """Check a caller-owned observer without exposing its implementation details."""
+    if cancellation_event is None:
+        return
+    try:
+        cancelled = bool(cancellation_event.is_set())
+    except Exception:
+        raise AIProviderError("AI_PROVIDER_UNAVAILABLE") from None
+    if cancelled:
+        raise AIProviderError("AI_PROVIDER_CANCELLED")
 
 
 class DisabledAIProvider:

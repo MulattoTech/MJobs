@@ -290,7 +290,7 @@ class ApplicationReviewQueueBrowserTests(unittest.TestCase):
                     saved_candidate = azure_review.get_by_role("list", name="Saved answer match candidates").get_by_role(
                         "listitem").filter(has_text=current_candidate["source"])
                     expect(saved_candidate).to_have_count(1)
-                    expect(saved_candidate).to_contain_text("88% confidence")
+                    expect(saved_candidate).to_contain_text("Confidence: 88%")
                     saved_candidate.get_by_role("button", name="Select answer as draft: An alternate synthetic answer from the profile bank.", exact=True).click()
                     expect(azure_review.get_by_label("I reviewed this exact answer for this job")).not_to_be_checked()
                     azure_review.get_by_label("I reviewed this exact answer for this job").check()

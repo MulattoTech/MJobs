@@ -1,10 +1,13 @@
 """Resolve already-attached posting values without promoting inferred authority."""
 from copy import deepcopy
+from datetime import datetime, timezone
 import hashlib
 import json
 from urllib.parse import urlsplit
 
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from packages.persistence import models as m
 from packages.persistence.store import identity, upsert
@@ -60,6 +63,18 @@ def record_candidate(connection, *, posting_id, company_source_id, observation_i
         raise ValueError('SOURCE_VALUE_OBSERVATION_MISMATCH')
     if attrs.get('source_id') not in {source['id'], source['collector_source_id']}:
         raise ValueError('SOURCE_VALUE_IDENTITY_MISMATCH')
+    previous_capture = connection.execute(select(m.posting_value_candidates.c.first_party_observed).where(
+        m.posting_value_candidates.c.quality_observation_id == observation_id).limit(1)).mappings().first()
+    if previous_capture is None:
+        _, _, first_party_observed = _authority_details(connection, {**source,
+            'endpoint': _url(attrs['source_endpoint'], 'ENDPOINT'),
+            'provider': attrs['provider'], 'tenant': attrs['tenant'],
+            'collector_source_id': observation['configured_source_id'] or source['collector_source_id']})
+    else:
+        # A source observation can produce revised candidate bundles on replay;
+        # its first capture-time trust result remains the authority for all of them.
+        first_party_observed = previous_capture['first_party_observed']
+    observed_at = _canonical_observed_at(observation['observed_at'])
     # Import timestamps belong to the canonical lifecycle, not the source's claims.
     for key in (*LIFECYCLE_FIELDS, 'source_resolution', 'field_provenance'):
         attrs.pop(key, None)
@@ -73,33 +88,60 @@ def record_candidate(connection, *, posting_id, company_source_id, observation_i
     if snapshot['sha256'] != checksum:
         raise ValueError('SOURCE_VALUE_SNAPSHOT_MISMATCH')
     candidate_id = identity('posting-value', posting_id, snapshot_id, company_source_id, observation_id, _json(values))
-    upsert(connection, m.posting_value_candidates, dict(id=candidate_id, posting_id=posting_id,
+    candidate = dict(id=candidate_id, posting_id=posting_id,
         posting_snapshot_id=snapshot_id, company_source_id=company_source_id,
-        quality_observation_id=observation_id, observed_at=observation['observed_at'],
-        normalized=values, application_url=application_url))
+        quality_observation_id=observation_id, observed_at=observed_at,
+        first_party_observed=first_party_observed,
+        normalized=values, application_url=application_url)
+    insert = {'postgresql': postgres_insert, 'sqlite': sqlite_insert}[connection.dialect.name]
+    connection.execute(insert(m.posting_value_candidates).values(**candidate).on_conflict_do_nothing())
     from services.discovery.lifecycle import observe_candidate
     observe_candidate(connection, candidate_id)
     return candidate_id
 
 
-def _authority(connection, source):
-    """Origin evidence is independent of quality and never read from raw job data."""
+def _observed_instant(value):
+    """Parse one persisted observation timestamp as an aware UTC instant."""
+    if not isinstance(value, str):
+        raise ValueError('SOURCE_VALUE_OBSERVATION_TIME_INVALID')
+    try:
+        timestamp = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except ValueError:
+        raise ValueError('SOURCE_VALUE_OBSERVATION_TIME_INVALID') from None
+    if timestamp.tzinfo is None or timestamp.utcoffset() is None:
+        raise ValueError('SOURCE_VALUE_OBSERVATION_TIME_INVALID')
+    return timestamp.astimezone(timezone.utc)
+
+
+def _canonical_observed_at(value):
+    """Normalize a successful collection timestamp to UTC before indexed ordering."""
+    return _observed_instant(value).isoformat()
+
+
+def _authority_details(connection, source):
+    """Return authority plus capture-time employer-source qualification."""
     parsed = urlsplit(source['endpoint'])
     collector_id = source['collector_source_id']
-    if collector_id and source['provider'] == 'greenhouse':
+    if collector_id and source['provider'] in {'greenhouse', 'lever'}:
         collector = connection.execute(select(m.job_sources).where(m.job_sources.c.id == collector_id)).mappings().one()
         tenant = connection.execute(select(m.company_ats_tenants).where(
             m.company_ats_tenants.c.id == source['ats_tenant_id'])).mappings().one_or_none()
-        if (collector['provider'] == 'greenhouse' and collector['tenant'] == source['tenant']
-                and parsed.scheme == 'https' and parsed.netloc == 'boards-api.greenhouse.io'
-                and parsed.path == f"/v1/boards/{source['tenant']}/jobs" and not parsed.query
-                and tenant and tenant['company_id'] == source['company_id']
-                and tenant['provider'] == 'greenhouse' and tenant['tenant_identifier'] == source['tenant']
+        if source['provider'] == 'greenhouse':
+            exact_endpoint = (parsed.scheme == 'https' and parsed.netloc == 'boards-api.greenhouse.io'
+                and parsed.path == f"/v1/boards/{source['tenant']}/jobs" and not parsed.query)
+        else:
+            from services.discovery.sources.lever import endpoint as lever_endpoint
+            exact_endpoint = source['endpoint'] == lever_endpoint(source['tenant'])
+        collector_identity_matches = (collector['provider'] == source['provider']
+            and collector['tenant'] == source['tenant'] and exact_endpoint)
+        collector_matches = collector['enabled'] and collector_identity_matches
+        tenant_matches = (tenant and tenant['company_id'] == source['company_id']
+            and tenant['provider'] == source['provider'] and tenant['tenant_identifier'] == source['tenant'])
+        if (source['provider'] == 'greenhouse' and collector_identity_matches and tenant_matches
                 and source['company_id'] == identity('greenhouse', source['tenant'])):
-            return 'VERIFIED_ATS', ['Collected from the configured native Greenhouse API and matching board tenant.',
-                                    'This verifies the ATS feed origin, not the employer domain or identity.']
-        if (collector['enabled'] and tenant and tenant['company_id'] == source['company_id']
-                and tenant['provider'] == 'greenhouse' and tenant['tenant_identifier'] == source['tenant']):
+            return ('VERIFIED_ATS', ['Collected from the configured native Greenhouse API and matching board tenant.',
+                                    'This verifies the ATS feed origin, not the employer domain or identity.'], None)
+        if collector_matches and tenant_matches:
             from services.company_discovery.ats_enrollment import bound_company_source
             from services.company_discovery.public_client import PublicFetchError
             try:
@@ -111,17 +153,61 @@ def _authority(connection, source):
                 bound = None
             if bound and all(bound[key] == source[key] for key in (
                     'id', 'company_id', 'provider', 'tenant', 'endpoint', 'collector_source_id')):
-                return 'VERIFIED_ATS', ['Collected from the exact Greenhouse inventory bound to this employer.',
-                                        'The official-domain or user-reviewed binding is currently authorized.']
+                return ('VERIFIED_ATS', [f"Collected from the exact {source['provider'].title()} inventory bound to this employer.",
+                                        'The official-domain or user-reviewed binding is currently authorized.'], True)
     domain = normalize_domain(source['endpoint'])
     verified = connection.execute(select(m.company_domains).where(
         m.company_domains.c.company_id == source['company_id'], m.company_domains.c.domain == domain,
         m.company_domains.c.verified.is_(True))).mappings().all()
     if not is_aggregator_domain(domain) and any(row['verification_method'] in VERIFIED_METHODS and row['evidence'] for row in verified):
-        return 'VERIFIED_EMPLOYER', ['Feed origin matches an independently verified domain for this company.']
+        return 'VERIFIED_EMPLOYER', ['Feed origin matches an independently verified domain for this company.'], True
     if is_aggregator_domain(domain):
-        return 'AGGREGATOR', ['Source origin is a known aggregator domain.']
-    return 'UNKNOWN', ['No qualifying independent source-authority evidence is stored.']
+        return 'AGGREGATOR', ['Source origin is a known aggregator domain.'], False
+    return 'UNKNOWN', ['No qualifying independent source-authority evidence is stored.'], None
+
+
+def _authority(connection, source):
+    """Compatibility view for callers that need route/source authority only."""
+    authority, evidence, _ = _authority_details(connection, source)
+    return authority, evidence
+
+
+def _freshness_metrics(connection, job_id):
+    """Aggregate the full observation ledger, keyed by persisted company-source ID.
+
+    Jobs without candidate history intentionally have unknown timestamps; the
+    separate canonical lifecycle first_seen_at is not source-observation proof.
+    """
+    statement = select(
+        m.posting_value_candidates.c.company_source_id,
+        m.posting_value_candidates.c.observed_at,
+        m.posting_value_candidates.c.first_party_observed,
+    ).select_from(
+        m.postings.join(m.posting_value_candidates,
+                        m.posting_value_candidates.c.posting_id == m.postings.c.id)
+    ).where(
+        m.postings.c.job_id == job_id,
+    ).execution_options(yield_per=500)
+    first_by_source = {}
+    first_party = None
+    first_anywhere = None
+    with connection.execute(statement) as result:
+        for row in result.mappings():
+            instant = _observed_instant(row['observed_at'])
+            source_id = row['company_source_id']
+            current = first_by_source.get(source_id)
+            if current is None or instant < current[0]:
+                first_by_source[source_id] = (instant, instant.isoformat())
+            if first_anywhere is None or instant < first_anywhere[0]:
+                first_anywhere = (instant, instant.isoformat())
+            if row['first_party_observed'] is True and (first_party is None or instant < first_party[0]):
+                first_party = (instant, instant.isoformat())
+    by_source = {source_id: value[1] for source_id, value in sorted(first_by_source.items())}
+    return {
+        'first_seen_anywhere': first_anywhere[1] if first_anywhere else None,
+        'first_seen_first_party': first_party[1] if first_party else None,
+        'first_seen_by_source': by_source,
+    }
 
 
 def _refresh_match(connection, job, profile):
@@ -212,6 +298,10 @@ def resolve_job_values(connection, job_id, *, at, seen_at=None, profile=None):
     attrs['first_seen_at'] = old_attrs.get('first_seen_at') or at
     attrs['last_seen_at'] = seen_at or at
     attrs['last_collected_at'] = seen_at or at
+    # These are durable derived summaries, never candidate-supplied values.
+    # Rebuild them from the full observation history after every resolution so
+    # winner changes and repeated polls cannot erase earlier source sightings.
+    attrs.update(_freshness_metrics(connection, job_id))
     conflicts = [field for field in BUNDLE_FIELDS if field != 'attributes' and
                  len({_json(row['normalized'][field]) for row in candidates}) > 1]
     if len({_json({k:v for k,v in row['normalized']['attributes'].items() if k.startswith('salary_')}) for row in candidates}) > 1:
@@ -243,6 +333,7 @@ def resolve_job_values(connection, job_id, *, at, seen_at=None, profile=None):
         field_provenance_schema_version=1,
         field_provenance=_candidate_field_provenance(winner),
         authority=winner['authority'], authority_evidence=winner['authority_evidence'],
+        freshness_metrics_version=1,
         quality=winner['quality'], effective_quality=winner['effective_quality'], evaluated_at=at,
         candidate_count=len(candidates), conflicts=conflicts,
         selected_application_url=winner['application_url'], route_review_required=mismatch,

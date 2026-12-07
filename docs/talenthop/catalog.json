@@ -186,6 +186,7 @@
       "note": "REPRESENTATIVE_MOBILE_AND_LOADING_SMOKE_ONLY_NO_FULL_ACCESSIBILITY_OR_PERFORMANCE_AUDIT"
     }
   ],
+  "delivery_evidence": [],
   "routes": [
     {
       "pattern": "/",

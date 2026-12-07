@@ -68,7 +68,7 @@ const baseProps: ApplicationAnswerMatchingProps = {
 };
 
 describe('application answer matching picker', () => {
-  it('renders the client candidate shape with explanation, provenance, score, and review status', () => {
+  it('renders the client candidate as a suggested answer with confidence, provenance, and review status', () => {
     const markup = renderToStaticMarkup(
       <ApplicationAnswerMatching {...baseProps} response={response} />,
     );
@@ -80,9 +80,11 @@ describe('application answer matching picker', () => {
     expect(markup).toContain(candidate.explanation);
     expect(markup).toContain(candidate.question);
     expect(markup).toContain(candidate.text);
+    expect(markup).toContain('<strong>Suggested answer:</strong>');
+    expect(markup).toContain('<strong>Confidence:</strong> 94%');
     expect(markup).toContain(candidate.source);
     expect(markup).toContain('Verified and approved for reuse');
-    expect(markup).toContain('94% confidence');
+    expect(markup).toContain('Confidence:</strong> 94% (saved Answer Bank confidence)');
     expect(markup).toContain('Unreviewed draft');
     expect(markup).not.toContain('Export');
     expect(baseProps.onSelectDraft).not.toHaveBeenCalled();

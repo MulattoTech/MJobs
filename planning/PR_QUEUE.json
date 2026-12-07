@@ -2846,10 +2846,10 @@
         "MJ-PR-054",
         "MJ-PR-043"
       ],
-      "status": "QUEUED",
-      "branch": "codex/mj-pr-055-web-api-analytics",
+      "status": "IN_PROGRESS",
+      "branch": "orchestrator/freshness-metrics/root",
       "draft_until_verified": true,
-      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting."
+      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting. Local implementation for MJ-REQ-203 is tested at source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229 on orchestrator/freshness-metrics/root. Reviewer A/B reported provisional product-code APPROVE and independent validator #5 reported focused tests successful; these do not constitute formal acceptance. No external PR or publication exists. Canonical acceptance remains NOT_RUN, not PASS; this note records only the MJ-REQ-203 local slice and does not certify the other bundled requirements."
     },
     {
       "id": "MJ-PR-056",
@@ -6374,7 +6374,34 @@
       ],
       "pr": 920,
       "incoming_main": "57e524abf4860a57cf6bdd68f4e78759c7d42e89"
+    },
+    {
+      "id": "MJ-PR-REQ-186",
+      "title": "Verify Jobs Screen acceptance on current main (MJ-REQ-186)",
+      "priority": "P5",
+      "requirements": [
+        "MJ-REQ-186"
+      ],
+      "target_area": "apps/web Jobs screen and connected browser acceptance",
+      "depends_on": [],
+      "status": "VERIFIED_SOURCE_PENDING_PROTECTED_PUBLICATION",
+      "branch": "orchestrator/jobs-screen/req-186",
+      "draft_until_verified": true,
+      "notes": "All five MJ-REQ-186 criteria passed seven mapped connected Chromium cases on current origin/main 6b12b477e8a80b2e191418d55126435ed5896d38. Web build and focused validators pass. Full unit suite has documented Windows/POSIX and unrelated protected-config failures; exact summary is in the evidence record. Initial hosted Python/integrity run failed only because this task temporarily replaced the accepted integration milestone, making generated dashboard/card checks stale; restored the integration milestone. Canonical status remains PARTIAL until protected integration-owner reconciliation.",
+      "source_revision": "6b12b477e8a80b2e191418d55126435ed5896d38",
+      "evidence": "docs/evidence/2026-12-06-mj-req-186-jobs-screen-current-main.json",
+      "local_validation": [
+        "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.catalogue: PASS",
+        "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.progress validate: PASS",
+        "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.progress_dashboard --check: PASS after retaining origin/main integration milestone (initial check STALE on task checkpoint)",
+        "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m tools.verification.agent_skills: PASS",
+        "npm --prefix apps/web run build: PASS (Vite large-chunk advisory)",
+        "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m pytest -q tests/unit/test_pr_queue.py tests/unit/test_catalogue.py tests/unit/test_agent_skills.py: 138 passed, 5 subtests passed",
+        "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m pytest -q tests/unit: NOT_COLLECTED on Windows because test_host_release_deploy.py imports unavailable fcntl",
+        "%TEMP%\\mjobs-187-clean-venv\\Scripts\\python.exe -m pytest -q tests/unit --ignore=tests/unit/test_host_release_deploy.py: 6,578 passed, 48 skipped, 21 failed, 2 errors, 5,363 subtests passed",
+        "git diff --check: PASS"
+      ]
     }
   ],
-  "generated_at": "2026-11-03T08:56:34.375770+00:00"
+  "generated_at": "2026-12-06T16:02:35.619488+00:00"
 }
