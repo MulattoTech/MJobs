@@ -1,3 +1,4 @@
+import asyncio
 import json
 import unittest
 from unittest.mock import patch
@@ -172,15 +173,36 @@ class TeamtailorApplicationAdapterTests(unittest.TestCase):
         evaluations = []
 
         class BudgetCheck:
+            remaining_calls = 0
+
             def __call__(self):
                 pass
 
             def remaining_seconds(self):
+                self.remaining_calls += 1
                 return 3.5
 
         class Locator:
             def __init__(self, selector):
                 self.selector = selector
+                class Implementation:
+                    async def count(inner_self):
+                        return int(selector == "input, select, textarea")
+                    async def evaluate(inner_self, script, arg=None):
+                        evaluations.append((selector, "bounded"))
+                        return [{
+                            "user_visible": True,
+                            "user_editable": True,
+                            "paint_styles": [{
+                                "clip_path": "none", "clip": "auto", "contain": "none",
+                            }],
+                            "control_rect": {
+                                "left": 10, "top": 10, "right": 20, "bottom": 20,
+                            },
+                            "overflow_clip_regions": [],
+                            "clip_geometry_transformed": False,
+                        }]
+                self._impl_obj = Implementation()
 
             def locator(self, selector):
                 return Locator(selector)
@@ -189,19 +211,12 @@ class TeamtailorApplicationAdapterTests(unittest.TestCase):
                 return int(self.selector == "input, select, textarea")
 
             def evaluate(self, script, arg=None, *, timeout=None):
-                evaluations.append((self.selector, timeout))
-                return [{
-                    "user_visible": True,
-                    "user_editable": True,
-                    "paint_styles": [{
-                        "clip_path": "none", "clip": "auto", "contain": "none",
-                    }],
-                    "control_rect": {"left": 10, "top": 10, "right": 20, "bottom": 20},
-                    "overflow_clip_regions": [],
-                    "clip_geometry_transformed": False,
-                }]
+                raise AssertionError("budgeted calls use the cancellable implementation")
 
         class Page:
+            def _sync(self, coroutine):
+                return asyncio.run(coroutine)
+
             def locator(self, selector):
                 return Locator(selector)
 
@@ -209,10 +224,12 @@ class TeamtailorApplicationAdapterTests(unittest.TestCase):
             "ambiguous": False, "sensitivity": "STANDARD", "tag": "input",
             "input_type": "email", "name": "email", "labels": ["Email"],
         }]}
+        budget = BudgetCheck()
         with patch("services.applications.adapters.teamtailor.analyze_form_page",
                    return_value=analysis):
-            result = self.adapter.analyze_page(Page(), check=BudgetCheck())
-        self.assertEqual(evaluations, [("form", 3500)])
+            result = self.adapter.analyze_page(Page(), check=budget)
+        self.assertEqual(evaluations, [("form", "bounded")])
+        self.assertGreater(budget.remaining_calls, 1)
         self.assertEqual(result["fields"][0]["user_visible"], True)
         self.assertEqual(result["fields"][0]["user_editable"], True)
         self.assertFalse(self.adapter.requires_human_review(result))

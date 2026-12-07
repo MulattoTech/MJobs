@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 from services.applications.adapters.greenhouse import GreenhouseApplicationAdapter
+from services.applications.form_analysis import count_page_selector
 from workers.operations import (
     OperationCancelled, OperationControlUnavailable, OperationTimedOut,
 )
@@ -60,7 +61,7 @@ class RecruiteeApplicationAdapter(GreenhouseApplicationAdapter):
             '[id*="challenge" i], [class*="challenge" i], [data-sitekey]'
         )
         try:
-            if page.locator(selector).count():
+            if count_page_selector(page, selector, check=check):
                 return {"status": "UNKNOWN", "reason": "CHALLENGE_PRESENT", "fields": []}
         except (OperationCancelled, OperationTimedOut, OperationControlUnavailable):
             # Keep durable cancellation, deadline, and control failures distinct.

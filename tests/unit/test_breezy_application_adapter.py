@@ -1,4 +1,5 @@
 """Synthetic contract tests for the inspection-only Breezy adapter."""
+import asyncio
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -146,6 +147,12 @@ class BreezyApplicationAdapterTests(unittest.TestCase):
                 return 3.5
 
         class Controls:
+            def __init__(self):
+                class Implementation:
+                    async def count(self):
+                        return 1
+                self._impl_obj = Implementation()
+
             def count(self):
                 return 1
 
@@ -161,6 +168,19 @@ class BreezyApplicationAdapterTests(unittest.TestCase):
                 }]
 
         class Form:
+            def __init__(self):
+                class Implementation:
+                    async def count(self):
+                        return 1
+                    async def evaluate(inner_self, script, arg=None):
+                        evaluations.append(3500)
+                        if len(evaluations) == 1:
+                            return controls
+                        if len(evaluations) == 2:
+                            return Controls().evaluate_all(script)
+                        raise AssertionError("unexpected bounded form evaluation")
+                self._impl_obj = Implementation()
+
             @property
             def first(self):
                 return self
@@ -180,6 +200,9 @@ class BreezyApplicationAdapterTests(unittest.TestCase):
                 return Controls()
 
         class Page:
+            def _sync(self, coroutine):
+                return asyncio.run(coroutine)
+
             def locator(self, selector):
                 return Form()
 

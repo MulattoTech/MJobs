@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from unittest.mock import patch
 
@@ -119,6 +120,59 @@ class WorkableApplicationAdapterTests(unittest.TestCase):
         self.assertEqual(result["fields"][0]["visible"], True)
         self.assertEqual(result["fields"][0]["editable"], True)
         self.assertEqual(result["fields"][0]["interactive"], True)
+
+    @patch("services.applications.adapters.workable.analyze_form_page")
+    def test_budgeted_control_selector_uses_cancellable_playwright_call(self, analyzer):
+        analyzer.return_value = {"status": "PASS", "fields": [{
+            "index": 0, "tag": "input", "input_type": "email", "name": "email",
+            "id": "email", "labels": ["Email"], "sensitivity": "STANDARD",
+            "ambiguous": False,
+        }]}
+
+        state = {
+            "tag": "input", "input_type": "email", "name": "email", "id": "email",
+            "visible": True, "editable": True, "interactive": True,
+        }
+
+        class ChallengeLocator:
+            def count(self):
+                return 0
+
+            class Implementation:
+                async def count(self):
+                    return 0
+
+            _impl_obj = Implementation()
+
+        class Form:
+            def __init__(self):
+                class Implementation:
+                    async def evaluate(inner_self, script):
+                        return [state]
+                self._impl_obj = Implementation()
+
+            def evaluate(self, script, arg=None, *, timeout=None):
+                return [state]
+        form = Form()
+
+        class Page:
+            def _sync(self, coroutine):
+                return asyncio.run(coroutine)
+
+            def locator(self, selector):
+                return form if selector == "form" else ChallengeLocator()
+
+        class Budget:
+            def __call__(self):
+                pass
+
+            def remaining_seconds(self):
+                return 2.25
+
+        result = self.adapter.analyze_page(Page(), check=Budget())
+
+        self.assertEqual(result["status"], "PASS")
+        self.assertTrue(result["fields"][0]["visible"])
 
     @patch("services.applications.adapters.workable.analyze_form_page")
     def test_inert_ancestor_makes_contact_control_require_review(self, analyzer):
