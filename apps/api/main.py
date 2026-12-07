@@ -2189,6 +2189,18 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     @app.get("/applications")
     def applications(profile_id: str | None = None):
         rows = store.applications(profile_id)
+        terminal_application_states = {
+            "CONFIRMED", "EXTERNALLY_APPLIED", "FAILED", "CANCELLED",
+            "REJECTED", "DISCARDED",
+        }
+        pending_states = set(m.APPLICATION_STATES) - terminal_application_states
+        pending_statement = select(func.count()).select_from(m.applications).where(
+            m.applications.c.state.in_(pending_states))
+        if profile_id:
+            pending_statement = pending_statement.where(
+                m.applications.c.profile_id == profile_id)
+        with store.engine.connect() as connection:
+            pending_count = int(connection.execute(pending_statement).scalar_one())
         if profile_id:
             from services.tracking.applications import list_application_tracking
             tracking = list_application_tracking(store, profile_id, [row["id"] for row in rows])
@@ -2197,7 +2209,7 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
                 row["pipeline_status"] = value["status"]
                 row["pipeline_attribution"] = value["attribution"]
                 row["external_reports"] = value.get("external_reports", [])
-        return {"applications": rows}
+        return {"applications": rows, "pending_count": pending_count}
 
     @app.get("/profiles/{profile_id}/application-follow-up-drafts")
     def application_follow_up_drafts(
@@ -2650,12 +2662,18 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     @app.get("/operations")
     def operations(profile_id: str | None = None):
         from services.operations.progress import operation_public_record
+        operation_filters = ([operation_profile_scope(
+            profile_id, dialect_name=store.engine.dialect.name)] if profile_id else [])
         with store.engine.connect() as connection:
-            statement = select(m.operations)
-            if profile_id:
-                statement = statement.where(operation_profile_scope(
-                    profile_id, dialect_name=store.engine.dialect.name))
+            statement = select(m.operations).where(*operation_filters)
             recent = list(connection.execute(statement.order_by(m.operations.c.updated_at.desc()).limit(100)).mappings())
+            queue_counts = connection.execute(
+                select(m.operations.c.state, func.count())
+                .where(*operation_filters)
+                .where(m.operations.c.state.in_(("QUEUED", "RUNNING")))
+                .group_by(m.operations.c.state)
+            ).all()
+            queue_counts = {state: int(count) for state, count in queue_counts}
             # Recovery must remain reachable even after unrelated history grows.
             # Reuse the same profile fence and public serializer for held rows.
             held = connection.execute(statement.where(m.operations.c.kind == 'MANUAL_AUTH',
@@ -2664,7 +2682,12 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
                     m.operations.c.updated_at.desc())).mappings()
             seen = {row['id'] for row in recent}
             recent.extend(row for row in held if row['id'] not in seen)
-            return {"operations": [operation_public_record(row) for row in recent]}
+            queued = queue_counts.get("QUEUED", 0)
+            running = queue_counts.get("RUNNING", 0)
+            return {
+                "operations": [operation_public_record(row) for row in recent],
+                "queue_depth": {"queued": queued, "running": running, "total": queued + running},
+            }
 
     @app.get("/operations/dead-letter-queue")
     def dead_letter_queue(profile_id: str | None = None):

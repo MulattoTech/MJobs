@@ -216,7 +216,8 @@
   "active_requirements": [
     "MJ-REQ-184",
     "MJ-REQ-186",
-    "MJ-REQ-201"
+    "MJ-REQ-201",
+    "MJ-REQ-199"
   ],
   "active_prs": [],
   "tests_passed": [
@@ -6085,5 +6086,16 @@
     "pr_head_commit": "208a2a3c3d9cadfb69ec1e02cef62339296a6fae",
     "hosted_ci": "PENDING",
     "native_review": "FIRST_ATTEMPT_ENDED_WITHOUT_SUBMISSION; RETRY_PENDING"
+  },
+  "automation_screen_campaign": {
+    "issue": 200,
+    "requirement_id": "MJ-REQ-199",
+    "status": "VERIFIED_SOURCE_PENDING_FINAL_PUBLICATION",
+    "branch": "orchestrator/automation-screen/mj-req-199-automation-screen",
+    "base_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "started_at": "2026-12-06T15:38:15Z",
+    "verified_source_commit": "23a77ddf2d29027f836d36ff20b8ff1ec0590e0f",
+    "evidence": "docs/evidence/2026-12-06-mj-req-199-automation-screen.json",
+    "scope": "Read-only Automation Screen with exact profile-scoped queue and pending counts. Focused API/UI checks pass; full unit suite has Windows-specific failures and test_host_release_deploy.py is NOT_RUN (fcntl). Acceptance remains NOT_RUN pending independent review and protected delivery."
   }
 }

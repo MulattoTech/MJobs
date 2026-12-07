@@ -1,3 +1,5 @@
+import React from 'react';
+
 export type Tab = 'Dashboard'|'Jobs'|'Saved Searches'|'Companies'|'Applications'|'Review Queue'|'Documents'|'Automation'|'Sources'|'Analytics'|'Settings'|'Diagnostics'|'Pipeline'|'Profile'|'Career Stories'|'Learning'|'AI Settings'|'Activity';
 
 export const MAIN_TABS: Tab[] = [
@@ -27,7 +29,6 @@ export const WORKSPACE_TABS: Tab[] = [
 const NAVIGATION_SURFACES: Partial<Record<Tab, Tab>> = {
   'Saved Searches': 'Jobs',
   'Companies': 'Sources',
-  'Automation': 'Sources',
   'Settings': 'AI Settings',
 };
 
@@ -58,7 +59,7 @@ export function tabTitle(tab: Tab): string {
   if(tab==='Applications')return 'Track application progress.';
   if(tab==='Review Queue')return 'Review application blockers.';
   if(tab==='Documents')return 'Review and manage your saved documents.';
-  if(tab==='Automation')return 'Manage scheduled discovery.';
+  if(tab==='Automation')return 'See automation at a glance.';
   if(tab==='Sources')return 'Choose where to look.';
   if(tab==='Analytics')return 'Understand your activity and outcomes.';
   if(tab==='Settings')return 'Configure workspace settings.';
@@ -69,6 +70,110 @@ export function tabTitle(tab: Tab): string {
   if(tab==='Learning')return 'Understand your matches.';
   if(tab==='AI Settings')return 'Choose models by task.';
   return 'See what is happening.';
+}
+
+export type AutomationQueueDepth = {queued:number;running:number;total:number};
+export type AutomationScreenProps = {
+  schedulerReady: boolean | null;
+  queueDepth: AutomationQueueDepth | null;
+  pendingApplications: number | null;
+  countScope: 'selected profile' | 'whole workspace';
+  externalSubmissionEnabled: boolean | null;
+  limits: {hourly:number;daily:number;company:number} | null;
+  sourceSchedules: Array<{
+    id:string; name:string; enabled:boolean; intervalSeconds:number | null; status:string;
+  }>;
+  savedSearchSchedules: Array<{
+    id:string; name:string; enabled:boolean; intervalSeconds:number | null;
+  }>;
+  companySchedules: Array<{
+    id:string; companyName:string; enabled:boolean; intervalSeconds:number | null;
+    status:string; nextDue:string | null;
+  }>;
+  onRefresh?: () => void;
+};
+
+function scheduleInterval(seconds:number | null):string {
+  if(seconds===null||!Number.isSafeInteger(seconds)||seconds<=0)return 'Interval unavailable';
+  if(seconds%86400===0)return `Every ${seconds/86400} day${seconds===86400?'':'s'}`;
+  if(seconds%3600===0)return `Every ${seconds/3600} hour${seconds===3600?'':'s'}`;
+  if(seconds%60===0)return `Every ${seconds/60} minute${seconds===60?'':'s'}`;
+  return `Every ${seconds} seconds`;
+}
+
+function nextDueLabel(value:string | null):string {
+  if(!value)return 'Next check not scheduled';
+  const parsed=new Date(value);
+  return Number.isNaN(parsed.getTime())?'Next check unavailable':`Next check ${parsed.toLocaleString()}`;
+}
+
+export function AutomationScreen({
+  schedulerReady, queueDepth, pendingApplications, countScope, externalSubmissionEnabled,
+  limits, sourceSchedules, savedSearchSchedules, companySchedules, onRefresh,
+}:AutomationScreenProps) {
+  const schedulerLabel=schedulerReady===null?'Scheduler state unavailable':schedulerReady?'Scheduler ready':'Scheduler not ready';
+  const submissionLabel=externalSubmissionEnabled===false?'OFF':externalSubmissionEnabled===true?'Enabled':'Unavailable';
+  const dailyCount=externalSubmissionEnabled===false?'0':'Unavailable';
+
+  return <section className="panel automation-screen" aria-label="Automation overview">
+    <div className="toolbar">
+      <div><h2>Automation overview</h2><p className="muted">Read-only status for schedules, queued work, and submission controls.</p></div>
+      {onRefresh&&<button type="button" className="quiet" onClick={onRefresh}>Refresh automation status</button>}
+    </div>
+    <dl aria-label="Automation status and counts">
+      <div><dt>Global automation state</dt><dd>{schedulerLabel}</dd></div>
+      <div><dt>External application submission</dt><dd>{submissionLabel}</dd></div>
+      <div><dt>Durable queue depth</dt><dd>{queueDepth
+        ? `${queueDepth.total} (${queueDepth.queued} queued, ${queueDepth.running} running)`
+        : 'Unavailable'}</dd></div>
+      <div><dt>Pending applications</dt><dd>{pendingApplications===null?'Unavailable':pendingApplications}</dd></div>
+      <div><dt>Daily submission count</dt><dd>{dailyCount}</dd></div>
+    </dl>
+    <p className="muted">Queue depth and pending application counts cover the {countScope}.</p>
+    {externalSubmissionEnabled===false&&<p className="muted">The daily submission count is 0 because external submission is disabled.</p>}
+
+    <section aria-label="Source schedule">
+      <h3>Source schedule</h3>
+      {sourceSchedules.length===0?<p>No scheduled sources are available.</p>:<ul>
+        {sourceSchedules.map(schedule=><li key={schedule.id}>
+          <strong>{schedule.name}</strong> · {schedule.enabled?'Enabled':'Paused'} · {schedule.status} · {scheduleInterval(schedule.intervalSeconds)}
+        </li>)}
+      </ul>}
+      <h4>Saved search cadence</h4>
+      {savedSearchSchedules.length===0?<p>No saved search schedules are available.</p>:<ul>
+        {savedSearchSchedules.map(schedule=><li key={schedule.id}>
+          <strong>{schedule.name}</strong> · {schedule.enabled?'Enabled':'Paused'} · {scheduleInterval(schedule.intervalSeconds)}
+        </li>)}
+      </ul>}
+    </section>
+
+    <section aria-label="Company discovery schedule">
+      <h3>Company discovery schedule</h3>
+      {companySchedules.length===0?<p>No company discovery schedules are configured.</p>:<ul>
+        {companySchedules.map(schedule=><li key={schedule.id}>
+          <strong>{schedule.companyName}</strong> · {schedule.enabled?'Enabled':'Paused'} · {schedule.status} · {scheduleInterval(schedule.intervalSeconds)} · {nextDueLabel(schedule.nextDue)}
+        </li>)}
+      </ul>}
+    </section>
+
+    <section aria-label="Automation limits">
+      <h3>Limits</h3>
+      <dl>
+        <div><dt>Hourly limit</dt><dd>{limits?.hourly??'Unavailable'}</dd></div>
+        <div><dt>Daily limit</dt><dd>{limits?.daily??'Unavailable'}</dd></div>
+        <div><dt>Per-company limit</dt><dd>{limits?.company??'Unavailable'}</dd></div>
+      </dl>
+    </section>
+
+    <section aria-label="Automation rules">
+      <h3>Automation rules</h3>
+      <ul>
+        <li>Scheduled discovery queues bounded local work and does not submit applications.</li>
+        <li>Company discovery runs only for enabled, supported sources with current authorization.</li>
+        <li>External submission is disabled; schedules cannot bypass user review or approved profile facts.</li>
+      </ul>
+    </section>
+  </section>;
 }
 
 export type FirstRunNavigationTarget = {

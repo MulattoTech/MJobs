@@ -16,7 +16,7 @@ describe('web entrypoint characterization', () => {
       ['Applications', 'Track application progress.'],
       ['Review Queue', 'Review application blockers.'],
       ['Documents', 'Review and manage your saved documents.'],
-      ['Automation', 'Manage scheduled discovery.'],
+      ['Automation', 'See automation at a glance.'],
       ['Sources', 'Choose where to look.'],
       ['Analytics', 'Understand your activity and outcomes.'],
       ['Settings', 'Configure workspace settings.'],
