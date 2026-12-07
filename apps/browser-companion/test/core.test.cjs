@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const {
   cleanPageUrl,
   createManualCapturePayload,
+  createSafeAutofillValues,
   resolveCanonicalJob,
   validateBackendOrigin,
 } = require('../core.js');
@@ -87,4 +88,50 @@ test('manual capture payload is allowlisted, bounded, and keeps its retry key', 
   assert.equal(JSON.stringify(payload).includes('api-secret'), false);
   assert.equal(JSON.stringify(payload).includes('access-secret'), false);
   assert.throws(() => createManualCapturePayload({ ...capture, description: 'x'.repeat(50_001) }, 'profile-1', 'request-1'));
+});
+
+test('safe autofill maps only bounded profile contact fields', () => {
+  const values = createSafeAutofillValues({
+    name: 'Example Applicant',
+    email: 'applicant@example.test',
+    contact: {
+      first_name: 'Example',
+      middle_name: 'A',
+      last_name: 'Applicant',
+      phones: ['555-0100', '555-0101'],
+      address_line1: '10 Main Street',
+      address_line2: 'Suite 2',
+      city: 'Example City',
+      state: 'CA',
+      postal_code: '90210',
+      country: 'United States',
+    },
+    answers: [{ question: 'Work authorization?', text: 'Yes' }],
+    facts: [{ text: 'Confidential profile fact' }],
+  });
+  assert.deepEqual(values, {
+    name: 'Example Applicant',
+    'given-name': 'Example',
+    'additional-name': 'A',
+    'family-name': 'Applicant',
+    email: 'applicant@example.test',
+    tel: '555-0100',
+    'address-line1': '10 Main Street',
+    'address-line2': 'Suite 2',
+    'address-level2': 'Example City',
+    'address-level1': 'CA',
+    'postal-code': '90210',
+    'country-name': 'United States',
+  });
+  assert.equal(JSON.stringify(values).includes('Confidential'), false);
+  assert.equal(JSON.stringify(values).includes('Work authorization'), false);
+  const bounded = createSafeAutofillValues({
+    name: 'n'.repeat(250),
+    email: 'e'.repeat(400),
+    contact: { phones: ['p'.repeat(100)], postal_code: 'p'.repeat(40) },
+  });
+  assert.equal(bounded.name.length, 200);
+  assert.equal(bounded.email.length, 320);
+  assert.equal(bounded.tel.length, 64);
+  assert.equal(bounded['postal-code'].length, 32);
 });

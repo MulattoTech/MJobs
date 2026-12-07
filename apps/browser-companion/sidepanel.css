@@ -23,10 +23,18 @@ button.primary { background: #2548a8; border-color: #2548a8; color: #fff; }
 .inline-control input { min-width: 0; }
 .inline-control button { flex: 0 0 auto; }
 .button-stack { display: grid; gap: 7px; margin-top: 12px; }
+.contact-field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.contact-field-grid > div { min-width: 0; }
+.field-use { align-items: center; display: flex; gap: 6px; margin-top: 5px; }
+.field-use input { margin: 0; width: auto; }
 .hint { color: #58647b; font-size: 12px; }
 .boundary { background: #fff7e6; border-left: 3px solid #bd7d10; color: #60420c; font-size: 12px; padding: 8px 10px; }
 .status { color: #2548a8; font-weight: 650; min-height: 1.4em; }
 [hidden] { display: none !important; }
+
+@media (max-width: 320px) {
+  .contact-field-grid { grid-template-columns: 1fr; }
+}
 
 @media (prefers-color-scheme: dark) {
   :root { background: #151923; color: #eef2fa; }

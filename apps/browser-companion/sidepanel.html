@@ -52,10 +52,34 @@
         </div>
       </section>
 
+      <section aria-labelledby="autofill-title">
+        <h2 id="autofill-title">Assisted contact fill</h2>
+        <p class="hint">Load contact details from your selected MJobs profile, review the values, choose the fields, then fill blank standard contact inputs on this page. Sensitive and legal questions are skipped.</p>
+        <button id="load-contact-button" type="button" disabled>Load profile contact details</button>
+        <div id="autofill-fields" hidden>
+          <div class="contact-field-grid">
+            <div><label for="profile-name">Full name</label><input id="profile-name" maxlength="200" autocomplete="off"><label class="field-use" for="use-name"><input id="use-name" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-given-name">First name</label><input id="profile-given-name" maxlength="200" autocomplete="off"><label class="field-use" for="use-given-name"><input id="use-given-name" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-additional-name">Middle name</label><input id="profile-additional-name" maxlength="200" autocomplete="off"><label class="field-use" for="use-additional-name"><input id="use-additional-name" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-family-name">Last name</label><input id="profile-family-name" maxlength="200" autocomplete="off"><label class="field-use" for="use-family-name"><input id="use-family-name" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-email">Email</label><input id="profile-email" maxlength="320" autocomplete="off"><label class="field-use" for="use-email"><input id="use-email" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-tel">Phone</label><input id="profile-tel" maxlength="64" autocomplete="off"><label class="field-use" for="use-tel"><input id="use-tel" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-address-line1">Address line 1</label><input id="profile-address-line1" maxlength="250" autocomplete="off"><label class="field-use" for="use-address-line1"><input id="use-address-line1" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-address-line2">Address line 2</label><input id="profile-address-line2" maxlength="250" autocomplete="off"><label class="field-use" for="use-address-line2"><input id="use-address-line2" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-address-level2">City</label><input id="profile-address-level2" maxlength="100" autocomplete="off"><label class="field-use" for="use-address-level2"><input id="use-address-level2" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-address-level1">State or region</label><input id="profile-address-level1" maxlength="100" autocomplete="off"><label class="field-use" for="use-address-level1"><input id="use-address-level1" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-postal-code">Postal code</label><input id="profile-postal-code" maxlength="32" autocomplete="off"><label class="field-use" for="use-postal-code"><input id="use-postal-code" type="checkbox"> Fill this field</label></div>
+            <div><label for="profile-country-name">Country</label><input id="profile-country-name" maxlength="100" autocomplete="off"><label class="field-use" for="use-country-name"><input id="use-country-name" type="checkbox"> Fill this field</label></div>
+          </div>
+          <button id="fill-contact-button" class="primary" type="button">Fill selected blank fields on this page</button>
+          <p id="autofill-status" class="hint" role="status" aria-live="polite">Review each value and choose which fields to fill.</p>
+        </div>
+      </section>
+
       <section aria-labelledby="resolution-title">
         <h2 id="resolution-title">MJobs resolution</h2>
         <p id="resolution-result" class="hint" role="status">No page captured.</p>
-        <p id="safe-boundary" class="boundary">This slice does not fill employer forms or submit applications. Use MJobs to review current application materials and continue its guarded workflow.</p>
+        <p id="safe-boundary" class="boundary">The companion only fills explicitly selected, blank standard contact fields. It skips sensitive and legal questions, never clicks employer controls, and cannot submit an application.</p>
       </section>
 
       <p id="status" class="status" role="status" aria-live="polite">Not connected.</p>

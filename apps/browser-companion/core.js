@@ -107,7 +107,41 @@
     };
   }
 
-  const api = { cleanPageUrl, createManualCapturePayload, resolveCanonicalJob, validateBackendOrigin };
+  function createSafeAutofillValues(profile) {
+    const contact = profile && typeof profile.contact === 'object' && profile.contact
+      ? profile.contact
+      : {};
+    const firstPhone = Array.isArray(contact.phones) ? contact.phones[0] : '';
+    const candidates = {
+      name: [profile && profile.name, 200],
+      'given-name': [contact.first_name, 200],
+      'additional-name': [contact.middle_name, 200],
+      'family-name': [contact.last_name, 200],
+      email: [profile && profile.email, 320],
+      tel: [firstPhone, 64],
+      'address-line1': [contact.address_line1, 250],
+      'address-line2': [contact.address_line2, 250],
+      'address-level2': [contact.city, 100],
+      'address-level1': [contact.state, 100],
+      'postal-code': [contact.postal_code, 32],
+      'country-name': [contact.country, 100],
+    };
+    const values = {};
+    for (const [key, [candidate, limit]] of Object.entries(candidates)) {
+      if (typeof candidate !== 'string') continue;
+      const value = candidate.trim().slice(0, limit);
+      if (value) values[key] = value;
+    }
+    return values;
+  }
+
+  const api = {
+    cleanPageUrl,
+    createManualCapturePayload,
+    createSafeAutofillValues,
+    resolveCanonicalJob,
+    validateBackendOrigin,
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MJobsCompanionCore = api;
 })(globalThis);

@@ -10,6 +10,25 @@ const matchButton = byId('match-button');
 const saveButton = byId('save-button');
 const resolution = byId('resolution-result');
 const status = byId('status');
+const loadContactButton = byId('load-contact-button');
+const autofillFields = byId('autofill-fields');
+const fillContactButton = byId('fill-contact-button');
+const autofillStatus = byId('autofill-status');
+
+const CONTACT_FIELD_CONTROLS = [
+  { token: 'name', input: 'profile-name', check: 'use-name', limit: 200 },
+  { token: 'given-name', input: 'profile-given-name', check: 'use-given-name', limit: 200 },
+  { token: 'additional-name', input: 'profile-additional-name', check: 'use-additional-name', limit: 200 },
+  { token: 'family-name', input: 'profile-family-name', check: 'use-family-name', limit: 200 },
+  { token: 'email', input: 'profile-email', check: 'use-email', limit: 320 },
+  { token: 'tel', input: 'profile-tel', check: 'use-tel', limit: 64 },
+  { token: 'address-line1', input: 'profile-address-line1', check: 'use-address-line1', limit: 250 },
+  { token: 'address-line2', input: 'profile-address-line2', check: 'use-address-line2', limit: 250 },
+  { token: 'address-level2', input: 'profile-address-level2', check: 'use-address-level2', limit: 100 },
+  { token: 'address-level1', input: 'profile-address-level1', check: 'use-address-level1', limit: 100 },
+  { token: 'postal-code', input: 'profile-postal-code', check: 'use-postal-code', limit: 32 },
+  { token: 'country-name', input: 'profile-country-name', check: 'use-country-name', limit: 100 },
+];
 
 let backendOrigin = '';
 let profiles = [];
@@ -23,6 +42,15 @@ function setStatus(message) {
 
 function selectedProfileId() {
   return profileSelect.value || '';
+}
+
+function resetContactReview() {
+  autofillFields.hidden = true;
+  for (const field of CONTACT_FIELD_CONTROLS) {
+    byId(field.input).value = '';
+    byId(field.check).checked = false;
+  }
+  autofillStatus.textContent = 'Review each value and choose which fields to fill.';
 }
 
 function hostPattern(origin) {
@@ -59,9 +87,11 @@ async function loadProfiles(preferredProfileId = '') {
     profileSelect.append(option);
   }
   profileSelect.disabled = profiles.length === 0;
+  loadContactButton.disabled = !profileSelect.value;
   if (profiles.some(profile => profile && profile.id === preferredProfileId)) {
     profileSelect.value = preferredProfileId;
   }
+  loadContactButton.disabled = !profileSelect.value;
   if (profileSelect.value) await loadMaterials();
 }
 
@@ -176,6 +206,127 @@ function installCapture(captured) {
   captureFields.hidden = false;
   matchButton.disabled = false;
   invalidateMatch();
+}
+
+async function loadContactProfile() {
+  const profileId = selectedProfileId();
+  if (!profileId || !backendOrigin) {
+    setStatus('Connect to MJobs and select a profile first.');
+    return;
+  }
+  loadContactButton.disabled = true;
+  autofillStatus.textContent = 'Loading profile contact values for review…';
+  try {
+    const profile = await apiRequest(`/profiles/${encodeURIComponent(profileId)}`);
+    if (selectedProfileId() !== profileId) return;
+    const values = core.createSafeAutofillValues(profile);
+    resetContactReview();
+    for (const field of CONTACT_FIELD_CONTROLS) {
+      byId(field.input).value = values[field.token] || '';
+    }
+    autofillFields.hidden = false;
+    autofillStatus.textContent = 'Profile contact values loaded for review. Saved answers, career facts, and documents are ignored and are never filled.';
+  } catch {
+    if (selectedProfileId() === profileId) {
+      resetContactReview();
+      autofillStatus.textContent = 'Could not load this profile contact summary. No page fields were changed.';
+    }
+  } finally {
+    loadContactButton.disabled = !selectedProfileId();
+  }
+}
+
+function pageFillFunction(values) {
+  const allowedTokens = new Set([
+    'name', 'given-name', 'additional-name', 'family-name', 'email', 'tel',
+    'address-line1', 'address-line2', 'address-level2', 'address-level1',
+    'postal-code', 'country-name',
+  ]);
+  const expectedTypes = { email: ['email', 'text'], tel: ['tel', 'text'] };
+  const sensitivePrompt = /\b(?:race|racial|ethnic(?:ity| origin| background)?|religion|religious affiliation|faith tradition|sex|gender(?: identity)?|sexual orientation|disabilit\w*|disabled|veteran|military service|citizenship|citizen|national origin|age|date of birth|birth date|marital status|voluntary demographics?|demographic information|visa|sponsorship|sponsor|criminal|conviction|attestation|attest|certification|certify|salary|compensation|non.?comp(?:ete|etition)|conflicts? of interest|drug test|background check|minimum age|age requirement|self-identification|captcha|one.?time code|security code|mfa|consent)\b|work authorization|authorized to work|legally eligible to work|legally able to work|served in the armed forces/i;
+  const filled = [];
+  const skipped = [];
+  for (const input of document.querySelectorAll('input[autocomplete]')) {
+    const autocomplete = input.getAttribute('autocomplete');
+    const tokens = typeof autocomplete === 'string' ? autocomplete.trim().toLowerCase().split(/\s+/) : [];
+    const token = tokens[tokens.length - 1];
+    if (!allowedTokens.has(token) || !Object.hasOwn(values, token) || typeof values[token] !== 'string') continue;
+    const value = values[token].trim();
+    if (!value) continue;
+    if (input.tagName !== 'INPUT' || input.disabled || input.readOnly || String(input.type).toLowerCase() === 'hidden'
+        || String(input.value || '').trim() || (typeof input.getClientRects === 'function' && input.getClientRects().length === 0)) {
+      skipped.push(token);
+      continue;
+    }
+    const inputType = String(input.type || 'text').toLowerCase();
+    const supportedTypes = expectedTypes[token] || ['text'];
+    if (!supportedTypes.includes(inputType)) {
+      skipped.push(token);
+      continue;
+    }
+    const promptParts = [input.id, input.getAttribute('name'), input.getAttribute('aria-label')];
+    for (const label of Array.from(input.labels || [])) promptParts.push(label.textContent);
+    const labelledBy = input.getAttribute('aria-labelledby');
+    if (labelledBy) {
+      for (const id of labelledBy.split(/\s+/)) promptParts.push(document.getElementById(id)?.textContent);
+    }
+    const describedBy = input.getAttribute('aria-describedby');
+    if (describedBy) {
+      for (const id of describedBy.split(/\s+/)) promptParts.push(document.getElementById(id)?.textContent);
+    }
+    const fieldset = input.closest && input.closest('fieldset');
+    promptParts.push(fieldset && fieldset.querySelector('legend')?.textContent);
+    const prompt = promptParts.filter(part => typeof part === 'string').join(' ').slice(0, 4000);
+    if (!prompt.trim() || sensitivePrompt.test(prompt)
+        || /\?|\b(?:are you|do you|have you|will you|would you|please indicate whether)\b/i.test(prompt)) {
+      skipped.push(token);
+      continue;
+    }
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')?.set;
+    if (setter) setter.call(input, value);
+    else input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    filled.push(token);
+  }
+  return { filled, skipped };
+}
+
+async function fillSelectedContactFields() {
+  if (autofillFields.hidden) return;
+  const values = {};
+  for (const field of CONTACT_FIELD_CONTROLS) {
+    if (!byId(field.check).checked) continue;
+    const value = byId(field.input).value.trim().slice(0, field.limit);
+    if (value) values[field.token] = value;
+  }
+  if (!Object.keys(values).length) {
+    autofillStatus.textContent = 'Choose at least one non-empty contact value to fill.';
+    return;
+  }
+  fillContactButton.disabled = true;
+  autofillStatus.textContent = 'Filling selected values into blank standard contact fields…';
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !Number.isInteger(tab.id) || !tab.url || !/^https?:\/\//i.test(tab.url)) {
+      throw new Error('This browser page does not allow assisted fill.');
+    }
+    const result = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: pageFillFunction,
+      args: [values],
+    });
+    const outcome = result && result[0] && result[0].result;
+    if (!outcome || !Array.isArray(outcome.filled)) throw new Error('The page did not return fill results.');
+    const count = outcome.filled.length;
+    autofillStatus.textContent = count
+      ? `Filled ${count} blank contact field${count === 1 ? '' : 's'}. Review them on the employer page; nothing was submitted.`
+      : 'No eligible blank fields were filled. Existing, unsupported, hidden, unlabeled, and sensitive fields stay unchanged.';
+  } catch {
+    autofillStatus.textContent = 'Assisted fill was unavailable. No application was submitted.';
+  } finally {
+    fillContactButton.disabled = false;
+  }
 }
 
 async function connect() {
@@ -297,11 +448,15 @@ async function saveCapture() {
 }
 
 connectButton.addEventListener('click', () => { void connect(); });
+loadContactButton.addEventListener('click', () => { void loadContactProfile(); });
+fillContactButton.addEventListener('click', () => { void fillSelectedContactFields(); });
 byId('capture-button').addEventListener('click', () => { void captureCurrentPage(); });
 matchButton.addEventListener('click', () => { void findExistingJob(); });
 saveButton.addEventListener('click', () => { void saveCapture(); });
 profileSelect.addEventListener('change', () => {
   void chrome.storage.local.set({ profileId: selectedProfileId() });
+  resetContactReview();
+  loadContactButton.disabled = !selectedProfileId();
   void loadMaterials();
 });
 for (const id of ['job-title', 'job-company', 'job-location', 'job-description', 'application-url']) {
