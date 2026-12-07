@@ -58,12 +58,16 @@ class FleetT11LeaseTests(unittest.TestCase):
     def test_check_cancelled_rejects_expired_lease(self):
         operation_id = self.enqueue_rescore()
         claimed = claim(self.store, operation_id)
+        self.assertIsNotNone(claimed)
         with self.store.engine.begin() as connection:
             connection.execute(update(m.operations).where(
                 m.operations.c.id == operation_id).values(
                     lease_expires_at=(datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()))
-        with self.assertRaises(OperationCancelled):
-            check_cancelled(self.store, operation_id, claimed["attempt_count"])
+        # Both explicit attempt ownership and the default cooperative call
+        # must refuse an expired lease before the caller performs work.
+        for attempt in (claimed["attempt_count"], None):
+            with self.subTest(attempt=attempt), self.assertRaises(OperationCancelled):
+                check_cancelled(self.store, operation_id, attempt)
 
     def test_check_cancelled_rejects_missing_lease(self):
         operation_id = self.enqueue_rescore()
@@ -144,15 +148,19 @@ class FleetT11LeaseTests(unittest.TestCase):
             connection.execute(update(m.operations).where(
                 m.operations.c.id == operation_id).values(
                     lease_expires_at=(datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()))
-        self.assertEqual(recover_expired(self.store), 1)
-        self.assertEqual(self.row(operation_id)["state"], "CANCELLED")
-
+        self.store.engine.dispose()
         reopened = Store(self.database_url)
         try:
-            saved = self.row(operation_id)
+            self.assertEqual(recover_expired(reopened), 1)
+            with reopened.engine.connect() as connection:
+                saved = dict(connection.execute(select(m.operations).where(
+                    m.operations.c.id == operation_id)).mappings().one())
+            self.assertEqual(saved["state"], "CANCELLED")
             self.assertEqual(saved["error"], "CANCEL_REQUESTED")
             self.assertEqual(saved["attempt_count"], 1)
             self.assertIsNone(claim(reopened, operation_id))
+            with self.assertRaises(OperationCancelled):
+                check_cancelled(reopened, operation_id, saved["attempt_count"])
         finally:
             reopened.engine.dispose()
 
@@ -215,6 +223,30 @@ class FleetT11LeaseTests(unittest.TestCase):
         self.assertEqual(saved["error"], "CANCEL_REQUESTED")
         self.assertEqual(saved["attempt_count"], MAX_ATTEMPTS)
         self.assertIsNone(claim(self.store, operation_id))
+
+    def test_worker_fences_side_effect_after_attempt_owner_changes(self):
+        operation_id = self.enqueue_rescore()
+        check_outcomes = []
+        side_effects = []
+
+        def change_owner_then_check(store, _profile_id, *, check):
+            with store.engine.begin() as connection:
+                connection.execute(update(m.operations).where(
+                    m.operations.c.id == operation_id).values(attempt_count=2))
+            try:
+                check()
+            except OperationCancelled:
+                check_outcomes.append("FENCED")
+            else:
+                check_outcomes.append("AUTHORIZED")
+                side_effects.append("published")
+
+        with patch("workers.tasks.recalculate", side_effect=change_owner_then_check):
+            result = execute_operation(operation_id)
+
+        self.assertEqual(result["status"], "OWNERSHIP_EXPIRED")
+        self.assertEqual(check_outcomes, ["FENCED"])
+        self.assertEqual(side_effects, [])
 
 
 if __name__ == "__main__":
