@@ -8,6 +8,13 @@ from infra.deploy import host_update as cd
 
 
 class HostReleaseTests(unittest.TestCase):
+    def test_main_refuses_to_run_without_advisory_lock_support(self):
+        with patch.object(cd, "fcntl", None), patch.object(cd, "log") as log:
+            self.assertEqual(cd.main(), 2)
+        log.assert_called_once_with(
+            "Deployment blocked: advisory file locking is unavailable on this platform"
+        )
+
     def test_approved_current_checks_must_all_be_real_and_successful(self):
         rows = [
             {"name": n, "app": {"slug": "github-actions"},

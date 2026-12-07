@@ -2,12 +2,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from packages.persistence import models as m
 from packages.persistence.store import Store, upsert
 from services.company_discovery.sources import upsert_company_job_source
 from services.discovery.company_feed import import_company_feed_jobs
+from services.dedupe.ingestion_identity import (
+    canonical_ingestion_decision, canonical_ingestion_job, lock_company_ingestion,
+)
 
 
 class DedupeIngestionSustain216Tests(unittest.TestCase):
@@ -148,6 +151,201 @@ class DedupeIngestionSustain216Tests(unittest.TestCase):
         jobs_after, postings_after = self.persisted_identity()
         self.assertEqual(jobs_after, jobs_before)
         self.assertEqual(postings_after, postings_before)
+
+
+    def select_identity(self, **overrides):
+        arguments = {
+            "company_id": "company",
+            "proposed_id": "unseen-job",
+            "posting_id": "unseen-posting",
+            "application_url": "https://apply.example.test/jobs/UNSEEN",
+            "provider": "feed",
+            "tenant": "other-board",
+            "requisition": "UNSEEN",
+            "batch_identities": {},
+        }
+        arguments.update(overrides)
+        with self.store.engine.begin() as connection:
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
+            lock_company_ingestion(connection, [arguments["company_id"]])
+            decision = canonical_ingestion_decision(connection, **arguments)
+            self.assertEqual(
+                canonical_ingestion_job(connection, **arguments), decision.job)
+        return decision
+
+    def test_decision_distinguishes_posting_binding_from_existing_proposed_job(self):
+        source = self.source("rss", "acme", "https://employer.example.test")
+        for requisition in ("REQ-FIRST", "REQ-SECOND"):
+            self.ingest(
+                source, requisition=requisition,
+                application_url=f"https://apply.example.test/jobs/{requisition}")
+        jobs_before, postings_before = self.persisted_identity()
+        first = next(job for job in jobs_before if job["requisition"] == "REQ-FIRST")
+        second = next(job for job in jobs_before if job["requisition"] == "REQ-SECOND")
+        posting = next(row for row in postings_before if row["job_id"] == first["id"])
+        self.reopen()
+
+        bound = self.select_identity(
+            posting_id=posting["id"], proposed_id=second["id"])
+        self.assertEqual(bound.reason, "EXISTING_POSTING_BINDING")
+        self.assertIsInstance(bound.job, dict)
+        self.assertEqual(bound.job, first)
+
+        proposed = self.select_identity(proposed_id=second["id"])
+        self.assertEqual(proposed.reason, "EXISTING_PROPOSED_JOB")
+        self.assertEqual(proposed.job, second)
+        self.assertEqual(self.persisted_identity(), (jobs_before, postings_before))
+
+    def test_decision_reports_ats_identity_despite_changed_application_url(self):
+        source = self.source("rss", "acme", "https://employer.example.test")
+        self.ingest(
+            source, requisition="REQ-ATS",
+            application_url="https://apply.example.test/jobs/REQ-ATS")
+        jobs_before, postings_before = self.persisted_identity()
+        self.reopen()
+
+        decision = self.select_identity(
+            provider="rss", tenant="acme", requisition="REQ-ATS",
+            application_url="https://new-apply.example.test/positions/CHANGED")
+        self.assertEqual(decision.reason, "UNIQUE_ATS_IDENTITY")
+        self.assertEqual(decision.job, jobs_before[0])
+        self.assertEqual(self.persisted_identity(), (jobs_before, postings_before))
+
+    def test_decision_reports_specific_route_for_a_different_incoming_identity(self):
+        source = self.source("rss", "employer", "https://employer.example.test")
+        application_url = "https://apply.example.test/jobs/REQ-ROUTE"
+        self.ingest(source, requisition="REQ-ROUTE", application_url=application_url)
+        jobs_before, postings_before = self.persisted_identity()
+        self.reopen()
+
+        decision = self.select_identity(application_url=application_url)
+        self.assertEqual(decision.reason, "UNIQUE_SPECIFIC_APPLICATION_ROUTE")
+        self.assertEqual(decision.job, jobs_before[0])
+        self.assertEqual(self.persisted_identity(), (jobs_before, postings_before))
+
+    def test_decision_refuses_unsafe_unmatched_and_conflicting_routes(self):
+        empty = self.persisted_identity()
+        decision = self.select_identity()
+        self.assertEqual(decision.reason, "NO_SAFE_TARGET")
+        self.assertIsNone(decision.job)
+        self.reopen()
+        self.assertEqual(self.persisted_identity(), empty)
+
+        source = self.source("rss", "acme", "https://employer.example.test")
+        application_url = "https://apply.example.test/jobs/REQ-GUARD"
+        self.ingest(source, requisition="REQ-GUARD", application_url=application_url)
+        jobs_before, postings_before = self.persisted_identity()
+        with self.store.engine.begin() as connection:
+            upsert(connection, m.companies, {
+                "id": "other-company", "name": "Other Synthetic Employer",
+                "domain": "other.example.test",
+            })
+        cases = (
+            ("landing", {"application_url": "https://apply.example.test/jobs"}),
+            ("unmatched", {"application_url": "https://apply.example.test/jobs/OTHER"}),
+            ("credentials", {
+                "application_url": "https://user:password@apply.example.test/jobs/REQ-GUARD"}),
+            ("company_scope", {
+                "company_id": "other-company", "application_url": application_url}),
+            ("native_requisition_conflict", {
+                "provider": "rss", "tenant": "acme", "requisition": "OTHER",
+                "application_url": application_url}),
+            ("batch_requisition_conflict", {
+                "application_url": application_url,
+                "batch_identities": {
+                    jobs_before[0]["id"]: [("feed", "other-board", "OTHER")],
+                }}),
+        )
+        for boundary, arguments in cases:
+            with self.subTest(boundary=boundary):
+                decision = self.select_identity(**arguments)
+                self.assertEqual(decision.reason, "NO_SAFE_TARGET")
+                self.assertIsNone(decision.job)
+        self.reopen()
+        self.assertEqual(self.persisted_identity(), (jobs_before, postings_before))
+
+    def test_decision_refuses_one_specific_route_shared_by_distinct_jobs(self):
+        source = self.source("rss", "acme", "https://employer.example.test")
+        for requisition in ("REQ-ONE", "REQ-TWO"):
+            self.ingest(
+                source, requisition=requisition,
+                application_url=f"https://apply.example.test/jobs/{requisition}")
+        jobs_before, postings_before = self.persisted_identity()
+        self.assertEqual(len(jobs_before), 2)
+        shared_url = "https://apply.example.test/jobs/SHARED"
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.routes).where(
+                m.routes.c.company_id == "company").values(url=shared_url))
+            routes = connection.execute(select(m.routes).where(
+                m.routes.c.company_id == "company")).mappings().all()
+            self.assertEqual({row["job_id"] for row in routes},
+                             {job["id"] for job in jobs_before})
+            self.assertEqual({row["url"] for row in routes}, {shared_url})
+        self.reopen()
+
+        decision = self.select_identity(application_url=shared_url)
+        self.assertEqual(decision.reason, "NO_SAFE_TARGET")
+        self.assertIsNone(decision.job)
+        self.assertEqual(self.persisted_identity(), (jobs_before, postings_before))
+
+    def test_decision_and_legacy_api_preserve_cross_company_identity_errors(self):
+        source = self.source("rss", "acme", "https://employer.example.test")
+        self.ingest(
+            source, requisition="REQ-OWNER",
+            application_url="https://apply.example.test/jobs/REQ-OWNER")
+        jobs_before, postings_before = self.persisted_identity()
+        with self.store.engine.begin() as connection:
+            upsert(connection, m.companies, {
+                "id": "other-company", "name": "Other Synthetic Employer",
+                "domain": "other.example.test",
+            })
+        for identity, posting_id, proposed_id in (
+            ("posting", postings_before[0]["id"], "unseen-job"),
+            ("proposed", "unseen-posting", jobs_before[0]["id"]),
+        ):
+            for api in (canonical_ingestion_decision, canonical_ingestion_job):
+                with self.subTest(identity=identity, api=api.__name__):
+                    with self.store.engine.begin() as connection:
+                        connection.exec_driver_sql("BEGIN IMMEDIATE")
+                        lock_company_ingestion(connection, ["other-company"])
+                        with self.assertRaisesRegex(
+                                ValueError, "^SOURCE_VALUE_CANONICAL_IDENTITY_MISMATCH$"):
+                            api(
+                                connection, company_id="other-company",
+                                proposed_id=proposed_id, posting_id=posting_id,
+                                application_url="https://apply.example.test/jobs/REQ-OWNER",
+                                provider="feed", tenant="other-board", requisition="UNSEEN",
+                                batch_identities={})
+        self.assertEqual(self.persisted_identity(), (jobs_before, postings_before))
+
+    def test_decision_does_not_commit_the_callers_transaction(self):
+        source = self.source("rss", "acme", "https://employer.example.test")
+        self.ingest(
+            source, requisition="REQ-ROLLBACK",
+            application_url="https://apply.example.test/jobs/REQ-ROLLBACK")
+        jobs_before, postings_before = self.persisted_identity()
+        arguments = {
+            "company_id": "company",
+            "proposed_id": "unseen-job",
+            "posting_id": postings_before[0]["id"],
+            "application_url": "https://apply.example.test/jobs/REQ-ROLLBACK",
+            "provider": "rss", "tenant": "acme", "requisition": "REQ-ROLLBACK",
+            "batch_identities": {},
+        }
+        pending = {**jobs_before[0], "title": "Uncommitted selection title"}
+        with self.assertRaisesRegex(RuntimeError, "^ROLL_BACK_SELECTION$"):
+            with self.store.engine.begin() as connection:
+                connection.exec_driver_sql("BEGIN IMMEDIATE")
+                lock_company_ingestion(connection, ["company"])
+                connection.execute(update(m.jobs).where(
+                    m.jobs.c.id == pending["id"]).values(title=pending["title"]))
+                decision = canonical_ingestion_decision(connection, **arguments)
+                self.assertEqual(decision.reason, "EXISTING_POSTING_BINDING")
+                self.assertEqual(decision.job, pending)
+                self.assertEqual(canonical_ingestion_job(connection, **arguments), pending)
+                raise RuntimeError("ROLL_BACK_SELECTION")
+        self.reopen()
+        self.assertEqual(self.persisted_identity(), (jobs_before, postings_before))
 
 
 if __name__ == "__main__":
