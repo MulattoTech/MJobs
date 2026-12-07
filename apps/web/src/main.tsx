@@ -52,7 +52,7 @@ import {
   type ApplicationAnswerMatchResponse,
   type ApplicationAnswerSuggestionDraft,
 } from './application-answer-matching-client';
-import { ApplicationReviewQueue, type ReviewQueueApplication } from './application-review-queue';
+import { ApplicationReviewQueue, selectApplicationReviewItems, type ReviewQueueApplication } from './application-review-queue';
 import { ApplicationAdapterKnowledgePanel } from './application-adapter-knowledge';
 import { ApplicationFollowUpReadback } from './application-follow-up-readback';
 import { ApplicationSupportingDocuments } from './application-supporting-documents';
@@ -905,11 +905,10 @@ function App() {
     const summaries=apps.filter(application=>application.profile_id===selectedProfile);
     setReviewQueueApplications([]);setReviewQueueLoading(summaries.length>0);setReviewQueueLoadError(false);
     void Promise.all(summaries.map(async summary=>{
-      if('question_preflight' in summary)return {application:{...summary,question_preflight:summary.question_preflight||{result:'UNKNOWN' as const,reason:'No supported question preflight result is saved.',missing:[]}},failed:false};
       try {
         const detail=await api<Application>(`/profiles/${encodeURIComponent(selectedProfile)}/applications/${encodeURIComponent(summary.id)}`);
-        if(detail.profile_id!==selectedProfile)return {application:null,failed:true};
-        return {application:{...summary,question_preflight:detail.question_preflight||{result:'UNKNOWN',reason:'No supported question preflight result is saved.',missing:[]}},failed:false};
+        if(detail.profile_id!==selectedProfile||detail.id!==summary.id)return {application:null,failed:true};
+        return {application:{...summary,state:detail.state,target:detail.target,trace:detail.trace,question_preflight:detail.question_preflight},failed:false};
       } catch { return {application:null,failed:true}; }
     })).then(rows=>{
       if(sequence===reviewQueueSequence.current&&profileRef.current===selectedProfile){
@@ -1785,7 +1784,7 @@ function App() {
       tab={tab}
       jobsCount={jobs.length}
       applicationsCount={apps.length}
-      reviewQueueCount={reviewQueueApplications.filter(application=>application.question_preflight?.result==='UNKNOWN'||application.question_preflight?.result==='FAIL').length}
+      reviewQueueCount={selectApplicationReviewItems(reviewQueueApplications,profileId,operationMode).length}
       onNavigate={setTab}
     />
     <main><header><div className="eyebrow">LOCAL FIRST · USER TESTING</div><div className="header-row"><h1>{tabTitle(tab)}</h1><span className={'status '+(ready?.status==='ready'?'good':'warn')}>{ready?.status==='ready'?'Services ready':'Services '+(ready?.status||'checking')}</span></div><div className="profile-switch"><label htmlFor="active-profile">Active profile</label><select id="active-profile" disabled={!!busy} value={profileId} onChange={e=>switchProfile(e.target.value)}><option value="">Select a profile</option>{profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><button className="quiet" disabled={!!busy} onClick={()=>{++editorSequence.current;switchProfile('');profileBaselineRef.current=null;setEditor(newProfile());setTab('Profile');}}>New profile</button></div><ThemeControl/></header>
@@ -1825,7 +1824,7 @@ function App() {
       {profileId&&opsProfileId===profileId&&<OperationNotifications key={`activity:${profileId}`} profileId={profileId} enabled={notificationsEnabled} operations={ops} loadError={notificationReadError}/>}
       {profileId&&desktopNotificationSnapshot?.profileId===profileId&&<DesktopNotifications key={`desktop:${profileId}`} profileId={profileId} enabled={notificationsEnabled} operations={desktopNotificationSnapshot.operations} loadError={notificationReadError}/>}
       {busy&&<div role="status" className="notice">{busy}… {activeOp&&<button className="quiet" onClick={()=>void api('/operations/'+activeOp+'/cancel',{method:'POST'}).then(()=>setNotice('Cancellation requested.')).catch(e=>setError(String(e)))}>Cancel operation</button>}</div>}
-      {tab==='Review Queue'&&<ApplicationReviewQueue applications={reviewQueueApplications} profileId={profileId} loading={reviewQueueLoading} loadError={reviewQueueLoadError} onReview={applicationId=>void showApp(applicationId).catch(e=>setError(String(e)))}/>}
+      {tab==='Review Queue'&&<ApplicationReviewQueue applications={reviewQueueApplications} profileId={profileId} operationMode={operationMode} loading={reviewQueueLoading} loadError={reviewQueueLoadError} onReview={applicationId=>void showApp(applicationId).catch(e=>setError(String(e)))}/>}
       {tab==='Pipeline'&&<PipelineWorkbench profileId={profileId} onOpenApplication={id=>void showApp(id).catch(e=>setError(String(e)))}/>}
       {tab==='Learning'&&<>
         {!profileId?<section className="panel"><h2>Learning and match insights</h2><p>Select a profile to view profile-scoped match evidence.</p></section>:<SkillGapHeatmap status={skillGapStatus} data={skillGapData} error={skillGapError} onRetry={()=>void loadSkillGapHeatmap(profileId)}/>}
