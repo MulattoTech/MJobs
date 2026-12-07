@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "task_id": "MJ-REQ-193",
+  "objective": "Recover selected Save, Hide, Queue Applications, Generate Documents and manual Change Status actions with retryable partial failures",
+  "owner": "ChatGPT-Web recovery reviewer",
+  "branch": "recovery/mjobs-58-bulk-actions",
+  "head_sha": "70493e2714641e8269fc34356f640f9b803f8fb8",
+  "routing_state": "VERIFY",
+  "next_action": "Independent integration-owner review, required hosted checks and serialized merge. Formal acceptance remains separate.",
+  "created_at": "2026-12-07T14:55:57.427590+00:00",
+  "requirements": [
+    "MJ-REQ-193"
+  ],
+  "tests": [
+    {
+      "command": "9 focused bulk/card web tests PASS; typecheck and production build PASS",
+      "result": "PASS"
+    },
+    {
+      "command": "Owned synthetic browser journey PASS for all five operations, unchanged unselected profile/application, preserved older document bytes and retry selection",
+      "result": "PASS"
+    },
+    {
+      "command": "Partial-failure retry regression failed on recovered code, then passed after selection repair; evidence recovery-bulk-browser-baseline3.log and recovery-bulk-browser.log",
+      "result": "PASS"
+    },
+    {
+      "command": "Real employer traffic and external submission NOT_RUN; external submission remains OFF",
+      "result": "NOT_RUN"
+    },
+    {
+      "command": "Hosted required checks and independent review pending integration owner",
+      "result": "NOT_RUN"
+    }
+  ],
+  "blockers": [],
+  "transfer_history": [
+    {
+      "from_owner": "Codex",
+      "to_owner": "ChatGPT-Web recovery reviewer",
+      "reason": "User-authorized recovery of preserved current work in an isolated branch; original checkpoint remains in verified private backup",
+      "transferred_at": "2026-12-07T14:55:53.231677+00:00"
+    }
+  ]
+}

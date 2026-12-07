@@ -563,22 +563,26 @@ def reload_saved_job_readback(page, reselect_job, request, profile_id, job_id):
 
 
 def prepared_document_pair(application, documents, *, application_id, profile_id, job_id):
-    version = application.get("document_version")
+    """Select the unique same-revision resume and cover letter for this application."""
+    version = application.get("document_version") if isinstance(application, dict) else None
     pins = {"application_id": application_id, "profile_id": profile_id, "job_id": job_id}
-    if (application.get("id") != application_id or application.get("profile_id") != profile_id
-            or application.get("job_id") != job_id or type(version) is not int or version < 1):
+    if (not isinstance(application, dict)
+            or application.get("id") != application_id or application.get("profile_id") != profile_id
+            or application.get("job_id") != job_id or type(version) is not int or version < 1
+            or not isinstance(documents, list)):
         return None
     pair = {}
     for kind in ("resume", "cover-letter"):
-        matches = [row for row in documents if row.get("kind") == kind
-                   and type(row.get("version")) is int and row["version"] == version]
+        matches = [row for row in documents if isinstance(row, dict)
+                   and row.get("kind") == kind and type(row.get("version")) is int
+                   and row["version"] == version]
         if len(matches) != 1:
             return None
         document = matches[0]
         if (not EvidenceJournal._lineage_id(document.get("id"))
+                or any(document.get(key) != value for key, value in pins.items())
                 or not application_profile_version_matches(
-                    {"id": profile_id, "version": document.get("profile_version")}, application)
-                or any(document.get(key) != value for key, value in pins.items())):
+                    {"id": profile_id, "version": document.get("profile_version")}, application)):
             return None
         pair[kind] = document["id"]
     return pair if pair["resume"] != pair["cover-letter"] else None
@@ -2125,6 +2129,7 @@ def run(base_url, evidence_path, onboarding=False, acceptance_run_id=None,
                     first_application_readback, first_documents, application_id=identifier,
                     profile_id=profile_id, job_id=first_prepare["lineage"]["job_id"])
                 revision_visible = False
+                journal.binding.pop("prepared_document_pair", None)
                 if document_pair is not None:
                     version = first_application_readback["document_version"]
                     review = page.get_by_role("region", name="Application review", exact=True)

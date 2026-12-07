@@ -320,6 +320,11 @@ def save_search_profile(store, data):
             connection.exec_driver_sql("BEGIN IMMEDIATE")
         connection.execute(select(m.profiles.c.id).where(
             m.profiles.c.id == data["profile_id"]).with_for_update()).one()
+        deleted = connection.execute(select(m.audit.c.id).where(
+            m.audit.c.entity_id == data["id"],
+            m.audit.c.action == "SEARCH_PROFILE_DELETION_REQUESTED").limit(1)).first()
+        if deleted:
+            raise ValueError("Deleted search profile IDs cannot be reused")
         if source_ids:
             existing_sources = set(connection.execute(
                 select(m.job_sources.c.id).where(m.job_sources.c.id.in_(source_ids))).scalars())
@@ -404,6 +409,80 @@ def get_search_profile(store, search_profile_id):
     with store.engine.connect() as connection:
         return dict(connection.execute(select(m.search_profiles).where(
             m.search_profiles.c.id == search_profile_id)).mappings().one())
+
+
+def _resume_search_profile_deletion(store, search_profile_id):
+    """Retry any durable cancellation request left incomplete by a process restart."""
+    from workers.operations import request_cancel
+
+    with store.engine.connect() as connection:
+        rows = [dict(row) for row in connection.execute(select(m.operations).where(
+            m.operations.c.kind == "DISCOVER",
+            m.operations.c.state.in_(("QUEUED", "RUNNING")))).mappings()
+                if isinstance(row["params"], dict)
+                and row["params"].get("search_profile_id") == search_profile_id]
+    for row in rows:
+        if not row["cancel_requested"]:
+            request_cancel(store, row["id"])
+    with store.engine.begin() as connection:
+        active = [row for row in connection.execute(select(m.operations.c.params).where(
+            m.operations.c.kind == "DISCOVER",
+            m.operations.c.state.in_(("QUEUED", "RUNNING")))).mappings()
+                  if isinstance(row["params"], dict)
+                  and row["params"].get("search_profile_id") == search_profile_id]
+        if not active:
+            completed = connection.execute(select(m.audit.c.id).where(
+                m.audit.c.entity_id == search_profile_id,
+                m.audit.c.action == "SEARCH_PROFILE_DELETION_COMPLETED").limit(1)).first()
+            if not completed:
+                store._audit(connection, search_profile_id, "SEARCH_PROFILE_DELETION_COMPLETED", {})
+    return not active
+
+
+def resume_pending_search_profile_deletions(store):
+    """Resume tombstoned saved-search cancellation during scheduler startup/ticks."""
+    with store.engine.connect() as connection:
+        requests = set(connection.execute(select(m.audit.c.entity_id).where(
+            m.audit.c.action == "SEARCH_PROFILE_DELETION_REQUESTED")).scalars())
+        completed = set(connection.execute(select(m.audit.c.entity_id).where(
+            m.audit.c.action == "SEARCH_PROFILE_DELETION_COMPLETED")).scalars())
+    return {search_id: _resume_search_profile_deletion(store, search_id)
+            for search_id in sorted(requests - completed)}
+
+
+def delete_search_profile(store, search_profile_id, profile_id):
+    """Tombstone an owned saved search, then request cancellation of its DISCOVER work."""
+    with store.engine.begin() as connection:
+        if connection.dialect.name == "sqlite":
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
+        # Saved-search edits and scheduler admission share this parent-row fence.
+        owner = connection.execute(select(m.profiles.c.id).where(
+            m.profiles.c.id == profile_id).with_for_update()).scalar_one_or_none()
+        if owner is None:
+            return {"deleted": False, "cancellation_pending": False}
+        search = connection.execute(select(m.search_profiles).where(
+            m.search_profiles.c.id == search_profile_id).with_for_update()).mappings().one_or_none()
+        if search is None:
+            request = connection.execute(select(m.audit.c.payload).where(
+                m.audit.c.entity_id == search_profile_id,
+                m.audit.c.action == "SEARCH_PROFILE_DELETION_REQUESTED").order_by(
+                    m.audit.c.timestamp, m.audit.c.id).limit(1)).scalar_one_or_none()
+            if not isinstance(request, dict) or request.get("profile_id") != profile_id:
+                return {"deleted": False, "cancellation_pending": False}
+        elif search["profile_id"] != profile_id:
+            return {"deleted": False, "cancellation_pending": False}
+        else:
+            requested = connection.execute(select(m.audit.c.id).where(
+                m.audit.c.entity_id == search_profile_id,
+                m.audit.c.action == "SEARCH_PROFILE_DELETION_REQUESTED").limit(1)).first()
+            if not requested:
+                store._audit(connection, search_profile_id, "SEARCH_PROFILE_DELETION_REQUESTED",
+                             {"profile_id": profile_id})
+            connection.execute(m.search_profiles.delete().where(
+                m.search_profiles.c.id == search_profile_id))
+
+    pending = not _resume_search_profile_deletion(store, search_profile_id)
+    return {"deleted": True, "cancellation_pending": pending}
 
 
 class FixtureSearchUnavailable(ValueError):

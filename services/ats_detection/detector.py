@@ -8,6 +8,7 @@ from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 from services.ats_detection.board_links import greenhouse_board_tenants, lever_board_tenants
+from services.ats_detection.providers.neogov import NEOGOV_ADAPTER
 
 
 @dataclass(frozen=True)
@@ -101,9 +102,8 @@ _SIGNATURES = (
     _Signature("paylocity", ("paylocity.com",), (
         ("URL_STRUCTURE", r"/recruiting/"),
     )),
-    _Signature("neogov", ("governmentjobs.com", "neogov.com"), (
-        ("URL_STRUCTURE", r"/careerpages/"),
-    )),
+    _Signature(NEOGOV_ADAPTER.provider_id, NEOGOV_ADAPTER.host_suffixes,
+               NEOGOV_ADAPTER.url_patterns),
 )
 
 KNOWN_ATS_PROVIDERS = frozenset(signature.provider for signature in _SIGNATURES)
@@ -167,7 +167,7 @@ def _provider_for_config_value(value: object) -> list[str]:
         "ukg": {"ukg", "ultipro"},
         "paycom": {"paycom"},
         "paylocity": {"paylocity"},
-        "neogov": {"neogov", "governmentjobs"},
+        NEOGOV_ADAPTER.provider_id: set(NEOGOV_ADAPTER.configuration_aliases),
     }
     return [provider for provider, values in aliases.items() if normalized in values]
 

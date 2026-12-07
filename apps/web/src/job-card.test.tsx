@@ -106,3 +106,24 @@ describe('Jobs result card', () => {
     expect(button?.textContent).not.toContain('9 SOURCES');
   });
 });
+
+describe('JobCard bulk selection composition', () => {
+  it.each([false, true])('retains metadata and forwards selection with disabled=%s', disabled => {
+    const html = renderToStaticMarkup(<JobCard
+      job={exampleJob}
+      applicationStatus="INTERVIEW"
+      onActivate={() => undefined}
+      bulkSelection={{id: exampleJob.id, selected: true, disabled, onChange: () => undefined}}
+    />);
+    const document = new JSDOM(html).window.document;
+    const checkbox = getByRole(document.body, 'checkbox', {
+      name: 'Select Acme Systems Platform Engineer for bulk actions',
+    }) as HTMLInputElement;
+    const card = getByRole(document.body, 'button');
+    expect(checkbox.checked).toBe(true);
+    expect(checkbox.disabled).toBe(disabled);
+    expect(card.contains(checkbox)).toBe(false);
+    expect(card.textContent).toContain('Application StatusInterview');
+    expect(card.textContent).toContain('Source Count3');
+  });
+});

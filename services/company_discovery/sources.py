@@ -117,8 +117,9 @@ def upsert_company_job_source(store, *, company_id, provider, tenant_identifier,
                               career_url=None, search_url=None, feed_url=None, public_api_url=None,
                               collection_strategy="UNKNOWN", confidence=0.45, enabled=True,
                               priority="NORMAL", discovered_automatically=False, ats_tenant_id=None,
-                              last_validation=None, last_success=_UNSET, profile_id=None):
-    """Create or update one source portal without collapsing sibling portals."""
+                              last_validation=None, last_success=_UNSET, profile_id=None,
+                              preserve_controls=False):
+    """Refresh source facts; collectors can preserve choices under the row lock."""
     company_id = _token(company_id, "COMPANY_ID", 128)
     provider = _token(provider, "PROVIDER", 32, fold=True)
     tenant = _token(tenant_identifier, "TENANT", 128)
@@ -133,7 +134,8 @@ def upsert_company_job_source(store, *, company_id, provider, tenant_identifier,
     if strategy not in _COLLECTION_STRATEGIES:
         raise ValueError("COMPANY_SOURCE_COLLECTION_STRATEGY_INVALID")
     confidence = _confidence(confidence)
-    if type(enabled) is not bool or type(discovered_automatically) is not bool:
+    if (type(enabled) is not bool or type(discovered_automatically) is not bool
+            or type(preserve_controls) is not bool):
         raise ValueError("COMPANY_SOURCE_BOOLEAN_INVALID")
     priority = _token(priority, "PRIORITY", 32, fold=True).upper()
     if priority not in _PRIORITIES:
@@ -146,6 +148,8 @@ def upsert_company_job_source(store, *, company_id, provider, tenant_identifier,
     # for one company/ATS tenant remain distinct durable sources.
     context = store.engine.begin() if isinstance(store, Store) else nullcontext(store)
     with context as connection:
+        if preserve_controls and isinstance(store, Store) and connection.dialect.name == "sqlite":
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
         # Serialize source writes against reviewed-domain owner scans. Acquire
         # all URL host suffixes before reading or changing any portal row.
         lock_company_source_hosts(connection, (endpoint, career_url, search_url, feed_url, public_api_url))
@@ -176,7 +180,7 @@ def upsert_company_job_source(store, *, company_id, provider, tenant_identifier,
         source_id = legacy.id if legacy else identity(company_id, provider, tenant, career_url or endpoint)
         existing = connection.execute(select(m.company_sources).where(
             m.company_sources.c.id == source_id
-        )).mappings().one_or_none()
+        ).with_for_update()).mappings().one_or_none()
         origin = "AUTO_DISCOVERED" if discovered_automatically else "USER_WATCHED"
         if existing:
             if last_success is _UNSET:
@@ -190,6 +194,14 @@ def upsert_company_job_source(store, *, company_id, provider, tenant_identifier,
                 enabled = existing["enabled"]
                 if existing["priority"] == "USER_PINNED":
                     priority = "USER_PINNED"
+            if preserve_controls:
+                # A collection refresh owns source facts, not user controls.
+                # Read them only after acquiring the same row lock as setters;
+                # a snapshot passed by the caller could predate a user change.
+                enabled = existing["enabled"]
+                priority = existing["priority"]
+                origin = existing["origin"]
+                discovered_automatically = existing["discovered_automatically"]
         elif last_success is _UNSET:
             last_success = None
         upsert(connection, m.company_sources, {

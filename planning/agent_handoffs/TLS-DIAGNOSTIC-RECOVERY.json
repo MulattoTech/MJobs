@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "task_id": "TLS-DIAGNOSTIC-RECOVERY",
+  "objective": "Reconcile unpublished TLS socket diagnostics with the current strict transport and separate cleanup bounds",
+  "owner": "ChatGPT-Web/mcp_transport",
+  "branch": "recovery/tls-diagnostic-evidence",
+  "head_sha": "da6e8bae81449264e3c0f1fceec5cd4c7e24fa3f",
+  "routing_state": "RESUME",
+  "next_action": "Run exact-head loopback suite and obtain independent review before root integration",
+  "created_at": "2026-12-07T16:23:58.615679+00:00",
+  "requirements": [],
+  "tests": [
+    {
+      "command": "Exact-head loopback suite pending; hosted checks",
+      "result": "NOT_RUN"
+    }
+  ],
+  "blockers": []
+}

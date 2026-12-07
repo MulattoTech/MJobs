@@ -1,6 +1,6 @@
 import React from 'react';
 import { formatJobSalarySummary, type JobSalaryData } from './job-salary';
-import { SelectableCard, type SelectableCardFooterItem } from './selectable-card';
+import { SelectableCard, type SelectableCardFooterItem, type SelectableCardProps } from './selectable-card';
 import type { JobRouteProvenanceProps } from './job-route-provenance';
 import { matchCategory } from './match-category';
 import './job-card.css';
@@ -36,6 +36,7 @@ export type JobCardProps = {
   footerItems?: readonly SelectableCardFooterItem[];
   provenance?: JobRouteProvenanceProps;
   selected?: boolean;
+  bulkSelection?: SelectableCardProps["bulkSelection"];
   onActivate: () => void;
 };
 
@@ -120,6 +121,7 @@ export function JobCard({
   footerItems = [],
   provenance,
   selected = false,
+  bulkSelection,
   onActivate,
 }: JobCardProps) {
   const postedAge = formatPostedAge(job.attributes?.reported_posted_at, now);
@@ -169,6 +171,7 @@ export function JobCard({
     footerItems={footerItems}
     provenance={provenance}
     selected={selected}
+    bulkSelection={bulkSelection}
     onActivate={onActivate}
   />;
 }

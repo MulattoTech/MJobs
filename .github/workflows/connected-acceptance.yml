@@ -3,7 +3,7 @@ name: Connected acceptance — synthetic
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
   schedule:
     - cron: '17 8 * * 1' # Weekly, UTC

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "NEOGOV-DETECTION-RECOVERY",
+  "objective": "Recover the unpublished NEOGOV detection declaration with preserved ancestry and scoped fixture evidence",
+  "owner": "ChatGPT-Web/mcp_transport",
+  "branch": "recovery/neogov-detection",
+  "head_sha": "4dc3cc31ef25bad171efd4b0e6fa61a88b6d42a4",
+  "routing_state": "RESUME",
+  "next_action": "Root independent review, exact-head fixture qualification, and protected integration; no application capability enabled",
+  "created_at": "2026-12-07T16:13:46.378722+00:00",
+  "requirements": [],
+  "tests": [
+    {
+      "command": "25 tests and 81 subtests on reviewed source4dc3cc31; detector performs no I/O",
+      "result": "PASS"
+    },
+    {
+      "command": "Live employer tenant, application flow, and hosted checks",
+      "result": "NOT_RUN"
+    }
+  ],
+  "blockers": []
+}

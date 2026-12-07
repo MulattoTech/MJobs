@@ -51,6 +51,22 @@ def peer_closed_within(connection, timeout):
             return True
 
 
+def tls_socket_evidence(stream):
+    """Report descriptor state from the stream's current TLS socket, if available."""
+    connection = getattr(stream, "connection", None) if stream is not None else None
+    socket_type = type(connection).__name__ if connection is not None else None
+    if not isinstance(connection, ssl.SSLSocket):
+        return {"available": False, "socket_type": socket_type,
+                "reason": "current stream connection is not an SSLSocket"}
+    try:
+        descriptor = connection.fileno()
+    except (OSError, ValueError) as error:
+        return {"available": False, "socket_type": socket_type, "fileno": None,
+                "reason": f"SSLSocket.fileno unavailable: {type(error).__name__}: {error}"}
+    return {"available": True, "socket_type": socket_type, "fileno": descriptor,
+            "closed": descriptor < 0}
+
+
 @contextmanager
 def tcp_connect_stall():
     """Fill only this listener's accept backlog; never accept a connection."""
@@ -530,11 +546,13 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
 
                 def observe_start_tls(stream, *args, **kwargs):
                     tls_entry["at"] = time.monotonic()
+                    tls_entry["stream"] = stream
                     tls_entered.set()
                     try:
                         return original_start_tls(stream, *args, **kwargs)
                     finally:
                         tls_exit["at"] = time.monotonic()
+                        tls_exit["socket_type"] = type(stream.connection).__name__
                         tls_exit["fileno"] = stream.connection.fileno()
                         tls_exited.set()
 
@@ -655,6 +673,15 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                 self.assertTrue(engaged.wait(3 if mode == "positive-hostname" else 1),
                                                 "Real loopback TCP operation did not engage")
                             if cancel:
+                                if mode == "tls-stall":
+                                    raw_socket = socket_state.get("connecting_socket")
+                                    self.assertIsNotNone(raw_socket)
+                                    self.assertLess(raw_socket.fileno(), 0,
+                                                    "TLS wrapping should detach the raw connect socket")
+                                    live_tls = tls_socket_evidence(tls_entry.get("stream"))
+                                    self.assertTrue(live_tls["available"], live_tls)
+                                    self.assertGreaterEqual(live_tls["fileno"], 0,
+                                                            "The active TLS wrapper closed before cancellation")
                                 if mode == "connect-stall":
                                     connecting = socket_state["connecting_socket"]
                                     self.assertGreaterEqual(connecting.fileno(), 0)
@@ -815,6 +842,14 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                             if mode == "tls-stall":
                                 self.assertTrue(socket_state["peer_closed"].is_set(),
                                                 "TLS peer-close observation was not retained")
+                                tls_stream = tls_entry.get("stream")
+                                self.assertIsNotNone(tls_stream)
+                                self.assertIsNot(tls_stream.connection, socket_state["connecting_socket"],
+                                                 "TLS evidence must inspect the wrapper, not the detached raw socket")
+                                closed_tls = tls_socket_evidence(tls_stream)
+                                self.assertTrue(closed_tls["available"], closed_tls)
+                                self.assertEqual(closed_tls["fileno"], -1, closed_tls)
+                                self.assertTrue(closed_tls["closed"], closed_tls)
                             if mode == "body-drip":
                                 self.assertTrue(socket_state["peer_closed"].wait(.3),
                                                 "Remotive body response remained open after worker deadline")
@@ -923,6 +958,27 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
 
     def test_public_cancel_during_real_tls_handshake_stall(self):
         self.run_source("tls-stall", cancel=True, worker_budget=30)
+
+    def test_tls_cancel_close_bound_precedes_delayed_finalization(self):
+        # Recovered diagnostics must preserve the current separation: the socket
+        # closes within 350ms after acknowledgment; a later worker tail is distinct.
+        self.run_source("tls-stall", cancel=True, worker_budget=30,
+                        unwind_delay=.55, hold_tls_peer_observer=True,
+                        hold_terminal_cleanup=True)
+
+    def test_tls_cancel_oracle_rejects_delayed_transport_exit(self):
+        start_tls = http_transport._Stream.start_tls
+
+        def delayed_transport_exit(stream, *args, **kwargs):
+            try:
+                return start_tls(stream, *args, **kwargs)
+            finally:
+                time.sleep(.55)
+
+        with patch.object(http_transport._Stream, "start_tls", delayed_transport_exit):
+            with self.assertRaisesRegex(AssertionError, "TLS transport (ignored public cancellation|exceeded the cancellation bound)"):
+                self.run_source("tls-stall", cancel=True, worker_budget=30,
+                                hold_tls_peer_observer=True)
 
     def test_worker_deadline_during_real_tls_handshake_stall(self):
         self.run_source("tls-stall", unwind_delay=.8, worker_entry_delay=1.1,

@@ -87,6 +87,11 @@ def schedule_due_search_profiles(store, at=None):
         raise ValueError("Scheduler time must be timezone-aware")
     at = at.astimezone(timezone.utc)
 
+    # A deleted saved search is durably tombstoned before its operations are
+    # cancelled. Retry cancellation receipts after scheduler process restarts.
+    from services.discovery.search_profiles import resume_pending_search_profile_deletions
+    resume_pending_search_profile_deletions(store)
+
     scheduled = []
     skipped = []
     with store.engine.begin() as connection:

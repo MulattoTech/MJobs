@@ -83,6 +83,27 @@ def _validate_lineage(step, lineage):
                    and re.fullmatch(r"[a-f0-9]{64}", lineage["operation_id"]) is not None)
 
 
+def prepared_document_pair_valid(receipt, *, profile_id, application_id, job_id, document_ids):
+    """Require one ordered resume/cover-letter pair for the prepared revision."""
+    expected = {"application_id", "profile_id", "job_id", "profile_version",
+                "document_version", "documents"}
+    if (not isinstance(receipt, dict) or set(receipt) != expected
+            or receipt.get("application_id") != application_id
+            or receipt.get("profile_id") != profile_id or receipt.get("job_id") != job_id
+            or not isinstance(receipt.get("profile_version"), str)
+            or re.fullmatch(r"[a-f0-9]{64}", receipt["profile_version"]) is None
+            or type(receipt.get("document_version")) is not int or receipt["document_version"] < 1
+            or not isinstance(document_ids, list) or len(document_ids) != 2
+            or not isinstance(receipt.get("documents"), dict)
+            or set(receipt["documents"]) != {"resume", "cover-letter"}):
+        return False
+    pair = receipt["documents"]
+    return (all(isinstance(pair[kind], str) and _SAFE_ID.fullmatch(pair[kind])
+                for kind in ("resume", "cover-letter"))
+            and pair["resume"] != pair["cover-letter"]
+            and document_ids == [pair["resume"], pair["cover-letter"]])
+
+
 def record_application_step(journal, step, *, observable_result, assertions,
                             runtime_identity, stage_lineage=None, document_id=None, document_ids=None):
     """Record one application step from paired UI/readback evidence.
@@ -135,10 +156,11 @@ def record_application_step(journal, step, *, observable_result, assertions,
     documents = set(getattr(journal, "application_document_ids", []))
     document_ok = True
     if step == 36:
-        document_ok = (document_id is None and isinstance(document_ids, list) and len(document_ids) == 2
-                       and all(isinstance(item, str) and _SAFE_ID.fullmatch(item) and item in documents
-                               for item in document_ids)
-                       and document_ids[0] != document_ids[1])
+        document_ok = (document_id is None
+                       and prepared_document_pair_valid(
+                           binding.get("prepared_document_pair"), profile_id=profile_id,
+                           application_id=application_id, job_id=job_id, document_ids=document_ids)
+                       and all(item in documents for item in document_ids))
     elif step in {41, 42} or document_id is not None:
         document_ok = (isinstance(document_id, str) and _SAFE_ID.fullmatch(document_id) is not None
                        and document_id in documents)

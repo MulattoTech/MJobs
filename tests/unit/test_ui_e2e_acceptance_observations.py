@@ -666,6 +666,11 @@ def test_application_helper_records_through_real_evidence_journal(tmp_path):
     journal.record_application_readback(
         profile_id="profile-B", application_id="app-B", job_id="job-B",
         documents=[{"id": "resume-B"}, {"id": "letter-B"}])
+    journal.binding["prepared_document_pair"] = {
+        "application_id": "app-B", "profile_id": "profile-B", "job_id": "job-B",
+        "profile_version": "f" * 64, "document_version": 4,
+        "documents": {"resume": "resume-B", "cover-letter": "letter-B"},
+    }
     lineage = {"step": 36, "operation_id": "a" * 64,
                "request_id": "prepare-36", "operation_kind": "PREPARE",
                "application_id": "app-B", "profile_id": "profile-B",
@@ -988,3 +993,47 @@ def test_no_hook_emits_no_acceptance_credit(tmp_path):
     ) is None
     assert journal.payload()["acceptance_run_id"] is None
     assert journal.payload()["acceptance_observations"] == []
+
+
+@pytest.mark.parametrize("application,documents", [(None, []), ([], []), ({}, None),
+    ({"id": "app", "profile_id": "profile", "job_id": "job", "document_version": 1}, None),
+    ({"id": "app", "profile_id": "profile", "job_id": "job", "document_version": 1}, [None])])
+def test_prepared_document_pair_returns_no_proof_for_malformed_readback(application, documents):
+    assert ui_e2e.prepared_document_pair(application, documents,
+        application_id="app", profile_id="profile", job_id="job") is None
+
+
+@pytest.mark.parametrize("mutation", ["wrong-job", "wrong-base-id", "wrong-response-version",
+                                       "missing-omission", "wrong-omission", "duplicate-base-fact"])
+def test_step_34_comparison_receipt_rejects_wrong_pair_or_omission(mutation):
+    from cli.ui_e2e import generated_resume_omission_receipt
+
+    scope = {"profile_id": "profile-A", "application_id": "application-A", "job_id": "job-A"}
+    base = {**scope, "kind": "resume", "id": "resume-base", "version": 2,
+            "profile_version": "a" * 64, "sha256": {"txt": "b" * 64}}
+    tailored = {**scope, "kind": "resume", "id": "resume-tailored", "version": 4,
+                "profile_version": "c" * 64, "sha256": {"txt": "d" * 64}}
+    omitted = {"fact_id": "sql-fact", "kind": "skill", "text": "SQL"}
+
+    def snapshot(document, facts):
+        return {**{key: document[key] for key in ("id", "version", "profile_version")},
+                "sha256": document["sha256"]["txt"], "facts": facts}
+
+    comparison = {"base": snapshot(base, [omitted]), "tailored": snapshot(tailored, []),
+                  "omitted": [omitted]}
+    if mutation == "wrong-job":
+        tailored["job_id"] = "another-job"
+    elif mutation == "wrong-base-id":
+        comparison["base"]["id"] = "another-resume"
+    elif mutation == "wrong-response-version":
+        comparison["tailored"]["version"] = 5
+    elif mutation == "missing-omission":
+        comparison["omitted"] = []
+    elif mutation == "wrong-omission":
+        comparison["omitted"] = [{**omitted, "text": "Python"}]
+    elif mutation == "duplicate-base-fact":
+        comparison["base"]["facts"].append(omitted)
+
+    with pytest.raises((AssertionError, KeyError)):
+        generated_resume_omission_receipt(
+            comparison, base=base, tailored=tailored, omitted_fact=omitted, **scope)

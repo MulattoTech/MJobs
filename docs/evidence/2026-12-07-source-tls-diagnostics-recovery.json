@@ -1,0 +1,34 @@
+{
+  "requirement_id": "MJ-REQ-004",
+  "issue": 1051,
+  "scope": "Recover useful unpublished TLS diagnostics against the current transport/worker boundary without restoring the obsolete whole-worker timing assertion.",
+  "source_commits": [
+    "59d1b32327c8331f82cf3b7815caf3ff1920d1cf",
+    "da6e8bae81449264e3c0f1fceec5cd4c7e24fa3f"
+  ],
+  "comparison_base": "9fd2720ded1cd3bfc826c7fbf777a582d1a1651f",
+  "reconciliation": [
+    {
+      "historical": "tls_socket_evidence reads the current SSLSocket rather than detached raw socket",
+      "disposition": "Recovered helper unchanged, with live-before-cancel and closed-after-completion assertions."
+    },
+    {
+      "historical": "350ms whole-worker join and later diagnostic observation timestamps",
+      "disposition": "Superseded by pinned integration's strict 350ms post-response transport exit/socket-close oracle and separately bounded terminal persistence/cleanup. Those current boundaries are retained unchanged."
+    },
+    {
+      "historical": "Negative fixture delays worker finalization by550ms and expects failure",
+      "disposition": "Replaced with a positive TLS fixture proving transport closes within its own bound while finalization is delayed. A separate negative fixture delays actual TLS transport exit by550ms and must still fail the strict transport oracle."
+    },
+    {
+      "historical": "Pending/final durable status and HTTP egress checks after diagnostics",
+      "disposition": "Current run_source preserves phase_diagnostic state/error/attempts, durable operation reload, zero HTTP requests for TLS/connect stall, peer EOF, exact transport timestamps and source-health invariants."
+    }
+  ],
+  "status": "RECOVERED_PENDING_EXACT_HEAD_TESTS_INDEPENDENT_REVIEW_AND_HOSTED_CHECKS",
+  "limitations": [
+    "Tests exercise owned loopback sockets and synthetic persisted operations only.",
+    "No provider traffic, applicant data or original source worker mutations.",
+    "The source history remains preserved; historical whole-worker timing observations are not presented as current transport requirements."
+  ]
+}

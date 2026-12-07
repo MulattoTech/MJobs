@@ -1,0 +1,29 @@
+{
+  "requirement_id": "MJ-REQ-063.D22",
+  "issue": 339,
+  "scope": "Recovered independent NEOGOV/GovernmentJobs declaration consumed by the shared non-fetching ATS detector.",
+  "source_commits": [
+    "aa540132fe29a6ce7f2351b87d04e5f407e00a9f",
+    "76d639269cf539b554f60003b2055a4891d926b4"
+  ],
+  "comparison_base": "9fd2720ded1cd3bfc826c7fbf777a582d1a1651f",
+  "reviewed_source_revision": "4dc3cc31ef25bad171efd4b0e6fa61a88b6d42a4",
+  "status": "IMPLEMENTED_PENDING_INDEPENDENT_REVIEW_AND_HOSTED_CHECKS",
+  "executed_validation": [
+    {
+      "command": "python -m pytest -q tests/unit/test_neogov_detection_adapter.py tests/unit/test_ats_detection.py",
+      "result": "PASS",
+      "tests": 25,
+      "subtests": 81,
+      "revision": "4dc3cc31ef25bad171efd4b0e6fa61a88b6d42a4",
+      "evidence": "private recovery receipt recover-neogov-baseline.log.json"
+    }
+  ],
+  "limitations": [
+    "Detection consumes supplied page evidence and performs no network I/O, job enumeration, authentication, script execution, or form submission.",
+    "The December 6 public homepage response in 2026-12-06-neogov-ats-detection.json is preserved historical source evidence. No live NEOGOV read or employer-tenant validation was executed for this recovery.",
+    "The careerpages URL path alone remains insufficient to identify the provider; deceptive suffixes and ambiguous evidence remain rejected by the shared detector.",
+    "Application capabilities remain empty and application_supported remains false.",
+    "Fixture qualification and source recovery do not constitute formal acceptance or hosted gate completion."
+  ]
+}

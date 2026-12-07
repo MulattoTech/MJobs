@@ -17,6 +17,7 @@ from sqlalchemy import select
 import uvicorn
 
 from apps.api.main import create_app
+from cli.ui_navigation import navigate_to_tab
 from fixtures.browser_ports import bound_browser_socket, run_owned_browser_server
 from fixtures.mock_server import fixture_server
 from packages.persistence import models as m
@@ -85,7 +86,7 @@ class MockRunBrowserHarness(unittest.TestCase):
 
     def open_application(self, run_controls=True):
         self.page.reload(wait_until="domcontentloaded")
-        self.page.get_by_role("button", name="Applications", exact=False).click()
+        navigate_to_tab(self.page, "Applications")
         self.page.get_by_role("region", name="Application pipeline").get_by_role(
             "button", name=self.job["title"], exact=False).click()
         self.panel = self.page.get_by_role("region", name="Recoverable mock run", exact=True)

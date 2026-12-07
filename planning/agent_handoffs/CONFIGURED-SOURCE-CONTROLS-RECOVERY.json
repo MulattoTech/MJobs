@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "CONFIGURED-SOURCE-CONTROLS-RECOVERY",
+  "objective": "Recover configured-source preference preservation without stale writes",
+  "owner": "ChatGPT-Web/mcp_transport",
+  "branch": "recovery/configured-source-controls",
+  "head_sha": "435674b2a79936437b461ba6a5e213d0d78cbf64",
+  "routing_state": "RESUME",
+  "next_action": "Root independent review and protected integration; preserve explicit PostgreSQL execution limitation",
+  "created_at": "2026-12-07T16:18:19.439772+00:00",
+  "requirements": [],
+  "tests": [
+    {
+      "command": "105 scoped tests and 12 subtests; three pinned-main failures and one stale preference replay reproduced before repair",
+      "result": "PASS"
+    },
+    {
+      "command": "PostgreSQL execution: MJOBS_TEST_POSTGRES_URL unconfigured; live provider calls and hosted checks",
+      "result": "NOT_RUN"
+    }
+  ],
+  "blockers": []
+}

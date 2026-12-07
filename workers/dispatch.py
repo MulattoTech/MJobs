@@ -12,6 +12,7 @@ from packages.persistence.store import identity, now, upsert
 from services.audit_history import record_application_preparation_event
 from workers.operations import (
     QUEUES,
+    fence_saved_search_admission,
     recover_expired,
     terminalize_invalid_operation_type,
     timeout,
@@ -31,6 +32,7 @@ def enqueue_operation(store, kind, entity_id, params, *, connection=None, prepar
     values = {"id": operation_id, "kind": kind, "entity_id": entity_id,
         "params": saved_params, "state": "QUEUED", "error": None, "updated_at": now()}
     def persist(conn):
+        fence_saved_search_admission(conn, kind, entity_id, params)
         if kind == "PREPARE" and preparation_priority:
             # Serialize request identity per profile, including across API processes.
             if conn.dialect.name == "sqlite" and not conn.connection.driver_connection.in_transaction:

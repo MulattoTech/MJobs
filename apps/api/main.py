@@ -1029,6 +1029,8 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
             operation_id = enqueue_operation(store, kind, entity_id, params, connection=connection,
                                              preparation_priority=preparation_priority)
         except ValueError as error:
+            if str(error) == "SAVED_SEARCH_DELETED":
+                raise HTTPException(409, "Saved search was deleted") from None
             if str(error) == "PROFILE_SCORING_IN_PROGRESS":
                 raise HTTPException(409, {"code": str(error)}) from None
             if str(error) in {"PREPARATION_REQUEST_CONFLICT", "PREPARATION_INPUT_CHANGED"}:
@@ -1694,6 +1696,14 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     @app.get("/search-profiles/{search_profile_id}")
     def search_profile_read(search_profile_id: str):
         return get_search_profile(store, search_profile_id)
+
+    @app.delete("/search-profiles/{search_profile_id}")
+    def search_profile_delete(search_profile_id: str, profile_id: str = Query(..., min_length=1, max_length=128)):
+        from services.discovery.search_profiles import delete_search_profile
+        result = delete_search_profile(store, search_profile_id, profile_id)
+        if not result["deleted"]:
+            raise HTTPException(404, "Search profile not found")
+        return result
 
     @app.put("/search-profiles")
     def search_profile_save(value: SearchProfileInput):
@@ -2788,12 +2798,14 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     from apps.api.profile_restore import create_profile_restore_router
     from apps.api.pipeline_workbench import create_pipeline_workbench_router
     from apps.api.email_status import create_email_status_router
+    from apps.api.gmail_verification import create_gmail_verification_router
     app.include_router(create_application_rehearsal_router(store))
     app.include_router(create_profile_restore_router(store, output_dir))
     app.include_router(create_pipeline_workbench_router(
         store, prepare_callback=lambda values, connection: prepare_application(
             ApplicationInput(**values), operation_connection=connection)))
     app.include_router(create_email_status_router(store))
+    app.include_router(create_gmail_verification_router(store))
 
     web = Path(__file__).resolve().parents[1] / "web" / "dist"
     if web.is_dir():

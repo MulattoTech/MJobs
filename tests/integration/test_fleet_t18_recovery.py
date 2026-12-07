@@ -31,6 +31,9 @@ class FleetT18RecoveryTests(unittest.TestCase):
                 store.bind_workspace_mode("FIXTURE")
                 request_profile = copy.deepcopy(PROFILE)
                 request_profile.update(id="t18-race", name="Delayed Creator", email="delayed@example.test")
+                losing_fact = copy.deepcopy(request_profile["facts"][0])
+                losing_fact.update(id="t18-loser-only", text="Synthetic losing creator fact")
+                request_profile["facts"].append(losing_fact)
                 winner_profile = copy.deepcopy(PROFILE)
                 winner_profile.update(id="t18-race", name="Committed Winner", email="winner@example.test")
 
@@ -77,9 +80,98 @@ class FleetT18RecoveryTests(unittest.TestCase):
                     self.assertEqual(actual.json()["name"], "Committed Winner")
                     self.assertEqual(actual.json()["email"], "winner@example.test")
                     self.assertEqual(actual.json()["version"], winner_version)
+                    fresh = Store(database_url)
+                    try:
+                        durable_winner = fresh.profile("t18-race")
+                        self.assertEqual(durable_winner["version"], winner_version)
+                        from packages.persistence import models as m
+                        from sqlalchemy import select
+
+                        with fresh.engine.connect() as connection:
+                            snapshots = connection.execute(select(m.profile_versions.c.version).where(
+                                m.profile_versions.c.profile_id == "t18-race"
+                            )).scalars().all()
+                            fact_ids = connection.execute(select(m.facts.c.fact_id).where(
+                                m.facts.c.profile_id == "t18-race"
+                            )).scalars().all()
+                            saved_audits = connection.execute(select(m.audit.c.id).where(
+                                m.audit.c.entity_id == "t18-race",
+                                m.audit.c.action == "PROFILE_SAVED",
+                            )).all()
+                        self.assertEqual(snapshots, [winner_version])
+                        self.assertEqual(set(fact_ids), {fact["id"] for fact in winner_profile["facts"]})
+                        self.assertEqual(len(saved_audits), 1)
+                    finally:
+                        fresh.engine.dispose()
             finally:
                 release_delayed.set()
                 competing_store.engine.dispose()
+                store.engine.dispose()
+
+    def test_profile_save_audit_interruption_rolls_back_and_retry_reads_back(self):
+        with tempfile.TemporaryDirectory(prefix="mjobs-fleet-t18-audit-") as directory:
+            database_url = f"sqlite:///{(Path(directory) / 'audit.db').as_posix()}"
+            store = Store(database_url)
+            try:
+                store.migrate()
+                store.bind_workspace_mode("FIXTURE")
+                request_profile = copy.deepcopy(PROFILE)
+                request_profile.update(id="t18-audit-retry", name="Synthetic Retry", email="retry@example.test")
+                app = create_app(store, "http://127.0.0.1:8090", Path(directory),
+                                 "redis://127.0.0.1:1/0", operation_mode="FIXTURE")
+                original_audit = store._audit
+                fail_once = True
+
+                def audit_then_interrupt(connection, entity, action, payload):
+                    nonlocal fail_once
+                    result = original_audit(connection, entity, action, payload)
+                    if action == "PROFILE_SAVED" and fail_once:
+                        fail_once = False
+                        raise RuntimeError("synthetic interruption after audit insert")
+                    return result
+
+                with TestClient(app, raise_server_exceptions=False) as client:
+                    with patch.object(store, "_audit", side_effect=audit_then_interrupt):
+                        interrupted = client.put("/profiles", json=request_profile)
+                    self.assertEqual(interrupted.status_code, 500, interrupted.text)
+
+                    from packages.persistence import models as m
+                    from sqlalchemy import select
+
+                    fresh = Store(database_url)
+                    try:
+                        self.assertEqual(fresh.profiles(), [])
+                        with fresh.engine.connect() as connection:
+                            for table in (m.profiles, m.profile_versions, m.facts, m.audit):
+                                count = connection.execute(select(table.c.id)).all()
+                                self.assertEqual(count, [], table.name)
+                    finally:
+                        fresh.engine.dispose()
+
+                    retried = client.put("/profiles", json=request_profile)
+                    self.assertEqual(retried.status_code, 200, retried.text)
+                    self.assertEqual(client.get("/profiles/t18-audit-retry").json()["email"],
+                                     "retry@example.test")
+
+                store.engine.dispose()
+                reopened = Store(database_url)
+                try:
+                    recovered = reopened.profile("t18-audit-retry")
+                    self.assertEqual(recovered["version"], retried.json()["version"])
+                    self.assertEqual(len(recovered["facts"]), len(request_profile["facts"]))
+                    with reopened.engine.connect() as connection:
+                        audit = connection.execute(select(m.audit.c.id).where(
+                            m.audit.c.entity_id == "t18-audit-retry",
+                            m.audit.c.action == "PROFILE_SAVED",
+                        )).all()
+                        snapshots = connection.execute(select(m.profile_versions.c.version).where(
+                            m.profile_versions.c.profile_id == "t18-audit-retry"
+                        )).scalars().all()
+                    self.assertEqual(len(audit), 1)
+                    self.assertEqual(snapshots, [retried.json()["version"]])
+                finally:
+                    reopened.engine.dispose()
+            finally:
                 store.engine.dispose()
 
     def test_public_backup_survives_interrupted_restore_retry_and_database_reopen(self):
