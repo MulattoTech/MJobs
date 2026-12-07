@@ -198,7 +198,8 @@
     "Issue #517 discovered source-site catalogue remains PARTIAL: other provider/browser intake and overall source suitability/integration acceptance are incomplete.",
     "2026-10-10 MJ-REQ-138 durable mock attempt lifecycle and connected history",
     "2026-10-10 MJ-REQ-144 explicit local receipt-only reconciliation",
-    "2026-10-10 MJ-REQ-134 immutable browser-verified document selection"
+    "2026-10-10 MJ-REQ-134 immutable browser-verified document selection",
+    "2026-12-06 Issue #204 / MJ-REQ-203: local first-party freshness implementation at source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229; metrics use full candidate history and capture-time verified employer/ATS provenance, and native Greenhouse authority survives disabled polling. Exact-SHA focused tests pass; Reviewer A/B reported provisional product-code APPROVE and independent validator #5 reported focused tests successful. These are source-verification results only. Legacy candidates without captured trust proof and jobs without candidate history remain unknown. No external PR; formal acceptance remains NOT_RUN, not PASS."
   ],
   "blocked_capabilities": [],
   "active_requirements": [],
@@ -504,7 +505,8 @@
     "2026-10-11 four-feature connected batch at 61305d46: 47 focused Python unit/API/Chromium tests; 27 frontend tests; TypeScript/Vite production build; agent-skill, lane-coordination, JSON and diff validation PASS. Evidence docs/evidence/2026-10-11-connected-four-feature-acceptance.json.",
     "2026-11-02: Source PRs #881/#882/#883 exact proposed-merge required gates 5/5 each; native first merge 90 tests/83 subtests, second merge 168 tests/113 subtests; fixture merge 35 tests/25 subtests without skips; hosted new PostgreSQL categories/capabilities/configuration executed. Overlapping runs are not additive. See docs/evidence/2026-11-02-pro-ops-delivery.json",
     "2026-11-02T16:31:30.298740+00:00 Exact proposed merge PR886:406 PASS/372 subtests/4 skips; PR887:164 PASS/166 subtests/0 skips; PR888:144 PASS/150 subtests/3 skips. Native/hosted platform coverage is explicit; overlapping runs are not summed.",
-    "2026-11-02T16:31:30.298740+00:00 Delivered public DRY_RUN11 and FULL13 exit0 with owned cleanup, stable matching clean source/deployment, observed PostgreSQL/Redis/workers/scheduler/schema and read-only50-table/84-FK production validation."
+    "2026-11-02T16:31:30.298740+00:00 Delivered public DRY_RUN11 and FULL13 exit0 with owned cleanup, stable matching clean source/deployment, observed PostgreSQL/Redis/workers/scheduler/schema and read-only50-table/84-FK production validation.",
+    "2026-12-06 Exact source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229: python -m pytest -q tests/integration/test_source_value_resolution.py tests/integration/test_source_value_integrity.py tests/unit/test_normalization_contract.py -> 29 passed + 8 subtests; python -m pytest -q tests/integration/test_greenhouse.py tests/integration/test_lever_autodiscovery.py -> 52 passed + 2 subtests; standalone disable-then-resolve regression -> 1 passed; commit provenance PASS for 2 source files; Alembic head f203a91c57d0."
   ],
   "tests_failed": [
     "MJ-REQ-004 clean-tree guard full local suite: 661 tests, 1 failure, 0 skips. Existing timing-sensitive application-pipeline browser test failed its server-thread shutdown assertion; isolated rerun passed. See docs/evidence/2026-10-06-fact-review-clean-tree.json and %TEMP%\\mjobs-req004-clean-tree-full-suite.log.",
@@ -649,7 +651,8 @@
     "2026-10-10 sprint: full repository Python discovery, PostgreSQL, real ATS, hosted CI/review, hard-crash reservation takeover, and user-personal runtime acceptance NOT_RUN.",
     "2026-10-11: PostgreSQL/Compose runtime, live ATS, hosted CI/review and real submission remain NOT_RUN/OFF; external submission OFF.",
     "Native exact-merge runs retained 16 and 23 skips, principally absent local PostgreSQL plus optional live WWR. Hosted isolated PostgreSQL cases executed separately. Paid AI, employer submission and destructive live restore were not run.",
-    "2026-11-02T16:31:30.298740+00:00 Authenticated public Browser observation NOT_RUN: originating connected browser context unavailable. Physical host restart and the full original292 journey remain unproved; no real employer submissions or paid AI calls."
+    "2026-11-02T16:31:30.298740+00:00 Authenticated public Browser observation NOT_RUN: originating connected browser context unavailable. Physical host restart and the full original292 journey remain unproved; no real employer submissions or paid AI calls.",
+    "Issue #204 / MJ-REQ-203 hosted required checks, protected PR publication/gates, and formal canonical acceptance remain NOT_RUN; no external PR was created or published."
   ],
   "known_external_limitations": [
     "No production search provider is configured; the optional provider abstraction is verified with its disabled default and injected test provider. No production employer site was fetched in MJ-PR-018.",
@@ -812,7 +815,7 @@
     "guide": "docs/USER_TESTING.md",
     "independent_review": "docs/evidence/2026-09-30-mvp-independent-verification.json"
   },
-  "last_implementation_commit": "821171122a44332853339a798d717c5c11dd9ad5",
+  "last_implementation_commit": "c68371e63c1e5e7e45b31ff10c5dc32e22460229",
   "publication": {
     "result": "SOURCE_PROTECTED_TEST_MATRIX_ACCEPTANCE_PENDING_PUBLICATION",
     "source_prs": [
@@ -5127,7 +5130,7 @@
     "external_submission": "OFF",
     "original_pass_requires_all_criteria": true
   },
-  "updated_at": "2026-11-02T19:25:56.674927+00:00",
+  "updated_at": "2026-12-06T07:56:11.473629+00:00",
   "current_verified_local_state": "All72 original291 scenarios match65 passing exact-source selectors; native final deletion suite17PASS/19subtests/0SKIP. New publication proposed-merge/CI/deployment still required.",
   "current_verified_github_state": "PR890 protected merged/deployed at e67c5dfcb14bfb126a93170819e2f5bd875665ec. PR891 protected merged at821171122a44332853339a798d717c5c11dd9ad5 with exact proposed-tree equality; main/deployment verified separately.",
   "next_candidates": [
