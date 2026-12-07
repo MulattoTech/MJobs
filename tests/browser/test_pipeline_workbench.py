@@ -1,5 +1,6 @@
 """Connected Chromium acceptance for profile-scoped pipeline preparation."""
 from copy import deepcopy
+from contextlib import contextmanager
 from pathlib import Path
 import tempfile
 import threading
@@ -19,6 +20,65 @@ from tests.integration.test_spine import PROFILE
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@contextmanager
+def _cleanup_preserving_failure(actions):
+    """Run every fixture cleanup without hiding the original assertion error."""
+    failures = []
+    try:
+        yield
+    except BaseException as error:
+        failures.append(error)
+    finally:
+        for action in actions:
+            try:
+                action()
+            except BaseException as error:
+                failures.append(error)
+    if len(failures) > 1:
+        raise BaseExceptionGroup("Browser fixture and cleanup failures", failures)
+    if failures:
+        raise failures[0]
+
+
+class PipelineWorkbenchFixtureCleanupTests(unittest.TestCase):
+    def test_original_and_cleanup_errors_survive_and_later_guards_run(self):
+        original = AssertionError("synthetic functional failure")
+        teardown = AssertionError("synthetic teardown failure")
+        calls = []
+
+        def fail_cleanup():
+            calls.append("cleanup")
+            raise teardown
+
+        with self.assertRaises(BaseExceptionGroup) as caught:
+            with _cleanup_preserving_failure([
+                fail_cleanup, lambda: calls.append("network guard"),
+            ]):
+                raise original
+        self.assertEqual(caught.exception.exceptions, (original, teardown))
+        self.assertEqual(calls, ["cleanup", "network guard"])
+
+    def test_original_error_is_preserved_when_cleanup_succeeds(self):
+        original = AssertionError("synthetic functional failure")
+        calls = []
+        with self.assertRaises(AssertionError) as caught:
+            with _cleanup_preserving_failure([lambda: calls.append("closed")]):
+                raise original
+        self.assertIs(caught.exception, original)
+        self.assertEqual(calls, ["closed"])
+
+    def test_cleanup_failure_cannot_turn_a_successful_body_into_a_pass(self):
+        refusal = AssertionError("synthetic network guard refusal")
+
+        def fail_guard():
+            raise refusal
+
+        with self.assertRaises(AssertionError) as caught:
+            with _cleanup_preserving_failure([fail_guard]):
+                pass
+        self.assertIs(caught.exception, refusal)
 
 
 @unittest.skipUnless((ROOT / "apps/web/dist/index.html").is_file(),
@@ -57,7 +117,16 @@ class PipelineWorkbenchBrowserTests(unittest.TestCase):
             external_requests = []
             page_errors = []
 
-            try:
+            def stop_api():
+                server.should_exit = True
+                thread.join(timeout=10)
+                self.assertFalse(thread.is_alive(), "Isolated browser API must stop")
+
+            with _cleanup_preserving_failure([
+                stop_api, sock.close, store.engine.dispose,
+                lambda: self.assertEqual(page_errors, []),
+                lambda: self.assertEqual(external_requests, []),
+            ]):
                 thread.start()
                 deadline = time.monotonic() + 10
                 while not server.started:
@@ -65,9 +134,12 @@ class PipelineWorkbenchBrowserTests(unittest.TestCase):
                         self.fail("Isolated pipeline workbench API did not start")
                     time.sleep(0.02)
 
-                with sync_playwright() as playwright:
+                browser_cleanup = []
+                with sync_playwright() as playwright, _cleanup_preserving_failure(browser_cleanup):
                     browser = playwright.chromium.launch(headless=True)
+                    browser_cleanup.append(browser.close)
                     context = browser.new_context(viewport={"width": 1365, "height": 1000})
+                    browser_cleanup.insert(0, context.close)
                     context.add_init_script("localStorage.setItem('mjobs-profile', 'fixture')")
 
                     def local_only(route):
@@ -153,17 +225,6 @@ class PipelineWorkbenchBrowserTests(unittest.TestCase):
                     self.assertEqual(rows[0]["params"]["request_id"], accepted["request_id"])
                     self.assertNotIn("private=synthetic", repr(payload))
                     self.assertNotIn("example.test", repr(payload))
-                    self.assertEqual(page_errors, [])
-                    context.close()
-                    browser.close()
-            finally:
-                server.should_exit = True
-                thread.join(timeout=10)
-                sock.close()
-                store.engine.dispose()
-                self.assertFalse(thread.is_alive(), "Isolated browser API must stop")
-
-            self.assertEqual(external_requests, [])
 
     @staticmethod
     def _seed_profile_job(store, profile_id, job_id, title, company_name):

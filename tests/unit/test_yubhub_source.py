@@ -276,11 +276,21 @@ def test_only_discovery_is_advertised_and_fetch_is_unsupported():
 def test_builtin_registry_exposes_yubhub_with_published_rate_limit():
     from services.discovery.sources.registry import source_adapter
 
-    selected = source_adapter({"provider": "yubhub", "rate_limit": 30}, transport=httpx.MockTransport(
+    selected = source_adapter({"provider": "yubhub"}, transport=httpx.MockTransport(
         lambda request: httpx.Response(200, json={"data": {"jobs": []}}),
     ))
     assert isinstance(selected, YubHub)
     assert selected.rate_limit == 30
+
+
+def test_api_source_input_defaults_yubhub_rate_to_provider_limit_and_rejects_higher():
+    from pydantic import ValidationError
+
+    from apps.api.main import SourceInput
+
+    assert SourceInput(provider="yubhub", tenant="default").rate_limit == 30
+    with pytest.raises(ValidationError):
+        SourceInput(provider="yubhub", tenant="default", rate_limit=31)
 
 
 @pytest.mark.parametrize(("name", "value", "code"), [
