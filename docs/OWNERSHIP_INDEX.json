@@ -441,12 +441,13 @@
       "requirements": [
         "MJ-REF-003",
         "MJ-REF-010",
+        "MJ-REF-041",
         "MJ-REQ-092",
         "MJ-REQ-093",
         "MJ-REQ-156",
         "MJ-REQ-269"
       ],
-      "sha256": "57e606960003778244c09a8e0e09823371a7b2906792687a116fdf76943deab0"
+      "sha256": "723d14624fc0e91321171e3e151c31f67dcd5a3ab7b9302f794a3bb07f38cea5"
     },
     {
       "path": "services/normalization/AREA.md",

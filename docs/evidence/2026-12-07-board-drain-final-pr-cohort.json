@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-12-07T16:13:03.582Z",
+  "scope": "Existing MJobs task integration, final original-PR cohort",
+  "source_commit": "0a45c638a5c8d0cc9ac8f7bcc2a75e1e2e724a81",
+  "protected_base": "282fb9d55f576a38e7fa573a8161e0996edc2d30",
+  "source_reviews": "All original sources and repair descendants received independent review; original commit ancestry is retained.",
+  "status": "COMBINED_QUALIFICATION_PENDING",
+  "original_pull_requests": [
+    {
+      "pull_request": 1151,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1151",
+      "source_head": "7b522b4bdf75ff4db81328e8d1b5d520e1bd38cf",
+      "integrated_head": "7b522b4bdf75ff4db81328e8d1b5d520e1bd38cf"
+    },
+    {
+      "pull_request": 1002,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1002",
+      "source_head": "49e73146efe46cd6cc5b5f3915d363488588d9c9",
+      "integrated_head": "49e73146efe46cd6cc5b5f3915d363488588d9c9"
+    },
+    {
+      "pull_request": 966,
+      "url": "https://github.com/MulattoTech/MJobs/pull/966",
+      "source_head": "db06589279a1a6a26e76dce195833c0d51c307ce",
+      "integrated_head": "db06589279a1a6a26e76dce195833c0d51c307ce"
+    },
+    {
+      "pull_request": 1003,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1003",
+      "source_head": "f5699d44979b3dbc0f29e4badd80573e223aac6c",
+      "integrated_head": "f5699d44979b3dbc0f29e4badd80573e223aac6c"
+    },
+    {
+      "pull_request": 1147,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1147",
+      "source_head": "d9a45c6d655e9926db81ac58e7dc6a02a6b54f74",
+      "integrated_head": "d9a45c6d655e9926db81ac58e7dc6a02a6b54f74"
+    },
+    {
+      "pull_request": 1156,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1156",
+      "source_head": "47a95ec1799cca9a987eb927b8d2ed11cf88828f",
+      "integrated_head": "47a95ec1799cca9a987eb927b8d2ed11cf88828f"
+    },
+    {
+      "pull_request": 1128,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1128",
+      "source_head": "a8daee270537c6d97a07a8fb33b0e50613da33c7",
+      "integrated_head": "a8daee270537c6d97a07a8fb33b0e50613da33c7"
+    },
+    {
+      "pull_request": 1155,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1155",
+      "source_head": "319a429e4688c8165f1480bd09a774987073f68c",
+      "integrated_head": "ff091c350161f72d7bded6078c8cb81635a57969"
+    },
+    {
+      "pull_request": 1048,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1048",
+      "source_head": "95481211b935becd8aa65f0e57eb98913fef0bd0",
+      "integrated_head": "6920f55880a61dd264fde18df8124337d55a8e95"
+    },
+    {
+      "pull_request": 1035,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1035",
+      "source_head": "ec205fb61a1ebee8a85358696cb2d3197e71f5a6",
+      "integrated_head": "ec205fb61a1ebee8a85358696cb2d3197e71f5a6"
+    },
+    {
+      "pull_request": 1032,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1032",
+      "source_head": "eab3c87b4f6b26ad1f22b497c471d85e3489ef47",
+      "integrated_head": "eab3c87b4f6b26ad1f22b497c471d85e3489ef47"
+    },
+    {
+      "pull_request": 1011,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1011",
+      "source_head": "c005738c9aeb191f983b8b34e7c10de93dcba527",
+      "integrated_head": "c005738c9aeb191f983b8b34e7c10de93dcba527"
+    },
+    {
+      "pull_request": 1010,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1010",
+      "source_head": "0fbcde6b12440a98fba062b69cc53b0a73da597d",
+      "integrated_head": "0fbcde6b12440a98fba062b69cc53b0a73da597d"
+    },
+    {
+      "pull_request": 1049,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1049",
+      "source_head": "977f2ba12c6f6bbcd3019c7ef5a678b9711e75d8",
+      "integrated_head": "977f2ba12c6f6bbcd3019c7ef5a678b9711e75d8"
+    },
+    {
+      "pull_request": 1138,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1138",
+      "source_head": "ae3b80f8d4592eddf609e6f5b85991fffee1c044",
+      "integrated_head": "ae3b80f8d4592eddf609e6f5b85991fffee1c044"
+    },
+    {
+      "pull_request": 1140,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1140",
+      "source_head": "632f0e42a8bb5292e7d10313023261711151d756",
+      "integrated_head": "7339451f2788e52bc4e74f0c280c18ec0b0c93df"
+    },
+    {
+      "pull_request": 1132,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1132",
+      "source_head": "1c70a6530d3d00e9adbeb86c14e8de1f4d127e07",
+      "integrated_head": "1c70a6530d3d00e9adbeb86c14e8de1f4d127e07"
+    },
+    {
+      "pull_request": 1150,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1150",
+      "source_head": "e60a1be65438b6c02e07473c6589df965a893aae",
+      "integrated_head": "e60a1be65438b6c02e07473c6589df965a893aae"
+    },
+    {
+      "pull_request": 1146,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1146",
+      "source_head": "ad24b0397b0bb1233233c8a493d8a0e04ef142f3",
+      "integrated_head": "ad24b0397b0bb1233233c8a493d8a0e04ef142f3"
+    },
+    {
+      "pull_request": 1057,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1057",
+      "source_head": "ba61313de88480c4e75fab2341a8411a203ea8c1",
+      "integrated_head": "ba61313de88480c4e75fab2341a8411a203ea8c1"
+    },
+    {
+      "pull_request": 979,
+      "url": "https://github.com/MulattoTech/MJobs/pull/979",
+      "source_head": "31d47afa6be531e2a5ff6656dd89bde50fca69b6",
+      "integrated_head": "31d47afa6be531e2a5ff6656dd89bde50fca69b6"
+    },
+    {
+      "pull_request": 1023,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1023",
+      "source_head": "314b8af30081449897235f4c1155f2bfe3043071",
+      "integrated_head": "314b8af30081449897235f4c1155f2bfe3043071"
+    },
+    {
+      "pull_request": 1130,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1130",
+      "source_head": "414de7d779f8897f53fc98f6264292ec36adf1d6",
+      "integrated_head": "80c6ba2e4cfcb9459673c588e64644ef179bf4b6"
+    },
+    {
+      "pull_request": 1141,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1141",
+      "source_head": "d9879462f80427fdcb4a43cd5063394b9a6c333b",
+      "integrated_head": "d9879462f80427fdcb4a43cd5063394b9a6c333b"
+    },
+    {
+      "pull_request": 1126,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1126",
+      "source_head": "f56e3da68dedc5dcb1b66605f7426851d95f0d30",
+      "integrated_head": "43735f8a664cc03e5088d9911adac127bea3d8f9"
+    },
+    {
+      "pull_request": 1135,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1135",
+      "source_head": "e4aa0cd436edc7a765a31396d515da66c6ac4366",
+      "integrated_head": "ea090ccdb350ed56560b6022a18b74f96d033322"
+    },
+    {
+      "pull_request": 1131,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1131",
+      "source_head": "60c0c066302cedff4e1109b18e4e9969527d979a",
+      "integrated_head": "60c0c066302cedff4e1109b18e4e9969527d979a"
+    },
+    {
+      "pull_request": 1134,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1134",
+      "source_head": "76382efb802b88944de8867bc48a59ae9658615a",
+      "integrated_head": "76382efb802b88944de8867bc48a59ae9658615a"
+    },
+    {
+      "pull_request": 1137,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1137",
+      "source_head": "2911926e04837124f1f7224caa5c76e0ec0bb3d2",
+      "integrated_head": "2911926e04837124f1f7224caa5c76e0ec0bb3d2"
+    },
+    {
+      "pull_request": 1139,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1139",
+      "source_head": "bfdc2d6fb460675c381e74f6ae42d9c3c2009f30",
+      "integrated_head": "d73719681175011218ebf9af137ee50a136a1613"
+    },
+    {
+      "pull_request": 1127,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1127",
+      "source_head": "5746618e09e3267f41e3626001a58bd82e37167a",
+      "integrated_head": "5746618e09e3267f41e3626001a58bd82e37167a"
+    },
+    {
+      "pull_request": 1154,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1154",
+      "source_head": "d70ed3598039d15e00522b4811c4b23d2016bd61",
+      "integrated_head": "d70ed3598039d15e00522b4811c4b23d2016bd61"
+    },
+    {
+      "pull_request": 1153,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1153",
+      "source_head": "6e666e7f38a63cbbddca5d942dcb8df1eb9579b9",
+      "integrated_head": "968bb26e22a14097f32ddcfea111379246b59f69"
+    },
+    {
+      "pull_request": 1152,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1152",
+      "source_head": "d5a83d0a0f243123dd2c20bcd7debdfe213a3596",
+      "integrated_head": "2b302a2a9afc22d893ac7bab9dcaee13a0077054"
+    },
+    {
+      "pull_request": 1136,
+      "url": "https://github.com/MulattoTech/MJobs/pull/1136",
+      "source_head": "2c907037ff4e239ee13fe4ea49d7b0a8bcc8638e",
+      "integrated_head": "3b9e5aa50e0626d1643b024f96a07c0d9f335403"
+    }
+  ],
+  "composition_decisions": [
+    "Preserve dedicated Dashboard, Documents, Analytics, Automation and Diagnostics with the requested primary navigation and accessible Workspace tools.",
+    "Retain saved-search evidence, profile-bound history and document revisions while composing job cards, preparation actions and role lenses.",
+    "Use the central operation ownership predicate for row lists, full queue counts and GET/SSE progress.",
+    "Retain bounded browser adapters and fail-closed semantic field context.",
+    "Keep mandatory dashboard verification and exact source-scoped secret-scan exceptions.",
+    "Regenerate derived planning views while retaining the accepted milestone."
+  ],
+  "local_evidence": {
+    "build": "PASS at source_commit",
+    "operation_scope_regression": {
+      "failing_first": "Reproduced foreign company refresh and omitted owned operations",
+      "after": "24 tests and 8 subtests passed; 7 PostgreSQL cases explicitly skipped"
+    }
+  },
+  "qualification_limits": [
+    "Final combined Python, web and connected-browser suites are pending at this checkpoint.",
+    "All protected hosted checks and unresolved-thread checks are required on the published candidate.",
+    "Scope review and integration do not promote overall requirement acceptance."
+  ]
+}
