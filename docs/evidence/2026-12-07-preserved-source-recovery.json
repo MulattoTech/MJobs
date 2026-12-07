@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-12-07T16:38:15.349284+00:00",
+  "source_commit": "41231c19319c0e0746ceca84d78c2b9b51ad1287",
+  "status": "COMBINED_QUALIFICATION_PENDING",
+  "base_composition": "540bb2b6bf5c938c7fa9451df162b7c25a0bf7f4",
+  "recovered_cohorts": [
+    {
+      "name": "ci-review-event",
+      "sourceHead": "e2be5d00ebbf66ca0ffaf59155a65828feda0969",
+      "mergeCommit": "0dba60608ec9226d8f3d5fd1d768342c744ba05b",
+      "resolution": "Retain unconditional dashboard regressions and independent ready-for-review cancellation regression"
+    },
+    {
+      "name": "prepared-pair",
+      "sourceHead": "c7b225a3272ca4dfc5573df220e3c3609503d76d",
+      "mergeCommit": "63bc994e6399f6cbb99fe6723c1fa9950772b909"
+    },
+    {
+      "name": "saved-search-delete-retry",
+      "sourceHead": "0652b39cceda46e384dd789f5b9b38b97d39d29e",
+      "mergeCommit": "2a8674d79e613f73ed2a810c4dbc5be89fbdfda3",
+      "resolution": "Retain all exact fingerprint tests and restore taxonomy entry removed by concurrent deduplication; effective approved ignore set verified identical"
+    },
+    {
+      "name": "diagnostic-observers",
+      "sourceHead": "c5a0390e77dcbc6b0279b0ae5b6d225c423fdcbb",
+      "mergeCommit": "4f241b273ee0b1b0cfec11601320b5ad0ab60788"
+    },
+    {
+      "name": "retention-backup-and-orphan-coverage",
+      "sourceHead": "d7e051d1f2495bd1a556852c83580481f36486c3",
+      "mergeCommit": "02df932b577a50f5d05040f9f176a3505cd84581"
+    },
+    {
+      "name": "neogov-detection",
+      "sourceHead": "306a423181d4f887ffc8658d6be54603954c00b1",
+      "mergeCommit": "a70812b8598bc9b03cc3629eb02c933b05bb6906"
+    },
+    {
+      "name": "configured-source-controls",
+      "sourceHead": "8e257223973a781753c1fedb63cfed57dabebcda",
+      "mergeCommit": "f275d989b1a5137799e6af223ef75074b96bf5f5"
+    },
+    {
+      "name": "tls-diagnostic-evidence",
+      "sourceHead": "f11771063b1b8bd2584aad85e3acdf2eaa9c7831",
+      "mergeCommit": "71db444a04817f032c0dd533723553ebee38b686"
+    },
+    {
+      "name": "bulk-actions",
+      "sourceHead": "517ee517bcc0df7bb973bf818ee0c587cbfe5c8c",
+      "mergeCommit": "f0ccb50531005bb84c9599af17bd6d0fa9faf90c",
+      "resolution": "Compose bulk actions with JobCard metadata and saved-search evidence; retain current contentTab navigation, application workbench, and expanded route mode union"
+    },
+    {
+      "name": "gmail-verification",
+      "sourceHead": "d0b134952ea379dc21694ec5ce5e6c899ed14c76",
+      "mergeCommit": "9747e81a84aa39a39b295e1c0f141224aa418033"
+    }
+  ],
+  "composition": [
+    "Preserve exact source ancestry and reviewed all-reference secret scan.",
+    "Combine ready-for-review cancellation regression with unconditional dashboard gate regressions.",
+    "Retain newer rich job cards, per-search evidence, navigation and application workbench while forwarding independent bulk selection.",
+    "Use a no-op Alembic merge revision for recovered Gmail credentials; keep original data-loss refusal guards.",
+    "Keep scope-bound prepared document evidence, saved-search deletion and retry admission fence, configured-source row locking, and strict transport cancellation bounds."
+  ],
+  "local_composition_verification": {
+    "gmail_and_migration_tests_passed": 21,
+    "web_composition_tests_passed": 22,
+    "production_web_build": "PASS"
+  },
+  "combined_tests": "PENDING",
+  "protected_hosted_checks": "PENDING",
+  "limits": [
+    "No external employer submission or paid-provider qualification performed.",
+    "Live Gmail authorization and provider validation remain unqualified; historical evidence remains historical.",
+    "Source integration does not promote PARTIAL or NOT_RUN product acceptance claims.",
+    "Private databases, authentication and native session material are not published."
+  ]
+}
