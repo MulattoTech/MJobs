@@ -23,7 +23,7 @@ from packages.persistence import models as m
 from packages.persistence.store import Store, identity, upsert
 from services.company_discovery.domains import record_company_domain
 from services.company_discovery.monitoring import configure_monitoring, queue_refresh, schedule_company_sources, source_version
-from services.company_discovery.public_client import HTTPStatusError, PublicCompanyClient
+from services.company_discovery.public_client import HTTPStatusError, PublicCompanyClient, PublicFetchError
 from services.company_discovery.sources import upsert_company_job_source
 from services.discovery.search_profiles import save_search_profile
 from tests.integration.test_spine import PROFILE
@@ -565,6 +565,44 @@ class CompanyMonitoringRecoveryTests(unittest.TestCase):
         self.assertEqual(self.store.count("source_quality_observations"), 1)
         with self.store.engine.connect() as connection:
             self.assertFalse(connection.execute(select(m.source_quality_observations.c.succeeded)).scalar_one())
+
+    def test_transient_transport_failure_waits_for_backoff_then_reschedules(self):
+        self.fixture.configure()
+        queued = self._scheduled()[0]
+        with patch.dict(os.environ, self.fixture.env), patch.object(
+                PublicCompanyClient, "get", side_effect=PublicFetchError("TRANSPORT_TRANSIENT")):
+            execute_operation(queued["operation_id"])
+
+        monitor = self.fixture.monitor()
+        self.assertEqual(monitor["status"], "IDLE")
+        self.assertEqual(monitor["last_error"], "TRANSPORT_TRANSIENT")
+        self.assertEqual(monitor["failure_count"], 1)
+        self.assertIsNone(monitor["completed_operation_id"])
+        self.assertIsNone(monitor["rediscovery_operation_id"])
+        due = datetime.fromisoformat(monitor["next_due"])
+        updated = datetime.fromisoformat(monitor["updated_at"])
+        self.assertEqual(due - updated, timedelta(seconds=2 * monitor["poll_interval"]))
+        self.assertEqual(self._scheduled(at=due - timedelta(microseconds=1)), [])
+        retry, = self._scheduled(at=due)
+        self.assertEqual(retry["source_id"], self.fixture.source["id"])
+        self.assertNotEqual(retry["operation_id"], queued["operation_id"])
+
+    def test_terminal_public_fetch_failure_stays_blocked_after_backoff_window(self):
+        self.fixture.configure()
+        queued = self._scheduled()[0]
+        with patch.dict(os.environ, self.fixture.env), patch.object(
+                PublicCompanyClient, "get", side_effect=PublicFetchError("ROBOTS_DENIED")):
+            execute_operation(queued["operation_id"])
+
+        monitor = self.fixture.monitor()
+        self.assertEqual(monitor["status"], "BLOCKED")
+        self.assertEqual(monitor["last_error"], "ROBOTS_DENIED")
+        self.assertEqual(monitor["failure_count"], 1)
+        self.assertIsNone(monitor["completed_operation_id"])
+        self.assertIsNone(monitor["rediscovery_operation_id"])
+        due = datetime.fromisoformat(monitor["next_due"])
+        self.assertEqual(self._scheduled(at=due + timedelta(seconds=1)), [])
+        self.assertEqual(self.fixture.monitor()["operation_id"], queued["operation_id"])
 
     def test_running_cancellation_does_not_add_failure_or_quality_observation(self):
         self.fixture.configure()

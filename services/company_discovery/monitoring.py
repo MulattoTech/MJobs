@@ -417,7 +417,10 @@ def refresh_company_source(store, operation, check=None):
     except Exception as failure:
         code = failure.code if isinstance(failure, PublicFetchError) else str(failure) if isinstance(failure, ValueError) and str(failure).isidentifier() else type(failure).__name__
         structural = code in {'MONITOR_FEED_CHANGED', 'MONITOR_CAREER_URL_CHANGED', 'COMPANY_JOB_FEED_INVALID', 'COMPANY_JOB_FEED_STRATEGY_INVALID', 'REDIRECT_BLOCKED'} or isinstance(failure, HTTPStatusError) and failure.status_code in {404,410}
-        retryable = isinstance(failure, HTTPStatusError) and failure.status_code >= 500 or code in {'NETWORK_FAILED','FETCH_DEADLINE','DNS_TIMEOUT','DNS_FAILED','DNS_BUSY','DNS_EMPTY'}
+        retryable = (isinstance(failure, HTTPStatusError) and failure.status_code >= 500) or code in {
+            'NETWORK_FAILED', 'TRANSPORT_TRANSIENT', 'FETCH_DEADLINE',
+            'DNS_TIMEOUT', 'DNS_FAILED', 'DNS_BUSY', 'DNS_EMPTY',
+        }
         if not imported:
             with store.engine.begin() as c:
                 _begin(c)
