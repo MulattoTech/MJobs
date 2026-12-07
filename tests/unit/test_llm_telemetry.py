@@ -5,6 +5,7 @@ import unittest
 
 from services.ai.telemetry import (
     AIBudgetExceededError,
+    AIAdmissionObserverError,
     AIConcurrencyLimitError,
     LLMTelemetryEngine,
     calculate_token_cost,
@@ -174,7 +175,7 @@ class LLMTelemetryUnitTests(unittest.TestCase):
             with self.subTest(raise_on_call=raise_on_call):
                 engine = LLMTelemetryEngine(global_concurrency_limit=1, budget_ceiling_usd=None)
                 observer = RaisingObserver(raise_on_call)
-                with self.assertRaisesRegex(RuntimeError, "observer failed"):
+                with self.assertRaisesRegex(AIAdmissionObserverError, "AI_ADMISSION_OBSERVER_UNAVAILABLE"):
                     with engine.acquire_slot("openai", cancellation_event=observer):
                         self.fail("observer exception should prevent the slot body")
 
