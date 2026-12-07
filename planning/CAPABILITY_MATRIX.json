@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "timestamp": "2026-12-05T15:39:31Z",
+  "timestamp": "2026-12-06T23:38:43Z",
   "overall_result": "PARTIAL",
   "requirements": [
     {
@@ -4363,9 +4363,15 @@
     },
     {
       "requirement_id": "MJ-REQ-204.N01",
-      "result": "NOT_RUN",
-      "evidence": [],
-      "note": "Not implemented or verified in current milestones",
+      "result": "PASS",
+      "evidence": [
+        "docs/evidence/2026-12-06-email-notifications.json",
+        "docs/NOTIFICATIONS.md",
+        "tests/unit/test_email_provider.py",
+        "tests/unit/test_notification_configuration.py",
+        "tests/integration/test_notification_delivery.py"
+      ],
+      "note": "Scoped child acceptance candidate for issue #362. PR #1044 is merged; all seven Email source and contract-test blobs match origin/main 2868b4b058c1f11bbc14d2de66f9b99acb75a90f. Focused notification suite passed on rebased tree ce281235f8f712c2a1bb437fd2edad32a0e7e96f: 218 passed, 2 PostgreSQL-only skips, 9 subtests; CLI capabilities were rechecked. Email declares verified implicit TLS on port 465, SMTP AUTH, one recipient, generic plain text, bounded protocol I/O, and server-acceptance-only semantics. Read-only live validation and browser verification are not applicable. External SMTP sends stayed OFF. Limitations and last-tested evidence are pinned in the evidence record. Parent MJ-REQ-204 and sibling requirement statuses are unchanged; protected PR review and issue-owner acceptance remain pending, with hosted CI tracked on the PR.",
       "priority": "P6",
       "area": "web_api_analytics",
       "category": "major-feature"
