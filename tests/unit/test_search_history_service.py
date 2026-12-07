@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from sqlalchemy import select
 from sqlalchemy.exc import NoResultFound
@@ -253,6 +254,16 @@ class SearchHistoryServiceTests(unittest.TestCase):
                 record_search_history(self.store, run, connection=connection)
                 raise RuntimeError("rollback sentinel")
         self.assertEqual(list_search_history(self.store, "fixture")["runs"], [])
+
+    def test_profile_validation_reuses_the_supplied_transaction_connection(self):
+        run = self._run(run_id="shared-profile-read")
+        with self.store.engine.begin() as connection:
+            with patch.object(self.store, "profile", wraps=self.store.profile) as profile_read:
+                recorded = record_search_history(self.store, run, connection=connection)
+
+        self.assertEqual(profile_read.call_args.args, ("fixture",))
+        self.assertIs(profile_read.call_args.kwargs.get("connection"), connection)
+        self.assertEqual(list_search_history(self.store, "fixture")["runs"], [recorded])
 
     def test_saved_work_authorization_filter_is_not_treated_as_a_secret(self):
         run = record_search_history(self.store, self._run(

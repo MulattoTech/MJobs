@@ -209,7 +209,7 @@ def record_search_history(store, value: dict, *, connection=None) -> dict:
     closed instead of rewriting the original run receipt.
     """
     run = _normalize_run(value)
-    store.profile(run["profile_id"])
+    store.profile(run["profile_id"], connection=connection)
     action = f"SEARCH_RUN_{run['status']}"
     audit_id = identity("search-history", run["profile_id"], run["run_id"])
     values = {

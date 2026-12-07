@@ -217,7 +217,8 @@
     "MJ-REQ-184",
     "MJ-REQ-186",
     "MJ-REQ-201",
-    "MJ-REQ-199"
+    "MJ-REQ-199",
+    "MJ-REQ-206"
   ],
   "active_prs": [],
   "tests_passed": [
@@ -527,7 +528,10 @@
     "2026-12-06 MJ-REQ-198 at source commit 0158ddf28146bbb4a07edf20fb97aacc8619a2fa: focused Vitest 23/23, connected Chromium 3/3, npm production build, commit provenance, catalogue/progress/dashboard/agent-skills validators and git diff check PASS. Evidence docs/evidence/2026-12-06-mj-req-198-documents-screen.json.",
     "2026-12-06 MJ-REQ-184 diagnostics candidate: apps/web full suite 167 files / 1301 tests; production build; 13 dead-letter/company-discovery/activity API integration tests; catalogue, progress, dashboard, agent-skill and diff checks all PASS. Build retains the pre-existing >500 kB chunk warning.",
     "2026-12-06 npm --prefix apps/web run lint: PASS (318 files).",
-    "2026-12-06 exact source commit de6412a099eeaf16d55f7af74b60925d050e4d40: Diagnostics frontend/API checks and repository validators recorded in PR-206 queue item; no product source changes after this tested commit."
+    "2026-12-06 exact source commit de6412a099eeaf16d55f7af74b60925d050e4d40: Diagnostics frontend/API checks and repository validators recorded in PR-206 queue item; no product source changes after this tested commit.",
+    "MJ-REQ-206 #207: tests/integration/test_persistent_operation_progress.py 9 passed; tests/integration/test_operation_progress_lifecycle.py plus tests/unit/test_operation_progress.py 12 passed and 34 subtests passed; tests/browser/test_operation_progress.py 1 passed with live 47%-to-63% SSE UI update; npm --prefix apps/web test 165 files/1299 tests passed; npm build passed with existing bundle-size advisory.",
+    "MJ-REQ-206 catalogue, progress-journal, agent-skill, and git diff --check validations passed.",
+    "PR #1131 CI recovery at 8a01f8f7ad44219f7fd35cd60dc8c81eb97a22a1: added a regression for profile validation reusing the supplied transaction; search-history unit suites 17 passed and 4 subtests; tests/integration/test_mock_discovery_request_bounds.py 19 passed; original failing deadline parameter 1 passed. Initial shard failure at 1a04ac8 was caused by record_search_history opening an independent profile connection after the durable timeout update; hosted rerun pending."
   ],
   "tests_failed": [
     "MJ-REQ-004 clean-tree guard full local suite: 661 tests, 1 failure, 0 skips. Existing timing-sensitive application-pipeline browser test failed its server-thread shutdown assertion; isolated rerun passed. See docs/evidence/2026-10-06-fact-review-clean-tree.json and %TEMP%\\mjobs-req004-clean-tree-full-suite.log.",
@@ -575,7 +579,8 @@
     "2026-11-02T16:38:42.091786+00:00 Required progress record invocation appended exactly once and wrote matching output, then exited1 due to missing args.state in post-write validation. The one-line dispatch fix has14 progress-journal tests passed, including three actual-CLI regression tests; the real record command was not repeated.",
     "Windows full unit suite: collection blocked by unavailable fcntl; excluding tests/unit/test_host_release_deploy.py yielded 6,578 passed, 48 skipped, 21 failed, 2 errors, 5,363 subtests. Non-Jobs failures are recorded in docs/evidence/2026-12-06-mj-req-186-jobs-screen-current-main.json; no failures were in the mapped Jobs Screen cases.",
     "PR #1133 initial head 8a01479: hosted Python/unit-integrity ran 6,593 tests (55 skipped), AI coverage 50 passed; job failed because progress_dashboard --check found generated docs stale after the worker temporarily changed current_milestone. The accepted origin/main milestone is restored; rerun on corrected head is required.",
-    "2026-12-06 broad Windows tests/unit run: 6578 passed, 49 skipped, 21 failed; failures were local slow-drip socket fixtures, protected-config filesystem permission tests and remote-provider cancellation timeouts. No backend Python source changed in MJ-REQ-184; preserve these failures as NOT_ACCEPTED evidence."
+    "2026-12-06 broad Windows tests/unit run: 6578 passed, 49 skipped, 21 failed; failures were local slow-drip socket fixtures, protected-config filesystem permission tests and remote-provider cancellation timeouts. No backend Python source changed in MJ-REQ-184; preserve these failures as NOT_ACCEPTED evidence.",
+    "Filtered tests/unit run (excluding POSIX-only test_host_release_deploy.py): 6574 passed, 49 skipped, 23 failed. Failures: test_cli_verification_modes slow-drip header fixture; protected-config filesystem suite; public-site Markdown suite; remote-provider cancellation (Azure/local); shard-evidence and unit-sharding subprocess fixtures. No operation-progress test failed."
   ],
   "tests_not_run": [
     "Remaining full-spec integrations and product/release requirements",
@@ -678,7 +683,8 @@
     "2026-11-02T16:31:30.298740+00:00 Authenticated public Browser observation NOT_RUN: originating connected browser context unavailable. Physical host restart and the full original292 journey remain unproved; no real employer submissions or paid AI calls.",
     "Issue #204 / MJ-REQ-203 hosted required checks, protected PR publication/gates, and formal canonical acceptance remain NOT_RUN; no external PR was created or published.",
     "MJ-REQ-198 Python unit discovery was NOT_RUN by this worker because three matching runs excluding only tests/unit/test_host_release_deploy.py were already active and their result output was unavailable; no process was terminated. tests/unit/test_host_release_deploy.py is NOT_RUN because it imports POSIX-only fcntl on this Windows host. Hosted CI and independent review are pending; overall requirement remains PARTIAL.",
-    "2026-12-06 tests/unit/test_host_release_deploy.py was excluded because the Windows interpreter cannot import its POSIX-only fcntl dependency."
+    "2026-12-06 tests/unit/test_host_release_deploy.py was excluded because the Windows interpreter cannot import its POSIX-only fcntl dependency.",
+    "tests/unit/test_host_release_deploy.py not run on Windows because its fcntl dependency is POSIX-only; hosted PR CI and independent review pending."
   ],
   "known_external_limitations": [
     "No production search provider is configured; the optional provider abstraction is verified with its disabled default and injected test provider. No production employer site was fetched in MJ-PR-018.",
@@ -807,7 +813,7 @@
     "push_run_id": 36785746644,
     "evidence_path": "docs/evidence/2026-09-30-ci-428-workspace-identity.json"
   },
-  "recommended_resume_step": "Read containing PR final receipt and requery main/deployment/counts. Next004 external acquisition/connect/network/finalization;264 automatic employer-origin discovery;018/017 preference/provider breadth. Do not recount015/174/291 or historical issue cleanup.008 host restart and292 full journey remain open; submissions/paid APIs remainOFF.",
+  "recommended_resume_step": "Commit the locally verified stream and tests with provenance, then run live PR preflight and publish a draft PR for hosted verification.",
   "release_readiness": "UNKNOWN",
   "migrations_applied": [
     "92f0997f753e",

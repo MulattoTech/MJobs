@@ -1061,3 +1061,9 @@ Focused MJ-REF-033 validation on this refreshed merge candidate: 51 tests passed
 - Session `mjobs-50` refreshed `web/ef1809b6/route-save-feedback` from `cccd66bb3f40fb106905864847fcab503d94070e` and merged current `origin/main` at `6b12b477e8a80b2e191418d55126435ed5896d38`. Issue #147 / MJ-REQ-146 remains OPEN/PARTIAL; canonical acceptance is unchanged.
 - Local verification on the merged tree: route-discovery Vitest 5 passed; route-save API integration 8 tests/13 subtests passed; pending-save browser race 1 passed; frontend type-check and production build passed.
 - Hosted checks are pending for the pushed update; no integration or acceptance promotion is claimed.
+
+### MJ-REQ-206 PR #1131 integration recovery — 2026-12-06
+
+- PR #1131 remains draft on `orchestrator/realtime-ui-updates/mj-req-206`. The initial hosted shard 5 failure was `test_public_fixture_worker_pending_connect_persists_terminal_readback[deadline]`: the terminal timeout write completed, then search-history profile validation opened an independent connection and held the worker beyond its join budget.
+- Source fix `8a01f8f7ad44219f7fd35cd60dc8c81eb97a22a1` passes a new regression, search-history unit suites (17 passed, 4 subtests), the affected integration file (19 passed), and the previously failing deadline case (1 passed). Commit provenance passes.
+- Planning and task handoffs are updated at `47da3f506cdef4a2eed121951fa86ba4333e7ce1`. Updated-head hosted CI has not run yet. Next: complete the existing-PR live preflight using separately reviewed metadata, push the candidate, then wait for Orchestrator CI and review notifications. Overall MJ-REQ-206 remains PARTIAL.

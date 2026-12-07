@@ -6578,6 +6578,26 @@
       "branch": "orchestrator/worker-health/root",
       "draft_until_verified": true,
       "notes": "Issue #184 implementation pushed to draft PR #1126 at 208a2a3c3d9cadfb69ec1e02cef62339296a6fae. Affected Python: 16 PASS; web: 1301 PASS; build/typecheck/lint PASS; repository validators PASS. Hosted CI pending; first native review attempt ended without submitting and needs retry. Full tests/unit collection is blocked on Windows by unavailable fcntl and missing markdown. No acceptance status is promoted; remains PARTIAL pending exact-head hosted checks and independent review."
+    },
+    {
+      "id": "MJ-PR-207-REALTIME-UI",
+      "title": "MJ-REQ-206 profile-scoped real-time operation progress",
+      "domain": "web_api_analytics",
+      "requirements": [
+        "MJ-REQ-206"
+      ],
+      "issue_ids": [
+        207
+      ],
+      "target_area": "apps/api/operation_progress.py; apps/web/src/operation-progress-connected.tsx; focused API and frontend tests",
+      "depends_on": [
+        "MJ-PR-149"
+      ],
+      "status": "IN_PROGRESS",
+      "branch": "orchestrator/realtime-ui-updates/mj-req-206",
+      "draft_until_verified": true,
+      "scope_complete": true,
+      "notes": "Locally verified 2026-12-06: API integration 9 passed; operation progress/lifecycle 12 passed plus 34 subtests; real browser SSE update and safe profile readback 1 passed; web tests 1299 passed; npm build and catalogue/progress/skill validators passed. Filtered full unit run: 6574 passed, 49 skipped, 23 unrelated failures; POSIX-only deploy tests unavailable on Windows. PR #1131 initial integration shard 5 failed tests/integration/test_mock_discovery_request_bounds.py::test_public_fixture_worker_pending_connect_persists_terminal_readback[deadline]: after persisting the terminal timeout, record_search_history opened a second connection for profile validation and exceeded the worker join budget. Fix 8a01f8f7 reuses the supplied transaction; regression, search-history units (17 plus 4 subtests), full affected integration file (19), and the failed parameter (1) pass locally. Hosted rerun and independent review pending. Overall MJ-REQ-206 remains PARTIAL for broader source/UI/document/product clauses."
     }
   ],
   "generated_at": "2026-12-07T15:31:47.146953+00:00"
