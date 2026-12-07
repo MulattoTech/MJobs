@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "task_id": "MJ-REF-031",
+  "objective": "Issue #401 browser extraction cascade fixture coverage and evidence",
+  "owner": "Codex GPT-6 Luna",
+  "branch": "orchestrator/job-provenance/mj-ref-031-extraction",
+  "head_sha": "a84133d0cc77147bf5f6a98132e551dcdfb29a8c",
+  "routing_state": "EXECUTE",
+  "next_action": "Run final exact-head validators, complete live PR queue preflight, open the focused PR, and request independent review",
+  "created_at": "2026-12-06T21:10:51.359639+00:00",
+  "requirements": [],
+  "tests": [
+    {
+      "command": "a84133d0: 53 Python unit/integration, 33 web, web build, 2 Chromium",
+      "result": "PASS"
+    }
+  ],
+  "blockers": []
+}

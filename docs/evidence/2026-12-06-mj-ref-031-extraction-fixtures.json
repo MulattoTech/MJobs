@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "issue": 401,
+  "requirement_id": "MJ-REF-031",
+  "acceptance_scope": "Issue-level fixture coverage for deterministic browser-assisted extraction precedence, field provenance/confidence, untrusted page text, and review gating.",
+  "result": "PASS",
+  "whole_product_result": "PARTIAL",
+  "branch": "orchestrator/job-provenance/mj-ref-031-extraction",
+  "base_main": "6b12b477e8a80b2e191418d55126435ed5896d38",
+  "source_commit": "a84133d0cc77147bf5f6a98132e551dcdfb29a8c",
+  "source_tree": "a9a3b83ab2da3770193136805bceef68a953f384",
+  "verified_at_utc": "2026-12-06T21:09:55Z",
+  "environment": {
+    "os": "Windows",
+    "python": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe",
+    "web_runtime": "locked apps/web npm dependencies, Vitest, TypeScript, Vite",
+    "browser": "local Chromium via Playwright",
+    "storage": "isolated synthetic SQLite fixtures",
+    "network": "no ATS/provider was contacted"
+  },
+  "behavior": {
+    "precedence": "Supported JobPosting JSON-LD precedes provider-specific Greenhouse fields, which precede user-selected text, which precedes bounded rendered visible text; separate assertions verify mixed-field precedence.",
+    "field_provenance": "Each extracted field carries its own source, confidence, and review_required state; unknown fields remain explicit.",
+    "capture_retention": "The opaque raw_capture_ref and reviewed extracted raw_fields are retained with per-field provenance and a user review receipt. Arbitrary whole-page HTML/text is not persisted.",
+    "untrusted_content": "Instructions found in captured page text remain field data and do not trigger browser, network, or application-submission actions.",
+    "review_gate": "Visible-text identity and application-route values at confidence 0.65 are marked for review; selected text, provider, and schema values keep their higher source-specific confidence.",
+    "dynamic_page_fixture": "Rendered visible text is supplied as local capture input; the fixture checks bounded fallback and inert page instructions without opening a remote page."
+  },
+  "commands": [
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m unittest tests.unit.test_job_extraction tests.unit.test_job_extraction_normalization tests.unit.test_job_extraction_untrusted_content tests.unit.test_mj_ref_031_extraction_fixtures tests.unit.test_manual_capture_extraction_provenance tests.integration.test_browser_job_extraction tests.integration.test_browser_job_extraction_api tests.integration.test_browser_job_extraction_application_api tests.integration.test_browser_job_extraction_confirm_capture_api tests.integration.test_manual_capture_extraction_provenance",
+      "result": "PASS: 53 tests"
+    },
+    {
+      "command": "npm test --prefix apps/web -- --run src/browser-job-extraction.test.tsx src/browser-job-extraction-capture.test.ts src/browser-job-extraction-confirmation.test.tsx",
+      "result": "PASS: 3 files, 33 tests"
+    },
+    {
+      "command": "npm run build --prefix apps/web",
+      "result": "PASS: TypeScript and Vite production build; existing >500 kB JavaScript chunk advisory remains."
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m unittest tests.browser.test_manual_capture_review_receipt_safety tests.browser.test_browser_job_extraction_confirm_capture",
+      "result": "PASS: 2 connected Chromium tests"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "source_sha256": {
+    "tests/unit/test_mj_ref_031_extraction_fixtures.py": "f684b207f4931168a2232d42de1fdc8dbb8319b8cef81117c9efa2d9fc1620f5"
+  },
+  "not_run": [
+    "full repository suite",
+    "live ATS/provider access",
+    "hosted GitHub Actions checks",
+    "external application submission"
+  ],
+  "external_submission": "OFF",
+  "notes": "The extraction implementation and persistence guardrails were already present on origin/main; this revision adds an issue-scoped fixture suite and verifies the existing behavior on the exact source commit. No reference source, code, tests, prompts, prose, or assets were copied or adapted."
+}
