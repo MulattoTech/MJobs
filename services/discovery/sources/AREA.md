@@ -76,3 +76,11 @@ Native agency/department codes identify companies; the shared USAJOBS platform
 host does not establish employer or ATS authority. The exact public-access scope,
 two-request limits, manual routes and qualification state are documented in
 docs/sources/USAJOBS.md.
+
+## Explicit source controls during collection
+
+Configured Greenhouse/Lever collectors reject disabled linked company sources before
+fetching and again before import under the existing source lock order. Collection
+refreshes update source facts while preserving enabled, priority, origin and automatic
+discovery choices from the locked source row. They do not replay a caller's older
+control snapshot. Explicit source upserts retain their existing choice-setting behavior.
