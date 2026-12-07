@@ -1,0 +1,45 @@
+{
+  "requirement_id": "MJ-REQ-063.D22",
+  "issue": 339,
+  "provider": "NEOGOV / GovernmentJobs",
+  "implementation_commit": "aa540132fe29a6ce7f2351b87d04e5f407e00a9f",
+  "acceptance_status": "IMPLEMENTED_PENDING_INDEPENDENT_REVIEW_AND_HOSTED_CHECKS",
+  "capabilities": {
+    "detection_evidence": [
+      "HOSTNAME",
+      "REDIRECT_HOSTNAME",
+      "URL_STRUCTURE",
+      "SCRIPT_URL",
+      "FORM_ACTION",
+      "EMBEDDED_CONFIGURATION",
+      "STRUCTURED_METADATA"
+    ],
+    "application_capabilities": []
+  },
+  "focused_validation": {
+    "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q tests/unit/test_neogov_detection_adapter.py tests/unit/test_ats_detection.py",
+    "result": "PASS",
+    "tests": 25,
+    "subtests": 81,
+    "revision": "aa540132fe29a6ce7f2351b87d04e5f407e00a9f"
+  },
+  "bounded_live_read_only_validation": {
+    "requested_url": "https://www.governmentjobs.com/",
+    "http_status": 200,
+    "final_url": "https://www.governmentjobs.com/",
+    "content_type": "text/html; charset=utf-8",
+    "timeout_seconds": 6,
+    "maximum_response_bytes_read": 65536,
+    "response_bytes_read": 65536,
+    "detector_status": "MATCH",
+    "detected_provider": "neogov",
+    "evidence": ["HOSTNAME"],
+    "application_supported": false
+  },
+  "limitations": [
+    "The live check validates the public provider hostname only; it does not validate a specific government employer tenant or job listing.",
+    "The /careerpages/ URL pattern is supporting evidence and does not identify a provider by itself.",
+    "The detector consumes supplied page evidence and does not fetch pages, enumerate jobs, authenticate, submit forms, or support applications.",
+    "No CAPTCHA, anti-bot, or access-control circumvention is implemented."
+  ]
+}
