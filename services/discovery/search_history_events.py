@@ -143,6 +143,12 @@ def build_search_history_record(
     }
     if is_search_history_id(search_profile_id):
         record["search_profile_id"] = search_profile_id
+    campaign_id = search_profile_id
+    campaign_snapshot = params.get("campaign_snapshot")
+    if (is_search_history_id(campaign_id) and isinstance(campaign_snapshot, dict)
+            and campaign_snapshot.get("id") == campaign_id):
+        record["campaign_id"] = campaign_id
+        record["campaign_snapshot"] = campaign_snapshot
     if status == "COMPLETED" and details.get("posting_activity") is not None:
         try:
             activity = normalize_posting_activity(details["posting_activity"], counts["results"])
