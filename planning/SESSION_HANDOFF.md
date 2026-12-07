@@ -1043,3 +1043,9 @@ Focused MJ-REF-033 validation on this refreshed merge candidate: 51 tests passed
 - Feature branch `orchestrator/e2e-quality-monitor/mj-ref-012` starts at refreshed `origin/main` `078b134af43671e02f0cf439cca84ce96513ecf3`. Implementation commit `30e1d112c2f8c531b87f8efef5ffb4ee3fa6f505` adds the explicitly enabled isolated manifest scorer, sanitized evidence/private diagnostics, baseline diff and reviewed-update guard, synthetic fixtures, runbook, and reference provenance. Shared acceptance matrices and the requirement index were not changed.
 - Focused pre-checkpoint validation passed: seven monitor tests; Ruff; reference provenance; catalogue; synthetic CLI capture; and `git diff --check`. The source does not launch the app, call an AI provider, or participate in CI. The checked evidence uses fictional fixture text only.
 - Next: validate the checkpoint commit on a clean HEAD, run live PR capacity preflight, open the focused PR, and notify `mjobs-114`. Native goal `01a24d52-9176-7301-823f-5d6b60084eed` remains ACTIVE pending independent review; no acceptance status promotion is claimed.
+
+## 2026-12-06 PR #1035 continuation
+
+- Session `mjobs-50` refreshed `web/ef1809b6/route-save-feedback` from `cccd66bb3f40fb106905864847fcab503d94070e` and merged current `origin/main` at `6b12b477e8a80b2e191418d55126435ed5896d38`. Issue #147 / MJ-REQ-146 remains OPEN/PARTIAL; canonical acceptance is unchanged.
+- Local verification on the merged tree: route-discovery Vitest 5 passed; route-save API integration 8 tests/13 subtests passed; pending-save browser race 1 passed; frontend type-check and production build passed.
+- Hosted checks are pending for the pushed update; no integration or acceptance promotion is claimed.
