@@ -148,11 +148,15 @@ class ResumeOutcomeRetryPostgresTests(unittest.TestCase):
 
     def test_combined_migration_has_one_head_and_preserves_recent_views_table(self):
         script = ScriptDirectory.from_config(Config("alembic.ini"))
-        self.assertEqual(script.get_heads(), ["20261106ro01"])
+        heads = script.get_heads()
+        self.assertEqual(len(heads), 1)
+        ancestors = {revision.revision for revision in script.walk_revisions(
+            base="base", head=heads[0])}
+        self.assertIn("20261106ro01", ancestors)
         self.assertEqual(script.get_revision("20261106ro01").down_revision, "20261104rv01")
         with self.store.engine.connect() as connection:
             self.assertEqual(connection.execute(text("SELECT version_num FROM alembic_version"))
-                             .scalars().all(), ["20261106ro01"])
+                             .scalars().all(), heads)
             self.assertTrue({"profile_job_views", "resume_outcome_bindings", "resume_outcome_events"}
                             .issubset(inspect(connection).get_table_names()))
 
