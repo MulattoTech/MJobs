@@ -30,7 +30,6 @@ const NAVIGATION_SURFACES: Partial<Record<Tab, Tab>> = {
   'Companies': 'Sources',
   'Automation': 'Sources',
   'Settings': 'AI Settings',
-  'Diagnostics': 'Activity',
 };
 
 const NAVIGATION_ANCHORS: Partial<Record<Tab, string>> = {
@@ -64,7 +63,7 @@ export function tabTitle(tab: Tab): string {
   if(tab==='Sources')return 'Choose where to look.';
   if(tab==='Analytics')return 'Understand your activity and outcomes.';
   if(tab==='Settings')return 'Configure workspace settings.';
-  if(tab==='Diagnostics')return 'Inspect local service health.';
+  if(tab==='Diagnostics')return 'Review recorded failures and recovery options.';
   if(tab==='Pipeline')return 'Move opportunities forward.';
   if(tab==='Profile')return 'Your experience, in your words.';
   if(tab==='Career Stories')return 'Build reusable career stories.';

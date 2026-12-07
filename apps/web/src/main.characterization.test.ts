@@ -20,7 +20,7 @@ describe('web entrypoint characterization', () => {
       ['Sources', 'Choose where to look.'],
       ['Analytics', 'Understand your activity and outcomes.'],
       ['Settings', 'Configure workspace settings.'],
-      ['Diagnostics', 'Inspect local service health.'],
+      ['Diagnostics', 'Review recorded failures and recovery options.'],
     ]);
   });
 

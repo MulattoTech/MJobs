@@ -73,3 +73,5 @@ svg [role="button"]:focus-visible rect {stroke:var(--focus);stroke-width:3px}
 .workspace-tools summary{cursor:pointer}
 .workspace-tools nav{margin-top:7px;max-height:35vh;overflow-y:auto}
 @media(max-width:780px){.sidebar nav button{flex:0 0 auto;white-space:nowrap}.workspace-tools{margin-top:8px}}
+.diagnostic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,28rem),1fr));gap:18px;align-items:start}
+.diagnostic-grid>.panel{min-width:0;overflow-wrap:anywhere}

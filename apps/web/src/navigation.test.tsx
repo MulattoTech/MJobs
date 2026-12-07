@@ -37,7 +37,7 @@ describe('primary navigation destinations', () => {
       ['Sources', 'Sources', 'sources'],
       ['Analytics', 'Analytics', 'analytics'],
       ['Settings', 'AI Settings', undefined],
-      ['Diagnostics', 'Activity', 'diagnostics'],
+      ['Diagnostics', 'Diagnostics', 'diagnostics'],
     ]);
     expect(html).toContain('<summary>Workspace tools</summary>');
     expect(buttons.slice(12).map(([, , content]) => content.replace(/<span>.*?<\/span>/s, '').trim())).toEqual([

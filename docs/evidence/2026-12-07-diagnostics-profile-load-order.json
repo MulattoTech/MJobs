@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "requirement": "MJ-REQ-184",
+  "scope": "Profile changes in Diagnostics and Activity load current data while rejecting late old-profile responses",
+  "observed_at": "2026-12-07T15:23:08.718Z",
+  "base_commit": "414de7d779f8897f53fc98f6264292ec36adf1d6",
+  "status": "FOCUSED_BROWSER_REGRESSION_PASS",
+  "source_blobs": {
+    "apps/web/src/main.tsx": "c8e3d5463959b772012f36a22bac9107f499d483",
+    "tests/browser/test_company_discovery_activity.py": "ec40debf593b8db72ea2a756a9f1bbdbf20f9343"
+  },
+  "finding": "The profile-reset effect ran after the activity-load effect and invalidated the newly started current-profile request. Both destinations stayed empty after switching profiles until a later manual refresh.",
+  "repair": "Move the existing reset and request-invalidation effect before the current-profile activity/dead-letter load effect. Preserve existing profile and sequence checks, read endpoints, controls and history.",
+  "regression": {
+    "before": "Two failing browser subtests (Activity and Diagnostics); the original surrounding journey continued to pass.",
+    "after": "One connected browser test with both subtests passed in 5.02 seconds.",
+    "proof": "The real isolated FastAPI/SQLite application and rebuilt browser UI load fixture activity after an in-place profile switch. A real old-profile HTTP response is held, the UI switches and renders another profile, then the held response is delivered; after fetch continuation and React paint it cannot overwrite the selected profile.",
+    "retained": "Original refresh/reload, profile separation, safe-summary and no-external-request assertions remain."
+  },
+  "validation": [
+    "TypeScript typecheck PASS",
+    "Frontend production build PASS",
+    "Four focused UI test files: 14 tests PASS",
+    "Connected company discovery browser: 1 test and 2 subtests PASS"
+  ],
+  "canonical_acceptance": "UNCHANGED",
+  "independent_review": "Required from non-author before integration"
+}

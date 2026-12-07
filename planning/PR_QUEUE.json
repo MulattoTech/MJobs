@@ -2175,8 +2175,7 @@
       "requirements": [
         "MJ-REQ-181",
         "MJ-REQ-182",
-        "MJ-REQ-183",
-        "MJ-REQ-184"
+        "MJ-REQ-183"
       ],
       "target_area": "apps/web; apps/api; services/analytics",
       "depends_on": [
@@ -2185,7 +2184,7 @@
       "status": "QUEUED",
       "branch": "codex/mj-pr-050-web-api-analytics",
       "draft_until_verified": true,
-      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting."
+      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting. Scope split on 2026-12-06: MJ-REQ-184 / issue #185 is tracked independently as MJ-PR-206 to keep the diagnostics UI review focused; remaining queued requirements unchanged."
     },
     {
       "id": "MJ-PR-051",
@@ -6460,6 +6459,21 @@
       "draft_until_verified": true,
       "evidence": "docs/evidence/2026-12-06-mj-req-201-analytics.json",
       "notes": "Source f46b34df1a936df13602d5431ead42167afa9a53; analytics tests 5+2, web 1302, build, catalogue and progress validation pass. Broad Python suite has unrelated Windows/POSIX process/filesystem failures; browser smoke, hosted checks and independent review remain pending. Keep this requirement PARTIAL until all acceptance evidence is reviewed."
+    },
+    {
+      "id": "MJ-PR-206",
+      "title": "Web API Analytics: Error Management Diagnostics UI",
+      "domain": "web_api_analytics",
+      "requirements": [
+        "MJ-REQ-184"
+      ],
+      "target_area": "apps/web / tests",
+      "depends_on": [],
+      "status": "VERIFIED_PENDING_FINAL_GATES",
+      "branch": "orchestrator/mjobs-46/root/error-management-ui",
+      "draft_until_verified": false,
+      "notes": "Started from origin/main 6b12b477. Local verification 2026-12-06: frontend 167 files/1301 tests, production build, frontend lint (318 files), 13 focused dead-letter/company-discovery/activity API tests, catalogue/progress/dashboard/agent-skills/diff checks PASS. Full Windows unit suite had 21 unrelated failures and 49 skips; one POSIX fcntl test file was not collectible. Hosted checks and independent review pending. Tested source commit de6412a099eeaf16d55f7af74b60925d050e4d40. Published as https://github.com/MulattoTech/MJobs/pull/1130 at PR head 4160db0985040caea97adec23230d910257d3d73; hosted checks and native review pending. Live preflight allowed this one-PR scope with WARNING at 60 open development PRs versus 32 default and unknown mergeability for the listed backlog.",
+      "pr_number": 1130
     }
   ],
   "generated_at": "2026-12-07T15:31:47.146953+00:00"
