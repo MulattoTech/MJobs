@@ -296,6 +296,113 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
             self.assertEqual(len(errors), 1)
             self.assertIsInstance(errors[0], ConnectCancelled)
 
+    def test_pending_connect_close_race_preserves_worker_control_error(self):
+        cancellation_requested = threading.Event()
+        select_returned_closed_socket = threading.Event()
+        errors = []
+
+        class ConnectCancelled(Exception):
+            pass
+
+        def check():
+            if cancellation_requested.is_set():
+                raise ConnectCancelled()
+
+        with tcp_connect_stall() as (endpoint, _attempted, _state):
+            host, port = endpoint.removeprefix("http://").split("/")[0].split(":")
+            transport = http_transport.SourceTransport(check)
+            backend = transport._pool._network_backend
+            original_select = http_transport.select.select
+
+            def close_before_readiness_handling(reading, writing, exceptional, timeout):
+                if threading.current_thread().name == "mjobs-connect-close-race":
+                    if not writing:
+                        raise AssertionError("connect select had no pending socket")
+                    cancellation_requested.set()
+                    transport.close()
+                    select_returned_closed_socket.set()
+                    return [], list(writing), []
+                return original_select(reading, writing, exceptional, timeout)
+
+            def connect():
+                try:
+                    backend.connect_tcp(host, int(port), timeout=5)
+                except BaseException as error:
+                    errors.append(error)
+
+            with patch.object(http_transport.select, "select",
+                              side_effect=close_before_readiness_handling):
+                worker = threading.Thread(target=connect, name="mjobs-connect-close-race")
+                worker.start()
+                worker.join(timeout=2)
+                if worker.is_alive():
+                    transport.close()
+                    worker.join(timeout=1)
+
+            self.assertTrue(select_returned_closed_socket.is_set(),
+                            "pending connect did not reach the controlled close/readiness race")
+            self.assertFalse(worker.is_alive(), "closed pending connect did not unwind")
+            self.assertEqual(len(errors), 1)
+            self.assertIsInstance(errors[0], ConnectCancelled)
+            transport.close()
+
+    def test_pending_connect_so_error_close_race_preserves_worker_control_error(self):
+        cancellation_requested = threading.Event()
+        readiness_reported = threading.Event()
+        errors = []
+
+        class ConnectCancelled(Exception):
+            pass
+
+        def check():
+            if cancellation_requested.is_set():
+                raise ConnectCancelled()
+
+        with tcp_connect_stall() as (endpoint, _attempted, _state):
+            host, port = endpoint.removeprefix("http://").split("/")[0].split(":")
+            transport = http_transport.SourceTransport(check)
+            backend = transport._pool._network_backend
+            original_socket = socket.socket
+            original_select = http_transport.select.select
+
+            class CloseDuringSocketError(original_socket):
+                def getsockopt(self, *args):
+                    if threading.current_thread().name == "mjobs-connect-so-error-race":
+                        cancellation_requested.set()
+                        transport.close()
+                    return super().getsockopt(*args)
+
+            def report_pending_socket_ready(reading, writing, exceptional, timeout):
+                if threading.current_thread().name == "mjobs-connect-so-error-race":
+                    if not writing:
+                        raise AssertionError("connect select had no pending socket")
+                    readiness_reported.set()
+                    return [], list(writing), []
+                return original_select(reading, writing, exceptional, timeout)
+
+            def connect():
+                try:
+                    backend.connect_tcp(host, int(port), timeout=5)
+                except BaseException as error:
+                    errors.append(error)
+
+            with patch.object(http_transport.socket, "socket", CloseDuringSocketError), \
+                    patch.object(http_transport.select, "select",
+                                 side_effect=report_pending_socket_ready):
+                worker = threading.Thread(target=connect, name="mjobs-connect-so-error-race")
+                worker.start()
+                worker.join(timeout=2)
+                if worker.is_alive():
+                    transport.close()
+                    worker.join(timeout=1)
+
+            self.assertTrue(readiness_reported.is_set(),
+                            "pending connect did not reach controlled SO_ERROR race")
+            self.assertFalse(worker.is_alive(), "closed pending connect did not unwind")
+            self.assertEqual(len(errors), 1)
+            self.assertIsInstance(errors[0], ConnectCancelled)
+            transport.close()
+
     def run_source(self, mode, *, cancel=False, worker_budget=.8, setup_delay=0,
                    unwind_delay=0, worker_entry_delay=0,
                    retryable_failure_after_transport=False, log_context_delay=0,

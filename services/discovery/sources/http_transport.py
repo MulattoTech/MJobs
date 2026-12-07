@@ -250,8 +250,14 @@ class _Backend(httpcore.NetworkBackend):
                 except (OSError, ValueError) as error:
                     self.check()
                     raise httpcore.ConnectError("Source connection closed during connect") from error
+                if writable or exceptional:
+                    _remaining(self.check, deadline, httpcore.ConnectTimeout)
                 for connection in set(writable + exceptional):
-                    status = connection.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+                    try:
+                        status = connection.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+                    except (OSError, ValueError) as error:
+                        self.check()
+                        raise httpcore.ConnectError("Source connection closed during connect") from error
                     pending.remove(connection)
                     self._release_pending(connection)
                     if not status:
