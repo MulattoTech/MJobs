@@ -13,7 +13,7 @@ import ipaddress
 import json
 import os
 from pathlib import Path
-import select
+import select as socket_select
 import socket
 import socketserver
 import sys
@@ -171,7 +171,7 @@ class _RedisDisconnectProxy:
                             return
                         owner.pairs.add(pair)
                     while True:
-                        readable, _, _ = select.select([client, upstream], [], [], 0.25)
+                        readable, _, _ = socket_select.select([client, upstream], [], [], 0.25)
                         if not readable:
                             with owner.lock:
                                 if not owner.enabled:

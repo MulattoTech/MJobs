@@ -32,7 +32,7 @@ def test_live_company_discovery_persists_first_party_ats_and_current_job_after_r
 ) -> None:
     """Exercise one explicitly enabled, bounded real public discovery flow."""
     if os.environ.get(LIVE_OPT_IN) != "1":
-        pytest.skip(f"set {LIVE_OPT_IN}=1 to authorize the single allowlisted live GET flow")
+        pytest.skip("NOT_RUN: bounded live company discovery requires MJOBS_ENABLE_LIVE_COMPANY_DISCOVERY_230=1")
 
     target = urlsplit(LIVE_CAREER_URL)
     assert (target.scheme == "https" and target.hostname in LIVE_ALLOWED_HOSTS
