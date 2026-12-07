@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "SAVED-SEARCH-RETRY-REVIEW",
+  "objective": "Close saved-search deletion tombstone bypass through dead-letter retry (MJ-REQ-191).",
+  "owner": "ChatGPT-Web mcp_transport",
+  "branch": "repair/saved-search-retry-fence",
+  "head_sha": "a4471b4c6d5d88e21a4a79dc88e54f4dbdda9813",
+  "routing_state": "VERIFY",
+  "next_action": "Independent root review of the narrow descendant delta, current hosted gates, and serial integration. Preserve original source and recovered coverage ancestry.",
+  "created_at": "2026-12-07T15:57:01.685777+00:00",
+  "requirements": [],
+  "tests": [
+    {
+      "command": "Six focused saved-search deletion/retry API tests PASS, including unchanged rejected-row/audit history, sibling retry, restart recovery, outbox replay and retry-first/delete concurrency.",
+      "result": "PASS"
+    },
+    {
+      "command": "PostgreSQL concurrent lock execution not run locally; source uses the same parent-row fence and profile-before-operation lock order. Full exact-head integration qualification will be attached in private review evidence.",
+      "result": "NOT_RUN"
+    }
+  ],
+  "blockers": [
+    "Independent repair review and hosted publication gates remain pending; no source-worker or batch05 edits."
+  ]
+}
