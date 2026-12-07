@@ -12,6 +12,7 @@ from playwright.sync_api import expect, sync_playwright
 import uvicorn
 
 from apps.api.main import create_app
+from cli.ui_navigation import navigate_to_tab
 from fixtures.browser_ports import bound_browser_socket, run_owned_browser_server
 from packages.persistence.store import Store
 from services.discovery.search_profiles import save_search_profile
@@ -89,7 +90,7 @@ class SettingsTransferRecoveryBrowserTests(unittest.TestCase):
                         page.wait_for_function("localStorage.getItem('mjobs-profile') === 'fixture'")
                         page.reload(wait_until="domcontentloaded")
                         expect(profile_select).to_have_value("fixture")
-                        page.get_by_role("button", name="Profile", exact=True).click()
+                        navigate_to_tab(page, "Profile")
                         panel = page.get_by_role("region", name="Settings transfer", exact=True)
                         with page.expect_download() as captured_download:
                             panel.get_by_role("button", name="Download settings JSON", exact=True).click()
@@ -114,12 +115,12 @@ class SettingsTransferRecoveryBrowserTests(unittest.TestCase):
                                 expect(panel.get_by_role("alert")).to_contain_text("No settings were changed")
                                 self.assertEqual(export_settings(store, "fixture"), before)
                                 page.reload(wait_until="domcontentloaded")
-                                page.get_by_role("button", name="Profile", exact=True).click()
+                                navigate_to_tab(page, "Profile")
                             else:
                                 expect(panel.get_by_role("status")).to_contain_text("Settings imported successfully")
                                 self.assertEqual(export_settings(store, "fixture"), valid)
                                 page.reload(wait_until="domcontentloaded")
-                                page.get_by_role("button", name="Profile", exact=True).click()
+                                navigate_to_tab(page, "Profile")
                         self.assertEqual(external, [])
                     finally:
                         browser.close()

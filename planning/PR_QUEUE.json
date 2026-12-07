@@ -2205,7 +2205,24 @@
       "status": "QUEUED",
       "branch": "codex/mj-pr-051-web-api-analytics",
       "draft_until_verified": true,
-      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting."
+      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting.",
+      "active_slice": {
+        "name": "Primary UI Navigation",
+        "issue": 186,
+        "requirement_id": "MJ-REQ-185",
+        "status": "LOCAL_TARGETED_VERIFICATION_COMPLETE_WITH_LIMITATIONS",
+        "publication_state": "PR_OPEN_HOSTED_CHECKS_PASS_INDEPENDENT_REVIEW_PENDING",
+        "branch": "orchestrator/primary-navigation/primary-ui-navigation",
+        "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+        "depends_on": [],
+        "parent_dependencies_preserved": ["MJ-PR-050", "MJ-PR-043"],
+        "owned_paths": ["apps/web/src/navigation.tsx", "apps/web/src/navigation.test.tsx", "apps/web/src/main.tsx", "apps/web/src/main.characterization.test.ts", "apps/web/src/style.css", "cli/ui_e2e.py", "cli/ui_navigation.py", "tests/unit/test_ui_e2e_navigation.py", "tests/browser/test_company_discovery_requests.py", "tests/browser/test_full_application_e2e_213.py", "tests/browser/test_settings_transfer_recovery.py", "tests/browser/test_theme.py", "tests/browser/test_document_generation_failure.py", "planning/IMPLEMENTATION_STATE.json", "planning/PR_QUEUE.json"],
+        "acceptance": "Expose Dashboard, Jobs, Saved Searches, Companies, Applications, Review Queue, Documents, Automation, Sources, Analytics, Settings and Diagnostics in the requested primary order, preserve existing workspace tools, and route destinations to existing usable screens/anchors.",
+        "local_validation": ["web tests: 1299 passed", "web lint: PASS", "web typecheck/build: PASS with existing large-chunk warning", "Python navigation helper and connected Activity browser journey: PASS (4 tests)", "Shared UI navigation adapter unit tests: PASS (3 tests)", "Four browser journeys reported by hosted run 47673426378: PASS locally (4 tests)", "catalogue/progress/dashboard/skill/diff checks: PASS", "Python unit subset: 6573 passed, 49 skipped, 21 failed in unrelated Windows/provider/sharding tests"],
+        "hosted_validation": "GitHub exact-head ba1c84d901a3483f29a35e54449e20e93c6b331b: fast CI, Disposable Compose, Integration shards 0-7 plus PostgreSQL/Redis, analysis, security, dependencies, policy/docs and CodeQL all PASS.",
+        "known_limitations": ["Full Disposable Compose mock E2E not run locally; the latest exact-head hosted run 47674496446 passed after the navigation helper fix", "Run 47673426378 on 8a1209db failed four browser journeys still targeting Pipeline, Profile and Activity in the old navigation locations; all four now use the shared helper and pass locally; exact-head hosted run 47674496446 passed", "All eight hosted Integration shards and the PostgreSQL/Redis summary passed on run 47674496426", "Python full-suite collection and Windows-specific failures are recorded in planning/IMPLEMENTATION_STATE.json; independent review remains pending"],
+        "rationale": "This focused slice advances only MJ-REQ-185. MJ-REQ-186 through MJ-REQ-188 and the parent dependencies remain queued and unchanged."
+      }
     },
     {
       "id": "MJ-PR-052",

@@ -8,6 +8,7 @@ from packages.persistence import models as m
 from packages.persistence.store import Store
 from services.applications.attempt_history import read_attempt_history
 from services.discovery.pipeline import discover
+from cli.ui_navigation import navigate_to_tab
 from tests.browser.test_mock_run_controls import MockRunBrowserHarness
 from tests.integration.test_spine import PROFILE
 
@@ -30,7 +31,7 @@ class FullApplicationE2EBrowserTests(MockRunBrowserHarness):
 
     def open_initial_view(self):
         self.page.reload(wait_until="domcontentloaded")
-        self.page.get_by_role("button", name="Pipeline", exact=True).click()
+        navigate_to_tab(self.page, "Pipeline")
         self.workbench = self.page.get_by_role("region", name="Pipeline workbench")
         expect(self.workbench).to_contain_text(self.job["title"])
 
