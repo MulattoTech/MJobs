@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "task_id": "MJ-REQ-197",
+  "objective": "Recover explicit suggested-answer/confidence labels and Continue copy while retaining all saved-answer and fresh-preflight gates",
+  "owner": "ChatGPT-Web recovery reviewer",
+  "branch": "recovery/mjobs-59-answer-copy",
+  "head_sha": "450dd45760d0c05eeada8a8d6387cf47b7748082",
+  "routing_state": "VERIFY",
+  "next_action": "Independent integration-owner review, required hosted checks and serialized merge. Formal requirement acceptance remains separate.",
+  "created_at": "2026-12-07T14:37:08.721082+00:00",
+  "requirements": [
+    "MJ-REQ-197"
+  ],
+  "tests": [
+    {
+      "command": "node node_modules/vitest/vitest.mjs run src/application-answer-matching.test.tsx: 7 passed on 450dd457",
+      "result": "PASS"
+    },
+    {
+      "command": "node --run build: typecheck and production build PASS on 450dd457",
+      "result": "PASS"
+    },
+    {
+      "command": "python -m pytest -q tests/browser/test_application_review_answers.py tests/browser/test_application_review_queue.py: 3 passed on 450dd457",
+      "result": "PASS"
+    },
+    {
+      "command": "Real ATS and external submission: NOT_RUN; only isolated synthetic local fixtures were used",
+      "result": "NOT_RUN"
+    },
+    {
+      "command": "Required hosted checks and independent code review: pending integration owner",
+      "result": "NOT_RUN"
+    }
+  ],
+  "blockers": []
+}
