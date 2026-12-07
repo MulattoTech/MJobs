@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "scorer_version": "structural-v1",
+  "baseline_id": "synthetic-resume-materials-v1",
+  "materials": [
+    {
+      "id": "material-1",
+      "metrics": {
+        "word_count": 20,
+        "line_count": 3,
+        "heading_count": 1,
+        "bullet_count": 1,
+        "duplicate_line_count": 0,
+        "structural_score": 37
+      }
+    },
+    {
+      "id": "material-2",
+      "metrics": {
+        "word_count": 10,
+        "line_count": 2,
+        "heading_count": 0,
+        "bullet_count": 0,
+        "duplicate_line_count": 0,
+        "structural_score": 22
+      }
+    }
+  ]
+}

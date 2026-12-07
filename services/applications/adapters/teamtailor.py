@@ -11,7 +11,9 @@ import re
 from collections.abc import Mapping
 from urllib.parse import urlsplit
 
-from services.applications.form_analysis import analyze_form_page
+from services.applications.form_analysis import (
+    analyze_form_page, call_bounded_browser_operation, count_page_selector,
+)
 from workers.operations import (
     OperationCancelled, OperationControlUnavailable, OperationTimedOut,
 )
@@ -196,7 +198,7 @@ class TeamtailorApplicationAdapter:
             for selector in _CHALLENGE_SELECTORS:
                 if check is not None:
                     check()
-                if page.locator(selector).count() > 0:
+                if count_page_selector(page, selector, check=check) > 0:
                     return {"status": "UNKNOWN", "reason": "CHALLENGE_PROTECTED", "fields": []}
         except (OperationCancelled, OperationTimedOut, OperationControlUnavailable):
             # Preserve durable stop/control failures instead of returning form metadata.
@@ -216,24 +218,20 @@ class TeamtailorApplicationAdapter:
         try:
             if check is not None:
                 check()
-            timeout_kwargs = {}
-            if check is not None:
-                remaining = getattr(check, "remaining_seconds", None)
-                if callable(remaining):
-                    timeout_kwargs["timeout"] = max(1, min(10000, int(remaining() * 1000)))
-            # Evaluate the strict single form with a supported locator timeout.
-            # The operation check below remains the cooperative deadline fence;
-            # this timeout does not bound JavaScript execution in the renderer.
             forms = page.locator("form")
-            control_states = forms.evaluate(
+            control_states = call_bounded_browser_operation(
+                page, forms, "evaluate",
                 "form => (" + _CONTROL_STATE_SCRIPT + ")("
                 "Array.from(form.querySelectorAll('input, select, textarea')))",
-                **timeout_kwargs,
+                check=check,
             )
             if check is not None:
                 check()
             # Playwright locators also count controls inside open shadow roots.
-            control_count = forms.locator("input, select, textarea").count()
+            control_count = count_page_selector(
+                page, "input, select, textarea", check=check,
+                scope_selector="form", base_locator=forms,
+            )
             if check is not None:
                 check()
         except (OperationCancelled, OperationTimedOut, OperationControlUnavailable):

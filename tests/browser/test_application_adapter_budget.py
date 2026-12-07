@@ -1,7 +1,9 @@
 """Real Chromium regressions for budgeted, read-only ATS form analysis."""
 from __future__ import annotations
 
+import asyncio
 import json
+import threading
 import time
 import unittest
 from unittest.mock import patch
@@ -100,6 +102,88 @@ class ApplicationAdapterBudgetBrowserTests(unittest.TestCase):
 
     def test_teamtailor_contact_analysis_accepts_worker_budget(self):
         self._assert_budgeted_contact_analysis(TeamtailorApplicationAdapter())
+
+    def test_teamtailor_stalled_selector_stops_within_remaining_budget(self):
+        self._contact_form()
+
+        class ExpiringBudget:
+            def __init__(self):
+                self.deadline = time.monotonic() + 0.16
+                self.error = OperationTimedOut("selector fixture budget expired")
+
+            def __call__(self):
+                if time.monotonic() >= self.deadline:
+                    raise self.error
+
+            def remaining_seconds(self):
+                self()
+                return self.deadline - time.monotonic()
+
+        budget = ExpiringBudget()
+        from playwright._impl._locator import Locator as PlaywrightLocator
+
+        original_count = PlaywrightLocator.count
+        selector_started = threading.Event()
+
+        async def delayed_count(locator):
+            selector_started.set()
+            await asyncio.sleep(0.65)
+            return await original_count(locator)
+
+        started = time.monotonic()
+        with patch.object(PlaywrightLocator, "count", delayed_count):
+            with self.assertRaises(OperationTimedOut) as caught:
+                TeamtailorApplicationAdapter().analyze_page(self.page, check=budget)
+        elapsed = time.monotonic() - started
+
+        self.assertTrue(selector_started.is_set())
+        self.assertIs(caught.exception, budget.error)
+        self.assertGreaterEqual(elapsed, 0.12)
+        self.assertLess(elapsed, 0.4)
+        self.assertEqual(self.page.evaluate("window.fixtureActions"),
+                         {"input": 0, "change": 0, "submit": 0})
+        self.assertEqual(self.requests, [])
+
+    def test_teamtailor_stalled_dom_evaluation_stops_within_remaining_budget(self):
+        self._contact_form()
+
+        class ExpiringBudget:
+            def __init__(self):
+                self.deadline = time.monotonic() + 0.16
+                self.error = OperationTimedOut("DOM fixture budget expired")
+
+            def __call__(self):
+                if time.monotonic() >= self.deadline:
+                    raise self.error
+
+            def remaining_seconds(self):
+                self()
+                return self.deadline - time.monotonic()
+
+        from playwright._impl._locator import Locator as PlaywrightLocator
+
+        original_evaluate = PlaywrightLocator.evaluate
+        evaluation_started = threading.Event()
+
+        async def delayed_evaluate(locator, *args, **kwargs):
+            evaluation_started.set()
+            await asyncio.sleep(0.65)
+            return await original_evaluate(locator, *args, **kwargs)
+
+        budget = ExpiringBudget()
+        started = time.monotonic()
+        with patch.object(PlaywrightLocator, "evaluate", delayed_evaluate):
+            with self.assertRaises(OperationTimedOut) as caught:
+                TeamtailorApplicationAdapter().analyze_page(self.page, check=budget)
+        elapsed = time.monotonic() - started
+
+        self.assertTrue(evaluation_started.is_set())
+        self.assertIs(caught.exception, budget.error)
+        self.assertGreaterEqual(elapsed, 0.12)
+        self.assertLess(elapsed, 0.4)
+        self.assertEqual(self.page.evaluate("window.fixtureActions"),
+                         {"input": 0, "change": 0, "submit": 0})
+        self.assertEqual(self.requests, [])
 
     def test_breezy_contact_analysis_accepts_worker_budget(self):
         self._assert_budgeted_contact_analysis(BreezyApplicationAdapter())

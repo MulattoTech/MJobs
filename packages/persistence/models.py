@@ -306,6 +306,7 @@ postings = table("job_postings", Column("job_id", ForeignKey("canonical_jobs.id"
                  Column("source_url", String(2000), nullable=False), Column("application_url", String(2000), nullable=False),
                  Column("raw", JSON, nullable=False), Column("fetched_at", String(64), nullable=False),
                  constraints=(UniqueConstraint("source", "source_job_id"),))
+Index("ix_job_postings_job_id", postings.c.job_id)
 posting_snapshots = table("posting_snapshots", Column("posting_id", ForeignKey("job_postings.id"), nullable=False),
                           Column("raw", JSON, nullable=False), Column("sha256", String(64), nullable=False),
                           Column("retrieved_at", String(64), nullable=False))
@@ -316,6 +317,7 @@ posting_value_candidates = table(
     Column("company_source_id", ForeignKey("company_job_sources.id"), nullable=False),
     Column("quality_observation_id", ForeignKey("source_quality_observations.id"), nullable=False),
     Column("observed_at", String(64), nullable=False),
+    Column("first_party_observed", Boolean),
     Column("normalized", JSON, nullable=False),
     Column("application_url", String(2000), nullable=False),
 )

@@ -105,9 +105,10 @@ export function ApplicationAnswerMatching({
                   <h5>Why it matched</h5>
                   <p>{candidate.explanation}</p>
                   <p>Matched against saved question: <q>{candidate.question}</q></p>
-                  <p><strong>Saved answer:</strong> {candidate.text}</p>
+                  <p><strong>Suggested answer:</strong> {candidate.text}</p>
                   <p><strong>Source:</strong> {candidate.source}</p>
-                  <p><strong>Approval status:</strong> Verified and approved for reuse · {candidate.confidence}% confidence</p>
+                  <p><strong>Confidence:</strong> {candidate.confidence}% (saved Answer Bank confidence)</p>
+                  <p><strong>Approval status:</strong> Verified and approved for reuse</p>
                   {!meetsThresholds && <p id={thresholdNoteId}>This candidate does not meet the active saved-answer thresholds and cannot be selected.</p>}
                   <button
                     type="button"

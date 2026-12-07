@@ -13,12 +13,6 @@ from services.documents import answers as answer_service
 from services.documents.tailor import target_fingerprint
 
 
-_SENSITIVE_QUESTION = re.compile(
-    rf"(?:{answer_service._SENSITIVE_TERMS.pattern})|"
-    r"\b(?:medical\w*|health(?:care)?\s+(?:condition|status|history)|"
-    r"diagnos\w*|illness\w*|disease\w*|medication\w*|treatment\w*)\b",
-    re.IGNORECASE,
-)
 _EXPLANATIONS = {
     "EXACT_NORMALIZATION": "The saved question matches after case and punctuation normalization.",
     "CURATED_SEMANTIC": "The saved question matches a curated ordinary paraphrase.",
@@ -50,7 +44,6 @@ def _candidate_matches(question, profile_answers, policy):
                 or not 0 <= confidence <= 100
                 or not math.isfinite(confidence)
                 or confidence < policy["minimum_saved_answer_confidence"]
-                or _SENSITIVE_QUESTION.search(saved_question)
                 or is_review_sensitive_question(saved_question)):
             continue
         match = answer_service.match_answer_question(
@@ -175,8 +168,7 @@ def create_application_answer_matching_router(store) -> APIRouter:
                      or re.fullmatch(r"[0-9a-f]{64}", payload["expected_fingerprint"]) is None)):
             raise HTTPException(422, {"code": "ANSWER_MATCH_INVALID_REVIEW_FINGERPRINT"})
         question = payload["question"].strip()
-        if (_SENSITIVE_QUESTION.search(question)
-                or is_review_sensitive_question(question)):
+        if is_review_sensitive_question(question):
             raise HTTPException(422, {
                 "code": "ANSWER_MATCH_SENSITIVE_QUESTION",
                 "review_gate": {

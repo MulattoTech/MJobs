@@ -187,6 +187,24 @@ def _close_discarded_socket(connection):
 class _Backend(httpcore.NetworkBackend):
     def __init__(self, check):
         self.check = check
+        self._pending_lock = threading.Lock()
+        self._pending = set()
+
+    def _own_pending(self, connection):
+        with self._pending_lock:
+            self._pending.add(connection)
+
+    def _release_pending(self, connection):
+        with self._pending_lock:
+            self._pending.discard(connection)
+
+    def close(self):
+        # A connection being established is not in HTTPX's pool yet. Keep
+        # ownership here so Client.close() can interrupt that socket directly.
+        with self._pending_lock:
+            pending = tuple(self._pending)
+        for connection in pending:
+            _close_discarded_socket(connection)
 
     def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
         deadline = _deadline(timeout)
@@ -204,6 +222,7 @@ class _Backend(httpcore.NetworkBackend):
                 try:
                     connection = socket.socket(family, kind, proto)
                     pending.append(connection)  # Own it before any fallible setup.
+                    self._own_pending(connection)
                     connection.setblocking(False)
                     for option in options:
                         connection.setsockopt(*option)
@@ -213,6 +232,7 @@ class _Backend(httpcore.NetworkBackend):
                     status = connection.connect_ex(target)
                     if status in (0, errno.EISCONN):
                         pending.remove(connection)
+                        self._release_pending(connection)
                         return _Stream(connection, self.check)
                     if status not in _PENDING:
                         raise OSError(status, "Source connection failed")
@@ -220,14 +240,26 @@ class _Backend(httpcore.NetworkBackend):
                     last_error = error
                     if connection is not None:
                         pending.remove(connection)
+                        self._release_pending(connection)
                         _close_discarded_socket(connection)
                     self.check()
             while pending:
                 remaining = _remaining(self.check, deadline, httpcore.ConnectTimeout)
-                _, writable, exceptional = select.select([], pending, pending, min(_POLL, remaining))
+                try:
+                    _, writable, exceptional = select.select([], pending, pending, min(_POLL, remaining))
+                except (OSError, ValueError) as error:
+                    self.check()
+                    raise httpcore.ConnectError("Source connection closed during connect") from error
+                if writable or exceptional:
+                    _remaining(self.check, deadline, httpcore.ConnectTimeout)
                 for connection in set(writable + exceptional):
-                    status = connection.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+                    try:
+                        status = connection.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+                    except (OSError, ValueError) as error:
+                        self.check()
+                        raise httpcore.ConnectError("Source connection closed during connect") from error
                     pending.remove(connection)
+                    self._release_pending(connection)
                     if not status:
                         return _Stream(connection, self.check)
                     last_error = OSError(status, "Source connection failed")
@@ -235,10 +267,16 @@ class _Backend(httpcore.NetworkBackend):
             raise httpcore.ConnectError("All bounded source connection attempts failed") from last_error
         finally:
             for connection in pending:
+                self._release_pending(connection)
                 _close_discarded_socket(connection)
 
 
 class SourceTransport(httpx.HTTPTransport):
     def __init__(self, check, *, verify=True):
         super().__init__(verify=verify, trust_env=False)
-        self._pool._network_backend = _Backend(check)
+        self._source_backend = _Backend(check)
+        self._pool._network_backend = self._source_backend
+
+    def close(self):
+        self._source_backend.close()
+        super().close()

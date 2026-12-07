@@ -170,6 +170,22 @@ def test_native_domain_proof_binds_one_posting_and_same_run(monkeypatch, tmp_pat
         observation, lineage = stripe.validate_receipt(receipt, baseline, public, "e" * 64, runtime, run_id)
         assert observation["step"] == 25
         assert lineage["operation_id"] == waiting["discovery_operation_id"]
+        invalid_collection = {
+            **receipt["proof"]["collection_audit"],
+            "payload": {
+                **receipt["proof"]["collection_audit"]["payload"],
+                "posting_activity": {"new": 2, "unchanged": 0, "updated": 0},
+            },
+        }
+        invalid_proof = {
+            **receipt["proof"],
+            "collection_audit": invalid_collection,
+            "collection_audit_sha256": stripe.canonical_digest(invalid_collection),
+        }
+        with pytest.raises(ValueError, match="NATIVE_EMPLOYER_PROOF_INVALID"):
+            stripe.validate_receipt(
+                {**receipt, "proof": invalid_proof}, baseline, public, "e" * 64, runtime, run_id,
+            )
         for field, value in (("public_sha256", "f" * 64), ("profile_version", "different"),
                              ("acceptance_run_id", "different"), ("external_submission_enabled", True)):
             with pytest.raises(ValueError, match="NATIVE_EMPLOYER_RUN_SCOPE_CHANGED"):

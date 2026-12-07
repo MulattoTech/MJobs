@@ -145,7 +145,9 @@ class CompanyDiscoveryRequestsBrowserTests(unittest.TestCase):
                             connection.execute(update(m.company_discovery_requests).where(
                                 m.company_discovery_requests.c.id == request["id"],
                             ).values(revision=request["revision"] + 1))
-                        page.get_by_role("button", name="Activity", exact=True).click()
+                        page.locator("details.workspace-tools > summary").click()
+                        page.get_by_role("navigation", name="Workspace tools").get_by_role(
+                            "button", name="Activity", exact=True).click()
                         held_candidates = []
                         candidate_pattern = "**/source-candidates?profile_id=fixture"
                         page.route(candidate_pattern, lambda route: held_candidates.append(route))

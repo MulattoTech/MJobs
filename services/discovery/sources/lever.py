@@ -1,5 +1,4 @@
 """Bounded public Lever GET inventory, with instance-qualified source identity."""
-import math
 import re
 import time
 from urllib.parse import urlsplit
@@ -160,10 +159,14 @@ class Lever(Greenhouse):
         pay = raw.get('salaryRange')
         if isinstance(pay,dict):
             low,high = pay.get('min'),pay.get('max')
-            if (all(type(v) in (int,float) and math.isfinite(v) and 0<=v<1e9 for v in (low,high))
+            # Bound integers without coercing arbitrary-size values to float.
+            # Ordered comparisons also reject NaN and both infinities.
+            if (all(type(v) in (int,float) and 0<=v<1e9 for v in (low,high))
                     and low<=high):
-                salary.update(salary_min=low,salary_max=high,
-                    salary_period={'per-year':'YEAR','per-hour':'HOUR','year':'YEAR','hour':'HOUR'}.get(pay.get('interval'),'UNKNOWN'),
+                interval = pay.get('interval')
+                period = ({'per-year':'YEAR','per-hour':'HOUR','year':'YEAR','hour':'HOUR'}
+                          .get(interval,'UNKNOWN') if isinstance(interval,str) else 'UNKNOWN')
+                salary.update(salary_min=low,salary_max=high, salary_period=period,
                     currency=str(pay.get('currency') or 'Unknown')[:8],salary_raw=pay)
         attrs = dict(provider='lever',tenant=self.tenant,lever_site=self.site,lever_instance=self.instance,
             native_posting_id=identifier,native_job_id=identifier,lifecycle_claim='ACTIVE',
@@ -180,5 +183,7 @@ class Lever(Greenhouse):
             reported_posted_at=None,remote_regions=facts['remote_regions'],remote_indicated=facts['remote_indicated'],
             country=facts['country'],state=facts['state'],city=facts['city'],
             submission_capability='MANUAL_ONLY',fictional=False,application_url_status='PROVIDER_SUPPLIED')
+        if workplace in {'remote','hybrid','on-site'}:
+            attrs['workplace_type_authority'] = 'LEVER_WORKPLACE_TYPE'
         return dict(requisition=identifier,title=title,description=description,skills=skills['labels'],
                     location=location,remote_type=facts['remote_type'],application_url=url,attributes=attrs)

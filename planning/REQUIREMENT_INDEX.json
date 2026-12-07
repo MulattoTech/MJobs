@@ -314,7 +314,7 @@
       "priority": "P3",
       "area": "untriaged",
       "category": "subfeature",
-      "status": "NOT_RUN",
+      "status": "PARTIAL",
       "triage_required": true
     },
     {
@@ -2610,7 +2610,7 @@
       "priority": "P5",
       "area": "web_api_analytics",
       "category": "major-feature",
-      "status": "NOT_RUN"
+      "status": "PARTIAL"
     },
     {
       "id": "MJ-REQ-202",
@@ -2642,7 +2642,7 @@
       "priority": "P6",
       "area": "web_api_analytics",
       "category": "major-feature",
-      "status": "NOT_RUN"
+      "status": "PASS"
     },
     {
       "id": "MJ-REQ-204.N02",
@@ -2658,7 +2658,7 @@
       "priority": "P6",
       "area": "web_api_analytics",
       "category": "major-feature",
-      "status": "NOT_RUN"
+      "status": "PARTIAL"
     },
     {
       "id": "MJ-REQ-204.N04",
@@ -3446,9 +3446,9 @@
     }
   ],
   "summary": {
-    "PARTIAL": 83,
-    "PASS": 211,
-    "NOT_RUN": 131
+    "PARTIAL": 86,
+    "PASS": 212,
+    "NOT_RUN": 127
   },
   "note": "Acceptance statuses are evidence-based. Branches/commits are not proof of PASS."
 }

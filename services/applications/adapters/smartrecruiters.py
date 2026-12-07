@@ -10,7 +10,7 @@ import re
 from collections.abc import Mapping
 from urllib.parse import urlsplit
 
-from services.applications.form_analysis import analyze_form_page
+from services.applications.form_analysis import analyze_form_page, count_page_selector
 from workers.operations import (
     OperationCancelled, OperationControlUnavailable, OperationTimedOut,
 )
@@ -119,7 +119,9 @@ class SmartRecruitersApplicationAdapter:
                 or port not in (None, 443)):
             return self._unknown("UNTRUSTED_FORM_ORIGIN")
         try:
-            challenge_present = page.locator(_CHALLENGE_SELECTOR).count() > 0
+            challenge_present = count_page_selector(
+                page, _CHALLENGE_SELECTOR, check=check
+            ) > 0
         except (OperationCancelled, OperationTimedOut, OperationControlUnavailable):
             # Preserve durable stop/control failures instead of returning form metadata.
             raise

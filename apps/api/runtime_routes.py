@@ -1,13 +1,13 @@
 """Runtime health, deployment, and configuration routes."""
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 from redis import Redis
 from sqlalchemy import text
 
 from services.discovery.pipeline import MockClient
-from services.runtime_health import read_runtime_health, REQUIRED_QUEUES
+from services.runtime_health import read_runtime_health, read_worker_health, REQUIRED_QUEUES
 from workers.operations import QUEUES, limit
 
 
@@ -105,6 +105,28 @@ def create_runtime_router(
             },
             status_code=200 if ready else 503,
         )
+
+    @router.get("/worker-health")
+    def worker_health():
+        redis = None
+        try:
+            redis = redis_client.from_url(
+                redis_url,
+                socket_connect_timeout=2,
+                socket_timeout=2,
+            )
+            return read_worker_health(redis)
+        except Exception:
+            raise HTTPException(
+                status_code=503,
+                detail="Worker health is temporarily unavailable",
+            ) from None
+        finally:
+            if redis is not None:
+                try:
+                    redis.close()
+                except Exception:
+                    pass
 
     @router.get("/__deployment")
     def deployment():

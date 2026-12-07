@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "requirement_id": "MJ-REF-035",
+  "issue": 405,
+  "evaluated_at": "2026-12-06",
+  "reference_project": {
+    "id": "JOBSPY",
+    "repository_url": "https://github.com/speedyapply/JobSpy",
+    "inspected_commit": "83efd3d2ee7fce72d2b4cc4adb670f7e2b0e0e6b",
+    "license": "MIT",
+    "use": "Adapter breadth is a clean-room evaluation concept only; no JobSpy code, tests, or prose were reused."
+  },
+  "evaluation_method": "Reviewed official provider documentation and terms for documented, public, and authorized job discovery. One metadata-only MCP initialize request was sent to ZipRecruiter's official endpoint with a 10-second timeout. No job search calls, page scraping, retries, alternate identities, proxying, or access circumvention were used.",
+  "provider_child_issues_created": [],
+  "child_issue_decision": "No provider-specific child work was opened because no provider currently has a stable, directly usable, authorized MJobs collection path with a reproducible integration contract.",
+  "normalization_result": "NOT_APPLICABLE_NO_SUPPORTED_PROVIDER",
+  "normalization_note": "No provider jobs were collected. No canonical normalized rows, raw source snapshots, or successful source health states are claimed. Any future admitted provider must use the existing source adapter and canonical intake contracts, preserve raw provenance, expose health, and enforce source-specific timeouts, rate limits, and backoff.",
+  "bounded_probe": {
+    "provider": "ziprecruiter",
+    "request_kind": "MCP_INITIALIZE_ONLY",
+    "endpoint": "https://api.ziprecruiter.com/mcp",
+    "http_status": 403,
+    "timeout_seconds": 10,
+    "retry_count": 0,
+    "search_tool_invoked": false,
+    "circumvention_attempted": false,
+    "interpretation": "Direct initialization was denied. The response did not establish why; evaluation stopped without trying alternate headers, credentials, or access paths."
+  },
+  "providers": [
+    {
+      "provider_id": "google_jobs",
+      "display_name": "Google Jobs",
+      "classification": "NO_PUBLIC_RETRIEVAL_PATH",
+      "stable_mjobs_collection_path": false,
+      "assessment": "The reviewed official job-posting documentation describes site-owner structured data for eligibility in Google Search, and the Indexing API notifies Google to crawl or remove a supplied URL. Neither documents a retrieval API for Google Jobs search results.",
+      "adapter": {
+        "enabled": false,
+        "collection_strategy": "DISABLED",
+        "health_state": "DISABLED",
+        "normalization_state": "NOT_IMPLEMENTED",
+        "raw_provenance_state": "NOT_COLLECTED"
+      },
+      "capabilities": {
+        "DISCOVERY": false,
+        "JOB_DETAIL": false,
+        "SALARY": false,
+        "REMOTE_METADATA": false,
+        "APPLICATION_REDIRECT": false,
+        "DIRECT_APPLICATION": false,
+        "APPLICATION_STATUS": false
+      },
+      "evidence": [
+        {
+          "title": "Job posting structured data for Job Search",
+          "url": "https://developers.google.com/search/docs/appearance/structured-data/job-posting",
+          "finding": "Describes how job-site owners add structured data so their own job postings may appear in Google Search."
+        },
+        {
+          "title": "Using the Indexing API",
+          "url": "https://developers.google.com/search/apis/indexing-api/v3/using-api",
+          "finding": "The API accepts a caller-supplied URL to request crawl or removal notifications; it does not return Google Jobs listings."
+        }
+      ]
+    },
+    {
+      "provider_id": "indeed",
+      "display_name": "Indeed",
+      "classification": "BETA_CLIENT_RESTRICTED",
+      "stable_mjobs_collection_path": false,
+      "assessment": "Indeed documents a job-search MCP server in beta that currently works only with Claude connectors and requires an Indeed account. Its general partner documentation also describes a Publisher JavaScript Plugin for embedding job search on publisher sites and provisioned Partner Console API access; neither establishes a stable MJobs backend collection contract. The MCP can access profile data as well as listings, which MJobs must not request without a separate least-privilege design and consent flow.",
+      "adapter": {
+        "enabled": false,
+        "collection_strategy": "DISABLED",
+        "health_state": "DISABLED",
+        "normalization_state": "NOT_IMPLEMENTED",
+        "raw_provenance_state": "NOT_COLLECTED"
+      },
+      "capabilities": {
+        "DISCOVERY": false,
+        "JOB_DETAIL": false,
+        "SALARY": false,
+        "REMOTE_METADATA": false,
+        "APPLICATION_REDIRECT": false,
+        "DIRECT_APPLICATION": false,
+        "APPLICATION_STATUS": false
+      },
+      "evidence": [
+        {
+          "title": "Indeed Model Context Protocol",
+          "url": "https://docs.indeed.com/mcp",
+          "finding": "Search and job-detail tools are documented, but the server is beta, limited to Claude connectors, and requires an Indeed account."
+        },
+        {
+          "title": "Indeed Documentation",
+          "url": "https://docs.indeed.com/",
+          "finding": "Partner API access is provisioned; the documented publisher search surface is a JavaScript Plugin rather than a canonical backend job-feed contract."
+        }
+      ]
+    },
+    {
+      "provider_id": "linkedin",
+      "display_name": "LinkedIn",
+      "classification": "POSTING_ONLY_PARTNER_RESTRICTED",
+      "stable_mjobs_collection_path": false,
+      "assessment": "The reviewed official Job Posting API publishes jobs to LinkedIn on behalf of customers; it is not an API for retrieving LinkedIn search results. Access is restricted to approved partners, and LinkedIn currently states that it is not accepting new Job Posting API partnerships.",
+      "adapter": {
+        "enabled": false,
+        "collection_strategy": "DISABLED",
+        "health_state": "DISABLED",
+        "normalization_state": "NOT_IMPLEMENTED",
+        "raw_provenance_state": "NOT_COLLECTED"
+      },
+      "capabilities": {
+        "DISCOVERY": false,
+        "JOB_DETAIL": false,
+        "SALARY": false,
+        "REMOTE_METADATA": false,
+        "APPLICATION_REDIRECT": false,
+        "DIRECT_APPLICATION": false,
+        "APPLICATION_STATUS": false
+      },
+      "evidence": [
+        {
+          "title": "LinkedIn Job Posting API Overview",
+          "url": "https://learn.microsoft.com/en-us/linkedin/talent/job-postings/api/overview",
+          "finding": "Describes posting jobs, partner approval and access provisioning; notes new Job Posting API partnerships are not currently accepted."
+        }
+      ]
+    },
+    {
+      "provider_id": "ziprecruiter",
+      "display_name": "ZipRecruiter",
+      "classification": "DIRECT_MCP_ACCESS_BLOCKED",
+      "stable_mjobs_collection_path": false,
+      "assessment": "ZipRecruiter documents a read-only search_jobs MCP tool with structured job results and links to ZipRecruiter. The documented HTTP endpoint rejected the bounded initialize request with HTTP 403, so direct MJobs use is not established. The separate Partner Jobs API is for creating and managing employer listings, not job-seeker discovery.",
+      "adapter": {
+        "enabled": false,
+        "collection_strategy": "DISABLED",
+        "health_state": "DISABLED",
+        "normalization_state": "NOT_IMPLEMENTED",
+        "raw_provenance_state": "NOT_COLLECTED"
+      },
+      "capabilities": {
+        "DISCOVERY": false,
+        "JOB_DETAIL": false,
+        "SALARY": false,
+        "REMOTE_METADATA": false,
+        "APPLICATION_REDIRECT": false,
+        "DIRECT_APPLICATION": false,
+        "APPLICATION_STATUS": false
+      },
+      "evidence": [
+        {
+          "title": "ZipRecruiter MCP Connector",
+          "url": "https://www.ziprecruiter.com/partner/documentation/mcp-connector/",
+          "finding": "Documents live job search, structured results, result limits, and a non-OAuth HTTP MCP transport."
+        },
+        {
+          "title": "ZipRecruiter Jobs API",
+          "url": "https://www.ziprecruiter.com/partner/documentation/job-api/",
+          "finding": "Documents partner operations for creating, updating, retrieving, and closing a partner's own job listings."
+        }
+      ]
+    },
+    {
+      "provider_id": "glassdoor",
+      "display_name": "Glassdoor",
+      "classification": "ACCEPTED_SITE_APPROVAL_REQUIRED",
+      "stable_mjobs_collection_path": false,
+      "assessment": "Glassdoor's API terms describe a jobs API, but limit API content to sites Glassdoor has reviewed and approved, require adherence to specifications supplied by Glassdoor, and allow access/call limits. No MJobs approval, current API specification, or credentials are available, so collection remains disabled. Public page access does not authorize scraping.",
+      "adapter": {
+        "enabled": false,
+        "collection_strategy": "DISABLED",
+        "health_state": "DISABLED",
+        "normalization_state": "NOT_IMPLEMENTED",
+        "raw_provenance_state": "NOT_COLLECTED"
+      },
+      "capabilities": {
+        "DISCOVERY": false,
+        "JOB_DETAIL": false,
+        "SALARY": false,
+        "REMOTE_METADATA": false,
+        "APPLICATION_REDIRECT": false,
+        "DIRECT_APPLICATION": false,
+        "APPLICATION_STATUS": false
+      },
+      "evidence": [
+        {
+          "title": "Glassdoor API Terms of Use",
+          "url": "https://www.glassdoor.com/crs/api/glassdoor-public-api-terms.pdf",
+          "finding": "Describes the jobs API, limits content to reviewed and approved sites, and requires use of Glassdoor-provided specifications."
+        },
+        {
+          "title": "Glassdoor Terms of Use",
+          "url": "https://www.glassdoor.com/about/terms-history/",
+          "finding": "The official terms history identifies the current site terms; API access remains a distinct express-permission path, not authorization to scrape public pages."
+        }
+      ]
+    }
+  ]
+}

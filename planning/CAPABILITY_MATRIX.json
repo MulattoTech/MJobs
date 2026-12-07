@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "timestamp": "2026-12-05T15:39:31Z",
+  "timestamp": "2026-12-06T23:38:43Z",
   "overall_result": "PARTIAL",
   "requirements": [
     {
@@ -2590,9 +2590,11 @@
     },
     {
       "requirement_id": "MJ-REQ-201",
-      "result": "NOT_RUN",
-      "evidence": [],
-      "note": "Not implemented or verified in current milestones",
+      "result": "PARTIAL",
+      "evidence": [
+        "docs/evidence/2026-12-06-mj-req-201-analytics.json"
+      ],
+      "note": "Analytics API and connected dashboard are locally verified at f46b34df1a936df13602d5431ead42167afa9a53. Focused backend and full web checks pass. A preliminary broad Python run exposed unrelated Windows/POSIX process and protected-filesystem failures; browser smoke, hosted PR checks, and independent review remain pending, so the whole requirement is not marked PASS.",
       "priority": "P5",
       "area": "web_api_analytics",
       "category": "major-feature"
@@ -2639,9 +2641,10 @@
       "requirement_id": "MJ-REQ-206",
       "result": "PARTIAL",
       "evidence": [
-        "docs/evidence/2026-09-30-user-testing.md"
+        "docs/evidence/2026-09-30-user-testing.md",
+        "docs/evidence/2026-12-06-real-time-operation-progress.json"
       ],
-      "note": "Scoped local user-testing behavior verified; broader source/UI/document/product clauses remain open",
+      "note": "Source 2629915aa639288b271ce0d8215db1f245a75c7c adds profile-scoped operation progress SSE with a bounded safe snapshot and a live browser update. API 9, operation unit/lifecycle 12 plus 34 subtests, browser 1, web 1299, build, and validators passed (docs/evidence/2026-12-06-real-time-operation-progress.json). UI falls back to GET with 2s active and 30s idle intervals. Overall remains PARTIAL: broader source/UI/document/product clauses and hosted verification remain open.",
       "priority": "P5",
       "area": "web_api_analytics",
       "category": "major-feature"
@@ -4363,9 +4366,15 @@
     },
     {
       "requirement_id": "MJ-REQ-204.N01",
-      "result": "NOT_RUN",
-      "evidence": [],
-      "note": "Not implemented or verified in current milestones",
+      "result": "PASS",
+      "evidence": [
+        "docs/evidence/2026-12-06-email-notifications.json",
+        "docs/NOTIFICATIONS.md",
+        "tests/unit/test_email_provider.py",
+        "tests/unit/test_notification_configuration.py",
+        "tests/integration/test_notification_delivery.py"
+      ],
+      "note": "Scoped child acceptance candidate for issue #362. PR #1044 is merged; all seven Email source and contract-test blobs match origin/main 2868b4b058c1f11bbc14d2de66f9b99acb75a90f. Focused notification suite passed on rebased tree ce281235f8f712c2a1bb437fd2edad32a0e7e96f: 218 passed, 2 PostgreSQL-only skips, 9 subtests; CLI capabilities were rechecked. Email declares verified implicit TLS on port 465, SMTP AUTH, one recipient, generic plain text, bounded protocol I/O, and server-acceptance-only semantics. Read-only live validation and browser verification are not applicable. External SMTP sends stayed OFF. Limitations and last-tested evidence are pinned in the evidence record. Parent MJ-REQ-204 and sibling requirement statuses are unchanged; protected PR review and issue-owner acceptance remain pending, with hosted CI tracked on the PR.",
       "priority": "P6",
       "area": "web_api_analytics",
       "category": "major-feature"
@@ -4384,9 +4393,12 @@
     },
     {
       "requirement_id": "MJ-REQ-204.N03",
-      "result": "NOT_RUN",
-      "evidence": [],
-      "note": "Not implemented or verified in current milestones",
+      "result": "PARTIAL",
+      "evidence": [
+        "docs/evidence/2026-12-06-discord-notifications.json",
+        "docs/NOTIFICATIONS.md"
+      ],
+      "note": "Scoped N03 verification candidate on origin/main 6b12b477e8a80b2e191418d55126435ed5896d38: 205 notification unit tests and 9 subtests, 13 integration passed/2 PostgreSQL-only skipped, 5 connected Vitest tests, 2 Chromium tests, CLI capabilities and web build passed. Discord offers read-only Get Webhook with Token, but no configured credential was available; live GET remains NOT_RUN and no POST was made. N03 stays PARTIAL; parent MJ-REQ-204 is unchanged.",
       "priority": "P6",
       "area": "web_api_analytics",
       "category": "major-feature"

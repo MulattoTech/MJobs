@@ -90,4 +90,27 @@ describe('skill gap heatmap', () => {
     expect(html).toContain('Required; no approved profile evidence');
     expect(html).toContain('Application reported by you');
   });
+
+  it('visualizes raw gap, application, and interview counts on the scored-job scale', () => {
+    const html = renderToStaticMarkup(<SkillGapHeatmap status="ready" data={sample} />);
+
+    expect(html).toContain('aria-label="Evidence-gap frequency: 2 of 3 scored jobs"');
+    expect(html).toContain('aria-label="Application-reported gaps: 1 of 3 scored jobs"');
+    expect(html).toContain('aria-label="Interview-reported gaps: 1 of 3 scored jobs"');
+    expect(html).toContain('max="3" value="2"');
+    expect(html).toContain('max="3" value="1"');
+    expect(html).toContain('Heatmap bars show raw distinct-job counts on a shared scored-job scale');
+    expect(html).toContain('Priority order: interview-reported gaps, applied-reported gaps, required-gap frequency, then total gap frequency.');
+    expect(html).not.toContain('weighted score');
+  });
+
+  it('caps visual meter values at the number of scored jobs', () => {
+    const html = renderToStaticMarkup(<SkillGapHeatmap status="ready" data={{
+      ...sample,
+      skills: [{ ...sample.skills[0], no_evidence_interview_job_count: 9 }],
+    }} />);
+
+    expect(html).toContain('aria-label="Interview-reported gaps: 3 of 3 scored jobs"');
+    expect(html).toContain('max="3" value="3"');
+  });
 });
