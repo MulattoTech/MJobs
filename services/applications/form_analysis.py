@@ -1,16 +1,16 @@
 """Bounded read-only extraction of application form control metadata."""
 from __future__ import annotations
 
-import re
-
-from workers.operations import (
-    OperationCancelled, OperationControlUnavailable, OperationTimedOut,
-)
 from services.applications.semantic_fields import (
     map_semantic_field,
+    semantic_context_sensitivity,
     semantic_contract_version,
 )
-
+from workers.operations import (
+    OperationCancelled,
+    OperationControlUnavailable,
+    OperationTimedOut,
+)
 
 MAX_CONTROLS = 100
 MAX_OPTIONS = 100
@@ -26,18 +26,6 @@ _FORBIDDEN_KEYS = {
     "value", "current_value", "selected_value", "checked", "secret", "cookie",
     "credential", "password", "token", "answer",
 }
-_CREDENTIAL_TEXT = re.compile(
-    r"\b(password|passcode|credential|api[ _-]?key|token|cookie|secret|private[ _-]?key)\b",
-    re.I,
-)
-_SENSITIVE_TEXT = re.compile(
-    r"\b(race|ethnic\w*|gender|sex|sexual orientation|disabilit\w*|veteran\w*|relig\w*|"
-    r"date of birth|birth date|social security(?: number)?|ssn|national id|national origin|"
-    r"age|marital|citizenship|citizen|work authorization|eligible to work|right to work|"
-    r"visa|sponsorship|criminal|convict\w*|felon\w*|salary expectation\w*|"
-    r"conflict\w* of interest)\b",
-    re.I,
-)
 
 _DOM_METADATA_SCRIPT = r"""form => {
   // Rendered semantic text can be static copy or a current answer. Detect only
@@ -113,19 +101,7 @@ def _option_labels(values):
 
 
 def _sensitivity(field: dict) -> str:
-    if (field.get("input_type") or "").casefold() == "password":
-        return "CREDENTIAL"
-    parts = [
-        *field["labels"], field["name"], field["id"], field["placeholder"],
-        field["aria_label"], field["nearby_text"], field["section_heading"],
-        field["fieldset_legend"], *field["options"],
-    ]
-    text = " ".join(part for part in parts if part).casefold()
-    if _CREDENTIAL_TEXT.search(text):
-        return "CREDENTIAL"
-    if _SENSITIVE_TEXT.search(text):
-        return "SENSITIVE"
-    return "STANDARD"
+    return semantic_context_sensitivity(field)
 
 
 def analyze_controls(controls) -> dict:

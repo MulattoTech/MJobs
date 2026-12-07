@@ -2,19 +2,27 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import re
+import unicodedata
 from collections.abc import Mapping
-
+from pathlib import Path
 
 _TAXONOMY_PATH = Path(__file__).resolve().parents[2] / "contracts" / "semantic_field_taxonomy.v1.json"
 _SCHEMA = "mjobs.semantic-field-taxonomy"
 _VERSION = 1
 _NORMALIZE = re.compile(r"[^a-z0-9]+")
+_COMBINING_MARKS = re.compile(r"[\u0300-\u036f]")
 _SOURCES = (
-    "labels", "label", "name", "id", "placeholder", "aria_label",
-    "nearby_text", "section_heading", "fieldset_legend",
+    "labels", "label", "name", "id", "placeholder", "aria_label", "ariaLabel",
+    "nearby_text", "nearbyText", "section_heading", "sectionHeading",
+    "fieldset_legend", "fieldsetLegend",
 )
+
+
+def _normalize(value: str) -> str:
+    # Keep the Python and browser boundary/diacritic rules identical.
+    value = _COMBINING_MARKS.sub("", unicodedata.normalize("NFKD", value))
+    return _NORMALIZE.sub(" ", value.lower()).strip()
 
 
 def _load_taxonomy():
@@ -32,6 +40,25 @@ def _load_taxonomy():
             or any(not isinstance(offline_policy.get(key), int) or offline_policy[key] < 1
                    for key in ("max_cache_entries", "max_cache_bytes", "max_value_characters", "max_age_seconds"))):
         raise RuntimeError("The semantic form field taxonomy has an invalid offline policy")
+    context = raw.get("context_safety")
+    if (not isinstance(context, dict)
+            or not isinstance(context.get("credential_input_types"), list)
+            or not context["credential_input_types"]
+            or any(not isinstance(value, str) or not value.strip()
+                   for value in context["credential_input_types"])
+            or any(not isinstance(context.get(key), str) or not context[key]
+                   for key in ("credential_pattern", "sensitive_pattern"))):
+        raise RuntimeError("The semantic form field taxonomy has an invalid context policy")
+    try:
+        context_policy = {
+            "credential_input_types": frozenset(
+                value.lower() for value in context["credential_input_types"]
+            ),
+            "credential": re.compile(context["credential_pattern"], re.IGNORECASE),
+            "sensitive": re.compile(context["sensitive_pattern"], re.IGNORECASE),
+        }
+    except re.error as error:
+        raise RuntimeError("The semantic form field taxonomy has an invalid context policy") from error
     fields = {}
     for item in raw["fields"]:
         if (not isinstance(item, dict) or not isinstance(item.get("id"), str)
@@ -41,7 +68,7 @@ def _load_taxonomy():
                 or any(not isinstance(alias, str) or not alias.strip() for alias in item["aliases"])
                 or (item["offline_allowed"] and item["classification"] != "standard")):
             raise RuntimeError("The semantic form field taxonomy contains an invalid field")
-        aliases = tuple(_NORMALIZE.sub(" ", alias.casefold()).strip() for alias in item["aliases"])
+        aliases = tuple(_normalize(alias) for alias in item["aliases"])
         fields[item["id"]] = {
             "id": item["id"],
             "classification": item["classification"],
@@ -50,20 +77,17 @@ def _load_taxonomy():
         }
     if not fields:
         raise RuntimeError("The semantic form field taxonomy is empty")
-    return fields
+    return fields, context_policy
 
 
-_FIELDS = _load_taxonomy()
+_FIELDS, _CONTEXT_POLICY = _load_taxonomy()
 
 
 def semantic_contract_version() -> int:
     return _VERSION
 
 
-def map_semantic_field(metadata: Mapping) -> dict | None:
-    """Map safe control metadata to one unambiguous taxonomy entry."""
-    if not isinstance(metadata, Mapping):
-        return None
+def _metadata_values(metadata: Mapping) -> list[str]:
     values = []
     for source in _SOURCES:
         value = metadata.get(source)
@@ -71,22 +95,72 @@ def map_semantic_field(metadata: Mapping) -> dict | None:
             values.append(value)
         elif isinstance(value, (list, tuple)):
             values.extend(item for item in value if isinstance(item, str))
+    return values
+
+
+def semantic_context_sensitivity(metadata: Mapping) -> str:
+    """Classify the entire control context before offering a semantic match."""
+    if (not isinstance(metadata, Mapping) or metadata.get("unsafe_text_context") is True
+            or metadata.get("unsafeTextContext") is True or metadata.get("ambiguous") is True):
+        return "UNKNOWN"
+    declared = metadata.get("sensitivity", "STANDARD")
+    if not isinstance(declared, str) or declared not in {"STANDARD", "SENSITIVE", "CREDENTIAL"}:
+        return "UNKNOWN"
+    if declared == "CREDENTIAL" or any(
+        isinstance(metadata.get(key), str)
+        and metadata[key].strip().lower() in _CONTEXT_POLICY["credential_input_types"]
+        for key in ("input_type", "inputType", "type")
+    ):
+        return "CREDENTIAL"
+    values = _metadata_values(metadata)
+    options = metadata.get("options", [])
+    if not isinstance(options, (list, tuple)):
+        return "UNKNOWN"
+    for option in options:
+        if isinstance(option, str):
+            values.append(option)
+        elif isinstance(option, Mapping) and isinstance(option.get("label"), str):
+            values.append(option["label"])
+        else:
+            return "UNKNOWN"
+    text = _normalize(" ".join(values))
+    if _CONTEXT_POLICY["credential"].search(text):
+        return "CREDENTIAL"
+    if declared == "SENSITIVE" or _CONTEXT_POLICY["sensitive"].search(text):
+        return "SENSITIVE"
+    return "STANDARD"
+
+
+def map_semantic_field(metadata: Mapping) -> dict | None:
+    """Map safe control metadata to one unambiguous taxonomy entry."""
+    sensitivity = semantic_context_sensitivity(metadata)
+    if sensitivity not in {"STANDARD", "SENSITIVE"}:
+        return None
     matches = set()
-    for value in values:
-        text = _NORMALIZE.sub(" ", value.casefold()).strip()
+    for value in _metadata_values(metadata):
+        text = _normalize(value)
         if not text:
             continue
         padded = f" {text} "
-        candidate_lengths = {
-            item["id"]: max(
-                (len(alias.split()) for alias in item["aliases"] if f" {alias} " in padded),
-                default=0,
-            )
-            for item in _FIELDS.values()
-        }
-        longest = max(candidate_lengths.values(), default=0)
-        matches.update(field_id for field_id, length in candidate_lengths.items()
-                       if length == longest and length > 0)
+        candidates = []
+        for item in _FIELDS.values():
+            for alias in item["aliases"]:
+                needle = f" {alias} "
+                start = padded.find(needle)
+                while start >= 0:
+                    candidates.append((item["id"], start + 1, start + len(needle) - 1))
+                    start = padded.find(needle, start + 1)
+        # Only suppress a shorter alias contained in the same phrase (e.g.
+        # "address" inside "email address"). Separate concepts stay ambiguous.
+        furthest_start, furthest_end = -1, -1
+        for field_id, start, end in sorted(candidates, key=lambda span: (span[1], -span[2])):
+            if end > furthest_end or (start == furthest_start and end == furthest_end):
+                matches.add(field_id)
+            if end > furthest_end:
+                furthest_start, furthest_end = start, end
     if len(matches) != 1:
         return None
-    return _FIELDS[next(iter(matches))]
+    field = _FIELDS[next(iter(matches))]
+    if sensitivity == "SENSITIVE" and field["classification"] != "sensitive":
+        return None
+    return field

@@ -10,6 +10,11 @@ type TaxonomyField = {
 type Taxonomy = {
   schema: string;
   version: number;
+  context_safety: {
+    credential_input_types: string[];
+    credential_pattern: string;
+    sensitive_pattern: string;
+  };
   offline_policy: {
     opt_in_required: boolean;
     verified_entries_only: boolean;
@@ -48,15 +53,57 @@ export type OfflineCacheEntry = {
 const CACHE_KEYS = ['contract', 'contract_version', 'entries'] as const;
 const CACHE_ENTRY_KEYS = ['field_id', 'value', 'verified', 'captured_at_ms'] as const;
 const MAX_FIELD_ID_CHARACTERS = 80;
+const contextSafety = loadContextSafety();
 
 function normalize(value: string): string {
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+function loadContextSafety() {
+  const policy = taxonomy.context_safety;
+  if (!policy || !Array.isArray(policy.credential_input_types)
+    || !policy.credential_input_types.length
+    || policy.credential_input_types.some(value => typeof value !== 'string' || !value.trim())
+    || typeof policy.credential_pattern !== 'string' || !policy.credential_pattern
+    || typeof policy.sensitive_pattern !== 'string' || !policy.sensitive_pattern) return null;
+  try {
+    return {
+      credentialInputTypes: new Set(policy.credential_input_types.map(value => value.toLowerCase())),
+      credential: new RegExp(policy.credential_pattern, 'i'),
+      sensitive: new RegExp(policy.sensitive_pattern, 'i'),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function contextSensitivity(record: Record<string, unknown>, values: string[]) {
+  if (!contextSafety || record.unsafe_text_context === true
+    || record.unsafeTextContext === true || record.ambiguous === true) return 'UNKNOWN';
+  const declared = record.sensitivity === undefined ? 'STANDARD' : record.sensitivity;
+  if (typeof declared !== 'string' || !['STANDARD', 'SENSITIVE', 'CREDENTIAL'].includes(declared)) return 'UNKNOWN';
+  if (declared === 'CREDENTIAL' || ['input_type', 'inputType', 'type'].some(key =>
+    typeof record[key] === 'string' && contextSafety.credentialInputTypes.has(record[key].trim().toLowerCase()))) {
+    return 'CREDENTIAL';
+  }
+  const allValues = [...values];
+  const options = record.options === undefined ? [] : record.options;
+  if (!Array.isArray(options)) return 'UNKNOWN';
+  for (const option of options) {
+    if (typeof option === 'string') allValues.push(option);
+    else if (option && typeof option === 'object' && typeof option.label === 'string') allValues.push(option.label);
+    else return 'UNKNOWN';
+  }
+  const text = normalize(allValues.join(' '));
+  if (contextSafety.credential.test(text)) return 'CREDENTIAL';
+  if (declared === 'SENSITIVE' || contextSafety.sensitive.test(text)) return 'SENSITIVE';
+  return 'STANDARD';
+}
+
 function taxonomyFields(): TaxonomyField[] {
   if (taxonomy.schema !== TAXONOMY_SCHEMA || taxonomy.version !== TAXONOMY_VERSION
-    || !Array.isArray(taxonomy.fields) || !taxonomy.offline_policy
+    || !contextSafety || !Array.isArray(taxonomy.fields) || !taxonomy.offline_policy
     || taxonomy.offline_policy.opt_in_required !== true
     || taxonomy.offline_policy.verified_entries_only !== true
     || !Number.isInteger(taxonomy.offline_policy.max_cache_entries)
@@ -80,6 +127,8 @@ function matchMetadata(metadata: unknown): TaxonomyField | null {
     if (typeof value === 'string') values.push(value);
     else if (Array.isArray(value)) values.push(...value.filter((item): item is string => typeof item === 'string'));
   }
+  const sensitivity = contextSensitivity(record, values);
+  if (sensitivity !== 'STANDARD' && sensitivity !== 'SENSITIVE') return null;
 
   const matchedIds = new Set<string>();
   const fields = taxonomyFields();
@@ -87,23 +136,39 @@ function matchMetadata(metadata: unknown): TaxonomyField | null {
     const text = normalize(value);
     if (!text) continue;
     const padded = ` ${text} `;
-    const bestById = new Map<string, number>();
+    const candidates: Array<{ id: string; start: number; end: number }> = [];
     for (const field of fields) {
-      let bestLength = 0;
       for (const alias of field.aliases) {
         const normalizedAlias = normalize(alias);
-        if (normalizedAlias && padded.includes(` ${normalizedAlias} `)) {
-          bestLength = Math.max(bestLength, normalizedAlias.split(' ').length);
+        if (!normalizedAlias) continue;
+        const needle = ` ${normalizedAlias} `;
+        let start = padded.indexOf(needle);
+        while (start >= 0) {
+          candidates.push({ id: field.id, start: start + 1, end: start + needle.length - 1 });
+          start = padded.indexOf(needle, start + 1);
         }
       }
-      if (bestLength > 0) bestById.set(field.id, bestLength);
     }
-    const longest = Math.max(0, ...bestById.values());
-    for (const [id, length] of bestById) if (length === longest && length > 0) matchedIds.add(id);
+    // Suppress only a shorter alias contained within the same phrase.
+    // Independent concepts must remain ambiguous even if one alias is longer.
+    candidates.sort((left, right) => left.start - right.start || right.end - left.end);
+    let furthestStart = -1;
+    let furthestEnd = -1;
+    for (const candidate of candidates) {
+      if (candidate.end > furthestEnd || (candidate.start === furthestStart && candidate.end === furthestEnd)) {
+        matchedIds.add(candidate.id);
+      }
+      if (candidate.end > furthestEnd) {
+        furthestStart = candidate.start;
+        furthestEnd = candidate.end;
+      }
+    }
   }
 
   if (matchedIds.size !== 1) return null;
-  return fields.find(field => field.id === [...matchedIds][0]) || null;
+  const field = fields.find(field => field.id === [...matchedIds][0]);
+  if (!field || (sensitivity === 'SENSITIVE' && field.classification !== 'sensitive')) return null;
+  return field;
 }
 
 export function mapSemanticFormFields(metadata: unknown): Array<SemanticFieldMatch | null> {

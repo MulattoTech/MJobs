@@ -2,6 +2,48 @@ import { describe, expect, it } from 'vitest';
 import { mapSemanticFormFields, resolveOfflineCachedFields } from './semantic-form-mapper';
 
 describe('shared semantic form mapper', () => {
+  it.each([
+    'First name and sponsorship',
+    'Current company for travel',
+    'Current title and email',
+    'Email address and home address',
+    'Email address and address',
+    'Work authorization and country of residence',
+    'Are you authorized to work in this country? First name',
+  ])('withholds conflicting concepts in one metadata string: %s', label => {
+    expect(mapSemanticFormFields([{ label }])).toEqual([null]);
+  });
+
+  it('keeps a shorter alias contained within one unambiguous phrase', () => {
+    expect(mapSemanticFormFields([
+      { label: 'Email address' },
+      { label: 'Professional profile URL' },
+      { label: 'Fírst näme' },
+    ]).map(field => field?.field_id)).toEqual(['email', 'professional_profile_url', 'first_name']);
+  });
+
+  it.each([
+    { input_type: 'password' },
+    { inputType: ' password ' },
+    { type: 'password' },
+    { fieldset_legend: 'Voluntary disability status' },
+    { fieldsetLegend: 'Voluntary disability status' },
+    { nearby_text: 'Account password' },
+    { options: ['Prefer not to disclose citizenship'] },
+    { options: [{ label: 'Voluntary disability status', value: 'opaque' }] },
+    { name: 'first_name_password' },
+    { name: 'first_name_gender' },
+    { unsafe_text_context: true },
+    { ambiguous: true },
+    { sensitivity: 'UNKNOWN' },
+    { sensitivity: 'SENSITIVE' },
+    { sensitivity: ['STANDARD'] },
+  ])('withholds standard matches in unsafe or sensitive context: %j', context => {
+    expect(mapSemanticFormFields([
+      { name: 'first_name', label: 'First name', ...context },
+    ])).toEqual([null]);
+  });
+
   it('maps the versioned taxonomy and sends sensitive matches through review', () => {
     const fields = mapSemanticFormFields([
       { name: 'first_name', label: 'First name' },

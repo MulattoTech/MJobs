@@ -1,6 +1,11 @@
 {
   "schema": "mjobs.semantic-field-taxonomy",
   "version": 1,
+  "context_safety": {
+    "credential_input_types": ["password"],
+    "credential_pattern": "\\b(password|passcode|credential|api[ _-]?key|token|cookie|secret|private[ _-]?key)\\b",
+    "sensitive_pattern": "\\b(race|ethnic\\w*|gender|sex|sexual orientation|disabilit\\w*|veteran\\w*|relig\\w*|date of birth|birth date|social security(?: number)?|ssn|national id|national origin|age|marital|citizenship|citizen|work authorization|eligible to work|right to work|visa|sponsorship|criminal|convict\\w*|felon\\w*|salary expectation\\w*|conflict\\w* of interest)\\b"
+  },
   "offline_policy": {
     "opt_in_required": true,
     "verified_entries_only": true,
@@ -26,7 +31,7 @@
     {"id": "portfolio", "classification": "standard", "offline_allowed": true, "aliases": ["portfolio", "portfolio url", "personal website", "website"]},
     {"id": "current_company", "classification": "standard", "offline_allowed": true, "aliases": ["current company", "current employer", "current_company"]},
     {"id": "current_title", "classification": "standard", "offline_allowed": true, "aliases": ["current title", "current job title", "current position", "current_title"]},
-    {"id": "work_authorization", "classification": "sensitive", "offline_allowed": false, "aliases": ["work authorization", "authorized to work", "legally authorized to work", "eligible to work", "work_authorization"]},
+    {"id": "work_authorization", "classification": "sensitive", "offline_allowed": false, "aliases": ["work authorization", "authorized to work", "legally authorized to work", "authorized to work in this country", "eligible to work", "work_authorization"]},
     {"id": "sponsorship", "classification": "sensitive", "offline_allowed": false, "aliases": ["visa sponsorship", "sponsorship", "require sponsorship"]},
     {"id": "desired_salary", "classification": "sensitive", "offline_allowed": false, "aliases": ["desired salary", "salary expectation", "expected salary", "desired_salary"]},
     {"id": "travel", "classification": "sensitive", "offline_allowed": false, "aliases": ["willing to travel", "travel"]},
