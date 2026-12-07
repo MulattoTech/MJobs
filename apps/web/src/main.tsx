@@ -807,6 +807,8 @@ function App() {
     }
   }
   useEffect(() => {void api<{skills:SearchSkill[]}>('/search-skills').then(r=>setSkillOptions(r.skills)).catch(e=>setError(String(e)));void api<{operation_mode:OperationMode;notifications?:{enabled:boolean}}>('/settings').then(s=>{setOperationMode(s.operation_mode);setNotificationsEnabled(s.notifications?.enabled===true);}).catch(e=>setError(String(e)));void readiness();const timer=setInterval(()=>void readiness(),15000);return()=>{clearInterval(timer);readinessRequest.current?.abort();readinessRequest.current=null;};},[]);
+  // Invalidate the prior profile before starting reads for the current one.
+  useEffect(()=>{setDeadLetters([]);setDeadLetterCount(0);setAuditEvents([]);setCompanyDiscoveryActivity([]);setCompanyDiscoveryActivityError(false);setCompanyDiscoveryActivityLoading(false);++companyDiscoveryActivitySequence.current;setCompanyDiscoveryQueueItems([]);setCompanyDiscoveryQueueCounts({total:0,queued:0,running:0,succeeded:0,needs_review:0,cancelled:0,unknown:0});setCompanyDiscoveryQueueError(false);setCompanyDiscoveryQueueLoading(false);++companyDiscoveryQueueSequence.current;},[profileId]);
   useEffect(()=>{if(tab==='Activity'||tab==='Diagnostics'){void loadDeadLetters(profileId).catch(e=>setError(String(e)));void loadCompanyDiscoveryActivity(profileId);if(tab==='Activity'){void loadAuditHistory(profileId).catch(e=>setError(String(e)));void loadCompanyDiscoveryQueue(profileId);}}},[tab,profileId]);
   useEffect(()=>{
     let current=true;
@@ -848,7 +850,6 @@ function App() {
     });
     return ()=>{if(reviewQueueSequence.current===sequence)reviewQueueSequence.current++;};
   },[tab,profileId,apps]);
-  useEffect(()=>{setDeadLetters([]);setDeadLetterCount(0);setAuditEvents([]);setCompanyDiscoveryActivity([]);setCompanyDiscoveryActivityError(false);setCompanyDiscoveryActivityLoading(false);++companyDiscoveryActivitySequence.current;setCompanyDiscoveryQueueItems([]);setCompanyDiscoveryQueueCounts({total:0,queued:0,running:0,succeeded:0,needs_review:0,cancelled:0,unknown:0});setCompanyDiscoveryQueueError(false);setCompanyDiscoveryQueueLoading(false);++companyDiscoveryQueueSequence.current;},[profileId]);
   useEffect(()=>{
     let current=true;const selected=profileId;const defaults=defaultAnswerConfidencePolicy();
     setAnswerConfidencePolicy(defaults);setAnswerConfidencePolicyDraft(defaults);setAnswerConfidencePolicyProfileId('');
