@@ -640,3 +640,4 @@ fc322c6b3e5d8c694bb5502acb0a8b255e7acec8:docs/evidence/2026-11-07-ref002-bounded
 # Evidence entry is the SHA-256 digest of a test source file, not a credential.
 # Evidence entry is the SHA-256 digest of a test source file, not a credential.
 # Reviewed duplicate evidence commit: line 45 is the matching SHA-256 of the test file, not an API key.
+# Reviewed false positive: taxonomy field identifier, not a client credential.

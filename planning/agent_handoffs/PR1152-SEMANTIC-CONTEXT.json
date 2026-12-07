@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "task_id": "PR1152-SEMANTIC-CONTEXT",
+  "objective": "Repair shared semantic mapper ambiguity and credential/sensitive context handling for MJ-REF-019 (#389).",
+  "owner": "ChatGPT-Web mcp_transport",
+  "branch": "repair/pr1152-semantic-context",
+  "head_sha": "d5a83d0a0f243123dd2c20bcd7debdfe213a3596",
+  "routing_state": "VERIFY",
+  "next_action": "Independent integration-owner review and current publication gates. Canonical acceptance remains PARTIAL; no live provider filling or cache persistence is implemented.",
+  "created_at": "2026-12-07T15:46:21.141736+00:00",
+  "requirements": [],
+  "tests": [
+    {
+      "command": "Final mapping source: 6 Python tests and 22 subtests; 28 browser mapper tests; mapper and test Ruff checks PASS.",
+      "result": "PASS"
+    },
+    {
+      "command": "Broader form analysis/review/adapter suite passed 181 tests and 147 subtests before the final equivalent alias traversal refinement; private evidence records 9 PostgreSQL skips separately.",
+      "result": "PASS"
+    },
+    {
+      "command": "PostgreSQL-dependent cases: test PostgreSQL URL unavailable. Live provider/extension filling and cache persistence remain outside this library scope.",
+      "result": "NOT_RUN"
+    }
+  ],
+  "blockers": [
+    "Three pre-existing form_analysis.py Ruff findings remain; comparison against the exact public head shows no introduced findings. Hosted gates and independent repair review remain pending."
+  ]
+}

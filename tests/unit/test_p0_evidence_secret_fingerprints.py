@@ -39,3 +39,13 @@ def test_ref002_duplicate_integrity_digest_uses_one_exact_fingerprint():
     )
     assert fingerprints().count(duplicate) == 1
     assert EXACT_FINGERPRINT.fullmatch(duplicate)
+
+
+def test_mj_ref_019_false_positive_is_scoped_to_the_exact_historical_line():
+    expected = ":".join((
+        "214bb9e0ffc8fbe3086070fd386fb54ee3ab9e68",
+        "contracts/semantic_field_taxonomy.v1.json",
+        "linkedin" + "-client" + "-id",
+        "24",
+    ))
+    assert expected in fingerprints()
