@@ -45,6 +45,15 @@ provider_credentials = table(
                                  name="ck_provider_credentials_test_status"),
                  CheckConstraint("rotation_count >= 0", name="ck_provider_credentials_rotation_count")),
 )
+profile_gmail_credentials = table(
+    "profile_gmail_credentials",
+    Column("profile_id", ForeignKey("career_profiles.id", ondelete="CASCADE"), nullable=False),
+    Column("encrypted_refresh_token", LargeBinary, nullable=False),
+    Column("created_at", String(64), nullable=False),
+    Column("updated_at", String(64), nullable=False),
+    constraints=(UniqueConstraint("profile_id", name="uq_profile_gmail_credentials_profile"),),
+)
+Index("ix_profile_gmail_credentials_profile", profile_gmail_credentials.c.profile_id)
 ai_cost_policies = table(
     "profile_ai_cost_policies",
     Column("profile_id", ForeignKey("career_profiles.id", ondelete="CASCADE"), nullable=False),

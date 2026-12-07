@@ -2786,12 +2786,14 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     from apps.api.profile_restore import create_profile_restore_router
     from apps.api.pipeline_workbench import create_pipeline_workbench_router
     from apps.api.email_status import create_email_status_router
+    from apps.api.gmail_verification import create_gmail_verification_router
     app.include_router(create_application_rehearsal_router(store))
     app.include_router(create_profile_restore_router(store, output_dir))
     app.include_router(create_pipeline_workbench_router(
         store, prepare_callback=lambda values, connection: prepare_application(
             ApplicationInput(**values), operation_connection=connection)))
     app.include_router(create_email_status_router(store))
+    app.include_router(create_gmail_verification_router(store))
 
     web = Path(__file__).resolve().parents[1] / "web" / "dist"
     if web.is_dir():
