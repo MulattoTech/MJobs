@@ -7,7 +7,7 @@ import re
 import threading
 from contextlib import asynccontextmanager
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from time import monotonic
 from typing import Literal, Annotated
@@ -2149,6 +2149,17 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
         except ValueError as error:
             status = 409 if "already used for different content" in str(error) else 422
             raise HTTPException(status, str(error)) from None
+
+    @app.get("/profiles/{profile_id}/advisor/company-report")
+    def advisor_company_report_read(
+            profile_id: str,
+            start_date: date = Query(...),
+            end_date: date = Query(...)):
+        from services.tracking.advisor_company_report import advisor_company_report
+        try:
+            return advisor_company_report(store, profile_id, start_date, end_date)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
 
     @app.get("/duplicate-reviews")
     def duplicate_reviews(state: str | None = Query(default=None, max_length=64)):
