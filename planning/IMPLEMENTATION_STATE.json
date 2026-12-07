@@ -220,10 +220,12 @@
     "MJ-REQ-199",
     "MJ-REQ-206",
     "MJ-REQ-188",
-    "MJ-REQ-192"
+    "MJ-REQ-192",
+    "MJ-REQ-202"
   ],
   "active_prs": [],
   "tests_passed": [
+    "MJ-REQ-202 source attribution: API integration 2/2; affected frontend tests 6/6; full web suite 1,299 tests across 167 files; npm build, frontend lint (318 files), catalogue/progress/agent-skills validators, ownership-index check, repository-policy check, and 7-page static-site build passed.",
     "28 domain/control-plane unit tests",
     "Live backlog synchronization: 366 mapped; rerun 0 created",
     "Catalogue validation: PASS",
@@ -585,6 +587,7 @@
     "Filtered tests/unit run (excluding POSIX-only test_host_release_deploy.py): 6574 passed, 49 skipped, 23 failed. Failures: test_cli_verification_modes slow-drip header fixture; protected-config filesystem suite; public-site Markdown suite; remote-provider cancellation (Azure/local); shard-evidence and unit-sharding subprocess fixtures. No operation-progress test failed."
   ],
   "tests_not_run": [
+    "MJ-REQ-202 broad Python unit suite has no passing full-suite result on this Windows host: tests/unit/test_host_release_deploy.py cannot collect because fcntl is unavailable; the compatible subset reached 2,533 passed, 14 skipped and 1,617 subtests before unchanged baseline test_cli_verification_modes::test_real_slow_drip_is_stopped_by_absolute_runtime_deadline[headers] failed. It reproduces alone because the 250 ms fixture deadline expires before loopback accept. The first hosted Repository / policy and docs check failed because the generated ownership index omitted the new AREA contract; the index was regenerated and local policy/site checks now pass. New-head hosted checks and independent review remain pending.",
     "Remaining full-spec integrations and product/release requirements",
     "Production external employer-site fetching and external search-provider/API calls.",
     "HTML-signature and network-observed endpoint ATS detection (MJ-REQ-064 remains PARTIAL).",

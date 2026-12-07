@@ -329,6 +329,36 @@ def check_required_ci(root: Path) -> list[str]:
     return errors
 
 
+def check_acceptance_dashboard_gate(root: Path) -> list[str]:
+    """Keep generated progress validation mandatory, independent of path diffs."""
+    path = root / '.github/workflows/ci.yml'
+    try:
+        doc = yaml.load(path.read_text('utf-8'), Loader=yaml.BaseLoader)
+    except (OSError, yaml.YAMLError):
+        return ['ci.yml: cannot inspect acceptance dashboard gate']
+    jobs = doc.get('jobs', {}) if isinstance(doc, dict) else {}
+    python_job = jobs.get('python', {}) if isinstance(jobs, dict) else {}
+    steps = python_job.get('steps', []) if isinstance(python_job, dict) else []
+    if not isinstance(steps, list):
+        return ['ci.yml: Python steps must be a list for acceptance dashboard gate']
+
+    command = 'python -m tools.verification.progress_dashboard --check'
+    dashboard_steps = [
+        step for step in steps
+        if isinstance(step, dict)
+        and command in [line.strip() for line in str(step.get('run', '')).splitlines()]
+    ]
+    if len(dashboard_steps) != 1:
+        return ['ci.yml: missing unique progress dashboard freshness command']
+    dashboard_step = dashboard_steps[0]
+    if dashboard_step.get('if') is not None or python_job.get('if') is not None:
+        return ['ci.yml: progress dashboard freshness check must be unconditional']
+    if any(step.get('continue-on-error') not in (None, False, 'false')
+           for step in (python_job, dashboard_step)):
+        return ['ci.yml: progress dashboard freshness failure must fail CI']
+    return []
+
+
 def check_private_paths(root: Path) -> list[str]:
     result = subprocess.run(['git', '-C', str(root), 'ls-files', '-z'], capture_output=True, check=True)
     errors = []
@@ -348,7 +378,8 @@ def main() -> int:
     from tools.ownership_index import check_index
     ownership_current, ownership_message = check_index(root)
     errors = (check_markdown(root, DOCS) + check_workflows(root)
-              + check_required_ci(root) + check_private_paths(root)
+              + check_required_ci(root) + check_acceptance_dashboard_gate(root)
+              + check_private_paths(root)
               + ([] if ownership_current else [ownership_message]))
     for error in errors:
         print(error)

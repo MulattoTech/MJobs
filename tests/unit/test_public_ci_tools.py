@@ -3,7 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.ci.check_repository import check_markdown, check_required_ci, check_workflows
+from tools.ci.check_repository import (
+    check_acceptance_dashboard_gate,
+    check_markdown,
+    check_required_ci,
+    check_workflows,
+)
 from tools.ci.release_gate import unmet
 from tools.ci.run_shard import select_files, weighted_groups
 from tools.ci.test_summary import summarize
@@ -142,6 +147,60 @@ class PublicCITests(unittest.TestCase):
         folder.mkdir(parents=True)
         (folder / 'good.yml').write_text('on: pull_request\npermissions: {contents: read}\njobs:\n  good:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n      - run: echo pass\n')
         self.assertEqual(check_workflows(self.root), [])
+
+    def write_acceptance_dashboard_workflow(
+        self, *, include_check=True, condition=False, continue_on_error=False,
+    ):
+        folder = self.root / '.github/workflows'
+        folder.mkdir(parents=True, exist_ok=True)
+        steps = []
+        if include_check:
+            step = '      - name: Validate generated progress\n'
+            if condition:
+                step += "        if: steps.acceptance.outputs.changed == 'true'\n"
+            if continue_on_error:
+                step += '        continue-on-error: true\n'
+            step += '        run: python -m tools.verification.progress_dashboard --check\n'
+            steps.append(step)
+        (folder / 'ci.yml').write_text(
+            'jobs:\n  python:\n    steps:\n' + ''.join(steps), encoding='utf-8'
+        )
+
+    def test_dashboard_freshness_workflow_gate_accepts_unconditional_check(self):
+        self.write_acceptance_dashboard_workflow()
+
+        self.assertEqual(check_acceptance_dashboard_gate(self.root), [])
+
+    def test_dashboard_freshness_workflow_gate_rejects_missing_check(self):
+        self.write_acceptance_dashboard_workflow(include_check=False)
+
+        self.assertTrue(check_acceptance_dashboard_gate(self.root))
+
+    def test_dashboard_gate_rejects_conditional_skipping_of_generated_view_validation(self):
+        # A generated dashboard/card edit can be stale without changing either
+        # canonical matrix. The mandatory verifier cannot be selected by that diff.
+        self.write_acceptance_dashboard_workflow(condition=True)
+
+        errors = check_acceptance_dashboard_gate(self.root)
+
+        self.assertTrue(errors, "The mandatory dashboard check must not be skipped")
+
+    def test_dashboard_freshness_failure_must_not_be_ignored(self):
+        self.write_acceptance_dashboard_workflow(continue_on_error=True)
+
+        errors = check_acceptance_dashboard_gate(self.root)
+
+        self.assertTrue(any('must fail CI' in error for error in errors), errors)
+
+    def test_printing_dashboard_command_does_not_count_as_verification(self):
+        self.write_acceptance_dashboard_workflow()
+        path = self.root / '.github/workflows/ci.yml'
+        path.write_text(path.read_text(encoding='utf-8').replace(
+            'run: python -m tools.verification.progress_dashboard --check',
+            'run: echo python -m tools.verification.progress_dashboard --check',
+        ), encoding='utf-8')
+
+        self.assertTrue(check_acceptance_dashboard_gate(self.root))
 
     def write_required_ci_contract(self):
         workflows = self.root / '.github/workflows'

@@ -1838,6 +1838,15 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
         except ValueError as error:
             raise HTTPException(409, str(error)) from None
 
+    @app.get("/analytics/source-attribution")
+    def source_attribution_analytics(profile_id: str = Query(min_length=1, max_length=128)):
+        try:
+            store.profile(profile_id)
+        except NoResultFound:
+            raise HTTPException(404, "Profile not found") from None
+        from services.analytics.source_attribution import source_attribution_analytics
+        return source_attribution_analytics(store, profile_id)
+
     @app.get("/jobs")
     def jobs(request: Request, profile_id: str | None = None, q: str = Query(default="", max_length=200),
              title: str = Query(default="", max_length=200),

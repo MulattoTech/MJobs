@@ -2995,7 +2995,42 @@
       "status": "IN_PROGRESS",
       "branch": "orchestrator/freshness-metrics/root",
       "draft_until_verified": true,
-      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting. Local implementation for MJ-REQ-203 is tested at source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229 on orchestrator/freshness-metrics/root. Reviewer A/B reported provisional product-code APPROVE and independent validator #5 reported focused tests successful; these do not constitute formal acceptance. No external PR or publication exists. Canonical acceptance remains NOT_RUN, not PASS; this note records only the MJ-REQ-203 local slice and does not certify the other bundled requirements. MJ-REQ-201 is split into its own focused analytics report/UI PR. Keep source attribution, freshness, and notifications scoped to their own criteria."
+      "notes": "Keep this PR coherent; split further if the diff becomes broad or cross-cutting. Local implementation for MJ-REQ-203 is tested at source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229 on orchestrator/freshness-metrics/root. Reviewer A/B reported provisional product-code APPROVE and independent validator #5 reported focused tests successful; these do not constitute formal acceptance. No external PR or publication exists. Canonical acceptance remains NOT_RUN, not PASS; this note records only the MJ-REQ-203 local slice and does not certify the other bundled requirements. MJ-REQ-201 is split into its own focused analytics report/UI PR. Keep source attribution, freshness, and notifications scoped to their own criteria.",
+      "slice_history": [
+        {
+          "name": "Source attribution analytics",
+          "issue": 203,
+          "requirement_id": "MJ-REQ-202",
+          "status": "PUBLISHED_HOSTED_PENDING",
+          "publication_state": "PR_OPEN",
+          "pr": 1136,
+          "pr_url": "https://github.com/MulattoTech/MJobs/pull/1136",
+          "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+          "branch": "orchestrator/source-attribution/mj-req-202",
+          "depends_on": [],
+          "parent_dependencies_preserved": [
+            "MJ-PR-054",
+            "MJ-PR-043"
+          ],
+          "owned_paths": [
+            "services/analytics/source_attribution.py",
+            "services/analytics/__init__.py",
+            "apps/api/main.py",
+            "tests/integration/test_source_attribution_analytics.py",
+            "apps/web/src/source-attribution-analytics.tsx",
+            "apps/web/src/source-attribution-analytics.test.tsx",
+            "apps/web/src/navigation.tsx",
+            "apps/web/src/navigation.analytics.test.tsx",
+            "apps/web/src/main.tsx",
+            "apps/web/src/main.characterization.test.ts",
+            "services/analytics/AREA.md",
+            "docs/OWNERSHIP_INDEX.json"
+          ],
+          "acceptance": "Expose per-job earliest observed discovery source and time from persisted source-value candidate observations; report the saved authoritative selected posting and authority; report the profile's selected application route source; rank discovery speed only across jobs observed by multiple named sources, with ties and sample sizes explicit. Missing or ambiguous evidence remains unknown, and source endpoints/raw posting data are not exposed.",
+          "rationale": "The existing records support a read-only projection without schema changes. This issue-specific slice keeps the umbrella MJ-PR-055 requirements and original dependencies intact.",
+          "verification": "API integration 2/2 and affected frontend tests 6/6 PASS; full web suite 1,299 tests across 167 files PASS; web production build and frontend lint (318 files) PASS; catalogue, progress, agent-skills, ownership-index, repository-policy, static-site, commit-provenance and diff validators PASS. Broad Windows unit suite is not a full pass: it stops at an unchanged baseline 250ms loopback readiness fixture; the fcntl-dependent host-release module cannot collect. The first hosted policy check found the missing generated ownership index; the index is now regenerated and local repository policy passes. Await checks for the updated head and independent review."
+        }
+      ]
     },
     {
       "id": "MJ-PR-056",
