@@ -900,23 +900,13 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
                         connection, company_id, provider=source["provider"], tenant_identifier=source["tenant"],
                         confidence=0.9, evidence=["configured public job source adapter"],
                     )
-                existing_company_source = connection.execute(select(m.company_sources).where(
-                    m.company_sources.c.company_id == company_id,
-                    m.company_sources.c.provider == source["provider"],
-                    m.company_sources.c.tenant == source["tenant"],
-                    m.company_sources.c.career_url.is_(None),
-                    m.company_sources.c.endpoint == batch.endpoint,
-                ).order_by(m.company_sources.c.id).limit(1)).mappings().one_or_none()
                 company_source = upsert_company_job_source(
                     connection, company_id=company_id, provider=source["provider"], tenant_identifier=source["tenant"],
                     public_api_url=batch.endpoint if strategy in {"API", "PUBLIC_JSON"} else None,
                     feed_url=batch.endpoint if strategy == "FEED" else None,
                     search_url=batch.endpoint if strategy in {"PUBLIC_HTML", "BROWSER"} else None,
-                    collection_strategy=strategy, confidence=0.9 if tenant_record else 0.45,
-                    enabled=existing_company_source["enabled"] if existing_company_source else True,
-                    priority=existing_company_source["priority"] if existing_company_source else "NORMAL",
-                    discovered_automatically=(existing_company_source["discovered_automatically"]
-                                               if existing_company_source else False),
+                    collection_strategy=strategy, confidence=0.9 if tenant_record else 0.45, enabled=True,
+                    priority="NORMAL", discovered_automatically=False, preserve_controls=True,
                     ats_tenant_id=tenant_record["id"] if tenant_record else None,
                     last_validation=timestamp, last_success=timestamp,
                 )

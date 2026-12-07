@@ -1,26 +1,32 @@
 """Integration and contract tests for the Remotive global job-source adapter (MJ-REQ-017.S08)."""
-from pathlib import Path
 import tempfile
 import threading
 import time
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import httpx
-from workers.operations import OperationCancelled
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from apps.api.main import create_app
 from packages.persistence import models as m
 from packages.persistence.store import Store
+from services.company_discovery.sources import upsert_company_job_source
+from services.discovery.sources.collect import collect_source, configure_source
 from services.discovery.sources.contract import (
-    CollectionStrategy, SearchBatch, SourceCapabilities, SourceCapability,
-    SourceCompany, SourceItem,
+    CollectionStrategy,
+    SearchBatch,
+    SourceCapabilities,
+    SourceCapability,
+    SourceCompany,
+    SourceItem,
 )
-from services.discovery.sources.remotive import Remotive, SourceError, plain_text
-from services.discovery.sources.collect import configure_source, collect_source
 from services.discovery.sources.registry import source_adapter
+from services.discovery.sources.remotive import Remotive, SourceError, plain_text
 from tests.integration.test_spine import PROFILE
+from workers.operations import OperationCancelled
 
 RAW_REMOTIVE_PAYLOAD = {
     "0-legal-notice": "Remotive API is free for personal use.",
@@ -78,6 +84,46 @@ class RemotiveTests(unittest.TestCase):
         self.assertEqual(request.url.host, "remotive.com")
         self.assertEqual(request.url.path, "/api/remote-jobs")
         return httpx.Response(200, json=RAW_REMOTIVE_PAYLOAD)
+
+    def test_refresh_preserves_controls_changed_at_upsert_boundary(self):
+        """A refresh must not replay a stale snapshot of explicit user choices."""
+        source_id = configure_source(self.store, "default", provider="remotive")
+        transport = httpx.MockTransport(self.transport)
+        collect_source(self.store, source_id, "fixture", transport=transport)
+        with self.store.engine.begin() as connection:
+            sources = list(connection.execute(select(m.company_sources).where(
+                m.company_sources.c.collector_source_id == source_id,
+            ).order_by(m.company_sources.c.id)).mappings())
+            selected = dict(sources[0])
+            sibling = dict(sources[1])
+            connection.execute(update(m.job_sources).where(
+                m.job_sources.c.id == source_id,
+            ).values(last_attempt="2000-01-01T00:00:00+00:00"))
+        changes = []
+
+        def refresh_after_choice(connection, **kwargs):
+            if kwargs["company_id"] == selected["company_id"]:
+                # Model an already-admitted preference change immediately before
+                # persistence. SQLite's outer writer lock serializes real writers;
+                # PostgreSQL additionally needs the source-row lock in the helper.
+                connection.execute(update(m.company_sources).where(
+                    m.company_sources.c.id == selected["id"],
+                ).values(enabled=False, priority="USER_PINNED"))
+                changes.append(selected["id"])
+            return upsert_company_job_source(connection, **kwargs)
+
+        with patch("services.discovery.sources.collect.upsert_company_job_source", refresh_after_choice):
+            collect_source(self.store, source_id, "fixture", transport=transport)
+
+        self.assertEqual(changes, [selected["id"]])
+        with self.store.engine.connect() as connection:
+            current = {row["id"]: dict(row) for row in connection.execute(
+                select(m.company_sources).where(m.company_sources.c.collector_source_id == source_id),
+            ).mappings()}
+        self.assertFalse(current[selected["id"]]["enabled"])
+        self.assertEqual(current[selected["id"]]["priority"], "USER_PINNED")
+        for field in ("enabled", "priority", "origin", "discovered_automatically"):
+            self.assertEqual(current[sibling["id"]][field], sibling[field])
 
     def test_search_contract_and_multi_company_attribution(self):
         adapter = Remotive(transport=httpx.MockTransport(self.transport))

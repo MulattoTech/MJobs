@@ -1,7 +1,7 @@
 """Durable employer ATS tenant, source, and company relationship tests."""
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -12,6 +12,8 @@ from packages.persistence.store import Store, upsert
 from services.company_discovery.sources import (
     link_company_parent,
     register_ats_tenant,
+    set_company_source_enabled,
+    set_company_source_pin,
     set_company_source_watch,
     upsert_company_job_source,
 )
@@ -128,6 +130,35 @@ class CompanySourceTests(unittest.TestCase):
         self.assertEqual(refreshed["id"], initial["id"])
         self.assertEqual(refreshed["origin"], "AUTO_DISCOVERED")
         self.assertEqual(refreshed["priority"], "LOW")
+
+    def test_collection_refresh_preserves_controls_without_changing_explicit_upsert(self):
+        initial = upsert_company_job_source(
+            self.store, company_id="acme", provider="greenhouse", tenant_identifier="acme",
+            public_api_url="https://boards-api.greenhouse.io/v1/boards/acme/jobs",
+            discovered_automatically=True, priority="HIGH",
+        )
+        set_company_source_watch(self.store, initial["id"], watched=True)
+        set_company_source_pin(self.store, initial["id"], pinned=True)
+        before = set_company_source_enabled(self.store, initial["id"], enabled=False)
+        refreshed = upsert_company_job_source(
+            self.store, company_id="acme", provider="greenhouse", tenant_identifier="acme",
+            public_api_url="https://boards-api.greenhouse.io/v1/boards/acme/jobs",
+            enabled=True, priority="NORMAL", discovered_automatically=False,
+            preserve_controls=True, last_validation="2026-12-07T00:00:00+00:00",
+        )
+        self.assertEqual(refreshed["id"], initial["id"])
+        for field in ("enabled", "priority", "origin", "discovered_automatically"):
+            self.assertEqual(refreshed[field], before[field])
+        self.assertEqual(refreshed["last_validation"], "2026-12-07T00:00:00+00:00")
+
+        explicit = upsert_company_job_source(
+            self.store, company_id="acme", provider="greenhouse", tenant_identifier="acme",
+            public_api_url="https://boards-api.greenhouse.io/v1/boards/acme/jobs",
+            enabled=True, priority="LOW", discovered_automatically=False,
+        )
+        self.assertTrue(explicit["enabled"])
+        self.assertEqual(explicit["priority"], "LOW")
+        self.assertFalse(explicit["discovered_automatically"])
 
     def test_unwatched_automatic_source_returns_to_automatic_classification(self):
         source = upsert_company_job_source(
