@@ -25,6 +25,7 @@ from cli.live_feedback import capture_redacted_screenshot
 from cli.acceptance_audit import application_audit_trace
 from cli.compose_recovery import collect_persisted_job_inventory
 from cli import local_persistence_acceptance as persistence
+from cli.ui_navigation import navigate_to_tab
 from cli.ui_e2e_jobs_journey import (
     build_observation, run_fixture_job_observations, validate_run_id,
 )
@@ -34,6 +35,8 @@ _SAFE_OPERATION_ID = re.compile(r"[a-f0-9]{64}\Z")
 _SAFE_OPERATION_ERROR = re.compile(r"[A-Z][A-Z0-9_]{0,63}\Z")
 _SAFE_REQUEST_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 REMOTE_IT_SEARCH_TITLE = "IT Support Specialist"
+
+
 _SAFE_ERROR_TYPE_CATEGORIES = {
     "AssertionError": "BUILTIN_ASSERTION_ERROR",
     "AttributeError": "BUILTIN_ATTRIBUTE_ERROR",
@@ -1454,7 +1457,7 @@ def run(base_url, evidence_path, onboarding=False, acceptance_run_id=None,
         page.on("pageerror", lambda failure: failures.append(str(failure)))
 
         def navigation(name):
-            page.get_by_role("navigation").get_by_role("button", name=name).click()
+            navigate_to_tab(page, name)
 
         def request(path):
             response = context.request.get(base_url + path)
@@ -1490,7 +1493,7 @@ def run(base_url, evidence_path, onboarding=False, acceptance_run_id=None,
                 preview = page.get_by_role("region", name="Resume keyword alignment preview", exact=True)
                 preview.get_by_role("button", name="Preview keyword alignment", exact=True).click()
                 expect(preview.get_by_role("status")).to_contain_text("Read-only preview")
-            prepare_button = page.get_by_role("button", name="Prepare documents", exact=True)
+            prepare_button = page.get_by_role("button", name="Prepare Application", exact=True)
             if (acceptance_run_id is not None and onboarding
                     and first_prepare["lineage"] is None):
                 with page.expect_response(lambda response:
@@ -3326,7 +3329,7 @@ def run(base_url, evidence_path, onboarding=False, acceptance_run_id=None,
                     },
                     stage_lineage={**final_lineage, "step": 53},
                 )
-            navigation('Profile')
+            navigation('Documents')
             base_resumes_before_library=request('/profiles/'+profile_id+'/resumes')['resumes']
             library=page.get_by_role('region', name='Document library', exact=True)
             library.get_by_label('Document type', exact=True).select_option('CERTIFICATION')

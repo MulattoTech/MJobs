@@ -2590,9 +2590,11 @@
     },
     {
       "requirement_id": "MJ-REQ-201",
-      "result": "NOT_RUN",
-      "evidence": [],
-      "note": "Not implemented or verified in current milestones",
+      "result": "PARTIAL",
+      "evidence": [
+        "docs/evidence/2026-12-06-mj-req-201-analytics.json"
+      ],
+      "note": "Analytics API and connected dashboard are locally verified at f46b34df1a936df13602d5431ead42167afa9a53. Focused backend and full web checks pass. A preliminary broad Python run exposed unrelated Windows/POSIX process and protected-filesystem failures; browser smoke, hosted PR checks, and independent review remain pending, so the whole requirement is not marked PASS.",
       "priority": "P5",
       "area": "web_api_analytics",
       "category": "major-feature"
@@ -2639,9 +2641,10 @@
       "requirement_id": "MJ-REQ-206",
       "result": "PARTIAL",
       "evidence": [
-        "docs/evidence/2026-09-30-user-testing.md"
+        "docs/evidence/2026-09-30-user-testing.md",
+        "docs/evidence/2026-12-06-real-time-operation-progress.json"
       ],
-      "note": "Scoped local user-testing behavior verified; broader source/UI/document/product clauses remain open",
+      "note": "Source 2629915aa639288b271ce0d8215db1f245a75c7c adds profile-scoped operation progress SSE with a bounded safe snapshot and a live browser update. API 9, operation unit/lifecycle 12 plus 34 subtests, browser 1, web 1299, build, and validators passed (docs/evidence/2026-12-06-real-time-operation-progress.json). UI falls back to GET with 2s active and 30s idle intervals. Overall remains PARTIAL: broader source/UI/document/product clauses and hosted verification remain open.",
       "priority": "P5",
       "area": "web_api_analytics",
       "category": "major-feature"

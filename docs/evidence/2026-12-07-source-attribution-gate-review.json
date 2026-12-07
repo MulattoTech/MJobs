@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "requirement_id": "MJ-REQ-202",
+  "source_pr": 1136,
+  "reviewed_source_head": "2c907037ff4e239ee13fe4ea49d7b0a8bcc8638e",
+  "observed_at": "2026-12-07T15:50:29.891Z",
+  "status": "TARGETED_GATE_REPAIR_TESTED_AWAITING_INDEPENDENT_REVIEW",
+  "problem": "The proposed CI condition selected dashboard verification only for changes to two acceptance matrices. A generated-view-only change bypassed validation despite the real progress verifier reporting STALE.",
+  "change": [
+    "Restore the unconditional progress_dashboard --check in CI and the always-required changed-file verification plan.",
+    "Require the actual dashboard verification command and reject conditional execution or ignored failures in the repository policy checker.",
+    "Retain the canonical matrix diff helper as a diagnostic only; it cannot select or skip mandatory verification.",
+    "Add a focused existing-API cancellation regression for the Analytics view. No product service or component behavior needed repair for that probe."
+  ],
+  "verification": {
+    "failing_first": {
+      "policy_test_failed": 1,
+      "log_sha256": "65b71bc360b84b67a1f931e1192e885ad61bddefa7f12f01d8ed84bb7eadcdf0",
+      "real_generated_view_probe": {
+        "changed_paths": [
+          "docs/PROGRESS_DASHBOARD.md"
+        ],
+        "detector_paths": [],
+        "dashboard_check_exit": 1,
+        "dashboard_check_output": "Progress dashboard: STALE"
+      }
+    },
+    "after": {
+      "python_tests_passed": 47,
+      "python_subtests_passed": 54,
+      "vitest_tests_passed": 7,
+      "typecheck": "PASS",
+      "repository_policy": "PASS",
+      "catalogue": "PASS",
+      "progress_validate": "PASS",
+      "reference_provenance": "PASS",
+      "diff_check": "PASS",
+      "python_log_sha256": "f47f67993d889612545b6aa2978e210e992c004bd7d31dcf556d54c9eb32facc",
+      "vitest_log_sha256": "599f11dc788294b0d5ec3ced2b3d4f2130d5c8082a8c120f02a892565f793507"
+    },
+    "workflow_restored_exactly_to_source_base": true,
+    "supported_input_probe": {
+      "cases": [
+        {
+          "case": "normalized_list",
+          "persisted": false,
+          "error": "ValueError",
+          "code": "SOURCE_VALUE_BUNDLE_INVALID"
+        },
+        {
+          "case": "attributes_list",
+          "persisted": false,
+          "error": "ValueError",
+          "code": "SOURCE_VALUE_BUNDLE_INVALID"
+        },
+        {
+          "case": "provider_list",
+          "persisted": false,
+          "error": "ValueError",
+          "code": "SOURCE_VALUE_IDENTITY_MISMATCH"
+        },
+        {
+          "case": "tenant_object",
+          "persisted": false,
+          "error": "ValueError",
+          "code": "SOURCE_VALUE_IDENTITY_MISMATCH"
+        }
+      ],
+      "candidate_count_unchanged": true,
+      "normal_api_status": 200
+    },
+    "ui_response_probe": {
+      "before_repair": "PASS",
+      "basis": "The shared API deadline wrapper rejects an earlier response after its controller aborts, including an injected fetch that resolves late."
+    }
+  },
+  "remaining": {
+    "progress_dashboard": "STALE at the original reviewed head and still STALE. All canonical inputs, generated outputs and verifier source remain unchanged by this repair. The integration owner must refresh generated views at the accepted combined checkpoint.",
+    "hosted_ci": "No claim for this unpublished repair.",
+    "independent_review": "Pending root review of this authored repair."
+  },
+  "source_review": {
+    "discovery_scope": "Workspace saved job observations, capped at 5000 jobs with explicit truncation.",
+    "application_scope": "Only saved routes for the selected existing profile.",
+    "claims": "Saved application state is explicitly not confirmation of external submission; missing/ambiguous source evidence remains unknown.",
+    "malformed_json": "The only production candidate writer rejects the probed malformed normalized/attribute/provider/tenant shapes before persistence. No supported-path reader failure was reproduced; no speculative reader change made."
+  },
+  "limits": [
+    "No production data or service was changed; probes used isolated SQLite, temporary Git repositories and component fixtures.",
+    "No acceptance promotion or branch-protection change."
+  ]
+}

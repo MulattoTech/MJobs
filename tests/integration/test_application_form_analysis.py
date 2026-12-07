@@ -92,6 +92,11 @@ class ApplicationFormAnalysisIntegrationTests(unittest.TestCase):
             result = self.analyze(origin, application, route, profile, add_metadata)
 
             self.assertEqual(result["result"], "PASS")
+            mappings = {row["question_id"]: row for row in result["mappings"]}
+            for question_id in ("resume", "cover-letter"):
+                self.assertEqual(mappings[question_id]["sensitivity"], "SENSITIVE")
+                self.assertFalse(mappings[question_id]["supported"])
+                self.assertTrue(mappings[question_id]["manual_review_required"])
             reopened = Store(f"sqlite:///{(self.root / 'form-analysis.db').as_posix()}")
             try:
                 analysis = self.form_analysis_event(application["id"], reopened)["payload"]
@@ -107,6 +112,10 @@ class ApplicationFormAnalysisIntegrationTests(unittest.TestCase):
             self.assertEqual(country["section_heading"], "Contact details")
             self.assertEqual(country["fieldset_legend"], "Applicant information")
             self.assertEqual(country["options"], ["United States", "Canada"])
+            fields = {row["id"]: row for row in analysis["fields"]}
+            for field_id in ("resume", "cover-letter"):
+                self.assertEqual(fields[field_id]["sensitivity"], "SENSITIVE")
+                self.assertFalse(fields[field_id]["offline_eligible"])
             serialized = json.dumps(analysis)
             self.assertNotIn("PRIVATE_CURRENT_VALUE", serialized)
             self.assertNotIn("PRIVATE_OPTION_VALUE", serialized)

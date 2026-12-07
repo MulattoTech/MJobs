@@ -368,7 +368,7 @@
       "priority": "P3",
       "area": "untriaged",
       "category": "subfeature",
-      "status": "NOT_RUN",
+      "status": "PARTIAL",
       "triage_required": true
     },
     {
@@ -2610,7 +2610,7 @@
       "priority": "P5",
       "area": "web_api_analytics",
       "category": "major-feature",
-      "status": "NOT_RUN"
+      "status": "PARTIAL"
     },
     {
       "id": "MJ-REQ-202",
@@ -3446,9 +3446,9 @@
     }
   ],
   "summary": {
-    "PARTIAL": 85,
+    "PARTIAL": 87,
     "PASS": 212,
-    "NOT_RUN": 128
+    "NOT_RUN": 126
   },
   "note": "Acceptance statuses are evidence-based. Branches/commits are not proof of PASS."
 }

@@ -12,6 +12,8 @@ from unittest.mock import patch
 from playwright.sync_api import expect, sync_playwright
 import uvicorn
 
+from cli.ui_navigation import navigate_to_tab
+
 from apps.api.main import create_app
 from fixtures.browser_ports import bound_browser_socket, run_owned_browser_server
 from packages.persistence.store import Store
@@ -153,7 +155,7 @@ class ManualJobCaptureBrowserTests(unittest.TestCase):
                          "AZ_104": "PREFERRED", "ITIL": "NICE_TO_HAVE"},
                     )
                     self.assertEqual(first["job"]["skills"], ["Windows Server", "Active Directory", "Python"])
-                    expect(detail.get_by_role("link", name="Open employer application", exact=False)).to_have_attribute(
+                    expect(detail.get_by_role("link", name="Apply · open saved route", exact=False)).to_have_attribute(
                         "href", "https://apply.example.invalid/role/42")
                     self.assertEqual(store.job(first_id)["description"],
                                      "Responsibilities:\nMaintain Windows Server and Active Directory with Python automation.\nSupport Windows Server deployments.\nTroubleshoot Active Directory access.\nMonitor Windows Server tools.\nCCNA. Security+ required. AZ-104 preferred. ITIL is a bonus.\nUnknown field: preserve verbatim.")
@@ -228,11 +230,11 @@ class ManualJobCaptureBrowserTests(unittest.TestCase):
                     expect(card).to_be_visible()
                     card.click()
                     detail = page.locator(".job-detail")
-                    expect(detail.get_by_role("link", name="Open saved reference", exact=False)).to_have_attribute(
+                    expect(detail.get_by_role("link", name="Open Original", exact=False)).to_have_attribute(
                         "href", "https://jobs.example.invalid/role/43")
-                    expect(detail.get_by_role("link", name="Open employer application", exact=False)).to_have_count(0)
+                    expect(detail.get_by_role("link", name="Apply · open saved route", exact=False)).to_have_count(0)
                     expect(detail.get_by_role("link", name="Open saved application link", exact=False)).to_have_count(0)
-                    expect(page.get_by_role("button", name="Prepare documents", exact=True)).to_be_disabled()
+                    expect(page.get_by_role("button", name="Prepare Application", exact=True)).to_be_disabled()
                     expect(detail).to_contain_text("A job reference alone is not an application route")
                     rejected_prepare = context.request.post(origin + "/applications", data={
                         "profile_id": "fixture", "request_id": "reference-only-preparation-rejected",
@@ -244,8 +246,8 @@ class ManualJobCaptureBrowserTests(unittest.TestCase):
                     card.click()
                     detail = page.locator(".job-detail")
                     expect(detail).to_contain_text("Application link only operator role")
-                    expect(detail.get_by_role("link", name="Open saved reference", exact=False)).to_have_count(0)
-                    expect(detail.get_by_role("link", name="Open employer application", exact=False)).to_have_attribute(
+                    expect(detail.get_by_role("link", name="Open Original", exact=False)).to_have_count(0)
+                    expect(detail.get_by_role("link", name="Apply · open saved route", exact=False)).to_have_attribute(
                         "href", "https://apply.example.invalid/role/44")
                     card = page.locator(".job-card").filter(has_text="Systems Administrator").first
                     card.click()
@@ -257,7 +259,7 @@ class ManualJobCaptureBrowserTests(unittest.TestCase):
                         lambda response: response.url == origin + "/applications"
                         and response.request.method == "POST"
                     ) as queued:
-                        page.get_by_role("button", name="Prepare documents", exact=True).click()
+                        page.get_by_role("button", name="Prepare Application", exact=True).click()
                     operation = queued.value.json()
                     self.assertEqual(queued.value.request.post_data_json["cover_letter_length"], "DETAILED")
                     self.assertEqual(queued.value.request.post_data_json["cover_letter_style"], "warm")
@@ -282,7 +284,7 @@ class ManualJobCaptureBrowserTests(unittest.TestCase):
                     self.assertIsNone(application["confirmation"])
 
                     fail_next_rescore[0] = True
-                    page.get_by_role("navigation", name="Main navigation").get_by_role("button").first.click()
+                    navigate_to_tab(page, "Jobs")
                     page.get_by_role("button", name="Capture a job", exact=True).click()
                     page.get_by_role("textbox", name="Job title", exact=True).fill("Second systems role")
                     page.get_by_role("textbox", name="Company", exact=True).fill("Other Infrastructure")

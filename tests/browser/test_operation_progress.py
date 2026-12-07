@@ -17,6 +17,7 @@ from packages.persistence.store import Store
 from tests.integration.test_spine import PROFILE
 from services.operations.progress import record_operation_progress
 from workers.dispatch import enqueue_operation
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -104,6 +105,7 @@ class OperationProgressBrowserTests(unittest.TestCase):
                     expect(page.get_by_label("Active profile", exact=True)).to_have_value("fixture")
 
                     progress_path = "/profiles/fixture/operations/progress"
+                    event_path = "/profiles/fixture/operations/progress/events"
                     response = page.request.get(origin + progress_path)
                     self.assertEqual(response.status, 200, response.text())
                     body = response.json()
@@ -120,8 +122,8 @@ class OperationProgressBrowserTests(unittest.TestCase):
                     self.assertNotIn("OTHER_PROFILE_PRIVATE_SENTINEL", serialized_response)
 
                     with page.expect_response(lambda item:
-                            urlsplit(item.url).path == progress_path):
-                        page.get_by_role("button", name="Activity", exact=True).click()
+                            urlsplit(item.url).path == event_path):
+                        navigate_to_tab(page, "Activity")
                     panel = page.get_by_role("region", name="Saved operation progress", exact=True)
                     expect(panel.get_by_role("heading", name="Background operations", exact=True)).to_be_visible()
                     card = panel.get_by_role("article", name="Discovery operation", exact=True)
@@ -136,20 +138,27 @@ class OperationProgressBrowserTests(unittest.TestCase):
                     self.assertNotIn(private_error, visible_text)
                     self.assertNotIn("OTHER_PROFILE_PRIVATE_SENTINEL", visible_text)
 
+                    record_operation_progress(
+                        store, operation_id, current_step="NORMALIZING", progress=63,
+                        state="RUNNING", retry_count=2,
+                        recovery_metadata={"action": "RETRY", "reason_code": "QUEUE_TIMEOUT"})
+                    expect(card).to_contain_text("Normalizing results")
+                    expect(card).to_contain_text("63%")
+
                     # Closing the SQLAlchemy pool and reloading forces a fresh SQLite
                     # connection; the Activity tab must read the persisted row again.
                     store.engine.dispose()
                     page.reload(wait_until="domcontentloaded")
                     expect(page.get_by_label("Active profile", exact=True)).to_have_value("fixture")
                     with page.expect_response(lambda item:
-                            urlsplit(item.url).path == progress_path):
-                        page.get_by_role("button", name="Activity", exact=True).click()
+                            urlsplit(item.url).path == event_path):
+                        navigate_to_tab(page, "Activity")
                     reloaded_panel = page.get_by_role(
                         "region", name="Saved operation progress", exact=True)
                     reloaded_card = reloaded_panel.get_by_role(
                         "article", name="Discovery operation", exact=True)
-                    expect(reloaded_card).to_contain_text("Fetching postings")
-                    expect(reloaded_card).to_contain_text("47%")
+                    expect(reloaded_card).to_contain_text("Normalizing results")
+                    expect(reloaded_card).to_contain_text("63%")
                     expect(reloaded_card).to_contain_text("2")
 
                     with store.engine.begin() as connection:
@@ -157,7 +166,7 @@ class OperationProgressBrowserTests(unittest.TestCase):
                             state="QUEUED", current_step="RETRY_WAIT", completed_at=None,
                             next_attempt_at="2026-10-11T12:00:00+00:00"))
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     waiting = page.get_by_role("article", name="Discovery operation", exact=True)
                     expect(waiting).to_contain_text("Waiting to retry")
                     expect(waiting).to_contain_text("Next retry")
@@ -165,7 +174,7 @@ class OperationProgressBrowserTests(unittest.TestCase):
 
                     other_path = "/profiles/other/operations/progress"
                     with page.expect_response(lambda item:
-                            urlsplit(item.url).path == other_path):
+                            urlsplit(item.url).path == "/profiles/other/operations/progress/events"):
                         page.get_by_label("Active profile", exact=True).select_option("other")
                     other_response = page.request.get(origin + other_path)
                     self.assertEqual(other_response.status, 200, other_response.text())

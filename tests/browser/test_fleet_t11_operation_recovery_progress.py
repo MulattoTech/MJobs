@@ -16,6 +16,7 @@ from fixtures.browser_ports import bound_browser_socket
 from fixtures.mock_server import fixture_server
 from tests.integration.test_fleet_t11_operation_recovery_progress import RecoveryProgressFixture
 from workers.tasks import execute_operation
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,7 +25,7 @@ RESUME_COPY = "Recovery requests continuation from saved progress."
 
 @unittest.skipUnless((ROOT / "apps/web/dist/index.html").is_file(), "Build apps/web before browser acceptance")
 class FleetT11OperationRecoveryProgressBrowserTests(unittest.TestCase):
-    def test_actual_recovery_reload_privacy_stale_profile_and_later_completion(self):
+    def test_polling_fallback_actual_recovery_reload_privacy_stale_profile_and_later_completion(self):
         with tempfile.TemporaryDirectory(prefix="mjobs-t11-recovery-ui-") as directory, \
                 RecoveryProgressFixture(Path(directory)) as flow, fixture_server() as mock_origin:
             snapshot = {"operations": list(flow.read().values())}
@@ -54,6 +55,16 @@ class FleetT11OperationRecoveryProgressBrowserTests(unittest.TestCase):
                                 route.continue_()
 
                         context.route("**/*", local_only)
+                        # Exercise actual HTTP fallback when the event stream is unavailable.
+                        # The companion operation-progress journey covers live SSE delivery.
+                        unavailable_streams = []
+
+                        def unavailable_stream(route):
+                            unavailable_streams.append(route.request.url)
+                            route.fulfill(status=503, content_type="application/json",
+                                          body='{"error":"SYNTHETIC_STREAM_UNAVAILABLE"}')
+
+                        context.route(f"{origin}/profiles/*/operations/progress/events", unavailable_stream)
                         page = context.new_page()
                         page.set_default_timeout(10000)
                         page.add_init_script("localStorage.setItem('mjobs-profile', 'fixture')")
@@ -65,7 +76,7 @@ class FleetT11OperationRecoveryProgressBrowserTests(unittest.TestCase):
                         def open_activity():
                             page.goto(origin, wait_until="domcontentloaded")
                             with page.expect_response(lambda response: urlsplit(response.url).path == progress_path):
-                                page.get_by_role("button", name="Activity", exact=True).click()
+                                navigate_to_tab(page, "Activity")
                             return page.get_by_role("region", name="Saved operation progress", exact=True)
 
                         def assert_pending(panel):
@@ -103,6 +114,10 @@ class FleetT11OperationRecoveryProgressBrowserTests(unittest.TestCase):
                         with page.expect_request(lambda request:
                                 urlsplit(request.url).path == progress_path and request.method == "GET"):
                             panel.get_by_role("button", name="Refresh progress", exact=True).click()
+                        # Playwright emits request before invoking the route callback.
+                        deadline = time.monotonic() + 5
+                        while not held and time.monotonic() < deadline:
+                            page.wait_for_timeout(10)
                         self.assertEqual(len(held), 1)
                         # Same-profile refresh preserves previously verified cards.
                         assert_pending(panel)
@@ -137,6 +152,7 @@ class FleetT11OperationRecoveryProgressBrowserTests(unittest.TestCase):
                         expect(finished.get_by_label("Operation status: Completed", exact=True)).to_be_visible()
                         expect(finished).to_contain_text("100%")
                         expect(panel).not_to_contain_text(RESUME_COPY)
+                        self.assertTrue(unavailable_streams, "The stream outage must trigger HTTP fallback")
                         self.assertEqual(writes, [])
                         self.assertEqual(external, [])
                         self.assertEqual(errors, [])

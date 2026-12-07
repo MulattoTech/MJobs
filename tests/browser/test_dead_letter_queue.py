@@ -16,6 +16,7 @@ from packages.persistence import models as m
 from packages.persistence.store import Store
 from tests.integration.test_spine import PROFILE
 from workers.dispatch import enqueue_operation
+from cli.ui_navigation import navigate_to_tab
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -70,7 +71,7 @@ class DeadLetterQueueBrowserTests(unittest.TestCase):
                     page.goto(origin, wait_until="domcontentloaded")
                     page.evaluate("localStorage.setItem('mjobs-profile', 'fixture')")
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     panel = page.get_by_role("region", name="Dead-letter queue")
                     expect(panel).to_contain_text("2 tasks need operator review")
                     expect(panel).to_contain_text("RETRY_LIMIT")
@@ -94,7 +95,7 @@ class DeadLetterQueueBrowserTests(unittest.TestCase):
                         self.assertEqual(discarded["error"], "RETRY_LIMIT")
 
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     panel = page.get_by_role("region", name="Dead-letter queue")
                     expect(panel).to_contain_text("0 tasks need operator review")
                     self.assertFalse(external)

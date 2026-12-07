@@ -19,6 +19,7 @@ from packages.persistence.store import Store
 from services.discovery.pipeline import discover
 from services.documents.generate import prepare
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 class ApplicationNavigationRestoreTests(unittest.TestCase):
@@ -113,15 +114,14 @@ class ApplicationNavigationRestoreTests(unittest.TestCase):
                         expect(page.get_by_role('alert').filter(has_text='SYNTHETIC_READ_FAILURE')).to_be_visible()
                         release.set()
                         page.get_by_role('button', name='Refresh matches', exact=True).click()
-                        expect(page.get_by_role('heading', name='Every application, accounted for.', exact=True)).to_be_visible()
+                        expect(page.get_by_role('heading', name='Track application progress.', exact=True)).to_be_visible()
                         expect(page.get_by_role('region', name='Application tracking', exact=True)).to_be_visible()
                         self.assertEqual(store.application(application_id)['state'], 'PREPARED')
                         self.assertEqual(external, [])
                         context.close()
                         browser.close()
                         return
-                    page.get_by_role('navigation', name='Main navigation').get_by_role(
-                        'button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     heading = page.get_by_role('heading', name='Your experience, in your words.', exact=True)
                     expect(heading).to_be_visible()
                     release.set()

@@ -53,8 +53,8 @@ def run(base_url, evidence_path, baseline_path=None):
         expect(page.locator(".job-list .job-card").first.get_by_label('Job route provenance')).to_contain_text('greenhouse')
         page.locator(".job-list .job-card").first.click()
         expect(page.get_by_text("Weighted coverage of detected skill evidence; this is not a qualification assessment.", exact=True)).to_be_visible()
-        expect(page.get_by_role("link", name="Open employer application")).to_be_visible()
-        page.get_by_role("button", name="Prepare documents", exact=True).click()
+        expect(page.get_by_role("link", name="Apply · open saved route")).to_be_visible()
+        page.get_by_role("button", name="Prepare Application", exact=True).click()
         page.wait_for_function("""() => {
           const text = document.body.innerText;
           return text.includes('Application details') || text.includes('COVER_LETTER_JOB_CONTEXT_MISSING');

@@ -21,6 +21,7 @@ from packages.persistence import models as m
 from services.discovery.pipeline import discover
 from services.documents.generate import prepare
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -104,7 +105,7 @@ class DataExportBrowserTests(unittest.TestCase):
                     page.on('request', lambda request: requests.append(
                         (request.method, urlsplit(request.url).path)))
                     page.goto(origin, wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     export_panel = page.locator('section[aria-labelledby="data-export-title"]')
                     expect(export_panel).to_be_visible()
                     expect(export_panel.get_by_text('Export contents are never shown here.', exact=True)).to_be_visible()

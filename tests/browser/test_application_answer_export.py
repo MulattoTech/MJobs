@@ -17,6 +17,7 @@ from packages.persistence.store import Store
 from services.discovery.pipeline import discover
 from services.documents.generate import prepare
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -264,7 +265,7 @@ class ApplicationAnswerExportBrowserTests(unittest.TestCase):
                     page.goto(origin)
                     page.evaluate("localStorage.setItem('mjobs-profile','fixture')")
                     page.reload()
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     terms = page.get_by_label('Avoid terms in generated career content (one per line)')
                     terms.fill('North Star')
                     save = page.get_by_role('button', name='Save profile and answers', exact=True)
@@ -331,7 +332,7 @@ class ApplicationAnswerExportBrowserTests(unittest.TestCase):
                     page.reload()
                     question = 'How many years of professional experience do you have?'
                     answer = 'Five years of user-confirmed experience.'
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(page.get_by_role('button', name='Add answer', exact=True)).to_be_enabled(timeout=10000)
                     page.get_by_role('button', name='Add answer', exact=True).click()
                     answer_card = page.locator('.fact').last
@@ -357,7 +358,7 @@ class ApplicationAnswerExportBrowserTests(unittest.TestCase):
                     page.get_by_role('button', name='Save profile and answers', exact=True).click()
                     expect(page.get_by_role('status').filter(has_text='Reusable answers saved')).to_be_visible()
                     self.assertTrue(store.profile('fixture')['answers'][0]['user_approved'])
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     page.get_by_role('button', name='Add answer', exact=True).click()
                     itsm_card = page.locator('.fact').last
                     itsm_card.get_by_label('Question this answer addresses').fill(
@@ -369,7 +370,7 @@ class ApplicationAnswerExportBrowserTests(unittest.TestCase):
                     itsm_card.get_by_label('I approve exact reuse for this question').check()
                     page.get_by_role('button', name='Save profile and answers', exact=True).click()
                     expect(page.get_by_role('status').filter(has_text='Reusable answers saved')).to_be_visible()
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     page.get_by_role('button', name='Add answer', exact=True).click()
                     weekend_card = page.locator('.fact').last
                     weekend_card.get_by_label('Question this answer addresses').fill('Can you work weekends?')

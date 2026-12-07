@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "MJobs Browser Companion",
+  "version": "0.1.0",
+  "description": "Capture a job page on request and review it with your local MJobs workspace.",
+  "minimum_chrome_version": "114",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "sidePanel"
+  ],
+  "optional_host_permissions": [
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "action": {
+    "default_title": "Open MJobs Browser Companion"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
+}

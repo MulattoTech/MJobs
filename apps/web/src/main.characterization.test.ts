@@ -7,18 +7,20 @@ const navigationSource = readFileSync(new URL('./navigation.tsx', import.meta.ur
 const indexSource = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 describe('web entrypoint characterization', () => {
-  it('keeps the existing primary navigation order, labels, and titles', () => {
+  it('keeps the requirement primary navigation order, labels, and titles', () => {
     expect(MAIN_TABS.map(tab => [tab, tabTitle(tab)])).toEqual([
+      ['Dashboard', 'Your opportunities at a glance.'],
       ['Jobs', 'Find your next opportunity.'],
-      ['Pipeline', 'Move opportunities forward.'],
-      ['Profile', 'Your experience, in your words.'],
-      ['Career Stories', 'Build reusable career stories.'],
-      ['Learning', 'Understand your matches.'],
-      ['Sources', 'Choose where to look.'],
-      ['Applications', 'Every application, accounted for.'],
+      ['Saved Searches', 'Manage reusable job searches.'],
+      ['Companies', 'Explore company sources.'],
+      ['Applications', 'Track application progress.'],
       ['Review Queue', 'Review application blockers.'],
-      ['AI Settings', 'Choose models by task.'],
-      ['Activity', 'See what is happening.'],
+      ['Documents', 'Review and manage your saved documents.'],
+      ['Automation', 'See automation at a glance.'],
+      ['Sources', 'Choose where to look.'],
+      ['Analytics', 'Understand your activity and outcomes.'],
+      ['Settings', 'Configure workspace settings.'],
+      ['Diagnostics', 'Review recorded failures and recovery options.'],
     ]);
   });
 

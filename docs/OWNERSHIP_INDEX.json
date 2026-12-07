@@ -289,9 +289,10 @@
         "MJ-REQ-014",
         "MJ-REQ-167",
         "MJ-REQ-168",
-        "MJ-REQ-184"
+        "MJ-REQ-184",
+        "MJ-REQ-207"
       ],
-      "sha256": "6eefbc4383206354ac4dd063a95757d0f9105388ceeed137b46e47e607d8b577"
+      "sha256": "546c53b2dbad56d5bbdab17873d6cbc991a214fa7b51a16bda0b26443544dd67"
     },
     {
       "path": "fixtures/AREA.md",
@@ -352,6 +353,15 @@
       "summary": "Provider implementations live behind the provider-neutral contract in `services/ai/providers/__init__.py`.",
       "requirements": [],
       "sha256": "f4b107214d3ff68865cb24038dc5997c70fa3eec83acb41983ebfa0916d015fe"
+    },
+    {
+      "path": "services/analytics/AREA.md",
+      "title": "Source attribution analytics",
+      "summary": "Own read-only analytics projections over persisted job-source observations, canonical source-value selection, and profile-scoped application routes.",
+      "requirements": [
+        "MJ-REQ-202"
+      ],
+      "sha256": "f27a95067ae2ede110ad6b3e603185e8bec4fd8a930a11789c80344db4c5adc8"
     },
     {
       "path": "services/applications/AREA.md",
@@ -431,12 +441,13 @@
       "requirements": [
         "MJ-REF-003",
         "MJ-REF-010",
+        "MJ-REF-041",
         "MJ-REQ-092",
         "MJ-REQ-093",
         "MJ-REQ-156",
         "MJ-REQ-269"
       ],
-      "sha256": "57e606960003778244c09a8e0e09823371a7b2906792687a116fdf76943deab0"
+      "sha256": "723d14624fc0e91321171e3e151c31f67dcd5a3ab7b9302f794a3bb07f38cea5"
     },
     {
       "path": "services/normalization/AREA.md",

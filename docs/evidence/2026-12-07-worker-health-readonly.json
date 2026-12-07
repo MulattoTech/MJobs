@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "requirement_id": "MJ-REQ-183",
+  "source_pr": 1126,
+  "reviewed_source_head": "f56e3da68dedc5dcb1b66605f7426851d95f0d30",
+  "observed_at": "2026-12-07T15:39:36.033Z",
+  "status": "TARGETED_REPAIR_TESTED_AWAITING_INDEPENDENT_REVIEW",
+  "dependency": {
+    "name": "rq",
+    "pinned_version": "2.12.0",
+    "inspected_methods": [
+      "Worker.all",
+      "Worker.find_by_key",
+      "Worker.all_keys",
+      "Worker.__init__",
+      "Worker._set_connection",
+      "Worker.refresh",
+      "worker_registration.get_keys"
+    ]
+  },
+  "problem": [
+    "Worker.all cleans expired registry entries through SREM while health is intended to be read-only.",
+    "Constructing RQ workers also expands the supplied Redis socket timeout; the observed endpoint value changed from 2 to 415 seconds."
+  ],
+  "change": [
+    "Enumerate registrations with Worker.all_keys and read each worker hash with HGETALL.",
+    "Decode the minimal health snapshot without constructing an RQ worker; leave expired registration cleanup to RQ.",
+    "Retain bounded finished-job sampling, cleanup=False job-registry reads, safe heartbeat/state presentation, and existing runtime readiness behavior."
+  ],
+  "verification": {
+    "failing_first": {
+      "test_cases": 1,
+      "failed_subtests": 2,
+      "observed_write": "SREM rq:workers rq:worker:expired",
+      "observed_timeout_seconds": 415,
+      "expected_timeout_seconds": 2,
+      "log_sha256": "235d2f8696ca3757413a646e3ae5d9badca10f3199540736e4082f8ee5c01aea"
+    },
+    "after": {
+      "tests_passed": 13,
+      "subtests_passed": 2,
+      "skipped": 0,
+      "log_sha256": "9a94dae4d7188cc6a3ab5cbf052e5ca39f148e413bfae991d37e228f3c9c8fcd",
+      "checks": [
+        "Real installed RQ Worker key enumeration used with a socket-free Redis command spy.",
+        "Expired registration and configured socket timeout retained; no Redis write observed.",
+        "Present worker heartbeat/state and queue count remain visible.",
+        "Existing summary, malformed heartbeat and readiness API tests pass."
+      ]
+    },
+    "earlier_runtime_paths_unchanged": true,
+    "policy_checks": [
+      "catalogue PASS",
+      "progress validate PASS",
+      "progress_dashboard --check CURRENT",
+      "reference_provenance PASS",
+      "git diff --check PASS"
+    ]
+  },
+  "limits": [
+    "No production Redis service or worker was contacted or changed.",
+    "No full acceptance promotion; unpublished repair remains subject to independent source review and protected hosted CI."
+  ],
+  "source_sha256": {
+    "services/runtime_health.py": "d07f8da957b8507f2aea9941451873c95eeea842047e56d1d06f9537108861e1",
+    "tests/unit/test_runtime_health.py": "0877b70ff9a7789df53bb969ec3c3e2ee956de5761cdfe8e896158367dda02be",
+    "tests/unit/test_worker_health_readonly.py": "1111d6e2c1b4eb4eaa6e65ac494a3e43d7ffd3aedac0ba58626a264564d26301"
+  }
+}

@@ -141,6 +141,67 @@ class ApplicationCapabilityFilterApiTests(unittest.TestCase):
         self.assertEqual(self.store.count("applications"), before_apps)
         self.assertEqual(self.store.count("application_attempts"), before_attempts)
 
+    def test_jobs_list_exposes_route_authority_and_effective_capability_for_cards(self):
+        response = self.client.get("/jobs", params={"sort": "title"})
+        self.assertEqual(response.status_code, 200, response.text)
+        jobs = {row["id"]: row for row in response.json()["jobs"]}
+
+        fixture_route = jobs["fixture-job-fixture"]["routes"][0]
+        self.assertNotIn("url", fixture_route)
+        self.assertNotIn("tenant", fixture_route)
+        self.assertEqual(jobs["fixture-job-fixture"]["routes"][0]["adapter_knowledge"]["adapter_status"],
+                         "FIXTURE_ONLY")
+        self.assertEqual(jobs["fixture-job-fixture"]["routes"][0]["authority"], "UNKNOWN")
+        self.assertEqual(jobs["fixture-job-review"]["routes"][0]["adapter_knowledge"]["adapter_status"],
+                         "REVIEW_REQUIRED")
+        self.assertEqual(jobs["fixture-job-review"]["routes"][0]["authority"], "AGGREGATOR")
+        self.assertEqual(jobs["fixture-job-unsupported"]["routes"][0]["adapter_knowledge"]["adapter_status"],
+                         "UNSUPPORTED")
+        self.assertFalse(jobs["fixture-job-unsupported"]["routes"][0]["adapter_knowledge"][
+            "external_submission_enabled"])
+        self.assertEqual(jobs["fixture-job-unknown"]["routes"][0]["adapter_knowledge"]["adapter_status"],
+                         "UNKNOWN")
+
+    def test_jobs_list_database_queries_are_bounded_as_route_count_grows(self):
+        with self.store.engine.begin() as connection:
+            for index in range(40):
+                company_id = f"scale-company-{index}"
+                job_id = f"scale-job-{index}"
+                upsert(connection, m.companies, {
+                    "id": company_id, "name": f"Scale Fixture {index}", "domain": "",
+                })
+                upsert(connection, m.jobs, {
+                    "id": job_id, "company_id": company_id,
+                    "requisition": f"scale-{index}", "title": f"Scale Fixture {index}",
+                    "description": "Synthetic query-count fixture.", "skills": [],
+                    "location": "Remote", "remote_type": "REMOTE",
+                })
+                upsert(connection, m.routes, {
+                    "id": f"{job_id}-route", "job_id": job_id,
+                    "company_id": company_id, "provider": "unrecognized-provider",
+                    "tenant": f"scale-board-{index}", "requisition": f"scale-{index}",
+                    "url": f"https://jobs.example.test/apply/scale-{index}",
+                })
+
+        statements = []
+
+        def count_selects(connection, cursor, statement, parameters, context, executemany):
+            if statement.lstrip().upper().startswith("SELECT"):
+                statements.append(statement)
+
+        event.listen(self.store.engine, "before_cursor_execute", count_selects)
+        try:
+            response = self.client.get("/jobs", params={"sort": "title", "limit": 100})
+        finally:
+            event.remove(self.store.engine, "before_cursor_execute", count_selects)
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(len(response.json()["jobs"]), 45)
+        self.assertLessEqual(
+            len(statements), 30,
+            f"The /jobs list made {len(statements)} SELECTs for only 45 routes",
+        )
+
     def test_limited_capability_filter_closes_its_database_cursor(self):
         results = []
 

@@ -226,6 +226,26 @@ class ApplicationPipelineBrowserTests(unittest.TestCase):
                     expect(history).to_contain_text(note_text)
                     expect(page.get_by_role("link", name="Download PDF", exact=True).first).to_be_visible()
 
+                    page.get_by_role("navigation", name="Main navigation").get_by_role(
+                        "button", name="Jobs", exact=False).click()
+                    job_card = page.locator(".job-card").filter(has_text=job["title"]).first
+                    expect(job_card).to_be_visible()
+                    job_card.click()
+                    job_detail = page.locator(".job-detail")
+                    application_history = job_detail.get_by_role(
+                        "list", name=f"Application history for {job['title']}")
+                    expect(application_history).to_contain_text("Applied — reported by you")
+                    expect(application_history).to_contain_text(note_text)
+                    generated_documents = job_detail.get_by_role(
+                        "region", name=f"Generated documents for {job['title']}")
+                    expect(generated_documents).to_contain_text("resume · v")
+                    expect(generated_documents.get_by_role(
+                        "link", name="Download PDF", exact=True).first).to_be_visible()
+
+                    page.get_by_role("navigation", name="Main navigation").get_by_role(
+                        "button", name="Applications", exact=False).click()
+                    tracking = page.get_by_role("region", name="Application tracking")
+
                     after = store.application(application_id)
                     self.assertEqual(after["state"], operational_before["state"])
                     self.assertEqual(after["confirmation"], operational_before["confirmation"])

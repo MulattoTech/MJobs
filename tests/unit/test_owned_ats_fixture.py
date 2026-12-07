@@ -54,6 +54,20 @@ def test_contract_is_immutable_and_contains_no_applicant_values(provider):
         contract.provider = "lever"
 
 
+def test_contract_accepts_versioned_semantic_field_metadata():
+    from services.applications.owned_ats_fixture import _fields, freeze_fixture, validate_fixture
+
+    inputs = fixture_inputs()
+    field = inputs["analysis"]["fields"][0]
+    assert field["semantic_contract_version"] == 1
+    assert field["semantic_field_id"] == "email"
+    assert field["semantic_classification"] == "standard"
+    assert field["offline_eligible"] is False
+    assert set(_fields(inputs["analysis"])) == {"email"}
+    contract = freeze_fixture(**inputs)
+    assert validate_fixture(contract, **inputs) == contract
+
+
 @pytest.mark.parametrize("change", ["profile_version", "profile_value", "document_version",
                                    "document_bytes", "document_id", "question", "template",
                                    "origin", "page_url", "provider", "route", "application"])

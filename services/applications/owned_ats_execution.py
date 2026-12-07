@@ -31,6 +31,7 @@ from services.applications.owned_ats_fixture import (
     prepare_reviewed_fixture,
 )
 from services.applications.preflight import questionnaire_fingerprint
+from services.applications.semantic_fields import map_semantic_field, semantic_contract_version
 from services.applications.upload_integrity import (
     record_verified_uploads,
     snapshot_prepared,
@@ -74,6 +75,31 @@ def _adapter(native):
     return GreenhouseApplicationAdapter() if native["provider"] == "greenhouse" else LeverApplicationAdapter()
 
 
+def _is_native_document_upload_field(field):
+    """Recognize only the two explicitly modeled sensitive document slots."""
+    expected_id = {
+        "resume": "resume_upload",
+        "cover_letter": "cover_letter_upload",
+    }.get(field.get("name"))
+    if expected_id is None:
+        return False
+    semantic = map_semantic_field(field)
+    return (
+        field.get("tag") == "input"
+        and field.get("input_type") == "file"
+        and field.get("ambiguous") is False
+        and type(field.get("semantic_contract_version")) is int
+        and field["semantic_contract_version"] == semantic_contract_version()
+        and semantic is not None
+        and semantic["id"] == expected_id
+        and field.get("semantic_field_id") == expected_id
+        and semantic["classification"] == "sensitive"
+        and field.get("semantic_classification") == "sensitive"
+        and field.get("sensitivity") == "SENSITIVE"
+        and field.get("offline_eligible") is False
+    )
+
+
 def _timeout(check, maximum=10000):
     check()
     remaining = getattr(check, "remaining_seconds", None)
@@ -88,7 +114,9 @@ def _observe(page, native, check):
     fields = analysis.get("fields", [])
     if (analysis.get("status") != "PASS" or len(fields) != len(_LABELS)
             or {field.get("name") for field in fields} != set(_LABELS)
-            or any(field.get("sensitivity") != "STANDARD" or field.get("ambiguous") is not False
+            or any((field.get("sensitivity") != "STANDARD"
+                    and not _is_native_document_upload_field(field))
+                   or field.get("ambiguous") is not False
                    or field.get("aria_label") != _LABELS[field["name"]] for field in fields)):
         raise OwnedATSFixtureError("OWNED_ATS_FORM_REVIEW_REQUIRED")
     shape = page.locator("form").evaluate("""form => ({

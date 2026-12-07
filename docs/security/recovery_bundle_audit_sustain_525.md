@@ -146,9 +146,44 @@ if __name__ == '__main__':
    before #525 can close. The existing receipt authorizes neither new destructive
    actions nor a broad security-ready claim. See [security policy](../../SECURITY.md).
 
-No production change is proven necessary by this bounded audit. Persistent
-regression automation would require a separate lease for scanner tests; this
-Markdown probe is reproducible evidence, **not a CI-discovered test module**.
+No production change was proven necessary by the original bounded audit. Its
+embedded probe is reproducible Markdown evidence, **not a CI-discovered test
+module**. The December 6 follow-up below adds a focused assertion to the existing
+scanner unit test; scanner behavior and configuration remain unchanged.
+
+## Live follow-up — 2026-12-06
+
+**Disposition remains PARTIAL.** This follow-up used public GitHub metadata and
+the refs advertised by `origin` at source baseline
+`6b12b477e8a80b2e191418d55126435ed5896d38`. It did not access private recovery
+storage or modify remote refs.
+
+| Surface | Current observation | Coverage limit |
+| --- | --- | --- |
+| Historical release | `gh release view mjobs-history-backup-20261010` returned “release not found”; paginated release metadata returned no release tagged with `history` or `backup`. | The retired `all-refs.bundle` was not available to download or scan. This does not establish removal from caches or downloaded copies. |
+| Public tag inventory | `git ls-remote --tags origin` returned 26 tags: 25 under `archive/mjobs/20261020/` and one `archive/mjobs-fleet-pr825-20261030`. No `archive/mjobs/20261010/*` tag or semantic `v0.x.y` product tag was advertised. | A point-in-time public ref inventory, not proof about forks, clones, hidden refs, caches or private manifests. |
+| Recovery pointers | All 26 advertised archive tag tips resolve to commits not reachable from current `main`. | These may contain valuable unmerged work. All refs were preserved; no tag, release, branch or history mutation was made. |
+| Current public Git history | A fresh temporary bare repository fetched `refs/heads/main` and all `refs/tags/*` from the public remote. The reachable graph contained 4,471 distinct commits and 37,319 Git objects. | This covers current advertised refs only; it does not recreate the retired bundle's former 2,183-ref inventory or private recovery objects. |
+| Secret scan | Gitleaks 8.30.1 scanned all fetched refs with `--log-opts=--all --redact`, using the checked-in exact-fingerprint ignore file. The official Windows archive digest was verified as `d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e`. Exit code 0; zero unignored findings. Scanner and report stayed in a temporary directory. | Existing reviewed ignore fingerprints remain in effect. A pattern scan cannot prove absence of every secret or personal datum and does not scan the retired private bundle. |
+| File inventory and screenshots | The reachable graph had three unique image paths, no PDF/Office document paths, and no credential/database-like filenames. The three checked-in documentation screenshots were visually reviewed; they show fixture/demo UI and no visible contact details, credentials or real applicant data. | This is a bounded visual review, not OCR or a full review of every rendered document, issue attachment, or retained copy. |
+| Issue and PR evidence | The current #525 owner comment reports that two private bundles were downloaded and SHA-256 verified before the earlier public release and twelve recovery/archive tags were retired. The #525/#526 context and merged PR #813 audit/reviews were reviewed. | This is a historical owner attestation. The private bundles/manifests were not accessible here, and no evidence confirms that the 26 currently advertised tips are covered by them. No comprehensive review of all repository issues/comments, copyright provenance, or external screenshots was performed. |
+
+### Visibility and remediation decision
+
+Keep the 26 currently advertised archive tags unchanged while the owner privately
+confirms that an intact offline copy and ref manifest cover every one of their
+unmerged tips, and decides whether these recovery pointers should remain public.
+If retirement is selected, first verify the private copy and restore valuable
+tips, then obtain an explicit owner decision for the exact refs to retire. Do not
+delete the refs in bulk, rewrite history, or treat the earlier October 10 cleanup
+receipt as coverage or approval for this different inventory. Keep semantic
+product versions separate; there are no `v0.x.y` tags in the current inventory.
+
+If a credential is later confirmed, notify the owner privately and rotate it
+before considering pointer cleanup. The current zero-finding secret scan does
+not authorize a security-ready claim. The historical bundle, private manifest,
+comprehensive PII/copyright review, and owner approval of this visibility plan
+remain **NOT_RUN / OUTSTANDING**; issue #525 remains **PARTIAL**.
 
 ## Validation ledger
 
@@ -165,8 +200,18 @@ acceptance remain PARTIAL regardless of CI outcomes.
   **10 passed**.
 - `python -m tools.ci.check_repository`: **PASS, 0 errors**.
 - `git diff --check`: **PASS** (rechecked after staging the new document).
-- Actual Gitleaks detector/private archive scan: **NOT_RUN**; this Windows host
-  cannot run the pinned Linux x64 wrapper unchanged. No binary was installed.
+- Actual Gitleaks detector/private archive scan at the original October 26
+  audit: **NOT_RUN**; that run could not use the pinned Linux x64 wrapper on
+  Windows. The separate December 6 public-ref scan is recorded above.
+- December 6 Gitleaks scan of current public `main` and all advertised tags:
+  **PASS**, official Windows binary digest verified, 4,471 commits, zero
+  unignored findings. The retired bundle/private archive scan remains **NOT_RUN**.
+- `python -m pytest -q tests/unit/test_secret_scan_sustain_176.py`: **4 passed**
+  on the December 6 follow-up; the existing command test now asserts
+  `--log-opts=--all` so future changes cannot silently narrow history traversal.
+- Current all-tag inventory and three checked-in screenshots: **reviewed**;
+  all 26 archive tips remain unmerged and preserved. Full issue/evidence and
+  copyright provenance review remains **NOT_RUN**.
 - Fresh owner approval of the proposed plan: **OUTSTANDING**.
 - Existing site build via local Python environment: **PASS**, 7 pages and 3
   reviewed screenshots; no runtime export. This is not a visual review of

@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "requirement": "MJ-REF-041",
+  "issue": 424,
+  "title": "Post-generation JD quality audit and bounded regeneration loop",
+  "acceptance_decision": "PARTIAL",
+  "recorded_at_utc": "2026-12-06T15:04:39Z",
+  "scope": "Local, deterministic post-generation audit for saved JD skill terms, grounded only in validated rendered career-fact paragraphs. It reports exact lexical presence and unsupported or omitted terms without inferring qualifications. At most one local regeneration can add supported facts when existing review, selection, layout, or story constraints allow it. The receipt binds the final audit to job/profile/document/revision identifiers and artifact hashes.",
+  "source": {
+    "tested_commit": "2754e4026e5dec0d67f372df1e1d35aff5f14429",
+    "verification_run_commit": "2754e4026e5dec0d67f372df1e1d35aff5f14429",
+    "verification_note": "The focused suite was executed on this exact branch and commit. The evidence-only follow-up commit changes no executable or test inputs.",
+    "branch": "orchestrator/jd-quality-audit/core-pr",
+    "publication": "PR_PENDING; hosted CI NOT_RUN when this receipt was recorded."
+  },
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Define a bounded, testable capability and stable data/API contract.",
+      "result": "PASS",
+      "implementation": [
+        "services/documents/jd_quality.py",
+        "services/documents/generate.py",
+        "services/documents/AREA.md"
+      ],
+      "evidence": "Versioned audit and receipt contract; one-pass bound; input and snapshot validation; deterministic exact-term evidence schema."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Preserve verified-fact provenance, local-first behavior, deterministic safety gates, and current submission policy.",
+      "result": "PASS",
+      "implementation": [
+        "services/documents/jd_quality.py",
+        "services/documents/generate.py"
+      ],
+      "tests": [
+        "tests/unit/test_jd_quality.py",
+        "tests/unit/test_document_validation.py",
+        "tests/integration/test_jd_quality_audit.py",
+        "tests/integration/test_document_provenance.py",
+        "tests/integration/test_document_generation_audit.py",
+        "tests/integration/test_submission_route_preflight.py"
+      ],
+      "evidence": "Approved fact eligibility and exact validation remain required before and after candidate selection. The regeneration callback receives IDs and bounded keyword feedback only. No provider call or submission behavior was added. PostgreSQL-dependent cases were skipped and are not counted as executed evidence."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Add automated tests and evidence; code presence is not PASS.",
+      "result": "PASS",
+      "tests": [
+        "tests/unit/test_jd_quality.py",
+        "tests/integration/test_jd_quality_audit.py"
+      ],
+      "evidence": "The focused suite and exact tested input commit are recorded under executed_validation. SQLite readback, contact-URL exclusion, reviewed-paraphrase exclusion, exact paragraph-to-fact text binding, and one prepare-path supported-gap regeneration are covered."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Update the reference feature matrix and completion report when work begins and when verified.",
+      "result": "PARTIAL",
+      "evidence": "The MJ-REF-041 matrix result remains PARTIAL, and the evidence record now names the exact tested input commit and results. The matrix was not updated when work began because the earlier task instruction deferred canonical planning-matrix edits pending #204 ownership; that start-time update is not backdated. The derived index and progress outputs now reflect PARTIAL, but the index still falls back to P3/untriaged because the catalogue schema rejects a commercial_features record for MJ-REF-041. No unsupported source row was added."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Implement independently unless license compatibility and attribution are explicitly verified.",
+      "result": "PASS",
+      "implementation": [
+        "services/documents/jd_quality.py",
+        "services/documents/generate.py"
+      ],
+      "evidence": "Implemented as native MJobs code against existing document provenance and validation contracts. No Personal JobPilot source, prompts, assets, or tests were imported."
+    }
+  ],
+  "executed_validation": {
+    "python": {
+      "result": "PASS_WITH_SKIPS",
+      "tests_passed": 66,
+      "subtests_passed": 55,
+      "failures": 0,
+      "skips": 30,
+      "skip_reason": "Disposable PostgreSQL URL is required; PostgreSQL-dependent integration cases were not run.",
+      "command": "$env:PYTHONDONTWRITEBYTECODE = '1'; & 'C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe' -m pytest -q -rs tests/unit/test_jd_quality.py tests/unit/test_document_validation.py tests/integration/test_jd_quality_audit.py tests/integration/test_document_provenance.py tests/integration/test_document_generation_audit.py tests/integration/test_skill_order.py tests/integration/test_responsibility_tailoring.py tests/integration/test_application_prepare_route_binding.py tests/integration/test_submission_route_preflight.py",
+      "prepare_path_case": {
+        "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q tests/integration/test_jd_quality_audit.py::JDQualityAuditIntegrationTests::test_prepare_regenerates_supported_omission_and_binds_final_artifacts --tb=short",
+        "result": "PASS",
+        "tests_passed": 1,
+        "tested_input_commit": "2754e4026e5dec0d67f372df1e1d35aff5f14429"
+      }
+    },
+    "commit_provenance": "PASS: source commit 1d7b1ffd93a563d1a91d7f3f2c7e93e37d685de2 validates 4 source files; prepare-path test commit b1143e12a8a47d346d83770b806a52b3165b391e validates its integration test source; the focused suite was rerun on 2754e4026e5dec0d67f372df1e1d35aff5f14429. The evidence-only follow-up commit changes no source or test files.",
+    "whitespace": "PASS: git diff --check",
+    "provider_or_submission_calls": "NONE"
+  },
+  "limitations": [
+    "PostgreSQL-dependent cases were unavailable and remain NOT_RUN.",
+    "The prepare-path integration case injects one deterministic omission at the first-pass selector boundary, then exercises the real prepare() regeneration adapter, validation, DOCX/PDF/TXT rendering, persisted fact IDs, artifact hashes, and DOCUMENTS_VALIDATED receipt. It does not establish that the current default selector naturally omits an exact supported skill match.",
+    "The audit covers saved JD skill terms with exact lexical matching; it does not establish semantic equivalence or qualification.",
+    "Acceptance remains PARTIAL; this local record does not assert hosted review, merge, or release acceptance."
+  ]
+}

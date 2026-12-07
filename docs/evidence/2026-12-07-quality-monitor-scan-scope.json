@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "requirement": "MJ-REF-012",
+  "scope": "Preserve existing all-ref secret-scanner coverage while integrating the isolated quality monitor",
+  "observed_at": "2026-12-07T15:15:46.549Z",
+  "base_commit": "319a429e4688c8165f1480bd09a774987073f68c",
+  "status": "FOCUSED_REGRESSION_PASS",
+  "source_blobs": {
+    "tools/ci/secret_scan.py": "64c017cdef2a99bd7f40cfb63a921b2664fa0189",
+    "tests/unit/test_secret_scan_sustain_176.py": "a69892abb57cb71d47c0ce1cb7c211d173b1ccb5"
+  },
+  "finding": "The PR changed --all to --full-history, which excludes commits reachable only from refs outside the checked-out ancestry.",
+  "repair": "Restore the existing --all scanner argument. Monitor implementation, Windows ACL handling, exact platform-only skip contract, scanner checksum pin, redaction, output confinement and timeout remain unchanged.",
+  "regression": {
+    "setup": "A real disposable Git repository has a checked-out branch and a divergent unmerged branch. The actual scanner wrapper command supplies history options to real Git log enumeration through a fake scanner process.",
+    "before": "1 failed, 4 passed: the unmerged branch commit was absent.",
+    "after": "37 passed across scanner sustain, quality-monitor and final CI-integrity modules.",
+    "limit": "The test validates real Git history selection and wrapper output controls. It does not download or execute Gitleaks; protected hosted secret scanning remains required."
+  },
+  "canonical_acceptance": "UNCHANGED"
+}

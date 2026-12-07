@@ -14,6 +14,7 @@ from apps.api.main import create_app
 from fixtures.browser_ports import bound_browser_socket
 from packages.persistence.store import Store
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -75,7 +76,7 @@ class CompanyDiscoveryIdempotencyBrowserTests(unittest.TestCase):
                     self.assertEqual(store.count('worker_operations'), 1)
                     page = pages[1]
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Activity', exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     operations = page.locator('.operation').filter(has_text='COMPANY_DISCOVER')
                     expect(operations).to_have_count(1)
                     expect(operations).to_contain_text(operation_ids[0][:16])

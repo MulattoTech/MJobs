@@ -12,8 +12,52 @@
     "current_verified_at": "2026-11-01T06:31:43.869016+00:00"
   },
   "current_milestone": "MJ-REF-039-RECORDING-VERIFIED-20261120-d9b89794",
-  "current_objective": "Complete and reconcile existing MJobs Orchestrator work into protected GitHub main, preserve local source and sessions, then consolidate authorized MJobs directories.",
+  "current_objective": "Finish and qualify existing MJobs work, integrate reviewed source into protected main, preserve sessions and private state, then consolidate verified source folders for user cleanup.",
   "status": "PARTIAL",
+  "current_task": {
+    "status": "PROTECTED_INTEGRATION_PENDING",
+    "branch": "drain/20261207-batch05",
+    "source_commit": "07bf88b41fbf400097d124a8825aba9c092a4ba6",
+    "original_pull_requests": [
+      1151,
+      1002,
+      966,
+      1003,
+      1147,
+      1156,
+      1128,
+      1155,
+      1048,
+      1035,
+      1032,
+      1011,
+      1010,
+      1049,
+      1138,
+      1140,
+      1132,
+      1150,
+      1146,
+      1057,
+      979,
+      1023,
+      1130,
+      1141,
+      1126,
+      1135,
+      1131,
+      1134,
+      1137,
+      1139,
+      1127,
+      1154,
+      1153,
+      1152,
+      1136
+    ],
+    "evidence": "docs/evidence/2026-12-07-board-drain-final-pr-cohort.json",
+    "next_action": "Publish the qualified35-PR integration, pass required hosted checks, merge to main, then finish preserved-source recovery and verified consolidation."
+  },
   "completed_capabilities": [
     "Control plane reconciled with existing GitHub history",
     "366 stable marked issues mapped; idempotent live reconciliation",
@@ -199,14 +243,23 @@
     "2026-10-10 MJ-REQ-138 durable mock attempt lifecycle and connected history",
     "2026-10-10 MJ-REQ-144 explicit local receipt-only reconciliation",
     "2026-10-10 MJ-REQ-134 immutable browser-verified document selection",
-    "2026-12-06 Issue #204 / MJ-REQ-203: local first-party freshness implementation at source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229; metrics use full candidate history and capture-time verified employer/ATS provenance, and native Greenhouse authority survives disabled polling. Exact-SHA focused tests pass; Reviewer A/B reported provisional product-code APPROVE and independent validator #5 reported focused tests successful. These are source-verification results only. Legacy candidates without captured trust proof and jobs without candidate history remain unknown. No external PR; formal acceptance remains NOT_RUN, not PASS."
+    "2026-12-06 Issue #204 / MJ-REQ-203: local first-party freshness implementation at source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229; metrics use full candidate history and capture-time verified employer/ATS provenance, and native Greenhouse authority survives disabled polling. Exact-SHA focused tests pass; Reviewer A/B reported provisional product-code APPROVE and independent validator #5 reported focused tests successful. These are source-verification results only. Legacy candidates without captured trust proof and jobs without candidate history remain unknown. No external PR; formal acceptance remains NOT_RUN, not PASS.",
+    "Issue #199 / MJ-REQ-198 Documents Screen work started from origin/main 6b12b477 on orchestrator/documents-screen/mj-req-198-documents-management; source commit 0158ddf28146bbb4a07edf20fb97aacc8619a2fa passes focused frontend (23), connected Chromium (3), production build, provenance and planning validators. Existing validated previews, downloads, same-application comparisons, and archive/restore are presented in a dedicated Documents screen with version-safe uploaded edits and a saved-job regeneration route. Overall requirement remains PARTIAL pending independent review and integration."
   ],
   "blocked_capabilities": [],
   "active_requirements": [
-    "MJ-REQ-186"
+    "MJ-REQ-184",
+    "MJ-REQ-186",
+    "MJ-REQ-201",
+    "MJ-REQ-199",
+    "MJ-REQ-206",
+    "MJ-REQ-188",
+    "MJ-REQ-192",
+    "MJ-REQ-202"
   ],
   "active_prs": [],
   "tests_passed": [
+    "MJ-REQ-202 source attribution: API integration 2/2; affected frontend tests 6/6; full web suite 1,299 tests across 167 files; npm build, frontend lint (318 files), catalogue/progress/agent-skills validators, ownership-index check, repository-policy check, and 7-page static-site build passed.",
     "28 domain/control-plane unit tests",
     "Live backlog synchronization: 366 mapped; rerun 0 created",
     "Catalogue validation: PASS",
@@ -509,7 +562,14 @@
     "2026-11-02T16:31:30.298740+00:00 Exact proposed merge PR886:406 PASS/372 subtests/4 skips; PR887:164 PASS/166 subtests/0 skips; PR888:144 PASS/150 subtests/3 skips. Native/hosted platform coverage is explicit; overlapping runs are not summed.",
     "2026-11-02T16:31:30.298740+00:00 Delivered public DRY_RUN11 and FULL13 exit0 with owned cleanup, stable matching clean source/deployment, observed PostgreSQL/Redis/workers/scheduler/schema and read-only50-table/84-FK production validation.",
     "2026-12-06 Exact source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229: python -m pytest -q tests/integration/test_source_value_resolution.py tests/integration/test_source_value_integrity.py tests/unit/test_normalization_contract.py -> 29 passed + 8 subtests; python -m pytest -q tests/integration/test_greenhouse.py tests/integration/test_lever_autodiscovery.py -> 52 passed + 2 subtests; standalone disable-then-resolve regression -> 1 passed; commit provenance PASS for 2 source files; Alembic head f203a91c57d0.",
-    "MJ-REQ-186 current origin/main 6b12b477e8a80b2e191418d55126435ed5896d38: 7 mapped connected Chromium cases passed across search, sort, filters, cards and detail pane; web build and focused repository validators passed. Full unit suite limitations and dashboard stale state recorded in docs/evidence/2026-12-06-mj-req-186-jobs-screen-current-main.json; canonical requirement remains PARTIAL."
+    "MJ-REQ-186 current origin/main 6b12b477e8a80b2e191418d55126435ed5896d38: 7 mapped connected Chromium cases passed across search, sort, filters, cards and detail pane; web build and focused repository validators passed. Full unit suite limitations and dashboard stale state recorded in docs/evidence/2026-12-06-mj-req-186-jobs-screen-current-main.json; canonical requirement remains PARTIAL.",
+    "2026-12-06 MJ-REQ-198 at source commit 0158ddf28146bbb4a07edf20fb97aacc8619a2fa: focused Vitest 23/23, connected Chromium 3/3, npm production build, commit provenance, catalogue/progress/dashboard/agent-skills validators and git diff check PASS. Evidence docs/evidence/2026-12-06-mj-req-198-documents-screen.json.",
+    "2026-12-06 MJ-REQ-184 diagnostics candidate: apps/web full suite 167 files / 1301 tests; production build; 13 dead-letter/company-discovery/activity API integration tests; catalogue, progress, dashboard, agent-skill and diff checks all PASS. Build retains the pre-existing >500 kB chunk warning.",
+    "2026-12-06 npm --prefix apps/web run lint: PASS (318 files).",
+    "2026-12-06 exact source commit de6412a099eeaf16d55f7af74b60925d050e4d40: Diagnostics frontend/API checks and repository validators recorded in PR-206 queue item; no product source changes after this tested commit.",
+    "MJ-REQ-206 #207: tests/integration/test_persistent_operation_progress.py 9 passed; tests/integration/test_operation_progress_lifecycle.py plus tests/unit/test_operation_progress.py 12 passed and 34 subtests passed; tests/browser/test_operation_progress.py 1 passed with live 47%-to-63% SSE UI update; npm --prefix apps/web test 165 files/1299 tests passed; npm build passed with existing bundle-size advisory.",
+    "MJ-REQ-206 catalogue, progress-journal, agent-skill, and git diff --check validations passed.",
+    "PR #1131 CI recovery at 8a01f8f7ad44219f7fd35cd60dc8c81eb97a22a1: added a regression for profile validation reusing the supplied transaction; search-history unit suites 17 passed and 4 subtests; tests/integration/test_mock_discovery_request_bounds.py 19 passed; original failing deadline parameter 1 passed. Initial shard failure at 1a04ac8 was caused by record_search_history opening an independent profile connection after the durable timeout update; hosted rerun pending."
   ],
   "tests_failed": [
     "MJ-REQ-004 clean-tree guard full local suite: 661 tests, 1 failure, 0 skips. Existing timing-sensitive application-pipeline browser test failed its server-thread shutdown assertion; isolated rerun passed. See docs/evidence/2026-10-06-fact-review-clean-tree.json and %TEMP%\\mjobs-req004-clean-tree-full-suite.log.",
@@ -556,9 +616,12 @@
     "2026-11-02T16:31:30.298740+00:00 Historical resumed-sprint failures retained: PR887 timing runs, protected-backup Windows ctime/private-Temp first run, and main d86 deployment-candidate GitHub HTTPError before imagebuild. See docs/evidence/2026-11-02-pro-resume/delivery.json; none are relabeled PASS.",
     "2026-11-02T16:38:42.091786+00:00 Required progress record invocation appended exactly once and wrote matching output, then exited1 due to missing args.state in post-write validation. The one-line dispatch fix has14 progress-journal tests passed, including three actual-CLI regression tests; the real record command was not repeated.",
     "Windows full unit suite: collection blocked by unavailable fcntl; excluding tests/unit/test_host_release_deploy.py yielded 6,578 passed, 48 skipped, 21 failed, 2 errors, 5,363 subtests. Non-Jobs failures are recorded in docs/evidence/2026-12-06-mj-req-186-jobs-screen-current-main.json; no failures were in the mapped Jobs Screen cases.",
-    "PR #1133 initial head 8a01479: hosted Python/unit-integrity ran 6,593 tests (55 skipped), AI coverage 50 passed; job failed because progress_dashboard --check found generated docs stale after the worker temporarily changed current_milestone. The accepted origin/main milestone is restored; rerun on corrected head is required."
+    "PR #1133 initial head 8a01479: hosted Python/unit-integrity ran 6,593 tests (55 skipped), AI coverage 50 passed; job failed because progress_dashboard --check found generated docs stale after the worker temporarily changed current_milestone. The accepted origin/main milestone is restored; rerun on corrected head is required.",
+    "2026-12-06 broad Windows tests/unit run: 6578 passed, 49 skipped, 21 failed; failures were local slow-drip socket fixtures, protected-config filesystem permission tests and remote-provider cancellation timeouts. No backend Python source changed in MJ-REQ-184; preserve these failures as NOT_ACCEPTED evidence.",
+    "Filtered tests/unit run (excluding POSIX-only test_host_release_deploy.py): 6574 passed, 49 skipped, 23 failed. Failures: test_cli_verification_modes slow-drip header fixture; protected-config filesystem suite; public-site Markdown suite; remote-provider cancellation (Azure/local); shard-evidence and unit-sharding subprocess fixtures. No operation-progress test failed."
   ],
   "tests_not_run": [
+    "MJ-REQ-202 broad Python unit suite has no passing full-suite result on this Windows host: tests/unit/test_host_release_deploy.py cannot collect because fcntl is unavailable; the compatible subset reached 2,533 passed, 14 skipped and 1,617 subtests before unchanged baseline test_cli_verification_modes::test_real_slow_drip_is_stopped_by_absolute_runtime_deadline[headers] failed. It reproduces alone because the 250 ms fixture deadline expires before loopback accept. The first hosted Repository / policy and docs check failed because the generated ownership index omitted the new AREA contract; the index was regenerated and local policy/site checks now pass. New-head hosted checks and independent review remain pending.",
     "Remaining full-spec integrations and product/release requirements",
     "Production external employer-site fetching and external search-provider/API calls.",
     "HTML-signature and network-observed endpoint ATS detection (MJ-REQ-064 remains PARTIAL).",
@@ -657,7 +720,10 @@
     "2026-10-11: PostgreSQL/Compose runtime, live ATS, hosted CI/review and real submission remain NOT_RUN/OFF; external submission OFF.",
     "Native exact-merge runs retained 16 and 23 skips, principally absent local PostgreSQL plus optional live WWR. Hosted isolated PostgreSQL cases executed separately. Paid AI, employer submission and destructive live restore were not run.",
     "2026-11-02T16:31:30.298740+00:00 Authenticated public Browser observation NOT_RUN: originating connected browser context unavailable. Physical host restart and the full original292 journey remain unproved; no real employer submissions or paid AI calls.",
-    "Issue #204 / MJ-REQ-203 hosted required checks, protected PR publication/gates, and formal canonical acceptance remain NOT_RUN; no external PR was created or published."
+    "Issue #204 / MJ-REQ-203 hosted required checks, protected PR publication/gates, and formal canonical acceptance remain NOT_RUN; no external PR was created or published.",
+    "MJ-REQ-198 Python unit discovery was NOT_RUN by this worker because three matching runs excluding only tests/unit/test_host_release_deploy.py were already active and their result output was unavailable; no process was terminated. tests/unit/test_host_release_deploy.py is NOT_RUN because it imports POSIX-only fcntl on this Windows host. Hosted CI and independent review are pending; overall requirement remains PARTIAL.",
+    "2026-12-06 tests/unit/test_host_release_deploy.py was excluded because the Windows interpreter cannot import its POSIX-only fcntl dependency.",
+    "tests/unit/test_host_release_deploy.py not run on Windows because its fcntl dependency is POSIX-only; hosted PR CI and independent review pending."
   ],
   "known_external_limitations": [
     "No production search provider is configured; the optional provider abstraction is verified with its disabled default and injected test provider. No production employer site was fetched in MJ-PR-018.",
@@ -786,7 +852,7 @@
     "push_run_id": 36785746644,
     "evidence_path": "docs/evidence/2026-09-30-ci-428-workspace-identity.json"
   },
-  "recommended_resume_step": "Read containing PR final receipt and requery main/deployment/counts. Next004 external acquisition/connect/network/finalization;264 automatic employer-origin discovery;018/017 preference/provider breadth. Do not recount015/174/291 or historical issue cleanup.008 host restart and292 full journey remain open; submissions/paid APIs remainOFF.",
+  "recommended_resume_step": "Qualify the combined reviewed MJobs work, satisfy protected GitHub checks, then preserve and reconcile the Orchestrator board before folder consolidation.",
   "release_readiness": "UNKNOWN",
   "migrations_applied": [
     "92f0997f753e",
@@ -820,7 +886,7 @@
     "guide": "docs/USER_TESTING.md",
     "independent_review": "docs/evidence/2026-09-30-mvp-independent-verification.json"
   },
-  "last_implementation_commit": "c68371e63c1e5e7e45b31ff10c5dc32e22460229",
+  "last_implementation_commit": "07bf88b41fbf400097d124a8825aba9c092a4ba6",
   "publication": {
     "result": "SOURCE_PROTECTED_TEST_MATRIX_ACCEPTANCE_PENDING_PUBLICATION",
     "source_prs": [
@@ -3520,21 +3586,65 @@
     "main_branch_protected": false,
     "integration": "Locally integrated/tested source; tracker checkpoint current; remote sync pending."
   },
+  "primary_ui_navigation": {
+    "issue": 186,
+    "requirement_id": "MJ-REQ-185",
+    "status": "LOCAL_TARGETED_VERIFICATION_COMPLETE_WITH_LIMITATIONS",
+    "branch": "orchestrator/primary-navigation/primary-ui-navigation",
+    "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "hosted_validation": [
+      "GitHub run 47674496537 on ba1c84d901a3483f29a35e54449e20e93c6b331b: fast CI PASS, including Python/unit, web tests/build, policy/docs, security, dependencies, and required CI",
+      "GitHub run 47674496426 on ba1c84d901a3483f29a35e54449e20e93c6b331b: Integration shards 0-7 and PostgreSQL/Redis summary PASS",
+      "GitHub run 47674496446 on ba1c84d901a3483f29a35e54449e20e93c6b331b: Disposable Compose mock E2E PASS",
+      "GitHub run 47674492143 on ba1c84d901a3483f29a35e54449e20e93c6b331b: Analyze actions, JavaScript/TypeScript, and Python PASS; CodeQL PASS"
+    ],
+    "local_validation": [
+      "npm --prefix apps/web test: 166 files, 1299 tests passed",
+      "npm --prefix apps/web run lint: PASS (316 files)",
+      "npm --prefix apps/web run build: PASS; existing 1,021 KB minified chunk warning",
+      "python -m tools.verification.catalogue: PASS",
+      "python -m tools.verification.progress validate: PASS",
+      "python -m tools.verification.progress_dashboard --check: CURRENT",
+      "python -m tools.verification.agent_skills: PASS",
+      "git diff --check: PASS",
+      "Python navigation helper and connected Activity browser journey: PASS (4 tests)",
+      "Shared UI navigation adapter unit tests: PASS (3 tests)",
+      "Four hosted-failing browser journeys (Pipeline, Profile, Activity): PASS locally (4 tests)",
+      "Python unit subset: 6573 passed, 49 skipped, 21 failed; failures are Windows filesystem, provider-cancellation and subprocess-sharding environment cases"
+    ],
+    "not_run": [
+      "Full Disposable Compose mock E2E: NOT_RUN locally; run 47673426378 failed four browser journeys before the latest test-navigation fix; exact-head hosted rerun 47674496446 passed"
+    ],
+    "limitations": [
+      "Python 3.12 full unit collection needs Pygments; Python 3.11 cannot parse Python 3.12 fixture syntax. The filtered Windows run excluded fcntl/markdown collection blockers and still had 21 unrelated failures.",
+      "Hosted run 47667699287 on 6558cc41 failed at legacy Profile and Activity selectors while Workspace tools was collapsed; local journey updates pass and hosted rerun is pending.",
+      "Hosted run 47671845231 on c441a6bb failed at primary Jobs navigation because the accessible button name includes its visible count; a non-exact primary-nav selector now passes focused tests.",
+      "Hosted run 47673426378 on 8a1209db failed four Disposable Compose journeys because older browser tests still targeted Pipeline, Profile and Activity in the previous navigation location; they now use the shared navigation helper, all four pass locally, and exact-head hosted run 47674496446 passed.",
+      "All required hosted checks passed on exact commit ba1c84d901a3483f29a35e54449e20e93c6b331b; independent review is pending."
+    ]
+  },
   "active_development_issue": {
-    "numbers": [],
-    "requirement_ids": [],
-    "status": "SOURCE_COMPLETE_ACCEPTANCE_RECORDED",
-    "source_prs": [
-      881,
-      882,
-      883
+    "numbers": [
+      201
     ],
-    "last_completed_original_requirements": [
-      "MJ-REQ-019",
-      "MJ-REQ-161",
-      "MJ-REQ-179"
+    "requirement_ids": [
+      "MJ-REQ-200"
     ],
-    "evidence": "docs/evidence/2026-11-02-pro-ops-delivery.json"
+    "status": "FEATURE_SLICE_VERIFIED_REVIEW_PENDING",
+    "title": "[MJ-REQ-200] Dashboard Metrics",
+    "branch": "orchestrator/dashboard-metrics/mj-req-200-dashboard-metrics",
+    "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "started_at": "2026-12-06T15:38:37Z",
+    "scope": "Profile-scoped dashboard read model and UI for the eleven MJ-REQ-200 metrics.",
+    "acceptance_state": "The eleven-metric API and Dashboard view passed focused automated checks. Canonical acceptance remains PARTIAL pending independent review and hosted gates; the full unit suite has unrelated host-sensitive failures.",
+    "verified_at": "2026-12-06T21:50:57Z",
+    "validation": [
+      "PASS: tests/integration/test_dashboard_metrics_api.py (3 passed, including the old-posting refetch regression)",
+      "PASS: Dashboard Metrics UI Vitest (7 passed) and full web Vitest suite (1305 passed)",
+      "PASS: npm --prefix apps/web run build (typecheck and Vite build)",
+      "PASS: catalogue, progress validate, progress_dashboard --check, git diff --check",
+      "LIMITED: tests/unit excluding test_host_release_deploy.py: 6553 passed, 68 skipped, 26 failed, 2 errors; failures in host-sensitive subprocess, Windows environment-size, and protected-config setup tests."
+    ]
   },
   "historical_control_snapshots": [
     {
@@ -5135,7 +5245,7 @@
     "external_submission": "OFF",
     "original_pass_requires_all_criteria": true
   },
-  "updated_at": "2026-12-06T07:56:11.473629+00:00",
+  "updated_at": "2026-12-07T16:13:03.585Z",
   "current_verified_local_state": "All72 original291 scenarios match65 passing exact-source selectors; native final deletion suite17PASS/19subtests/0SKIP. New publication proposed-merge/CI/deployment still required.",
   "current_verified_github_state": "PR890 protected merged/deployed at e67c5dfcb14bfb126a93170819e2f5bd875665ec. PR891 protected merged at821171122a44332853339a798d717c5c11dd9ad5 with exact proposed-tree equality; main/deployment verified separately.",
   "next_candidates": [
@@ -5854,10 +5964,10 @@
       "P1": 42
     },
     "prior_live_reconciliation": {
+      "278": "CLOSED; MJ-REQ-277 PASS preserved",
       "651": "MERGED99c614e1",
       "652": "MERGEDe9041819",
-      "653": "MERGED50976a7f",
-      "278": "CLOSED; MJ-REQ-277 PASS preserved"
+      "653": "MERGED50976a7f"
     },
     "merge_commit": "c9af54bd6fdf73d7bdb1eac6924e718a4dbef5ce",
     "tested_final_head": "a3287caa58d58a01a88449e62b7de51732bfb89e",
@@ -5995,5 +6105,90 @@
     "physical_host_reboot": "NOT_RUN",
     "next_candidate": "Reconcile live Project1 and original #275/MJ-REQ-274 process restart recovery before any new claim. No automatic continuation."
   },
-  "historical_lists_policy": "Cumulative capability/test/limitation lists below retain dated historical observations, including failed and superseded runs. Current authority is CAPABILITY_MATRIX plus last_verified_checkpoint/current_slice and the latest milestone. A historical NOT_RUN/failure is never silently rewritten as a current PASS."
+  "historical_lists_policy": "Cumulative capability/test/limitation lists below retain dated historical observations, including failed and superseded runs. Current authority is CAPABILITY_MATRIX plus last_verified_checkpoint/current_slice and the latest milestone. A historical NOT_RUN/failure is never silently rewritten as a current PASS.",
+  "worker_health_campaign": {
+    "issue": 184,
+    "requirement": "MJ-REQ-183",
+    "status": "PR_OPEN_CI_PENDING",
+    "branch": "orchestrator/worker-health/root",
+    "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "verified_at": "2026-12-06T14:55:21Z",
+    "scope": "Read-only worker health API and Activity dashboard; adjacent analytics requirements remain untouched.",
+    "validation": {
+      "targeted_python": "16 passed: tests/unit/test_runtime_health.py, tests/integration/test_runtime_readiness_api.py, tests/integration/test_api_main_characterization.py",
+      "web_tests": "1301 passed across 166 files",
+      "web_build": "PASS: TypeScript typecheck and production build; existing large-chunk warning",
+      "web_lint": "PASS: 317 files",
+      "repository_validators": "PASS: catalogue, progress validate, progress_dashboard --check, agent_skills",
+      "full_unit_suite": "FAILED_TO_COLLECT on Windows: tests/unit/test_host_release_deploy.py imports unavailable fcntl; tests/unit/test_public_site.py lacks markdown",
+      "hosted_ci": "PENDING",
+      "live_redis_rq": "NOT_RUN",
+      "browser_e2e": "NOT_RUN"
+    },
+    "acceptance": "Capability matrix remains PARTIAL until protected integration and exact-head evidence are reviewed.",
+    "verified_source_commit": "10fd63d7612224ea6425e334ce35e4660b2d009c",
+    "pr": "https://github.com/MulattoTech/MJobs/pull/1126",
+    "pr_head_commit": "208a2a3c3d9cadfb69ec1e02cef62339296a6fae",
+    "hosted_ci": "PENDING",
+    "native_review": "FIRST_ATTEMPT_ENDED_WITHOUT_SUBMISSION; RETRY_PENDING"
+  },
+  "automation_screen_campaign": {
+    "issue": 200,
+    "requirement_id": "MJ-REQ-199",
+    "status": "VERIFIED_SOURCE_PENDING_FINAL_PUBLICATION",
+    "branch": "orchestrator/automation-screen/mj-req-199-automation-screen",
+    "base_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "started_at": "2026-12-06T15:38:15Z",
+    "verified_source_commit": "23a77ddf2d29027f836d36ff20b8ff1ec0590e0f",
+    "evidence": "docs/evidence/2026-12-06-mj-req-199-automation-screen.json",
+    "scope": "Read-only Automation Screen with exact profile-scoped queue and pending counts. Focused API/UI checks pass; full unit suite has Windows-specific failures and test_host_release_deploy.py is NOT_RUN (fcntl). Acceptance remains NOT_RUN pending independent review and protected delivery."
+  },
+  "job_detail_campaign": {
+    "requirement_id": "MJ-REQ-188",
+    "issue_number": 189,
+    "status": "VERIFIED_LOCAL_SLICE",
+    "branch": "orchestrator/job-detail/mj-req-188-detail-history",
+    "base_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "scope": "Expose structured job requirements and remote regions, plus profile-scoped linked application history and generated documents in Job Detail.",
+    "validation": [
+      "Frontend suite: 167 files, 1301 tests passed.",
+      "Frontend production build and lint passed; Vite reports the existing large-chunk advisory.",
+      "Connected application pipeline browser test passed: linked job shows reported history and generated resume.",
+      "Catalogue, progress, dashboard, and agent skill validators passed.",
+      "Full Python unit suite result is unconfirmed in this session; concurrent project-venv runs are active. The fcntl-dependent host release test is Windows-incompatible."
+    ]
+  },
+  "job_card_slice": {
+    "issue": 188,
+    "requirement_id": "MJ-REQ-187",
+    "status": "SOURCE_VERIFIED",
+    "acceptance_status": "PARTIAL",
+    "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "branch": "orchestrator/job-card/mj-req-187-job-card",
+    "verified_at_utc": "2026-12-06T16:25:22Z",
+    "verification": {
+      "frontend_tests": "PASS: 1,301 passed across 166 files",
+      "frontend_typecheck": "PASS",
+      "frontend_lint": "PASS: 317 files",
+      "frontend_quality": "PASS: 6 checks",
+      "frontend_build": "PASS: Vite build completed with existing large-chunk warning",
+      "api_integration": "PASS: tests/integration/test_application_capability_filter.py, 5 passed",
+      "catalogue_progress_dashboard_skills": "PASS",
+      "unit_suite": "PARTIAL: 6,558 passed, 68 skipped, 21 failed, 2 errored; reproduced failures include unrelated Windows slow-drip transport timing, protected-config temp ACL setup, and pytest oversized environment-variable cases; test_host_release_deploy.py excluded because fcntl is POSIX-only",
+      "git_diff_check": "PASS"
+    },
+    "known_limitations": [
+      "Formal requirement acceptance remains PARTIAL pending independent review and complete acceptance evidence.",
+      "Frontend format:check reports four unchanged baseline files outside this slice."
+    ],
+    "review_followup": {
+      "pull_request": 1139,
+      "finding": "The /jobs card route enrichment performed serial authority and adapter-knowledge SELECTs per route.",
+      "status": "IMPLEMENTED_VERIFIED_AWAITING_INDEPENDENT_REVIEW",
+      "verified_commit": "5fabfa1597ad2bd788312a774e7a19972e9bb6f1",
+      "validation": "On the clean committed code SHA: five related API integration files passed (52 passed, 25 skipped, 24 subtests); Python compilation and git diff --check passed. The regression measured 318 SELECTs for 45 routes before batching and asserts a fixed maximum of 30.",
+      "next_action": "Publish the verified fix to PR #1139 and obtain independent re-review; keep acceptance PARTIAL until it passes."
+    },
+    "next_action": "Finish the PR #1139 review follow-up, preserve PARTIAL acceptance pending independent review, and complete exact-head verification."
+  }
 }

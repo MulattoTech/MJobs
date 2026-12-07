@@ -16,6 +16,7 @@ from apps.api.main import create_app
 from fixtures.resume_scans import scanned_resume
 from fixtures.browser_ports import bound_browser_socket
 from packages.persistence.store import Store
+from cli.ui_navigation import navigate_to_tab
 
 
 def browser_review(store, root):
@@ -47,7 +48,7 @@ def browser_review(store, root):
             page.goto(origin)
             page.evaluate("localStorage.setItem('mjobs-profile','ocr-synthetic')")
             page.reload()
-            page.get_by_role('button', name='Profile', exact=True).click()
+            navigate_to_tab(page, "Profile")
             page.get_by_role('button', name='Extract and review', exact=True).first.click()
             review = page.get_by_role('region', name='Resume extraction review')
             expect(review.get_by_text('OCR text may contain mistakes.', exact=False)).to_be_visible(timeout=60000)
@@ -56,7 +57,7 @@ def browser_review(store, root):
             page.get_by_role('button', name='Save profile', exact=True).click()
             expect(page.get_by_role('status').filter(has_text='Profile saved')).to_be_visible()
             page.reload()
-            page.get_by_role('button', name='Profile', exact=True).click()
+            navigate_to_tab(page, "Profile")
             expect(page.get_by_role('textbox', name='Fact text', exact=True).first).to_be_visible()
             facts = store.profile('ocr-synthetic')['facts']
             assert 'Python' in {fact['text'] for fact in facts}

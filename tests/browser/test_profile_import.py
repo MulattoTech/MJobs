@@ -22,6 +22,7 @@ from packages.persistence.store import Store
 from services.career_profile import ocr
 from services.documents.uploads import save_resume
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -259,7 +260,7 @@ class ProfileImportBrowserTests(unittest.TestCase):
                         browser = pw.chromium.launch(headless=True)
                         page = browser.new_page()
                         page.goto(origin, wait_until='domcontentloaded')
-                        page.get_by_role('button', name='Profile', exact=True).click()
+                        navigate_to_tab(page, "Profile")
                         page.locator('#active-profile').select_option(PROFILE['id'])
                         row = page.locator('[data-resume-version="1"]')
                         expect(row).to_be_visible()
@@ -311,7 +312,7 @@ class ProfileImportBrowserTests(unittest.TestCase):
                     page = context.new_page()
                     page.on('pageerror', lambda error: errors.append(str(error)))
                     page.goto(origin, wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     page.get_by_label('Full name', exact=True).fill('Original Applicant')
                     page.get_by_label('Email', exact=True).fill('original@example.invalid')
                     phones = page.get_by_label('Phone numbers (one per line)')
@@ -350,7 +351,7 @@ class ProfileImportBrowserTests(unittest.TestCase):
                             time.sleep(0.02)
                         self.assertEqual(store.count('worker_operations'), 1)
                         page.reload(wait_until='domcontentloaded')
-                        page.get_by_role('button', name='Profile', exact=True).click()
+                        navigate_to_tab(page, "Profile")
                         row = page.locator('[data-resume-version="1"]')
                         expect(row.get_by_role('button', name='Cancel extraction', exact=True)).to_be_visible()
                         self.assertEqual(store.count('worker_operations'), 1)
@@ -395,7 +396,7 @@ class ProfileImportBrowserTests(unittest.TestCase):
                                      'Maintained support@example.invalid routing.')
                     self.assertIn('Example Company | Engineer | 2020-2024', [f['text'] for f in saved['facts']])
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(page.get_by_label('Email', exact=True)).to_have_value('imported@example.invalid')
                     expect(page.get_by_label('Sponsorship needs')).to_have_value('NOT_REQUIRED')
                     expect(page.get_by_label('Work authorization details')).to_have_value('Authorized in the United States')
@@ -447,7 +448,7 @@ class ProfileImportBrowserTests(unittest.TestCase):
                     self.assertTrue(all(not f['verified'] and not f['user_approved']
                                         for f in remaining_pending))
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     corrected_after_reload = fact_editor_with_text(page, corrected_text)
                     expect(corrected_after_reload.locator('textarea')).to_have_value(corrected_text)
                     expect(corrected_after_reload.locator('input[type="checkbox"]').nth(0)).to_be_checked()
@@ -476,7 +477,7 @@ class ProfileImportBrowserTests(unittest.TestCase):
                     expect(review).to_be_visible()
                     self.assertEqual(store.profile(profile_id), profile_before_failed_ocr)
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(page.locator('[data-resume-version="2"]')).to_be_visible()
                     self.assertEqual(page.locator('[data-resume-series]').count(), 1)
                     page.set_viewport_size({'width':390,'height':844})
@@ -499,7 +500,7 @@ class ProfileImportBrowserTests(unittest.TestCase):
                         store, root, technology_match.value, profile_id))
                     expect(page.get_by_role('status').filter(has_text='Profile saved')).to_be_visible()
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     fact = next(f for f in store.profile(profile_id)['facts'] if f['text'] == 'Maintained Linux services for two years')
                     self.assertEqual(fact['kind'], 'technology_experience')
                     self.assertEqual(fact['text'], 'Maintained Linux services for two years')

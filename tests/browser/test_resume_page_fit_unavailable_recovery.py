@@ -20,6 +20,7 @@ from services.discovery.pipeline import discover
 from services.documents.generate import prepare
 from services.documents.history import application_documents
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 class ResumePageFitUnavailableRecoveryBrowserTests(unittest.TestCase):
@@ -157,7 +158,7 @@ class ResumePageFitUnavailableRecoveryBrowserTests(unittest.TestCase):
 
                     # Leaving an unavailable page-fit preview is a manual recovery path;
                     # it must not publish a derivative or alter the source profile.
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(page.get_by_role("button", name="Applications", exact=False).first).to_be_visible()
                     self.assertEqual(preview_runner_calls, [("fixture", job["id"], 1)])
                     self.assertEqual(generation_calls, [])

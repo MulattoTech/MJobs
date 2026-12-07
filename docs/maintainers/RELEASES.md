@@ -4,7 +4,9 @@
 
 ## Historic tags are not product versions
 
-The former `archive/mjobs/20261010/*` tags and Git-bundle release are recovery material. Verified copies live in owner-controlled private recovery storage. Retiring public recovery pointers does not erase Git history or recall downloaded copies. Do not republish private archives as release assets.
+The former `archive/mjobs/20261010/*` tags and Git-bundle release are recovery material. The owner reported privately verifying two bundles before retiring that release and its recovery pointers; this historical report does not verify other refs or erase Git history and cannot recall downloaded copies.
+
+As of the 2026-12-06 audit, the public remote still advertises 26 archive tags (25 under `archive/mjobs/20261020/` and one `archive/mjobs-fleet-pr825-20261030`); all 26 tips are outside current `main`. No semantic `v0.x.y` product tag is currently advertised. Treat every `archive/*` ref as a recovery marker, not a product release. Do not retire these remaining refs until the owner confirms private recovery coverage for each tip and explicitly decides their visibility. Reconcile the full live tag inventory; absence of the former October 10 prefix does not imply all archive refs are gone. Do not republish private archives as release assets.
 
 ## Publication gate
 

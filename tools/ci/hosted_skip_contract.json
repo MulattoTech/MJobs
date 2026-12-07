@@ -151,6 +151,12 @@
         ]
       },
       {
+        "reason": "Windows ACL integration",
+        "nodeids": [
+          "tests/unit/test_e2e_quality_monitor.py::test_windows_monitor_private_diagnostics_do_not_inherit_run_root_acl"
+        ]
+      },
+      {
         "reason": "Windows directory junction",
         "nodeids": [
           "tests/unit/test_acceptance_integrity.py::test_output_rejects_windows_junction_alias[common_dir]",

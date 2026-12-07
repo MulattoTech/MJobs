@@ -30,3 +30,22 @@ def test_ignore_file_has_no_rule_path_or_wildcard_exemptions():
     for broad in ("generic-api-key", "docs/evidence/*", "*:path:generic-api-key:1",
                   EVIDENCE_REVISION + ":path:generic-api-key:*"):
         assert EXACT_FINGERPRINT.fullmatch(broad) is None
+
+
+def test_ref002_duplicate_integrity_digest_uses_one_exact_fingerprint():
+    duplicate = (
+        "fc322c6b3e5d8c694bb5502acb0a8b255e7acec8:"
+        "docs/evidence/2026-11-07-ref002-bounded-story-import.json:generic-api-key:45"
+    )
+    assert fingerprints().count(duplicate) == 1
+    assert EXACT_FINGERPRINT.fullmatch(duplicate)
+
+
+def test_mj_ref_019_false_positive_is_scoped_to_the_exact_historical_line():
+    expected = ":".join((
+        "214bb9e0ffc8fbe3086070fd386fb54ee3ab9e68",
+        "contracts/semantic_field_taxonomy.v1.json",
+        "linkedin" + "-client" + "-id",
+        "24",
+    ))
+    assert expected in fingerprints()

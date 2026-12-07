@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "requirement": "MJ-REQ-201",
+  "scope": "Analytics salary numeric robustness",
+  "observed_at": "2026-12-07T15:09:02.109Z",
+  "base_commit": "632f0e42a8bb5292e7d10313023261711151d756",
+  "status": "FOCUSED_REGRESSION_PASS",
+  "source_blobs": {
+    "services/analytics/report.py": "b6a5d3edae527279da394349e03b7879b6428d64",
+    "tests/unit/test_analytics_report.py": "3150398b8e42f0d47a84f37a17aba86c2e727e6f"
+  },
+  "failures_before": [
+    "A persisted salary integer of 10**400 raised OverflowError during float conversion.",
+    "Finite 1e308 minimum and maximum overflowed when added to compute a midpoint.",
+    "An even sample of two finite 1e308 values overflowed statistics.median and failed strict JSON serialization."
+  ],
+  "failing_first": {
+    "command": "python -X utf8 -m pytest -q tests/unit/test_analytics_report.py",
+    "summary": "3 failed, 6 passed, 3 subtests passed",
+    "production_modified": false
+  },
+  "repair": [
+    "Treat unrepresentable integer salaries as unavailable, consistent with existing nonfinite or invalid salary handling.",
+    "Compute finite nonnegative midpoint as left + (right - left) / 2.",
+    "Use the same safe midpoint for even-size salary medians; preserve odd medians and currency/period grouping."
+  ],
+  "validation": {
+    "command": "python -X utf8 -m pytest -q tests/unit/test_analytics_report.py",
+    "summary": "8 passed, 4 subtests passed",
+    "seconds": 2.63,
+    "normal_values": "Existing aggregate checks and 90000/120000 even median = 105000 remain unchanged."
+  },
+  "review_notes": [
+    "An exploratory out-of-range match-score fixture was rejected by the existing ck_job_matches_score_range (0–100) database constraint before endpoint execution; it is not evidence of an analytics defect and those invalid setup cases were excluded from the final regressions.",
+    "Average match, rates, attribution, profile ownership and time-window semantics are unchanged.",
+    "This focused receipt does not promote MJ-REQ-201 acceptance; independent non-author source review and protected integration checks remain required."
+  ]
+}

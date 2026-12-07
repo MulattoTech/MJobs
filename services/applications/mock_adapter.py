@@ -288,8 +288,10 @@ def _preflight(store, application, route, profile, document_kinds, client,
     _include_question_shape(result, questionnaire, form_analysis)
     if result["result"] == "PASS" and (
             form_analysis["status"] != "PASS"
-            or any(field["sensitivity"] != "STANDARD" or field["ambiguous"]
-                   for field in form_analysis["fields"])):
+            or any(field["ambiguous"] for field in form_analysis["fields"])):
+        # Sensitivity is retained per field in the review projection. Sensitive
+        # controls remain unsupported/manual-review and are never promoted to
+        # offline fills; they must not invalidate unrelated safe mappings.
         result.update({"result": "UNKNOWN", "reason": "FORM_ANALYSIS_REQUIRES_REVIEW"})
     result["document_version"] = application["document_version"]
     if reviewed_fingerprint is not None and result.get("metadata_fingerprint") != reviewed_fingerprint:

@@ -14,6 +14,7 @@ from apps.api.main import create_app
 from fixtures.browser_ports import bound_browser_socket
 from packages.persistence.store import Store
 from tests.integration import test_ai_seven_task_settings_acceptance as contract
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -99,7 +100,7 @@ class SevenTaskSettingsBrowserAcceptanceTests(unittest.TestCase):
                         page.on("pageerror", lambda error: errors.append(str(error)))
                         page.goto(origin, wait_until="domcontentloaded")
                         page.locator("#active-profile").select_option(contract.FIRST_PROFILE)
-                        page.get_by_role("button", name="AI Settings", exact=True).click()
+                        navigate_to_tab(page, "AI Settings")
                         panel = page.get_by_role("region", name="AI task settings")
                         self._assert_fields(panel, contract.disabled_selections())
                         self._fill_fields(panel, first)
@@ -107,7 +108,7 @@ class SevenTaskSettingsBrowserAcceptanceTests(unittest.TestCase):
 
                         page.reload(wait_until="domcontentloaded")
                         expect(page.locator("#active-profile")).to_have_value(contract.FIRST_PROFILE)
-                        page.get_by_role("button", name="AI Settings", exact=True).click()
+                        navigate_to_tab(page, "AI Settings")
                         panel = page.get_by_role("region", name="AI task settings")
                         self._assert_fields(panel, first)
 
@@ -119,7 +120,7 @@ class SevenTaskSettingsBrowserAcceptanceTests(unittest.TestCase):
 
                         page.reload(wait_until="domcontentloaded")
                         expect(page.locator("#active-profile")).to_have_value(contract.SECOND_PROFILE)
-                        page.get_by_role("button", name="AI Settings", exact=True).click()
+                        navigate_to_tab(page, "AI Settings")
                         panel = page.get_by_role("region", name="AI task settings")
                         self._assert_fields(panel, second)
                         page.locator("#active-profile").select_option(contract.FIRST_PROFILE)
@@ -133,7 +134,7 @@ class SevenTaskSettingsBrowserAcceptanceTests(unittest.TestCase):
                             self._assert_fields(panel, first)
                         self._save(page, panel, contract.FIRST_PROFILE, first, store)
                         page.reload(wait_until="domcontentloaded")
-                        page.get_by_role("button", name="AI Settings", exact=True).click()
+                        navigate_to_tab(page, "AI Settings")
                         panel = page.get_by_role("region", name="AI task settings")
                         self._assert_fields(panel, first)
                         page.locator("#active-profile").select_option(contract.SECOND_PROFILE)

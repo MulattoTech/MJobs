@@ -209,6 +209,49 @@ class ApplicationRouteTrustTests(unittest.TestCase):
         plan = plan_application_routes(routes, "DEFAULT")
         self.assertEqual(plan["selected"][0]["preferred_route"]["id"], "verified-ats")
 
+    def test_untrusted_provider_cannot_inherit_trusted_board_authority_from_a_shared_job(self):
+        # A trusted route already exists for job-a. A second provider has the
+        # same redirect capability and exact persisted posting/source linkage,
+        # but is outside the reviewed integrated-board provider allowlist.
+        with self.store.engine.begin() as connection:
+            source = dict(connection.execute(select(m.job_sources).where(
+                m.job_sources.c.id == self.board_source_id)).mappings().one())
+            source.update(id="untrusted-source", provider="untrusted-board", tenant="feed")
+            upsert(connection, m.job_sources, source)
+            company_source = dict(connection.execute(select(m.company_sources).where(
+                m.company_sources.c.id == self.company_board_source_id)).mappings().one())
+            company_source.update(
+                id="untrusted-company-source", provider="untrusted-board", tenant="feed",
+                endpoint="https://untrusted.example/jobs",
+                collector_source_id="untrusted-source",
+            )
+            upsert(connection, m.company_sources, company_source)
+            upsert(connection, m.routes, {
+                "id": "untrusted-route", "job_id": "job-a", "company_id": "company-a",
+                "provider": "untrusted-board", "tenant": "feed", "requisition": "req-a",
+                "url": "https://untrusted.example/jobs/1",
+            })
+            upsert(connection, m.postings, {
+                "id": "untrusted-posting", "job_id": "job-a",
+                "source": "https://untrusted.example/jobs", "source_job_id": "req-a",
+                "source_url": "https://untrusted.example/jobs",
+                "application_url": "https://untrusted.example/jobs/1", "raw": {},
+                "fetched_at": "2026-10-09T00:00:00Z",
+            })
+        with self.client() as client:
+            detail = client.get(f"/jobs/job-a/routes?profile_id={self.profile['id']}")
+            self.assertEqual(detail.status_code, 200, detail.text)
+            routes = {route["id"]: route for option in detail.json()["all_options"]
+                      for route in option["aliases"]}
+            self.assertEqual(routes["untrusted-route"]["authority"], "AGGREGATOR")
+            self.assertEqual(routes["remotive-route"]["authority"], "TRUSTED_INTEGRATED_BOARD")
+            listed = client.get("/jobs", params={"profile_id": self.profile["id"]})
+            self.assertEqual(listed.status_code, 200, listed.text)
+            card = next(job for job in listed.json()["jobs"] if job["id"] == "job-a")
+            cards = {route["id"]: route for route in card["routes"]}
+            self.assertEqual(cards["untrusted-route"]["authority"], "AGGREGATOR")
+            self.assertEqual(cards["remotive-route"]["authority"], "TRUSTED_INTEGRATED_BOARD")
+
     def test_exact_supported_board_evidence_ranks_between_verified_ats_and_aggregator(self):
         with self.client() as client:
             response = client.get(f"/jobs/job-a/routes?profile_id={self.profile['id']}")

@@ -44,9 +44,25 @@ function count(value: number) {
   return Number.isFinite(value) && value >= 0 ? Math.trunc(value) : 0;
 }
 
+function boundedCount(value: number, maximum: number) {
+  return Math.min(count(value), count(maximum));
+}
+
 function jobs(value: number) {
   const safeCount = count(value);
   return `${safeCount} ${safeCount === 1 ? 'job' : 'jobs'}`;
+}
+
+function HeatmapSignal({ label, value, total }: { label: string; value: number; total: number }) {
+  const safeTotal = count(total);
+  const safeValue = boundedCount(value, safeTotal);
+
+  return <div className="skill-gap-signal">
+    <span>{label}</span>
+    <meter min={0} max={safeTotal} value={safeValue}
+      aria-label={`${label}: ${safeValue} of ${safeTotal} scored jobs`} />
+    <output>{safeValue} / {safeTotal}</output>
+  </div>;
 }
 
 export function SkillGapHeatmap({ status, data, error, onRetry }: SkillGapHeatmapProps) {
@@ -86,6 +102,7 @@ export function SkillGapHeatmap({ status, data, error, onRetry }: SkillGapHeatma
   return <section className="panel" aria-labelledby="skill-gap-title">
     <h2 id="skill-gap-title">Skill gap heatmap</h2>
     <p>{count(data.jobs_examined)} scored jobs examined. Priority order: interview-reported gaps, applied-reported gaps, required-gap frequency, then total gap frequency. Ties use the stable skill identifier.</p>
+    <p className="muted">Heatmap bars show raw distinct-job counts on a shared scored-job scale. The signals remain separate rather than being combined into a score.</p>
 
     <div className="notice" aria-label="How to read this heatmap">
       <strong>How to read this heatmap</strong>
@@ -101,6 +118,11 @@ export function SkillGapHeatmap({ status, data, error, onRetry }: SkillGapHeatma
         <h3>{item.skill}</h3>
         <p>{count(item.no_approved_evidence_job_count)} of {jobs(item.job_count)} have no approved profile evidence for this skill.</p>
         <p>No approved evidence in {jobs(item.no_evidence_applied_job_count)} with a user-reported application and {jobs(item.no_evidence_interview_job_count)} with a user-reported interview.</p>
+        <div className="skill-gap-signals" role="group" aria-label={`${item.skill} heatmap signals`}>
+          <HeatmapSignal label="Evidence-gap frequency" value={item.no_approved_evidence_job_count} total={data.jobs_examined} />
+          <HeatmapSignal label="Application-reported gaps" value={item.no_evidence_applied_job_count} total={data.jobs_examined} />
+          <HeatmapSignal label="Interview-reported gaps" value={item.no_evidence_interview_job_count} total={data.jobs_examined} />
+        </div>
         {item.evidence_job_count > 0 && <details>
           <summary>{count(item.evidence_jobs.length) === count(item.evidence_job_count)
             ? `View ${jobs(item.evidence_job_count)} behind this skill`

@@ -128,7 +128,7 @@ class SourceValueResolutionBrowserTests(unittest.TestCase):
                     expect(detail).to_contain_text("Source authority not established")
                     expect(detail).to_contain_text("Source disagreements")
                     expect(detail).to_contain_text("Selected application URL: https://rich.example/jobs/two")
-                    expect(detail.get_by_role("button", name="Prepare documents", exact=True)).to_be_disabled()
+                    expect(detail.get_by_role("button", name="Prepare Application", exact=True)).to_be_disabled()
                     expect(detail).to_contain_text("Previously used route: https://rich.example/jobs/one")
 
                     with page.expect_response(lambda response: response.request.method == "POST" and response.url.endswith("/applications")) as request_info:

@@ -18,6 +18,7 @@ from packages.persistence.store import Store
 from services.discovery.pipeline import discover
 from services.documents.generate import prepare
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -80,7 +81,7 @@ class SensitiveAnswerPolicyBrowserTests(unittest.TestCase):
                         page.on("pageerror", lambda error: errors.append(str(error)))
                         page.goto(origin, wait_until="domcontentloaded")
                         page.locator("#active-profile").select_option("fixture")
-                        page.get_by_role("button", name="Profile", exact=True).click()
+                        navigate_to_tab(page, "Profile")
                         page.get_by_label("Race and ethnicity response policy", exact=True).select_option(
                             "PREFER_NOT_TO_ANSWER")
                         page.get_by_label("Sex and gender response policy", exact=True).select_option(

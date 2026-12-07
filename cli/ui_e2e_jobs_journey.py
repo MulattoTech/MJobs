@@ -592,7 +592,7 @@ def run_fixture_job_observations(page, request, profile_id, navigate, observe, *
             source_links_match = False
             continue
         expect(panel.get_by_role(
-            "link", name="Open saved reference ↗", exact=True)).to_have_attribute(
+            "link", name="Open Original ↗", exact=True)).to_have_attribute(
                 "href", source_url)
     all_copies = (len(postings) == 3 and observed_sources == expected_sources
                   and visible_postings.count() == len(postings) and source_links_match)

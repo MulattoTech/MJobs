@@ -17,6 +17,7 @@ from playwright.sync_api import expect, sync_playwright
 import uvicorn
 
 from apps.api.main import create_app
+from cli.ui_navigation import navigate_to_tab
 from cli.acceptance_employer import begin_employer_observation, observe_employer_journey
 from fixtures.browser_ports import bound_browser_socket, run_owned_browser_server
 from fixtures.mock_server import fixture_server
@@ -84,7 +85,7 @@ class EmployerAcceptanceTests(unittest.TestCase):
         return response.json()
 
     def navigate(self, label):
-        self.page.get_by_role('navigation').get_by_role('button', name=label, exact=False).click()
+        navigate_to_tab(self.page, label)
 
     def collect(self, title='Data Engineer'):
         self.navigate('Sources')

@@ -22,6 +22,7 @@ from packages.persistence.store import Store
 from services.company_discovery.public_client import PublicCompanyClient
 from tests.integration.test_spine import PROFILE
 from workers.tasks import execute_operation
+from cli.ui_navigation import navigate_to_tab
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -121,20 +122,20 @@ class PublicCompanyDiscoveryBrowserTests(unittest.TestCase):
                         expect(source_card).to_contain_text("Job link observations")
                         expect(source_card).to_contain_text("1 sampled posting observations across 1 accepted feed row")
                         expect(source_card).to_contain_text("Conclusive checks: 1/1 matched")
-                        page.get_by_role("button", name="Activity", exact=True).click()
+                        navigate_to_tab(page, "Activity")
                         activity = page.get_by_role("list", name="Audit history")
                         expect(activity).to_contain_text("Company discovered for this profile")
                         expect(activity).to_contain_text("Company job source enrolled")
                         expect(activity).to_contain_text("Example Systems")
                         expect(activity).not_to_contain_text("employer.example")
                         page.reload(wait_until="domcontentloaded")
-                        page.get_by_role("button", name="Activity", exact=True).click()
+                        navigate_to_tab(page, "Activity")
                         activity = page.get_by_role("list", name="Audit history")
                         expect(activity).to_contain_text("Company discovered for this profile")
                         expect(activity).to_contain_text("Company job source enrolled")
-                        page.get_by_role("button", name="Profile", exact=True).click()
+                        navigate_to_tab(page, "Profile")
                         page.get_by_label("Active profile", exact=True).select_option("other")
-                        page.get_by_role("button", name="Activity", exact=True).click()
+                        navigate_to_tab(page, "Activity")
                         other_activity = page.get_by_role("list", name="Audit history")
                         expect(other_activity).not_to_contain_text("Company discovered for this profile")
                         expect(other_activity).not_to_contain_text("Company job source enrolled")

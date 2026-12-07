@@ -10,6 +10,7 @@ from packages.persistence.store import Store
 from services.discovery.pipeline import discover
 from tests.browser.test_mock_run_controls import MockRunBrowserHarness
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 class PipelineScoringJourneyTests(MockRunBrowserHarness):
@@ -25,7 +26,7 @@ class PipelineScoringJourneyTests(MockRunBrowserHarness):
 
     def open_initial_view(self):
         self.page.reload(wait_until="domcontentloaded")
-        self.page.get_by_role("button", name="Pipeline", exact=True).click()
+        navigate_to_tab(self.page, "Pipeline")
         self.workbench = self.page.get_by_role("region", name="Pipeline workbench")
         expect(self.workbench).to_contain_text("Needs scoring")
 
@@ -41,7 +42,7 @@ class PipelineScoringJourneyTests(MockRunBrowserHarness):
         button.click()
         expect(self.workbench).to_contain_text("Scores are refreshing")
         self.page.reload(wait_until="domcontentloaded")
-        self.page.get_by_role("button", name="Pipeline", exact=True).click()
+        navigate_to_tab(self.page, "Pipeline")
         expect(button).to_be_disabled()
         with self.store.engine.connect() as connection:
             operations = connection.execute(select(m.operations).where(m.operations.c.kind == "DISCOVER")).mappings().all()
@@ -119,7 +120,7 @@ class PipelineScoringJourneyTests(MockRunBrowserHarness):
             self.assertIs(saved["params"]["rescore_only"], True)
         expect(self.workbench).to_contain_text("Scores are refreshing")
         self.page.reload(wait_until="domcontentloaded")
-        self.page.get_by_role("button", name="Pipeline", exact=True).click()
+        navigate_to_tab(self.page, "Pipeline")
         expect(self.workbench).to_contain_text("Scores are refreshing")
         expect(self.workbench.get_by_role("button", name="Refresh all scores for this profile", exact=True)).to_be_disabled()
         expect(self.workbench.get_by_role("button", name="Prepare application documents", exact=True)).to_have_count(0)

@@ -32,8 +32,11 @@ from workers.operations import (
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z", re.ASCII)
 _FIELD_KEYS = frozenset({"index", "tag", "labels", "name", "id", "placeholder", "aria_label",
                        "input_type", "nearby_text", "section_heading", "fieldset_legend",
-                       "options", "ambiguous", "sensitivity"})
-_DERIVED_KEYS = frozenset({"index", "ambiguous", "sensitivity"})
+                       "options", "ambiguous", "sensitivity", "semantic_contract_version",
+                       "semantic_field_id", "semantic_classification", "offline_eligible"})
+_DERIVED_KEYS = frozenset({"index", "ambiguous", "sensitivity", "semantic_contract_version",
+                          "semantic_field_id", "semantic_classification", "offline_eligible"})
+_DOCUMENT_UPLOAD_FIELD_IDS = ("resume_upload", "cover_letter_upload")
 _MAX_BYTES = 1_000_000
 
 
@@ -177,9 +180,23 @@ def _fields(analysis):
     if analyze_controls(controls) != analysis:
         _fail("OWNED_ATS_FORM_REVIEW_REQUIRED")
     fields = {}
+    document_uploads = set()
     for field in analysis["fields"]:
         key = field.get("name") or field.get("id")
         _identifier(key)
+        if (field.get("tag") == "input" and field.get("input_type") == "file"):
+            upload_id = field.get("semantic_field_id")
+            if (field.get("semantic_contract_version") != 1
+                    or type(field.get("semantic_contract_version")) is not int
+                    or upload_id not in _DOCUMENT_UPLOAD_FIELD_IDS
+                    or upload_id in document_uploads
+                    or field.get("semantic_classification") != "sensitive"
+                    or field.get("sensitivity") != "SENSITIVE"
+                    or field.get("ambiguous") is not False
+                    or field.get("offline_eligible") is not False):
+                _fail("OWNED_ATS_FORM_REVIEW_REQUIRED")
+            document_uploads.add(upload_id)
+            continue
         if key in fields or field["sensitivity"] != "STANDARD" or field["ambiguous"] is not False:
             _fail("OWNED_ATS_FORM_REVIEW_REQUIRED")
         fields[key] = field

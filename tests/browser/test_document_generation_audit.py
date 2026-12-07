@@ -20,6 +20,7 @@ from services.documents.generate import prepare
 from services.audit_history import record_mock_application_submitted
 from services.tracking.applications import add_application_note
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -73,7 +74,7 @@ class DocumentGenerationAuditBrowserTests(unittest.TestCase):
                     page.goto(origin)
                     page.evaluate("localStorage.setItem('mjobs-profile','fixture')")
                     page.reload()
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     history = page.get_by_role("list", name="Audit history")
                     expect(history).to_contain_text("Resume prepared")
                     expect(history).to_contain_text("Cover letter prepared")
@@ -90,7 +91,7 @@ class DocumentGenerationAuditBrowserTests(unittest.TestCase):
                             m.application_route_choices.c.application_id == application_id))
                         connection.execute(delete(m.applications).where(m.applications.c.id == application_id))
                     page.reload()
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     history = page.get_by_role("list", name="Audit history")
                     expect(history).to_contain_text("Resume prepared")
                     expect(history).to_contain_text("Cover letter prepared")
@@ -108,7 +109,7 @@ class DocumentGenerationAuditBrowserTests(unittest.TestCase):
                         connection.execute(update(m.jobs).where(m.jobs.c.id == job_id).values(
                             title="Engineer api_key=SYNTHETIC_PRIVATE_ACTIVITY"))
                     page.reload()
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     history = page.get_by_role("list", name="Audit history")
                     expect(history).to_contain_text("Documents prepared (document types not recorded)")
                     expect(history).to_contain_text("Details withheld")
@@ -117,9 +118,9 @@ class DocumentGenerationAuditBrowserTests(unittest.TestCase):
                     expect(history).not_to_contain_text("Cover letter prepared")
                     response = page.request.get(origin + "/profiles/fixture/audit-history")
                     self.assertNotIn("SYNTHETIC_PRIVATE", response.text())
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     page.get_by_label("Active profile", exact=True).select_option("other")
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     other = page.get_by_role("list", name="Audit history")
                     expect(other).to_contain_text("Profile details updated")
                     expect(other).not_to_contain_text("Documents prepared")

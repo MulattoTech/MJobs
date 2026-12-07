@@ -16,6 +16,7 @@ from apps.api.main import create_app
 from fixtures.browser_ports import bound_browser_socket
 from packages.persistence.store import Store
 from tests.browser.test_profile_import import dispatch_queued_resume_extractions, resume_pdf
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -103,10 +104,9 @@ class CoreWorkflowTrialBrowserTests(unittest.TestCase):
                     page.set_default_timeout(12000)
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     page.goto(origin, wait_until="domcontentloaded")
-                    main_nav = page.get_by_role("navigation", name="Main navigation")
 
                     def navigate(label):
-                        main_nav.get_by_role("button").filter(has_text=label).click()
+                        navigate_to_tab(page, label)
 
                     expect(page.get_by_text("External submission OFF", exact=True)).to_be_visible()
 
@@ -332,7 +332,7 @@ class CoreWorkflowTrialBrowserTests(unittest.TestCase):
                         lambda item: item.url == origin + "/applications"
                         and item.request.method == "POST"
                     ) as queued:
-                        page.get_by_role("button", name="Prepare documents", exact=True).click()
+                        page.get_by_role("button", name="Prepare Application", exact=True).click()
                     operation = queued.value.json()
                     with patch.dict("os.environ", MJOBS_DATABASE_URL=database_url,
                                     MJOBS_MOCK_ORIGIN="http://127.0.0.1:1",
@@ -456,7 +456,7 @@ class CoreWorkflowTrialBrowserTests(unittest.TestCase):
                         lambda item: item.url == origin + "/applications"
                         and item.request.method == "POST"
                     ) as revised:
-                        page.get_by_role("button", name="Prepare documents", exact=True).click()
+                        page.get_by_role("button", name="Prepare Application", exact=True).click()
                     with patch.dict("os.environ", MJOBS_DATABASE_URL=database_url,
                                     MJOBS_MOCK_ORIGIN="http://127.0.0.1:1",
                                     MJOBS_OUTPUT_DIR=str(root), MJOBS_OPERATION_MODE="FIXTURE"):
@@ -503,10 +503,9 @@ class CoreWorkflowTrialBrowserTests(unittest.TestCase):
                     page.set_default_timeout(12000)
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     page.goto(origin, wait_until="domcontentloaded")
-                    main_nav = page.get_by_role("navigation", name="Main navigation")
 
                     def navigate(label):
-                        main_nav.get_by_role("button").filter(has_text=label).click()
+                        navigate_to_tab(page, label)
 
                     page.evaluate(f"localStorage.setItem('mjobs-profile', {profile_id!r})")
                     page.reload(wait_until="domcontentloaded")

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from urllib.parse import urlsplit
 from unittest.mock import patch
 
 import httpx
@@ -190,7 +191,9 @@ class PublicCompanyDiscoveryTests(unittest.TestCase):
 
         self.assertEqual(result['status'], 'COMPLETED', result)
         self.assertTrue(seen)
-        self.assertTrue(all(url.startswith('https://employer.example') for url in seen))
+        self.assertTrue(all(urlsplit(url).scheme == 'https'
+                            and urlsplit(url).hostname == 'employer.example'
+                            for url in seen))
 
     def test_stale_fixture_operation_remains_blocked_in_personal_mode(self):
         with patch.dict(os.environ,self.env):

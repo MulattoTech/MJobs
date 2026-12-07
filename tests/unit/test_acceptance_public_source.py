@@ -253,6 +253,20 @@ class PublicSourceObservationTests(unittest.TestCase):
         self.assertIsNone(self.api.source)
         self.assertFalse(any(method != 'GET' for method, _, _ in self.api.calls))
 
+    def test_collection_dispatch_exception_records_safe_stage_without_private_text(self):
+        original = self.api.request
+        def request(method, path, **kwargs):
+            if method == 'POST' and path.endswith('/collect'):
+                raise RuntimeError('synthetic-secret-never-serialize')
+            return original(method, path, **kwargs)
+        self.api.request = request
+        result = self.observe()
+        self.assertEqual(result['error_code'], 'PUBLIC_OBSERVATION_API_OR_RECORD_INVALID')
+        self.assertEqual(result['failure_phase'], 'collection')
+        self.assertEqual(result.get('failure_stage'), 'COLLECTION_DISPATCH')
+        self.assertNotIn('synthetic-secret', json.dumps(result))
+        self.assertEqual(result['cleanup']['status'], 'RESTORED_DISABLED')
+
     def test_early_failure_stage_is_absent_after_dispatch_and_success(self):
         self.api.state = 'FAILED'
         failed = self.observe()

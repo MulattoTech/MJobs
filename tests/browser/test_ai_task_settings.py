@@ -20,6 +20,7 @@ from services.ai.consumer import AIJobEvaluation
 from services.discovery.manual_capture import capture_manual_job
 from services.discovery.matching import recalculate
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -109,7 +110,7 @@ class AITaskSettingsBrowserTests(unittest.TestCase):
                             else None)
                     page.goto(origin, wait_until="domcontentloaded")
                     page.locator("#active-profile").select_option("fixture")
-                    page.get_by_role("button", name="AI Settings", exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     panel = page.get_by_role("region", name="AI task settings")
                     expect(panel).to_be_visible()
                     self.assertEqual(panel.locator(".ai-task-settings fieldset").count(), 7)
@@ -134,7 +135,7 @@ class AITaskSettingsBrowserTests(unittest.TestCase):
                         has_text="AI task settings saved for this profile.")).to_be_visible()
 
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="AI Settings", exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     panel = page.get_by_role("region", name="AI task settings")
                     expect(panel.get_by_label("Job scoring provider", exact=True)).to_have_value("ollama")
                     expect(panel.get_by_label("Job scoring model", exact=True)).to_have_value("llama3.2:3b")
@@ -163,7 +164,7 @@ class AITaskSettingsBrowserTests(unittest.TestCase):
                     expect(durable_panel).to_contain_text('QUEUED')
                     self.assertEqual(mock_generate_structured.call_count, 0)
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='AI Settings', exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     expect(durable_panel).to_contain_text('QUEUED')
                     from sqlalchemy import select
                     from packages.persistence import models as m
@@ -186,7 +187,7 @@ class AITaskSettingsBrowserTests(unittest.TestCase):
                         "Check the listed infrastructure duties.", exact=False)).to_be_visible()
 
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="AI Settings", exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     cost_panel = page.get_by_role("region", name="AI cost controls")
                     expect(cost_panel.get_by_label("Minimum deterministic score", exact=True)).to_have_value("50")
                     expect(cost_panel.get_by_label("Maximum AI candidates", exact=True)).to_have_value("1")
@@ -197,16 +198,16 @@ class AITaskSettingsBrowserTests(unittest.TestCase):
                     evaluation = evaluations.get_by_role("article")
                     evaluation.get_by_label("I reviewed this AI result and approve document preparation").check()
                     evaluation.get_by_role("button", name="Confirm review and open job", exact=True).click()
-                    page.get_by_role("button", name="AI Settings", exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="AI Settings", exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     evaluations = page.get_by_role("region", name="AI evaluation history")
                     evaluations.get_by_role("button", name="Prepare reviewed documents", exact=True).click()
-                    page.get_by_role("button", name="Prepare documents", exact=True).click()
+                    page.get_by_role("button", name="Prepare Application", exact=True).click()
                     expect(page.get_by_role("button", name="AI Settings", exact=True)).to_be_visible()
                     self.assertTrue(prepared_requests)
                     self.assertIn("ai_evaluation_run_id", prepared_requests[-1])
-                    page.get_by_role("button", name="AI Settings", exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
 
                     page.locator("#active-profile").select_option("other-profile")
                     expect(panel.get_by_label("Job scoring provider", exact=True)).to_have_value("disabled")
@@ -335,7 +336,7 @@ class AITaskSettingsBrowserTests(unittest.TestCase):
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     page.goto(origin, wait_until="domcontentloaded")
                     page.locator("#active-profile").select_option("fixture")
-                    page.get_by_role("button", name="AI Settings", exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     panel = page.get_by_role("region", name="AI cost controls")
                     panel.get_by_role("button", name="Preview AI work plan", exact=True).click()
                     panel.get_by_role("button", name="Evaluate planned AI candidates", exact=True).click()
@@ -361,7 +362,7 @@ class AITaskSettingsBrowserTests(unittest.TestCase):
                     self.assertEqual(provider_calls, [1, 2])
 
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="AI Settings", exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     evaluations = page.get_by_role("region", name="AI evaluation history")
                     expect(evaluations.get_by_text(
                         "No saved AI evaluations for this profile.", exact=True)).to_be_visible()

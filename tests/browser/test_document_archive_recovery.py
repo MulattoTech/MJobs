@@ -85,7 +85,23 @@ class DocumentArchiveRecoveryBrowserTests(unittest.TestCase):
                     page.goto(origin, wait_until='domcontentloaded')
                     page.evaluate("localStorage.setItem('mjobs-profile','fixture')")
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    page.get_by_role('button', name='Documents', exact=True).click()
+                    expect(page.get_by_role('heading', name='Review and manage your saved documents.', exact=True)).to_be_visible()
+                    library = page.get_by_role('region', name='Document library', exact=True)
+                    revised_button = library.get_by_role(
+                        'button',
+                        name='Upload revised version of Archive recovery target',
+                        exact=False,
+                    ).first
+                    with page.expect_file_chooser() as chooser_info:
+                        revised_button.click()
+                    chooser_info.value.set_files({
+                        'name': 'archive-recovery-edited.txt',
+                        'mimeType': 'text/plain',
+                        'buffer': b'Synthetic edited cover letter revision\n',
+                    })
+                    library.get_by_role('button', name='Store document', exact=True).click()
+                    expect(library.get_by_text('Version 3 · archive-recovery-edited.txt', exact=True)).to_be_visible()
 
                     archive = page.get_by_role('region', name='Document archive', exact=True)
                     prior_name = 'cover letter: Archive recovery target · version 1'
@@ -180,7 +196,7 @@ class DocumentArchiveRecoveryBrowserTests(unittest.TestCase):
                     page.unroute(failed_archive_url)
 
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    page.get_by_role('button', name='Documents', exact=True).click()
                     archive = page.get_by_role('region', name='Document archive', exact=True)
                     target = archive.get_by_role('article', name=target_name, exact=True)
                     prior_target = archive.get_by_role('article', name=prior_name, exact=True)
@@ -204,7 +220,7 @@ class DocumentArchiveRecoveryBrowserTests(unittest.TestCase):
                     self.assertEqual(restore_response.value.status, 200, restore_response.value.text())
                     expect(target.get_by_text('Active', exact=True)).to_be_visible()
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='Profile', exact=True).click()
+                    page.get_by_role('button', name='Documents', exact=True).click()
                     archive = page.get_by_role('region', name='Document archive', exact=True)
                     restored = archive.get_by_role('article', name=target_name, exact=True)
                     expect(restored.get_by_text('Active', exact=True)).to_be_visible()

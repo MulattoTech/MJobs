@@ -11,6 +11,18 @@
 - Local candidate checks passed for catalogue, progress, dashboard, repository policy, agent skills and strict offline MJ-REQ-292 ledger replay (60/60). Product tests are attributed to the validator runs in the evidence record.
 - Awaiting independent review and publication scheduling by the integration coordinator. Full requirement acceptance remains unestablished. The source-policy revocation gap, actual Codex and physical host interruptions, and live provider/ATS continuity remain open. Real external application submission is off.
 
+# 2026-12-06 — MJ-REQ-183 Worker Health
+
+Issue #184 is implemented as a scoped worker health API and Activity dashboard on branch orchestrator/worker-health/root. Draft PR [#1126](https://github.com/MulattoTech/MJobs/pull/1126) is open at 208a2a3c3d9cadfb69ec1e02cef62339296a6fae; the PR queue and task handoff point to this exact head. Acceptance remains PARTIAL pending exact-head hosted checks and independent review.
+
+Local verification on the implementation source: affected Python 16 passed; web tests 1,301 passed; production build/typecheck and lint passed; catalogue, progress validation, dashboard currency, skill validation, provenance and preflight passed. Full tests/unit did not collect on Windows because fcntl is unavailable and markdown is missing. Live Redis/RQ and browser E2E were not run.
+
+Hosted CI is queued/running. The initial Orchestrator review attempt ended without submitting; retry it and monitor CI, then address any actionable findings before marking the task complete.
+
+Earlier checkpoint history follows unchanged.
+
+---
+
 ## MJ-REQ-292 acceptance checkpoint
 
 - Protected source 7ed612ede926add62fb7107b617dab32d30d62f2 from PR #1114 passed all 60 steps in guarded run mj292-protected-yubhub-7ed612ede926-v2. The independently approved journey SHA-256 is 33214f3e261920d247ac099cd98cd36e82fcb8c1756a4cb60f74961f36ae1a36.
@@ -1036,3 +1048,81 @@ Focused MJ-REF-033 validation on the merge candidate: 51 tests passed in 9.47 se
 After the initial #975 update, main advanced to `078b134af43671e02f0cf439cca84ce96513ecf3`. Merged that current head normally into the PR branch; no conflicts occurred. The exact-head `Repository / policy and docs` run reported `Ownership index stale: docs/OWNERSHIP_INDEX.json`; regenerated the index with `python -m tools.ownership_index --write`, which refreshed one AREA contract hash.
 
 Focused MJ-REF-033 validation on this refreshed merge candidate: 51 tests passed in 16.03 seconds; `tools.ci.check_repository`, ownership-index check, catalogue, progress validation, dashboard, reference provenance, and diff checks all pass. The separate secret-scan finding is from the exact head of PR #1152 and remains with its active owner; scanner policy was not changed. Live update preflight/push awaits GitHub API rate-limit recovery.
+
+
+## 2026-12-06 MJ-REF-012 / #382 delivery checkpoint
+
+- Feature branch `orchestrator/e2e-quality-monitor/mj-ref-012` starts at refreshed `origin/main` `078b134af43671e02f0cf439cca84ce96513ecf3`. Implementation commit `30e1d112c2f8c531b87f8efef5ffb4ee3fa6f505` adds the explicitly enabled isolated manifest scorer, sanitized evidence/private diagnostics, baseline diff and reviewed-update guard, synthetic fixtures, runbook, and reference provenance. Shared acceptance matrices and the requirement index were not changed.
+- Focused pre-checkpoint validation passed: seven monitor tests; Ruff; reference provenance; catalogue; synthetic CLI capture; and `git diff --check`. The source does not launch the app, call an AI provider, or participate in CI. The checked evidence uses fictional fixture text only.
+- Next: validate the checkpoint commit on a clean HEAD, run live PR capacity preflight, open the focused PR, and notify `mjobs-114`. Native goal `01a24d52-9176-7301-823f-5d6b60084eed` remains ACTIVE pending independent review; no acceptance status promotion is claimed.
+
+## 2026-12-06 PR #1035 continuation
+
+- Session `mjobs-50` refreshed `web/ef1809b6/route-save-feedback` from `cccd66bb3f40fb106905864847fcab503d94070e` and merged current `origin/main` at `6b12b477e8a80b2e191418d55126435ed5896d38`. Issue #147 / MJ-REQ-146 remains OPEN/PARTIAL; canonical acceptance is unchanged.
+- Local verification on the merged tree: route-discovery Vitest 5 passed; route-save API integration 8 tests/13 subtests passed; pending-save browser race 1 passed; frontend type-check and production build passed.
+- Hosted checks are pending for the pushed update; no integration or acceptance promotion is claimed.
+
+### MJ-REQ-206 PR #1131 integration recovery — 2026-12-06
+
+- PR #1131 remains draft on `orchestrator/realtime-ui-updates/mj-req-206`. The initial hosted shard 5 failure was `test_public_fixture_worker_pending_connect_persists_terminal_readback[deadline]`: the terminal timeout write completed, then search-history profile validation opened an independent connection and held the worker beyond its join budget.
+- Source fix `8a01f8f7ad44219f7fd35cd60dc8c81eb97a22a1` passes a new regression, search-history unit suites (17 passed, 4 subtests), the affected integration file (19 passed), and the previously failing deadline case (1 passed). Commit provenance passes.
+- Planning and task handoffs are updated at `47da3f506cdef4a2eed121951fa86ba4333e7ce1`. Updated-head hosted CI has not run yet. Next: complete the existing-PR live preflight using separately reviewed metadata, push the candidate, then wait for Orchestrator CI and review notifications. Overall MJ-REQ-206 remains PARTIAL.
+
+
+### MJ-REF-041 local review-ready handoff — 2026-12-06
+
+Implemented on `orchestrator/jd-quality-audit/root` from baseline `a18058b786eed9c647a137c1a0f43e6d7b0ecdf5`; product commit `8cd0a917a725c64a157cc19b6c73a6287bdaa83e`. New `generation_context.jd_quality_audit` records exact saved JD skill-term mentions mapped to validated rendered fact paragraphs, source-supported omissions, unsupported terms, one-pass regeneration evidence, immutable job/profile/document IDs and hashes. Facts remain locally validated; contact/story text and keywords removed by reviewed wording do not count. Audit data is persisted in the document history and `DOCUMENTS_VALIDATED` receipt. MJ-REF-041 is recorded PARTIAL in `planning/REFERENCE_GAP_MATRIX.json` with `docs/evidence/2026-12-06-mj-ref-041-jd-quality-audit.json`. The derived requirement index and generated progress reports await coordination with the active #204 owner.
+
+Focused local verification on product commit `8cd0a917a725c64a157cc19b6c73a6287bdaa83e`: project Python 3.12 venv; 65 passed, 55 subtests passed, 30 PostgreSQL-dependent skips (`Disposable PostgreSQL URL is required`). No provider/network, submission, or publication action. Acceptance remains PARTIAL; no hosted review, merge, or release is claimed.
+
+### MJ-REF-041 prepare-path regeneration review follow-up — 2026-12-06
+
+Independent review requested evidence for `prepare()`'s actual regeneration adapter. Added an integration case that deterministically omits one eligible SQL experience fact at the first-pass selector boundary, then exercises the real adapter, validation, DOCX/PDF/TXT rendering, persistence, and `DOCUMENTS_VALIDATED` receipt. It asserts one regeneration only, final approved fact IDs, exact artifact hashes, and matching before/after audit evidence. Exact-commit run on `ca14eaa35f1aabf084740ccb62a8e3f7223e3765`: 66 passed, 55 subtests passed, 30 PostgreSQL-dependent skips. Exact-SHA provenance validation passed for the source and test commits.
+
+The canonical reference result remains PARTIAL while the new prepare-path evidence awaits its assigned acceptance-file owner. `planning/REQUIREMENT_INDEX.json` was not edited; reconcile only after coordination with the active #204 owner. No provider, network, or submission calls were made.
+
+### PR #1127 JD quality fact-size CI follow-up — 2026-12-06
+
+CI run `47668795708` exposed three existing resume page-fit integration contracts failing in `jd_quality._eligible_facts`: approved resume facts may exceed 10,000 characters while remaining within the generated paragraph limit. The focused correction aligns the audit fact-text ceiling to 100,000 characters, retains the 10,000-character source ceiling and 2,000,000-character aggregate cap, and adds a unit regression. On the working tree based on PR head `623ecb2e9163153611720cd9cce57fb2ba9b3fc2`, the JD quality unit module and the three named integration tests passed: 16 tests and 7 subtests. MJ-REF-041 remains PARTIAL. Publish only after the repository live-update preflight and separately reviewed metadata are ready; do not trigger/retry native review while coordinator PR #1135 review remains unresolved.
+
+### PR #1127 JD audit regex work-bound review follow-up — 2026-12-06
+
+Independent review on head `2e9d1c92be6f18195a23976f716b670f90923407` found that skill-term regex scans multiplied across approved fact text and repeated for selected facts, candidate paragraphs, and the optional regeneration audit. The focused fix casefolds approved facts once, reuses source match results for selected facts, and enforces a 50-million conservative regex-work-unit budget cumulatively across audit passes. New boundary tests cover both a single over-budget audit and before/after work exceeding the shared budget. Focused unit plus the three page-fit integration regressions passed (18 tests and 7 subtests). MJ-REF-041 remains PARTIAL; publish only with fresh separately reviewed update metadata and live preflight.
+
+### MJ-REF-001 role-lens match-context slice — 2026-12-06
+
+Source commit `89ff7b0b197c19190e3948bcc66e24f5aa250c07` is based on `origin/main` `6b12b477e8a80b2e191418d55126435ed5896d38` on `orchestrator/role-lenses/mj-ref-001-match-lens`. Issue #371 was OPEN with no matching open PR. The previous role-lens evidence named match-context integration as the remaining gap. The job match context now contains the existing deterministic/explicit role-lens picker, exposes approved fact emphasis, and retains the confirmed selection for document preparation; the score is unchanged. Receipt: `docs/evidence/2026-12-06-role-lens-match-context.json`.
+
+Exact-source checks passed: web build; Python role-lens suite (18 tests, 13 subtests); connected match/document browser flows (2); focused web tests (16); provenance and diff checks. Full repository, PostgreSQL/Redis, hosted checks, and independent review were NOT_RUN. Canonical acceptance remains PARTIAL. Shared planning matrices/index and the historical completeness snapshot remain unchanged under the authorized scope.
+
+Next: continue on the PR associated with this branch, notify `mjobs-114`, and request independent review; keep the native goal ACTIVE until review passes. Do not promote canonical acceptance from this local slice.
+
+### MJ-REF-001 secret-scan CI recovery — 2026-12-06
+
+The first PR head `22cb628005a33dfb11bd602337a20130af8e98c8` failed only `Security / secret scan`. Redacted artifact `16012054159` contained one finding: fingerprint `214bb9e0ffc8fbe3086070fd386fb54ee3ab9e68:contracts/semantic_field_taxonomy.v1.json:linkedin-client-id:24`; `Secret` and `Match` were masked. The exact fingerprint and rationale already exist in open PR #1152 as a reviewed taxonomy identifier false positive, not a credential. Added only that exact fingerprint and rationale to `.gitleaksignore` in source commit `58b1b7fcdfebb395a384d3fa85406d2b0a773645`.
+
+Exact-source validation on that commit: `C:\Tools\Dev\MJobs\.venv\Scripts\python.exe -m pytest tests/unit/test_secret_scan_sustain_176.py -q` — 4 passed; `C:\Tools\Dev\MJobs\.venv\Scripts\python.exe -m tools.verification.commit_provenance --commit HEAD` — PASS; `git diff --check` — PASS. The PR branch is `orchestrator/role-lenses/mj-ref-001-match-lens`. This checkpoint is being committed separately; push the updated branch and confirm exact-head hosted checks. At checkpoint, the previous head’s integration shards were still queued; do not claim them passed. Local Gitleaks binary execution was blocked by automatic command safety review, so no local scanner result is claimed. Independent Batch E review approved the previous head; request/await review of the updated head without triggering the ephemeral AO review runner. Keep MJ-REF-001 PARTIAL and the native goal ACTIVE until new-head hosted checks and independent review pass.
+
+### MJ-REF-001 updated-head verification — 2026-12-06
+
+At exact PR head `00a99d2916b51ee9d11ead0ba2ef61938da2677f`, local focused verification passed on a clean worktree: `C:\Tools\Dev\MJobs\.venv\Scripts\python.exe -m pytest tests/unit/test_role_lenses.py tests/unit/test_role_lens_document_generation.py tests/unit/test_secret_scan_sustain_176.py -q` — 13 passed, 9 subtests passed; `C:\Tools\Dev\MJobs\.venv\Scripts\python.exe -m tools.verification.commit_provenance --commit HEAD` — PASS (the HEAD commit is documentation-only); `git diff --check` — PASS. GitHub reported all 20 check runs successful on that exact head, including `Security / secret scan`, `CI / required`, all eight integration shards, PostgreSQL/Redis, Python, Web, and Compose.
+
+Independent Batch E review `https://github.com/MulattoTech/MJobs/pull/1154#pullrequestreview-6213421877` explicitly approved implementation head `22cb628005a33dfb11bd602337a20130af8e98c8` with no code or acceptance-evidence findings. The only changes after that reviewed head are the exact `.gitleaksignore` false-positive fingerprint/rationale and this handoff record; the review does not name the updated PR head. PR #1154 remains open and draft. Request/await independent review of the current head through the orchestrator; do not trigger the ephemeral AO review runner. This handoff update will itself be pushed and hosted checks must be reconfirmed for the resulting head. Canonical MJ-REF-001 acceptance remains PARTIAL; shared planning matrices/index remain untouched. Keep the native goal ACTIVE until updated-head hosted checks and independent review are both confirmed.
+
+### MJ-REF-001 rebase and refreshed verification — 2026-12-07
+
+PR #1154 branch `orchestrator/role-lenses/mj-ref-001-match-lens` was rebased onto `origin/main` `f525e52fce4cafe8ec2ec6117daf343f31b9626c`. Final code head before this documentation checkpoint: `86b2285b4905642fdab4f9a063e8c9f218c0937c`; GitHub reported the PR `mergeable=true`, `mergeable_state=clean`. Rebase conflicts were limited to `.gitleaksignore`: the taxonomy fingerprint from `58b1b7fc` and story-import hash fingerprint from `d27c6f60` were both already present on current main with reviewed rationales, so those duplicate commits were skipped. No other conflicts remained.
+
+The intermediate rebased head's secret scan identified a historical evidence value at `docs/evidence/2026-11-07-ref002-bounded-story-import.json:45`. It is a 64-character SHA-256 recorded for `tests/integration/test_career_story_import_api.py`; recomputation against that file at commit `4d58fc492c1b1593a20873da5fe180a1891285cf` matched exactly. Current main contains the exact fingerprint and detailed review note, so the final rebased head's secret scan passed without adding a duplicate exception.
+
+Exact clean-head focused checks on `86b2285b`: `C:\Tools\Dev\MJobs\.venv\Scripts\python.exe -m pytest tests/unit/test_role_lenses.py tests/unit/test_role_lens_document_generation.py tests/unit/test_secret_scan_sustain_176.py -q` — 13 passed, 9 subtests; `C:\Tools\Dev\MJobs\.venv\Scripts\python.exe -m tools.verification.commit_provenance --commit HEAD` — PASS; `git diff --check` — PASS. All 20 hosted checks passed, including `Security / secret scan`, `CI / required`, eight integration shards, PostgreSQL/Redis, Python, Web, and Compose. This checkpoint commit will require hosted checks to be reconfirmed on its resulting head.
+
+PR #1154 remains open and draft. The only independent review still posted is Batch E APPROVE at `22cb628005a33dfb11bd602337a20130af8e98c8`; an updated-head review has been requested through the orchestrator. Do not trigger the ephemeral AO review runner. Canonical MJ-REF-001 remains PARTIAL; shared planning matrices/index remain untouched. Keep the native goal ACTIVE until final-head hosted checks and independent review pass.
+
+### MJ-REF-001 current source head and review gate — 2026-12-07
+
+Current PR source head `ae649a8d05a513bb886d93d2fdcc125e7dce5762` is based on `origin/main` `f525e52fce4cafe8ec2ec6117daf343f31b9626c`. The PR is OPEN/DRAFT and GitHub reports `MERGEABLE` / `CLEAN`. Rebase conflicts in `.gitleaksignore` were duplicate fingerprints already on main. The subsequent secret-scan failure was a SHA-256 in `docs/evidence/2026-11-07-ref002-bounded-story-import.json:45`, matching the test file at commit `4d58fc49`; the exact duplicate evidence fingerprint `fc322c6b3e5d8c694bb5502acb0a8b255e7acec8` and rationale were added at `ae649a8d`.
+
+Exact-source local verification on `ae649a8d`: `C:\Tools\Dev\MJobs\.venv\Scripts\python.exe -m pytest tests/unit/test_role_lenses.py tests/unit/test_role_lens_document_generation.py tests/unit/test_secret_scan_sustain_176.py -q` — 13 passed, 9 subtests; `C:\Tools\Dev\MJobs\.venv\Scripts\python.exe -m tools.verification.commit_provenance --commit HEAD` — PASS; `git diff --check` — PASS. Current `gh pr checks 1154` reports all 20 hosted checks passing, including Security / secret scan, CI / required, integration shards 0–7 and PostgreSQL/Redis, Python, Web, and Compose. Earlier failures in runs `47718838810`, `47722226895`, and the first attempt of `47722537638` were superseded by passing checks on this head.
+
+The live PR queue is above its soft cap (83 development PRs, 16 drafts); #1154 is already counted, and this is a bounded update to that existing PR, not a new PR. Independent Batch E review `https://github.com/MulattoTech/MJobs/pull/1154#pullrequestreview-6213421877` is `COMMENTED` on old SHA `22cb628005a33dfb11bd602337a20130af8e98c8`; current-head independent review remains NOT_RUN and requested through the orchestrator. Canonical MJ-REF-001 remains PARTIAL; shared acceptance matrices/index remain untouched. Preserve the ACTIVE native goal until focused checks and independent review pass. No ephemeral AO review runner was triggered.

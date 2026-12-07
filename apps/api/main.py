@@ -7,7 +7,7 @@ import re
 import threading
 from contextlib import asynccontextmanager
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from time import monotonic
 from typing import Literal, Annotated
@@ -54,11 +54,12 @@ from services.documents.answers import (
 )
 from services.dedupe.reviews import list_duplicate_reviews, record_review_decision
 from services.dedupe.routes import (load_job_routes, list_route_choices, plan_application_routes,
-                                    route_authority, save_verified_redirect_destination,
+                                    qualify_route_authority, route_authority, save_verified_redirect_destination,
                                     source_provenance_inventory)
 from services.dedupe.route_redirects import resolve_aggregator_redirect
 from services.company_discovery.triggers import queue_company_discovery
-from services.applications.knowledge import application_adapter_knowledge
+from services.applications.knowledge import (application_adapter_knowledge,
+                                            application_adapter_knowledge_many)
 from services.applications.provider_registry import (
     ApplicationAdapterRegistry,
     configured_application_registry,
@@ -71,7 +72,8 @@ from apps.api.credential_errors import credential_error_boundary
 from services.credentials.vault import CredentialCipher
 from services.company_discovery.public_client import PublicFetchError
 from services.company_discovery.sources import (list_company_job_sources, set_company_source_watch,
-    list_company_source_view, set_company_source_pin, set_company_source_enabled)
+    list_company_source_view, set_company_source_pin, set_company_source_enabled,
+    list_company_catalog)
 from services.documents.uploads import MAX_UPLOAD_BYTES, UploadIntegrityError, list_resumes, save_resume, read_resume
 from services.documents.alignment_preview import build_alignment_preview
 from services.documents.tailor import target_fingerprint
@@ -830,8 +832,12 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     app.include_router(create_search_history_router(store))
     from apps.api.campaign_analytics import create_campaign_analytics_router
     app.include_router(create_campaign_analytics_router(store))
+    from apps.api.dashboard_metrics import create_dashboard_metrics_router
+    app.include_router(create_dashboard_metrics_router(store))
     from apps.api.job_inventory import create_job_inventory_router
     app.include_router(create_job_inventory_router(store))
+    from apps.api.analytics import create_analytics_router
+    app.include_router(create_analytics_router(store))
     from apps.api.collection_children import create_collection_children_router
     app.include_router(create_collection_children_router(store))
     from apps.api.fact_rejections import create_fact_rejections_router
@@ -852,6 +858,8 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     app.include_router(create_application_supporting_documents_router(store))
     from apps.api.application_attempt_history import create_application_attempt_history_router
     app.include_router(create_application_attempt_history_router(store))
+    from apps.api.resume_outcomes import create_resume_outcomes_router
+    app.include_router(create_resume_outcomes_router(store))
     from apps.api.application_confirmation_recovery import create_application_confirmation_recovery_router
     app.include_router(create_application_confirmation_recovery_router(store, mock_origin, operation_mode))
     from apps.api.application_form_review import create_application_form_review_router
@@ -1551,6 +1559,18 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
             code = str(exc)
             raise HTTPException(409 if code == 'COMPANY_DISCOVERY_REQUEST_CONFLICT' else 422, code) from exc
 
+    @app.get("/companies")
+    def company_catalog(
+        q: str = Query(default="", max_length=200),
+        limit: int = Query(default=100, ge=1, le=500),
+        offset: int = Query(default=0, ge=0, le=1_000_000),
+    ):
+        return {
+            "companies": list_company_catalog(store, query=q, limit=limit, offset=offset),
+            "limit": limit,
+            "offset": offset,
+        }
+
     @app.get("/company-sources/view")
     def company_source_view(profile_id: str | None = Query(default=None, min_length=1, max_length=128)):
         from services.company_discovery.company_context import list_company_contexts
@@ -1818,6 +1838,15 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
         except ValueError as error:
             raise HTTPException(409, str(error)) from None
 
+    @app.get("/analytics/source-attribution")
+    def source_attribution_analytics(profile_id: str = Query(min_length=1, max_length=128)):
+        try:
+            store.profile(profile_id)
+        except NoResultFound:
+            raise HTTPException(404, "Profile not found") from None
+        from services.analytics.source_attribution import source_attribution_analytics
+        return source_attribution_analytics(store, profile_id)
+
     @app.get("/jobs")
     def jobs(request: Request, profile_id: str | None = None, q: str = Query(default="", max_length=200),
              title: str = Query(default="", max_length=200),
@@ -1960,11 +1989,36 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
                     .distinct()
                     .order_by(m.postings.c.job_id, m.postings.c.source)
                 ).all()
+                raw_routes = [dict(route) for route in connection.execute(
+                    select(m.routes).where(m.routes.c.job_id.in_(job_ids))
+                    .order_by(m.routes.c.job_id, m.routes.c.id)
+                ).mappings()]
+                routes = qualify_route_authority(connection, raw_routes)
+                card_routes = []
+                adapter_knowledge = application_adapter_knowledge_many(
+                    connection, routes, operation_mode=operation_mode)
+                for route, knowledge in zip(routes, adapter_knowledge):
+                    card_routes.append({
+                        "id": route["id"],
+                        "job_id": route["job_id"],
+                        "provider": route["provider"],
+                        "authority": route["authority"],
+                        "adapter_knowledge": {
+                            "provider": knowledge.get("provider"),
+                            "adapter_status": knowledge.get("adapter_status", "UNKNOWN"),
+                            "external_submission_enabled": bool(
+                                knowledge.get("external_submission_enabled", False)),
+                        },
+                    })
             sources_by_job = {}
             for job_id, source in source_rows:
                 sources_by_job.setdefault(job_id, []).append(source)
+            routes_by_job = {}
+            for route in card_routes:
+                routes_by_job.setdefault(route["job_id"], []).append(route)
             for row in rows:
                 row["posting_sources"] = sources_by_job.get(row["id"], [])
+                row["routes"] = routes_by_job.get(row["id"], [])
         return {"jobs": rows}
 
     @app.get("/jobs/{job_id}/routes")
@@ -2148,6 +2202,17 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
             status = 409 if "already used for different content" in str(error) else 422
             raise HTTPException(status, str(error)) from None
 
+    @app.get("/profiles/{profile_id}/advisor/company-report")
+    def advisor_company_report_read(
+            profile_id: str,
+            start_date: date = Query(...),
+            end_date: date = Query(...)):
+        from services.tracking.advisor_company_report import advisor_company_report
+        try:
+            return advisor_company_report(store, profile_id, start_date, end_date)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+
     @app.get("/duplicate-reviews")
     def duplicate_reviews(state: str | None = Query(default=None, max_length=64)):
         return {"duplicate_reviews": list_duplicate_reviews(store, state)}
@@ -2159,6 +2224,18 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     @app.get("/applications")
     def applications(profile_id: str | None = None):
         rows = store.applications(profile_id)
+        terminal_application_states = {
+            "CONFIRMED", "EXTERNALLY_APPLIED", "FAILED", "CANCELLED",
+            "REJECTED", "DISCARDED",
+        }
+        pending_states = set(m.APPLICATION_STATES) - terminal_application_states
+        pending_statement = select(func.count()).select_from(m.applications).where(
+            m.applications.c.state.in_(pending_states))
+        if profile_id:
+            pending_statement = pending_statement.where(
+                m.applications.c.profile_id == profile_id)
+        with store.engine.connect() as connection:
+            pending_count = int(connection.execute(pending_statement).scalar_one())
         if profile_id:
             from services.tracking.applications import list_application_tracking
             tracking = list_application_tracking(store, profile_id, [row["id"] for row in rows])
@@ -2167,7 +2244,7 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
                 row["pipeline_status"] = value["status"]
                 row["pipeline_attribution"] = value["attribution"]
                 row["external_reports"] = value.get("external_reports", [])
-        return {"applications": rows}
+        return {"applications": rows, "pending_count": pending_count}
 
     @app.get("/profiles/{profile_id}/application-follow-up-drafts")
     def application_follow_up_drafts(
@@ -2620,12 +2697,18 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     @app.get("/operations")
     def operations(profile_id: str | None = None):
         from services.operations.progress import operation_public_record
+        operation_filters = ([operation_profile_scope(
+            profile_id, dialect_name=store.engine.dialect.name)] if profile_id else [])
         with store.engine.connect() as connection:
-            statement = select(m.operations)
-            if profile_id:
-                statement = statement.where(operation_profile_scope(
-                    profile_id, dialect_name=store.engine.dialect.name))
+            statement = select(m.operations).where(*operation_filters)
             recent = list(connection.execute(statement.order_by(m.operations.c.updated_at.desc()).limit(100)).mappings())
+            queue_counts = connection.execute(
+                select(m.operations.c.state, func.count())
+                .where(*operation_filters)
+                .where(m.operations.c.state.in_(("QUEUED", "RUNNING")))
+                .group_by(m.operations.c.state)
+            ).all()
+            queue_counts = {state: int(count) for state, count in queue_counts}
             # Recovery must remain reachable even after unrelated history grows.
             # Reuse the same profile fence and public serializer for held rows.
             held = connection.execute(statement.where(m.operations.c.kind == 'MANUAL_AUTH',
@@ -2634,7 +2717,12 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
                     m.operations.c.updated_at.desc())).mappings()
             seen = {row['id'] for row in recent}
             recent.extend(row for row in held if row['id'] not in seen)
-            return {"operations": [operation_public_record(row) for row in recent]}
+            queued = queue_counts.get("QUEUED", 0)
+            running = queue_counts.get("RUNNING", 0)
+            return {
+                "operations": [operation_public_record(row) for row in recent],
+                "queue_depth": {"queued": queued, "running": running, "total": queued + running},
+            }
 
     @app.get("/operations/dead-letter-queue")
     def dead_letter_queue(profile_id: str | None = None):

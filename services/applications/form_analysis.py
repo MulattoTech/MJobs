@@ -1,12 +1,16 @@
 """Bounded read-only extraction of application form control metadata."""
 from __future__ import annotations
 
-import re
-
-from workers.operations import (
-    OperationCancelled, OperationControlUnavailable, OperationTimedOut,
+from services.applications.semantic_fields import (
+    map_semantic_field,
+    semantic_context_sensitivity,
+    semantic_contract_version,
 )
-
+from workers.operations import (
+    OperationCancelled,
+    OperationControlUnavailable,
+    OperationTimedOut,
+)
 
 MAX_CONTROLS = 100
 MAX_OPTIONS = 100
@@ -81,18 +85,6 @@ _FORBIDDEN_KEYS = {
     "value", "current_value", "selected_value", "checked", "secret", "cookie",
     "credential", "password", "token", "answer",
 }
-_CREDENTIAL_TEXT = re.compile(
-    r"\b(password|passcode|credential|api[ _-]?key|token|cookie|secret|private[ _-]?key)\b",
-    re.I,
-)
-_SENSITIVE_TEXT = re.compile(
-    r"\b(race|ethnic\w*|gender|sex|sexual orientation|disabilit\w*|veteran\w*|relig\w*|"
-    r"date of birth|birth date|social security(?: number)?|ssn|national id|national origin|"
-    r"age|marital|citizenship|citizen|work authorization|eligible to work|right to work|"
-    r"visa|sponsorship|criminal|convict\w*|felon\w*|salary expectation\w*|"
-    r"conflict\w* of interest)\b",
-    re.I,
-)
 
 _DOM_METADATA_SCRIPT = r"""form => {
   // Rendered semantic text can be static copy or a current answer. Detect only
@@ -168,19 +160,7 @@ def _option_labels(values):
 
 
 def _sensitivity(field: dict) -> str:
-    if (field.get("input_type") or "").casefold() == "password":
-        return "CREDENTIAL"
-    parts = [
-        *field["labels"], field["name"], field["id"], field["placeholder"],
-        field["aria_label"], field["nearby_text"], field["section_heading"],
-        field["fieldset_legend"], *field["options"],
-    ]
-    text = " ".join(part for part in parts if part).casefold()
-    if _CREDENTIAL_TEXT.search(text):
-        return "CREDENTIAL"
-    if _SENSITIVE_TEXT.search(text):
-        return "SENSITIVE"
-    return "STANDARD"
+    return semantic_context_sensitivity(field)
 
 
 def analyze_controls(controls) -> dict:
@@ -243,6 +223,18 @@ def analyze_controls(controls) -> dict:
                         field["fieldset_legend"], field["options"])):
                 raise ValueError("UNIDENTIFIABLE_CONTROL")
             field["sensitivity"] = _sensitivity(field)
+            semantic = map_semantic_field(field)
+            if (semantic and semantic["classification"] == "sensitive"
+                    and field["sensitivity"] == "STANDARD"):
+                field["sensitivity"] = "SENSITIVE"
+            field["semantic_contract_version"] = semantic_contract_version()
+            field["semantic_field_id"] = semantic["id"] if semantic else None
+            field["semantic_classification"] = semantic["classification"] if semantic else None
+            field["offline_eligible"] = bool(
+                semantic and semantic["offline_allowed"]
+                and semantic["classification"] == "standard"
+                and field["sensitivity"] == "STANDARD"
+            )
             fields.append(field)
     except ValueError as error:
         return _unknown(str(error) or "INVALID_CONTROL_METADATA")
@@ -269,6 +261,9 @@ def analyze_controls(controls) -> dict:
             ambiguous = True
             for field in rows:
                 field["ambiguous"] = True
+    for field in fields:
+        if field["ambiguous"]:
+            field["offline_eligible"] = False
     return {
         "status": "UNKNOWN" if ambiguous else "PASS",
         "reason": "AMBIGUOUS_CONTROL_IDENTITY" if ambiguous else None,

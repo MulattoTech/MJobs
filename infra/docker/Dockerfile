@@ -3,6 +3,8 @@ WORKDIR /web
 COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY apps/web/ ./
+# The web mapper imports the shared taxonomy via its repository-root path.
+COPY contracts/ /contracts/
 RUN npm test && npm run build
 
 FROM python:3.12-slim
