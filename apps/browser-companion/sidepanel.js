@@ -35,6 +35,9 @@ let profiles = [];
 let capture = null;
 let captureRequestId = '';
 let matchState = 'NOT_CHECKED';
+let connectionRevision = 0;
+let contactRevision = 0;
+let contactScope = null;
 
 function setStatus(message) {
   status.textContent = message;
@@ -45,12 +48,20 @@ function selectedProfileId() {
 }
 
 function resetContactReview() {
+  contactRevision += 1;
+  contactScope = null;
   autofillFields.hidden = true;
+  fillContactButton.disabled = false;
   for (const field of CONTACT_FIELD_CONTROLS) {
     byId(field.input).value = '';
     byId(field.check).checked = false;
   }
   autofillStatus.textContent = 'Review each value and choose which fields to fill.';
+}
+
+function contactScopeIsCurrent(scope) {
+  return scope && scope.revision === contactRevision && scope.connection === connectionRevision
+    && scope.origin === backendOrigin && scope.profileId === selectedProfileId();
 }
 
 function hostPattern(origin) {
@@ -71,8 +82,9 @@ async function apiRequest(path, options = {}) {
   return response.json();
 }
 
-async function loadProfiles(preferredProfileId = '') {
+async function loadProfiles(preferredProfileId = '', revision = connectionRevision) {
   const result = await apiRequest('/profiles');
+  if (revision !== connectionRevision) return;
   profiles = Array.isArray(result.profiles) ? result.profiles : [];
   profileSelect.replaceChildren();
   const prompt = document.createElement('option');
@@ -97,6 +109,7 @@ async function loadProfiles(preferredProfileId = '') {
 
 async function loadMaterials() {
   const profileId = selectedProfileId();
+  const revision = connectionRevision;
   const summary = byId('materials-summary');
   summary.textContent = 'Loading the profile material summary…';
   if (!profileId) {
@@ -105,10 +118,12 @@ async function loadMaterials() {
   }
   try {
     const result = await apiRequest(`/profiles/${encodeURIComponent(profileId)}/document-library`);
+    if (revision !== connectionRevision || profileId !== selectedProfileId()) return;
     const uploaded = Array.isArray(result.uploaded) ? result.uploaded.length : 0;
     const generated = Array.isArray(result.generated) ? result.generated.length : 0;
     summary.textContent = `${uploaded} uploaded profile material${uploaded === 1 ? '' : 's'} and ${generated} generated application material${generated === 1 ? '' : 's'} available in MJobs. File contents stay in MJobs.`;
   } catch {
+    if (revision !== connectionRevision || profileId !== selectedProfileId()) return;
     summary.textContent = 'Could not read the profile material summary. Open MJobs to review materials.';
   }
 }
@@ -214,29 +229,35 @@ async function loadContactProfile() {
     setStatus('Connect to MJobs and select a profile first.');
     return;
   }
+  resetContactReview();
+  const scope = { revision: contactRevision, connection: connectionRevision, origin: backendOrigin, profileId };
   loadContactButton.disabled = true;
   autofillStatus.textContent = 'Loading profile contact values for review…';
   try {
     const profile = await apiRequest(`/profiles/${encodeURIComponent(profileId)}`);
-    if (selectedProfileId() !== profileId) return;
+    if (!contactScopeIsCurrent(scope)) return;
+    if (!profile || profile.id !== profileId) throw new Error('The profile response did not match the selection.');
     const values = core.createSafeAutofillValues(profile);
-    resetContactReview();
     for (const field of CONTACT_FIELD_CONTROLS) {
       byId(field.input).value = values[field.token] || '';
     }
+    contactScope = scope;
     autofillFields.hidden = false;
     autofillStatus.textContent = 'Profile contact values loaded for review. Saved answers, career facts, and documents are ignored and are never filled.';
   } catch {
-    if (selectedProfileId() === profileId) {
-      resetContactReview();
+    if (contactScopeIsCurrent(scope)) {
       autofillStatus.textContent = 'Could not load this profile contact summary. No page fields were changed.';
     }
   } finally {
-    loadContactButton.disabled = !selectedProfileId();
+    if (contactScopeIsCurrent(scope)) loadContactButton.disabled = !selectedProfileId();
   }
 }
 
-function pageFillFunction(values) {
+function pageFillFunction(values, expectedUrl) {
+  if (typeof expectedUrl !== 'string' || window.location.href !== expectedUrl
+      || document.visibilityState === 'hidden') {
+    return { filled: [], skipped: [], stalePage: true };
+  }
   const allowedTokens = new Set([
     'name', 'given-name', 'additional-name', 'family-name', 'email', 'tel',
     'address-line1', 'address-line2', 'address-level2', 'address-level1',
@@ -254,7 +275,14 @@ function pageFillFunction(values) {
     const value = values[token].trim();
     if (!value) continue;
     if (input.tagName !== 'INPUT' || input.disabled || input.readOnly || String(input.type).toLowerCase() === 'hidden'
-        || String(input.value || '').trim() || (typeof input.getClientRects === 'function' && input.getClientRects().length === 0)) {
+        || String(input.value || '').trim() || (typeof input.matches === 'function' && input.matches(':disabled'))
+        || (input.closest && input.closest('[aria-hidden="true"], [inert]'))
+        || (typeof input.getClientRects === 'function' && input.getClientRects().length === 0)) {
+      skipped.push(token);
+      continue;
+    }
+    const style = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(input) : null;
+    if (style && (style.visibility !== 'visible' || style.display === 'none' || style.opacity === '0')) {
       skipped.push(token);
       continue;
     }
@@ -264,20 +292,23 @@ function pageFillFunction(values) {
       skipped.push(token);
       continue;
     }
-    const promptParts = [input.id, input.getAttribute('name'), input.getAttribute('aria-label')];
-    for (const label of Array.from(input.labels || [])) promptParts.push(label.textContent);
+    const labelParts = [input.getAttribute('aria-label')];
+    for (const label of Array.from(input.labels || [])) labelParts.push(label.textContent);
     const labelledBy = input.getAttribute('aria-labelledby');
     if (labelledBy) {
-      for (const id of labelledBy.split(/\s+/)) promptParts.push(document.getElementById(id)?.textContent);
+      for (const id of labelledBy.split(/\s+/)) labelParts.push(document.getElementById(id)?.textContent);
     }
+    const label = labelParts.filter(part => typeof part === 'string').join(' ').trim();
+    const promptParts = [label, input.id, input.getAttribute('name')];
     const describedBy = input.getAttribute('aria-describedby');
     if (describedBy) {
       for (const id of describedBy.split(/\s+/)) promptParts.push(document.getElementById(id)?.textContent);
     }
     const fieldset = input.closest && input.closest('fieldset');
     promptParts.push(fieldset && fieldset.querySelector('legend')?.textContent);
-    const prompt = promptParts.filter(part => typeof part === 'string').join(' ').slice(0, 4000);
-    if (!prompt.trim() || sensitivePrompt.test(prompt)
+    const prompt = promptParts.filter(part => typeof part === 'string').join(' ');
+    if (!label || prompt.length > 4000 || sensitivePrompt.test(prompt)
+        || /\b(?:emergency contact|references?|referee|supervisor|manager|spouse|parent|guardian|beneficiary|dependent)\b/i.test(prompt)
         || /\?|\b(?:are you|do you|have you|will you|would you|please indicate whether)\b/i.test(prompt)) {
       skipped.push(token);
       continue;
@@ -293,7 +324,8 @@ function pageFillFunction(values) {
 }
 
 async function fillSelectedContactFields() {
-  if (autofillFields.hidden) return;
+  const scope = contactScope;
+  if (autofillFields.hidden || fillContactButton.disabled || !contactScopeIsCurrent(scope)) return;
   const values = {};
   for (const field of CONTACT_FIELD_CONTROLS) {
     if (!byId(field.check).checked) continue;
@@ -308,24 +340,41 @@ async function fillSelectedContactFields() {
   autofillStatus.textContent = 'Filling selected values into blank standard contact fields…';
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!contactScopeIsCurrent(scope)) return;
     if (!tab || !Number.isInteger(tab.id) || !tab.url || !/^https?:\/\//i.test(tab.url)) {
       throw new Error('This browser page does not allow assisted fill.');
     }
-    const result = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: pageFillFunction,
-      args: [values],
+    // Probe without contact data, then pin the write to that exact top-level
+    // document. documentId/documentIds are available before our Chrome 114 floor.
+    const probe = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, frameIds: [0] },
+      world: 'ISOLATED',
+      func: () => window.location.href,
     });
+    if (!contactScopeIsCurrent(scope)) return;
+    const page = probe && probe[0];
+    if (!page || page.frameId !== 0 || typeof page.documentId !== 'string' || !page.documentId
+        || page.result !== tab.url) throw new Error('The active page changed.');
+    const [currentTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!contactScopeIsCurrent(scope)) return;
+    if (!currentTab || currentTab.id !== tab.id || currentTab.url !== tab.url) throw new Error('The active tab changed.');
+    const result = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, documentIds: [page.documentId] },
+      world: 'ISOLATED',
+      func: pageFillFunction,
+      args: [values, tab.url],
+    });
+    if (!contactScopeIsCurrent(scope)) return;
     const outcome = result && result[0] && result[0].result;
-    if (!outcome || !Array.isArray(outcome.filled)) throw new Error('The page did not return fill results.');
+    if (!outcome || !Array.isArray(outcome.filled) || outcome.stalePage) throw new Error('The page did not return fill results.');
     const count = outcome.filled.length;
     autofillStatus.textContent = count
-      ? `Filled ${count} blank contact field${count === 1 ? '' : 's'}. Review them on the employer page; nothing was submitted.`
+      ? `Filled ${count} blank contact field${count === 1 ? '' : 's'}. Review them on the page. The companion did not click any controls.`
       : 'No eligible blank fields were filled. Existing, unsupported, hidden, unlabeled, and sensitive fields stay unchanged.';
   } catch {
-    autofillStatus.textContent = 'Assisted fill was unavailable. No application was submitted.';
+    if (contactScopeIsCurrent(scope)) autofillStatus.textContent = 'Assisted fill was unavailable or the page changed. Review the page before trying again.';
   } finally {
-    fillContactButton.disabled = false;
+    if (contactScopeIsCurrent(scope)) fillContactButton.disabled = false;
   }
 }
 
@@ -337,19 +386,32 @@ async function connect() {
     setStatus(error.message);
     return;
   }
+  const revision = ++connectionRevision;
+  backendOrigin = '';
+  profiles = [];
+  profileSelect.replaceChildren();
+  profileSelect.disabled = true;
+  loadContactButton.disabled = true;
+  resetContactReview();
+  byId('materials-summary').textContent = 'Connect and choose a profile to check current materials.';
   setStatus('Requesting local backend access…');
   const granted = await chrome.permissions.request({ origins: [hostPattern(candidate)] });
+  if (revision !== connectionRevision) return;
   if (!granted) {
     setStatus('Local backend access was not granted. No request was sent.');
     return;
   }
   backendOrigin = candidate;
   await chrome.storage.local.set({ backendOrigin });
+  if (revision !== connectionRevision) return;
   try {
     const saved = await chrome.storage.local.get('profileId');
-    await loadProfiles(saved.profileId || '');
+    if (revision !== connectionRevision) return;
+    await loadProfiles(saved.profileId || '', revision);
+    if (revision !== connectionRevision) return;
     setStatus('Connected to the local MJobs API.');
   } catch {
+    if (revision !== connectionRevision) return;
     setStatus('The local MJobs API could not be reached. Check the origin and server status.');
   }
 }

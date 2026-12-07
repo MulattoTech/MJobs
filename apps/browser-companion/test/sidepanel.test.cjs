@@ -8,7 +8,7 @@ const core = require('../core.js');
 
 const script = fs.readFileSync(path.join(__dirname, '..', 'sidepanel.js'), 'utf8');
 
-function createHarness({ fetchResponse, description = '<p>Build durable services</p><script>hidden token</script>', pageInputs = [] } = {}) {
+function createHarness({ fetchResponse, description = '<p>Build durable services</p><script>hidden token</script>', pageInputs = [], queryTabs, beforeInjection } = {}) {
   const elements = new Map();
   for (const id of [
     'backend-origin', 'connect-button', 'profile-select', 'capture-fields', 'match-button',
@@ -28,12 +28,12 @@ function createHarness({ fetchResponse, description = '<p>Build durable services
       checked: false,
       textContent: '',
       disabled: false,
-      hidden: id === 'capture-fields',
+      hidden: ['capture-fields', 'autofill-fields'].includes(id),
       children: [],
       listeners: {},
       addEventListener(type, callback) { this.listeners[type] = callback; },
       append(child) { this.children.push(child); },
-      replaceChildren() { this.children = []; },
+      replaceChildren() { this.children = []; this.value = ''; },
     });
   }
   const calls = { fetch: [], permission: [], injection: [] };
@@ -52,6 +52,7 @@ function createHarness({ fetchResponse, description = '<p>Build durable services
         ? pageInputs
         : [{ textContent: pageJson }],
       querySelector: () => null,
+      getElementById: () => null,
     },
     window: { location: { href: 'https://jobs.example.test/role?job=42' }, getSelection: () => '' },
     Event: class { constructor(type, options) { this.type = type; this.bubbles = options.bubbles; } },
@@ -61,11 +62,12 @@ function createHarness({ fetchResponse, description = '<p>Build durable services
     document: { getElementById: id => elements.get(id) },
     chrome: {
       permissions: { request: async value => { calls.permission.push(value); return true; } },
-      tabs: { query: async () => [{ id: 7, url: 'https://jobs.example.test/role?job=42' }] },
+      tabs: { query: queryTabs || (async () => [{ id: 7, url: 'https://jobs.example.test/role?job=42' }]) },
       scripting: { executeScript: async value => {
         calls.injection.push(value);
+        if (beforeInjection) await beforeInjection(value, pageContext, calls.injection.length);
         const args = JSON.stringify(value.args || []);
-        return [{ result: vm.runInNewContext(`(${value.func.toString()})(...${args})`, pageContext) }];
+        return [{ frameId: 0, documentId: 'fixture-document-1', result: vm.runInNewContext(`(${value.func.toString()})(...${args})`, pageContext) }];
       } },
       storage: {
         local: { get: async () => ({}), set: async () => {} },
@@ -96,7 +98,7 @@ function createHarness({ fetchResponse, description = '<p>Build durable services
     Set,
   };
   vm.runInNewContext(script, context);
-  return { elements, calls };
+  return { elements, calls, context, pageContext };
 }
 
 async function activate(harness, id) {
@@ -196,10 +198,10 @@ test('profile contact fills only selected blank standard fields and never sensit
   harness.elements.get('use-given-name').checked = true;
   await activate(harness, 'fill-contact-button');
 
-  assert.equal(harness.calls.injection.length, 1);
-  assert.equal(JSON.stringify(harness.calls.injection[0].args), JSON.stringify([{
+  assert.equal(harness.calls.injection.length, 2);
+  assert.equal(JSON.stringify(harness.calls.injection[1].args), JSON.stringify([{
     name: 'Example Applicant', 'given-name': 'Example', email: 'applicant@example.test',
-  }]));
+  }, 'https://jobs.example.test/role?job=42']));
   assert.equal(email.value, 'applicant@example.test');
   assert.deepEqual(email.events, ['input', 'change']);
   assert.equal(sensitiveEmail.value, '');
@@ -209,7 +211,7 @@ test('profile contact fills only selected blank standard fields and never sensit
   assert.equal(questionLabel.value, '');
   assert.equal(unsupported.value, '');
   assert.equal(hidden.value, '');
-  assert.equal(String(harness.calls.injection[0].func).toLowerCase().includes('submit'), false);
+  assert.equal(String(harness.calls.injection[1].func).toLowerCase().includes('submit'), false);
   assert.equal(harness.calls.fetch.some(([url, options]) => /application|submit/i.test(String(url))
     || (options && options.method && options.method !== 'GET')), false);
 });
@@ -262,4 +264,144 @@ test('saving a capture retries with the same request key after an uncertain resp
   assert.equal(saveBodies[1].reference_url, 'https://jobs.example.test/role?job=42');
   assert.equal(saveBodies[1].source_details.capture_method, 'BROWSER_COMPANION');
   assert.equal(harness.elements.get('save-button').textContent, 'Capture saved');
+});
+
+function deferred() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+function contactResponse(profile = { id: 'profile-1', email: 'applicant@example.test' }) {
+  return async url => ({ ok: true, status: 200, json: async () => {
+    if (String(url).endsWith('/profiles')) return { profiles: [profile] };
+    if (String(url).endsWith('/document-library')) return { uploaded: [], generated: [] };
+    return profile;
+  } });
+}
+
+async function connectAndSelect(harness, profileId = 'profile-1') {
+  await harness.context.connect();
+  harness.elements.get('profile-select').value = profileId;
+  harness.elements.get('profile-select').listeners.change();
+}
+
+function blankEmail({ label = 'Email address', id = '', name = '' } = {}) {
+  return {
+    tagName: 'INPUT', type: 'email', value: '', id, disabled: false, readOnly: false,
+    labels: label ? [{ textContent: label }] : [],
+    getAttribute(attribute) { return attribute === 'autocomplete' ? 'email' : attribute === 'name' ? name : null; },
+    getClientRects() { return [{}]; },
+    events: [],
+    dispatchEvent(event) { this.events.push(event.type); },
+  };
+}
+
+test('a delayed contact response cannot cross a backend reconnect with the same profile ID', async () => {
+  const oldResponse = deferred();
+  const ordinary = contactResponse();
+  const harness = createHarness({ fetchResponse: url => String(url) === 'http://127.0.0.1:8000/profiles/profile-1'
+    ? oldResponse.promise : ordinary(url) });
+  await connectAndSelect(harness);
+  const pending = harness.context.loadContactProfile();
+  harness.elements.get('backend-origin').value = 'http://127.0.0.1:8001';
+  await connectAndSelect(harness);
+  oldResponse.resolve({ ok: true, status: 200, json: async () => ({ id: 'profile-1', email: 'old-workspace@example.test' }) });
+  await pending;
+  assert.equal(harness.elements.get('autofill-fields').hidden, true);
+  assert.equal(harness.elements.get('profile-email').value, '');
+  assert.equal(harness.calls.injection.length, 0);
+});
+
+test('contact review rejects a mismatched profile payload', async () => {
+  const harness = createHarness({ fetchResponse: contactResponse({ id: 'other-profile', email: 'other@example.test' }) });
+  await connectAndSelect(harness);
+  await harness.context.loadContactProfile();
+  assert.equal(harness.elements.get('autofill-fields').hidden, true);
+  assert.equal(harness.elements.get('profile-email').value, '');
+});
+
+test('changing profile while tab lookup is pending cancels contact injection', async () => {
+  const tab = deferred();
+  const email = blankEmail();
+  const harness = createHarness({ fetchResponse: contactResponse(), pageInputs: [email], queryTabs: () => tab.promise });
+  await connectAndSelect(harness);
+  await harness.context.loadContactProfile();
+  harness.elements.get('use-email').checked = true;
+  const pending = harness.context.fillSelectedContactFields();
+  harness.elements.get('profile-select').value = 'profile-2';
+  harness.elements.get('profile-select').listeners.change();
+  tab.resolve([{ id: 7, url: 'https://jobs.example.test/role?job=42' }]);
+  await pending;
+  assert.equal(harness.calls.injection.length, 0);
+  assert.equal(email.value, '');
+  assert.equal(harness.elements.get('autofill-status').textContent.includes('Filled'), false);
+});
+
+test('navigation between tab lookup and injection cannot receive contact data', async () => {
+  const email = blankEmail();
+  const harness = createHarness({ fetchResponse: contactResponse(), pageInputs: [email],
+    beforeInjection: (_value, page) => { page.window.location.href = 'https://different.example.test/'; } });
+  await connectAndSelect(harness);
+  await harness.context.loadContactProfile();
+  harness.elements.get('use-email').checked = true;
+  await harness.context.fillSelectedContactFields();
+  assert.equal(email.value, '');
+  assert.equal(harness.calls.injection.some(call => JSON.stringify(call.args || []).includes('applicant@example.test')), false);
+});
+
+test('contact fill pins the probed top-level document and rejects same-document URL changes', async () => {
+  const email = blankEmail();
+  const harness = createHarness({ fetchResponse: contactResponse(), pageInputs: [email],
+    beforeInjection: (_value, page, count) => { if (count === 2) page.window.location.href += '&new-route=1'; } });
+  await connectAndSelect(harness);
+  await harness.context.loadContactProfile();
+  harness.elements.get('use-email').checked = true;
+  await harness.context.fillSelectedContactFields();
+  assert.equal(harness.calls.injection.length, 2);
+  assert.deepEqual(Array.from(harness.calls.injection[1].target.documentIds), ['fixture-document-1']);
+  assert.equal(email.value, '');
+});
+
+test('contact fill skips unlabeled, third-party contact and oversized prompt contexts', async () => {
+  const email = blankEmail();
+  const unlabeled = blankEmail({ label: '', id: 'email-input', name: 'email' });
+  const emergency = blankEmail({ label: 'Emergency contact email' });
+  const oversized = blankEmail({ label: 'Email ' + 'x'.repeat(4100) + ' work authorization' });
+  const harness = createHarness({ fetchResponse: contactResponse(), pageInputs: [email, unlabeled, emergency, oversized] });
+  await connectAndSelect(harness);
+  await harness.context.loadContactProfile();
+  harness.elements.get('use-email').checked = true;
+  await harness.context.fillSelectedContactFields();
+  assert.equal(email.value, 'applicant@example.test');
+  for (const unsafe of [unlabeled, emergency, oversized]) {
+    assert.equal(unsafe.value, '');
+    assert.deepEqual(unsafe.events, []);
+  }
+});
+
+test('switching tabs while the document probe is pending cancels the contact write', async () => {
+  const email = blankEmail();
+  let queries = 0;
+  const harness = createHarness({ fetchResponse: contactResponse(), pageInputs: [email],
+    queryTabs: async () => [{ id: ++queries === 1 ? 7 : 8, url: 'https://jobs.example.test/role?job=42' }] });
+  await connectAndSelect(harness);
+  await harness.context.loadContactProfile();
+  harness.elements.get('use-email').checked = true;
+  await harness.context.fillSelectedContactFields();
+  assert.equal(harness.calls.injection.length, 1);
+  assert.equal(harness.calls.injection[0].args, undefined);
+  assert.equal(email.value, '');
+});
+
+test('a hidden tab cannot receive a contact write after the final active-tab check', async () => {
+  const email = blankEmail();
+  const harness = createHarness({ fetchResponse: contactResponse(), pageInputs: [email],
+    beforeInjection: (_value, page, count) => { if (count === 2) page.document.visibilityState = 'hidden'; } });
+  await connectAndSelect(harness);
+  await harness.context.loadContactProfile();
+  harness.elements.get('use-email').checked = true;
+  await harness.context.fillSelectedContactFields();
+  assert.equal(email.value, '');
+  assert.deepEqual(email.events, []);
 });
