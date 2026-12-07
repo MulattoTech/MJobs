@@ -1,1 +1,1 @@
-"""Profile-scoped, evidence-based analytics."""
+"""Read-only, profile-scoped analytics from persisted MJobs evidence."""

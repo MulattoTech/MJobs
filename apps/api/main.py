@@ -831,6 +831,8 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     app.include_router(create_search_history_router(store))
     from apps.api.campaign_analytics import create_campaign_analytics_router
     app.include_router(create_campaign_analytics_router(store))
+    from apps.api.dashboard_metrics import create_dashboard_metrics_router
+    app.include_router(create_dashboard_metrics_router(store))
     from apps.api.job_inventory import create_job_inventory_router
     app.include_router(create_job_inventory_router(store))
     from apps.api.analytics import create_analytics_router

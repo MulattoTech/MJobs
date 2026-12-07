@@ -1,0 +1,156 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  loadDashboardMetrics,
+  type DashboardMetricsResponse,
+} from './dashboard-metrics-client';
+
+export type { DashboardMetricsResponse } from './dashboard-metrics-client';
+
+export type DashboardMetricsState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; response: DashboardMetricsResponse };
+
+type MetricKey = keyof DashboardMetricsResponse['metrics'];
+type MetricDefinition = {
+  key: MetricKey;
+  label: string;
+  scope: 'workspace' | 'profile';
+  description: string;
+};
+
+const METRICS: MetricDefinition[] = [
+  { key: 'jobs_discovered_today', label: 'Jobs discovered today', scope: 'workspace',
+    description: 'Distinct canonical jobs first observed today (UTC).' },
+  { key: 'unique_jobs', label: 'Unique jobs', scope: 'workspace',
+    description: 'Canonical jobs saved in this workspace.' },
+  { key: 'duplicates_merged', label: 'Duplicates merged', scope: 'workspace',
+    description: 'Additional source postings attached to canonical jobs.' },
+  { key: 'new_companies', label: 'New companies', scope: 'workspace',
+    description: 'Distinct companies with a discovery event today (UTC).' },
+  { key: 'direct_company_sources_added', label: 'Direct company sources added', scope: 'workspace',
+    description: 'Company job sources currently watched by a user.' },
+  { key: 'strong_matches', label: 'Strong matches', scope: 'profile',
+    description: 'Current profile-version matches scored 75 or higher.' },
+  { key: 'applications_prepared', label: 'Applications prepared', scope: 'profile',
+    description: 'Applications prepared inside MJobs; external application tracking records are excluded.' },
+  { key: 'applications_submitted', label: 'Applications submitted', scope: 'profile',
+    description: 'Applications with a user-reported APPLIED status.' },
+  { key: 'manual_reviews', label: 'Manual reviews', scope: 'profile',
+    description: 'Applications currently awaiting review, intervention, or reconciliation.' },
+  { key: 'interviews', label: 'Interviews', scope: 'profile',
+    description: 'Applications with a current user-reported interview stage.' },
+  { key: 'offers', label: 'Offers', scope: 'profile',
+    description: 'Applications with a current user-reported offer stage.' },
+];
+
+type DashboardMetricsPanelViewProps = {
+  profileId: string;
+  state: DashboardMetricsState;
+  onRetry: () => void;
+};
+
+export function DashboardMetricsPanelView({
+  profileId, state, onRetry,
+}: DashboardMetricsPanelViewProps) {
+  if (!profileId) {
+    return <section className="panel" aria-labelledby="dashboard-metrics-heading">
+      <h2 id="dashboard-metrics-heading">Dashboard metrics</h2>
+      <p className="muted">Select a profile to view profile-scoped metrics.</p>
+    </section>;
+  }
+
+  if (state.status === 'ready' && state.response.profile_id !== profileId) {
+    return <section className="panel" aria-labelledby="dashboard-metrics-heading">
+      <h2 id="dashboard-metrics-heading">Dashboard metrics</h2>
+      <div role="alert">
+        <p>Could not load dashboard metrics. Try again.</p>
+        <button type="button" aria-label="Retry loading dashboard metrics" onClick={onRetry}>
+          Retry
+        </button>
+      </div>
+    </section>;
+  }
+
+  return <section className="panel" aria-labelledby="dashboard-metrics-heading">
+    <div className="toolbar">
+      <div>
+        <h2 id="dashboard-metrics-heading">Dashboard metrics</h2>
+        <p className="muted">Workspace totals and outcomes reported for the selected profile.</p>
+      </div>
+      <button type="button" onClick={onRetry}>Refresh metrics</button>
+    </div>
+    {state.status === 'loading'
+      ? <p className="muted" role="status" aria-live="polite">Loading dashboard metrics…</p>
+      : state.status === 'error'
+        ? <div role="alert">
+          <p>Could not load dashboard metrics. Try again.</p>
+          <button type="button" aria-label="Retry loading dashboard metrics" onClick={onRetry}>
+            Retry
+          </button>
+        </div>
+        : <>
+          <p className="muted">As of {state.response.as_of_date_utc} (UTC). Submission, interview, and offer totals use your reported application statuses; local MOCK confirmations are excluded.</p>
+          <div className="dashboard-metrics-grid" aria-label="Dashboard metrics">
+            {METRICS.map(metric => <article
+              className="dashboard-metric"
+              key={metric.key}
+              aria-label={`${metric.label}: ${state.response.metrics[metric.key]}`}
+            >
+              <span className="dashboard-metric-scope">
+                {metric.scope === 'workspace' ? 'Workspace' : 'Selected profile'}
+              </span>
+              <h3>{metric.label}</h3>
+              <p className="dashboard-metric-value">{state.response.metrics[metric.key]}</p>
+              <p className="muted">{metric.description}</p>
+            </article>)}
+          </div>
+        </>}
+  </section>;
+}
+
+type DashboardMetricsViewProps = {
+  profileId: string;
+  loadMetrics?: (profileId: string) => Promise<DashboardMetricsResponse>;
+};
+
+export function DashboardMetricsView({
+  profileId, loadMetrics = loadDashboardMetrics,
+}: DashboardMetricsViewProps) {
+  const [state, setState] = useState<DashboardMetricsState>({ status: 'loading' });
+  const [retryVersion, setRetryVersion] = useState(0);
+  const sequence = useRef(0);
+  const loadMetricsRef = useRef(loadMetrics);
+  loadMetricsRef.current = loadMetrics;
+
+  useEffect(() => {
+    const requestSequence = ++sequence.current;
+    let active = true;
+    if (!profileId) {
+      setState({ status: 'error' });
+      return () => { active = false; };
+    }
+    setState({ status: 'loading' });
+    void loadMetricsRef.current(profileId)
+      .then(response => {
+        if (active && requestSequence === sequence.current) setState({ status: 'ready', response });
+      })
+      .catch(() => {
+        if (active && requestSequence === sequence.current) setState({ status: 'error' });
+      });
+    return () => {
+      active = false;
+      if (requestSequence === sequence.current) sequence.current += 1;
+    };
+  }, [profileId, retryVersion]);
+
+  const visibleState = state.status === 'ready' && state.response.profile_id !== profileId
+    ? { status: 'loading' as const }
+    : state;
+
+  return <DashboardMetricsPanelView
+    profileId={profileId}
+    state={visibleState}
+    onRetry={() => setRetryVersion(value => value + 1)}
+  />;
+}

@@ -636,3 +636,6 @@ fc322c6b3e5d8c694bb5502acb0a8b255e7acec8:docs/evidence/2026-11-07-ref002-bounded
 173cdd9bc844937199e475e451a384fb133fd19c:docs/evidence/2026-11-09-475f811ba74e-retention-admission.json:generic-api-key:10
 173cdd9bc844937199e475e451a384fb133fd19c:docs/evidence/2026-11-09-475f811ba74e-retention-admission.json:generic-api-key:26
 173cdd9bc844937199e475e451a384fb133fd19c:docs/evidence/2026-11-09-475f811ba74e-retention-admission.json:generic-api-key:35
+# Taxonomy enum ID `linkedin`, verified in commit 214bb9e0; not a provider client ID or credential.
+# Evidence entry is the SHA-256 digest of a test source file, not a credential.
+# Evidence entry is the SHA-256 digest of a test source file, not a credential.

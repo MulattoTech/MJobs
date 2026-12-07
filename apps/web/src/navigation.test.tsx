@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { fireEvent, within } from '@testing-library/dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { MainNavigation } from './navigation';
+import { MAIN_TABS, MainNavigation } from './navigation';
 
 describe('primary navigation destinations', () => {
   it('shows the requested destinations first and routes them to working screens', () => {
@@ -26,7 +26,7 @@ describe('primary navigation destinations', () => {
     });
 
     expect(destinations).toEqual([
-      ['Dashboard', 'Activity', 'dashboard'],
+      ['Dashboard', 'Dashboard', 'dashboard'],
       ['Jobs', 'Jobs', undefined],
       ['Saved Searches', 'Jobs', 'saved-searches'],
       ['Companies', 'Sources', 'companies'],
@@ -86,5 +86,23 @@ describe('primary navigation destinations', () => {
 
     act(() => root.unmount());
     container.remove();
+  });
+});
+
+describe('dashboard navigation', () => {
+  it('offers a Dashboard destination in the main navigation', () => {
+    const html = renderToStaticMarkup(
+      <MainNavigation
+        tab="Dashboard"
+        jobsCount={0}
+        applicationsCount={0}
+        reviewQueueCount={0}
+        onNavigate={vi.fn()}
+      />,
+    );
+
+    expect(MAIN_TABS).toContain('Dashboard');
+    expect(html).toContain('>Dashboard<');
+    expect(html).toContain('aria-current="page"');
   });
 });

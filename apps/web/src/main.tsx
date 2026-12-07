@@ -17,6 +17,7 @@ import { CompanyDiscoveryQueue, type CompanyDiscoveryQueueItem, type CompanyDisc
 import { createSearchHistoryClient } from './search-history-client';
 import { SearchHistoryPanel } from './search-history-panel';
 import { SavedSearchJobsEmptyState, type SearchReceiptLookup } from './saved-search-jobs-empty-state';
+import { DashboardMetricsView } from './dashboard-metrics';
 import { RecentlyViewedPanel } from './recently-viewed-panel';
 import { recentlyViewedClient } from './recently-viewed-client';
 import { SourceCandidateReviewPanel } from './source-candidate-review-panel';
@@ -1847,6 +1848,7 @@ function App() {
       {profileId&&opsProfileId===profileId&&<OperationNotifications key={`activity:${profileId}`} profileId={profileId} enabled={notificationsEnabled} operations={ops} loadError={notificationReadError}/>}
       {profileId&&desktopNotificationSnapshot?.profileId===profileId&&<DesktopNotifications key={`desktop:${profileId}`} profileId={profileId} enabled={notificationsEnabled} operations={desktopNotificationSnapshot.operations} loadError={notificationReadError}/>}
       {busy&&<div role="status" className="notice">{busy}… {activeOp&&<button className="quiet" onClick={()=>void api('/operations/'+activeOp+'/cancel',{method:'POST'}).then(()=>setNotice('Cancellation requested.')).catch(e=>setError(String(e)))}>Cancel operation</button>}</div>}
+      {contentTab==='Dashboard'&&<DashboardMetricsView profileId={profileId}/>}
       {contentTab==='Review Queue'&&<ApplicationReviewQueue applications={reviewQueueApplications} profileId={profileId} operationMode={operationMode} loading={reviewQueueLoading} loadError={reviewQueueLoadError} onReview={applicationId=>void showApp(applicationId).catch(e=>setError(String(e)))}/>}
       {contentTab==='Pipeline'&&<PipelineWorkbench profileId={profileId} onOpenApplication={id=>void showApp(id).catch(e=>setError(String(e)))}/>}
       {contentTab==='Learning'&&<>

@@ -25,7 +25,6 @@ export const WORKSPACE_TABS: Tab[] = [
 ];
 
 const NAVIGATION_SURFACES: Partial<Record<Tab, Tab>> = {
-  'Dashboard': 'Activity',
   'Saved Searches': 'Jobs',
   'Companies': 'Sources',
   'Automation': 'Sources',
@@ -52,7 +51,7 @@ export function navigationAnchor(tab: Tab): string | undefined {
 }
 
 export function tabTitle(tab: Tab): string {
-  if(tab==='Dashboard')return 'Your workspace at a glance.';
+  if(tab==='Dashboard')return 'Your opportunities at a glance.';
   if(tab==='Jobs')return 'Find your next opportunity.';
   if(tab==='Saved Searches')return 'Manage reusable job searches.';
   if(tab==='Companies')return 'Explore company sources.';
