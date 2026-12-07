@@ -1041,7 +1041,10 @@
       "public_prerequisite": "No positive prerequisite found among inspected candidates. First two retained WWR feed candidates: Sehyog listing403, Blackstone ADP page200 without supported native link. First two Remotive candidates: readable employer pages without supported Greenhouse links. No universal external impossibility claim.",
       "observer": "Implemented/reviewed40be0537: complete same-employer baseline/domain/native inventory, relevant native-only and canonical duplicate examples, actual React read-only UI, whole-group journey replay and authoritative ledger validation. Controlled scope earns no live credit.",
       "native_inventory_receipt": "Implemented and locally reviewed at ed89b779; no all-openings acceptance from counts alone.",
-      "diagnosis": "outputs/p0-continuation-20261114/step25-diagnosis.md",
+      "diagnosis": null,
+      "diagnosis_status": "STALE_MISSING",
+      "diagnosis_missing_path": "outputs/p0-continuation-20261114/step25-diagnosis.md",
+      "diagnosis_evidence": "Path is ignored by .gitignore; absent in introducing tree b5518b70f0bd9c64d3a2ccc002d9d4a438bfc3b5; bounded authorized artifact/Git search found no exact equivalent. Neighboring audit/tracker-evidence.md is not equivalent.",
       "dedupe": "Implemented/reviewedfa085f85: only exact corroborated new native posting attaches to original aggregator job; existing job/route/application ownership stays sticky.",
       "source_attribution": "Implemented/reviewed930c5aca: original collector filtering and immutable provenance survive native canonical title/provider/native-ID changes. Distinct aggregator7331/native1001 real API/React regression passes."
     },
