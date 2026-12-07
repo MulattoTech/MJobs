@@ -11,9 +11,12 @@ import unittest
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from apps.api.main import create_app
-from packages.persistence.store import Store
+from packages.persistence import models as m
+from packages.persistence.store import Store, identity
+from services.data_export import export_profile_backup
 from tests.integration.test_spine import PROFILE
 
 
@@ -149,6 +152,108 @@ class SevenTaskSettingsAcceptanceTests(unittest.TestCase):
             self._reopen()
             self._read(FIRST_PROFILE, disabled_selections())
             self._read(SECOND_PROFILE, second)
+            for guard in guards:
+                guard.assert_not_called()
+
+    def test_restored_settings_preserve_row_ids_and_atomic_saves(self):
+        first, second = model_selections("alpha"), model_selections("beta")
+        restored_models = model_selections("restored")
+
+        def rows(profile_id):
+            with self.store.engine.connect() as connection:
+                return {
+                    row["task"]: dict(row)
+                    for row in connection.execute(select(m.ai_task_settings).where(
+                        m.ai_task_settings.c.profile_id == profile_id,
+                    )).mappings()
+                }
+
+        def setting_events(profile_id):
+            with self.store.engine.connect() as connection:
+                return [dict(row) for row in connection.execute(
+                    select(m.audit.c.id, m.audit.c.payload).where(
+                        m.audit.c.entity_id == profile_id,
+                        m.audit.c.action == "SETTING_CHANGED",
+                    ).order_by(m.audit.c.id),
+                ).mappings()]
+
+        with forbid_provider_requests() as guards:
+            self._save(FIRST_PROFILE, first)
+            self._save(SECOND_PROFILE, second)
+            first_rows, second_rows = rows(FIRST_PROFILE), rows(SECOND_PROFILE)
+            backup = export_profile_backup(self.store, FIRST_PROFILE, output_dir=self.root)
+            preview = self.client.post("/profile-restores/preview", json={"backup": backup})
+            self.assertEqual(preview.status_code, 200, preview.text)
+            restored = self.client.post("/profile-restores", json={
+                "backup": backup,
+                "request_id": "seven-task-settings-restore-preservation",
+                "expected_fingerprint": preview.json()["fingerprint"],
+                "confirmed": True,
+            })
+            self.assertEqual(restored.status_code, 201, restored.text)
+            restored_id = restored.json()["profile_id"]
+            self.assertNotIn(restored_id, (FIRST_PROFILE, SECOND_PROFILE))
+            restored_rows = rows(restored_id)
+            restored_ids = {task: row["id"] for task, row in restored_rows.items()}
+            self.assertEqual(set(restored_ids), {task for task, _ in TASK_LABELS})
+            self.assertTrue(all(row_id != identity(restored_id, task)
+                                for task, row_id in restored_ids.items()))
+            self._read(restored_id, disabled_selections())
+            self.assertEqual(setting_events(restored_id), [])
+
+            # Imported settings are disabled, but an ordinary save must still
+            # update the existing logical rows without replacing opaque IDs.
+            self._save(restored_id, disabled_selections())
+            self.assertEqual(setting_events(restored_id), [])
+            self._save(restored_id, restored_models)
+            events = setting_events(restored_id)
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0]["payload"], {})
+            self._save(restored_id, restored_models)
+            self.assertEqual(setting_events(restored_id), events)
+            self.assertEqual(
+                {task: row["id"] for task, row in rows(restored_id).items()},
+                restored_ids,
+            )
+
+            before_rejection = rows(restored_id)
+            invalid_api = copy.deepcopy(restored_models)
+            invalid_api["job_parsing"] = {
+                "provider": "ollama", "model": "synthetic-rejected-change:v2",
+            }
+            invalid_api["company_summarization"]["provider"] = "unsupported-provider"
+            rejected = self.client.put(
+                f"/profiles/{restored_id}/ai-task-settings", json={"tasks": invalid_api},
+            )
+            self.assertEqual(rejected.status_code, 422, rejected.text)
+            self.assertEqual(rejected.json()["detail"]["code"], "AI_PROVIDER_UNSUPPORTED")
+            self.assertEqual(rows(restored_id), before_rejection)
+            self.assertEqual(setting_events(restored_id), events)
+
+            # Rejecting a later Store entry must roll back a preceding valid
+            # write, including its timestamp, without recording a change event.
+            with self.assertRaisesRegex(ValueError, "^AI_TASK_CONFIG_INVALID$"):
+                self.store.save_ai_task_settings(restored_id, {
+                    "job_parsing": {
+                        "provider": "ollama", "model": "synthetic-rollback:v2",
+                    },
+                    "company_summarization": {
+                        "provider": "disabled", "model": None, "unexpected": True,
+                    },
+                })
+            self.assertEqual(rows(restored_id), before_rejection)
+            self.assertEqual(setting_events(restored_id), events)
+            self.assertEqual(rows(FIRST_PROFILE), first_rows)
+            self.assertEqual(rows(SECOND_PROFILE), second_rows)
+
+            self._reopen()
+            self._read(restored_id, restored_models)
+            self._read(FIRST_PROFILE, first)
+            self._read(SECOND_PROFILE, second)
+            self.assertEqual(rows(restored_id), before_rejection)
+            self.assertEqual(setting_events(restored_id), events)
+            self.assertEqual(rows(FIRST_PROFILE), first_rows)
+            self.assertEqual(rows(SECOND_PROFILE), second_rows)
             for guard in guards:
                 guard.assert_not_called()
 

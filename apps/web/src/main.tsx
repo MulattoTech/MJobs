@@ -785,6 +785,19 @@ function App() {
       if(isCurrentSelection())setTab('Jobs');
     });
   }
+
+  async function deleteSavedSearch(search:SearchProfile) {
+    if(search.profile_id!==profileRef.current)return;
+    await action('Deleting saved search',async()=>{
+      const result=await api<{deleted:boolean;cancellation_pending:boolean}>(`/search-profiles/${encodeURIComponent(search.id)}?profile_id=${encodeURIComponent(search.profile_id)}`,{method:'DELETE'});
+      if(profileRef.current!==search.profile_id)return;
+      setSearchProfiles(current=>current.filter(item=>item.id!==search.id));
+      if(queryRef.current.searchProfileId===search.id)setSelectedSearchProfile('',search.profile_id);
+      if(editingSearchId===search.id)setEditingSearchId('');
+      setSearchScheduleDrafts(current=>{const next={...current};delete next[search.id];return next;});
+      setNotice(`Deleted ${search.name}.${result.cancellation_pending?' Active discovery cancellation is pending.':' Discovery cancellation is complete.'}`);
+    });
+  }
   function applySearchProfileSeed(seed:SearchProfileSeedDraft) {
     setSearchName(seed.name);
     setSearchTitles(seed.includeTitles.join('\n'));
@@ -2186,6 +2199,7 @@ function App() {
             <button type="button" className="quiet" disabled={!!busy} onClick={()=>editSavedSearch(search)}>Edit search</button>
             {!viewOnly&&<>
             <button type="button" className="quiet" disabled={!!busy} onClick={()=>void action(search.enabled?'Pausing search':'Resuming search',async()=>{await api('/search-profiles',{method:'PUT',body:JSON.stringify({id:search.id,profile_id:search.profile_id,name:search.name,enabled:!search.enabled})});})}>{search.enabled?'Pause search':'Resume search'}</button>
+            {search.profile_id===profileId&&<button type="button" className="quiet" aria-label={`Delete saved search ${search.name}`} disabled={!!busy} onClick={()=>void deleteSavedSearch(search)}>Delete search</button>}
             <SavedSearchSchedule searchName={search.name} enabled={schedule.enabled} interval={schedule.interval} window={schedule.window} disabled={!!busy} onChange={next=>updateSearchScheduleDraft(search.id,savedSchedule,next)}/>
             {searchScheduleDrafts[search.id]&&<button type="button" disabled={!!busy||!!schedule.window&&!isValidSavedSearchScheduleWindow(schedule.window)} onClick={()=>void action('Saving saved-search schedule',async()=>{
               const latestSchedule=searchScheduleDraftsRef.current[search.id]||schedule;

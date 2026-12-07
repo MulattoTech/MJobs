@@ -2,11 +2,12 @@
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select, update
+from sqlalchemy import event, select, update
 
 from apps.api.main import create_app
 from fixtures.mock_server import fixture_server
@@ -20,6 +21,247 @@ from tests.integration.test_spine import PROFILE
 
 
 class SavedSearchFiltersApiTests(unittest.TestCase):
+    def test_retry_admitted_before_concurrent_delete_is_cancelled_by_the_delete(self):
+        from services.discovery.search_profiles import delete_search_profile
+        from workers.operations import retry_dead_letter
+
+        saved = self.client.put("/search-profiles", json={
+            "id": "retry-first-search", "profile_id": "fixture", "name": "Retry first",
+            "include_titles": ["System Administrator"], "source_ids": [self.source_id],
+        })
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self._create_search_operation("retry-first-operation", "retry-first-search", "DEAD_LETTERED")
+        retry_at_write, release_retry, delete_at_fence, delete_done = (
+            threading.Event() for _ in range(4))
+        results, errors = {}, []
+
+        def before_write(connection, cursor, statement, parameters, context, executemany):
+            sql = statement.lstrip().upper()
+            if threading.current_thread().name == "saved-search-retry" and sql.startswith("UPDATE WORKER_OPERATIONS"):
+                retry_at_write.set()
+                if not release_retry.wait(5):
+                    raise TimeoutError("Owned retry admission was not released")
+            if threading.current_thread().name == "saved-search-delete" and sql == "BEGIN IMMEDIATE":
+                delete_at_fence.set()
+
+        def retry():
+            try:
+                results["retry"] = retry_dead_letter(self.store, "retry-first-operation")
+            except BaseException as error:
+                errors.append(error)
+
+        def delete():
+            try:
+                results["delete"] = delete_search_profile(self.store, "retry-first-search", "fixture")
+            except BaseException as error:
+                errors.append(error)
+            finally:
+                delete_done.set()
+
+        retry_thread = threading.Thread(target=retry, name="saved-search-retry", daemon=True)
+        delete_thread = threading.Thread(target=delete, name="saved-search-delete", daemon=True)
+        event.listen(self.store.engine, "before_cursor_execute", before_write)
+        try:
+            retry_thread.start()
+            self.assertTrue(retry_at_write.wait(5), "Retry did not reach its owned transaction")
+            delete_thread.start()
+            self.assertTrue(delete_at_fence.wait(5), "Delete did not attempt its database fence")
+            self.assertFalse(delete_done.wait(0.1), "Delete crossed an uncommitted retry admission")
+        finally:
+            release_retry.set()
+            retry_thread.join(10)
+            if delete_thread.ident is not None:
+                delete_thread.join(10)
+            event.remove(self.store.engine, "before_cursor_execute", before_write)
+        self.assertFalse(retry_thread.is_alive())
+        self.assertFalse(delete_thread.is_alive())
+        self.assertEqual(errors, [])
+        self.assertEqual(results["retry"]["state"], "QUEUED")
+        self.assertEqual(results["delete"], {"deleted": True, "cancellation_pending": False})
+        with self.store.engine.connect() as connection:
+            final = connection.execute(select(m.operations).where(
+                m.operations.c.id == "retry-first-operation")).mappings().one()
+        self.assertEqual(final["state"], "CANCELLED")
+        self.assertTrue(final["cancel_requested"])
+
+    def test_deleted_search_dead_letter_retry_is_refused_without_changing_history(self):
+        for search_id in ("dead-delete-target", "dead-delete-sibling"):
+            saved = self.client.put("/search-profiles", json={
+                "id": search_id, "profile_id": "fixture", "name": search_id,
+                "include_titles": ["System Administrator"], "source_ids": [self.source_id],
+            })
+            self.assertEqual(saved.status_code, 200, saved.text)
+        self._create_search_operation("dead-delete-operation", "dead-delete-target", "DEAD_LETTERED")
+        self._create_search_operation("dead-sibling-operation", "dead-delete-sibling", "DEAD_LETTERED")
+
+        deleted = self.client.delete("/search-profiles/dead-delete-target", params={"profile_id": "fixture"})
+        self.assertEqual(deleted.status_code, 200, deleted.text)
+        self.assertEqual(deleted.json(), {"deleted": True, "cancellation_pending": False})
+        from services.discovery.search_profiles import resume_pending_search_profile_deletions
+        self.assertEqual(resume_pending_search_profile_deletions(self.store), {})
+        with self.store.engine.connect() as connection:
+            before = dict(connection.execute(select(m.operations).where(
+                m.operations.c.id == "dead-delete-operation")).mappings().one())
+            audit_before = list(connection.execute(select(m.audit).where(
+                m.audit.c.entity_id == "dead-delete-operation")).mappings())
+
+        retried = self.client.post("/operations/dead-delete-operation/retry")
+        self.assertEqual(retried.status_code, 409, retried.text)
+        self.assertEqual(retried.json()["detail"]["code"], "SAVED_SEARCH_DELETED")
+        with self.store.engine.connect() as connection:
+            after = dict(connection.execute(select(m.operations).where(
+                m.operations.c.id == "dead-delete-operation")).mappings().one())
+            audit_after = list(connection.execute(select(m.audit).where(
+                m.audit.c.entity_id == "dead-delete-operation")).mappings())
+        self.assertEqual(after, before)
+        self.assertEqual(audit_after, audit_before)
+        sibling = self.client.post("/operations/dead-sibling-operation/retry")
+        self.assertEqual(sibling.status_code, 202, sibling.text)
+        with self.store.engine.connect() as connection:
+            sibling_row = connection.execute(select(m.operations).where(
+                m.operations.c.id == "dead-sibling-operation")).mappings().one()
+        self.assertEqual(sibling_row["state"], "QUEUED")
+        self.assertEqual(sibling_row["retry_count"], 1)
+
+    def _create_search_operation(self, operation_id, search_profile_id, state="QUEUED", kind="DISCOVER"):
+        with self.store.engine.begin() as connection:
+            upsert(connection, m.operations, {
+                "id": operation_id,
+                "kind": kind,
+                "entity_id": "fixture",
+                "params": {"source_id": self.source_id, "profile_ids": ["fixture"],
+                           "search_profile_id": search_profile_id},
+                "state": state,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            })
+
+    def test_delete_is_owner_bound_cancels_only_matching_discovery_and_keeps_receipts(self):
+        for search_id in ("delete-target", "delete-sibling"):
+            saved = self.client.put("/search-profiles", json={
+                "id": search_id, "profile_id": "fixture", "name": search_id,
+                "include_titles": ["System Administrator"], "source_ids": [self.source_id],
+            })
+            self.assertEqual(saved.status_code, 200, saved.text)
+        with self.store.engine.begin() as connection:
+            self.store._audit(connection, "delete-target", "SEARCH_PROFILE_SCHEDULE_ENQUEUED", {
+                "source_id": self.source_id, "profile_id": "fixture",
+                "scheduled_for": "2026-11-24T12:00:00+00:00",
+            })
+        self._create_search_operation("delete-matching-queued", "delete-target")
+        self._create_search_operation("delete-matching-running", "delete-target", "RUNNING")
+        self._create_search_operation("delete-other-kind", "delete-target", kind="COMPANY_DISCOVER")
+        self._create_search_operation("delete-sibling-queued", "delete-sibling")
+
+        foreign = self.client.delete("/search-profiles/delete-target", params={"profile_id": "other"})
+        self.assertEqual(foreign.status_code, 404)
+        response = self.client.delete("/search-profiles/delete-target", params={"profile_id": "fixture"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json(), {"deleted": True, "cancellation_pending": True})
+        duplicate = self.client.delete("/search-profiles/delete-target", params={"profile_id": "fixture"})
+        self.assertEqual(duplicate.status_code, 200, duplicate.text)
+        self.assertEqual(self.client.get("/search-profiles/delete-target").status_code, 404)
+        reused = self.client.put("/search-profiles", json={
+            "id": "delete-target", "profile_id": "fixture", "name": "Reused",
+        })
+        self.assertEqual(reused.status_code, 422)
+
+        with self.store.engine.connect() as connection:
+            operations = {row["id"]: dict(row) for row in connection.execute(
+                select(m.operations).where(m.operations.c.id.in_(
+                    ["delete-matching-queued", "delete-matching-running", "delete-other-kind",
+                     "delete-sibling-queued"]))).mappings()}
+            retained = connection.execute(select(m.audit.c.id).where(
+                m.audit.c.entity_id == "delete-target",
+                m.audit.c.action == "SEARCH_PROFILE_SCHEDULE_ENQUEUED")).first()
+        self.assertEqual(operations["delete-matching-queued"]["state"], "CANCELLED")
+        self.assertTrue(operations["delete-matching-running"]["cancel_requested"])
+        self.assertEqual(operations["delete-matching-running"]["state"], "RUNNING")
+        self.assertEqual(operations["delete-other-kind"]["state"], "QUEUED")
+        self.assertEqual(operations["delete-sibling-queued"]["state"], "QUEUED")
+        self.assertIsNotNone(retained)
+
+    def test_scheduler_restart_resumes_interrupted_delete_cancellation(self):
+        saved = self.client.put("/search-profiles", json={
+            "id": "restart-delete", "profile_id": "fixture", "name": "Restart delete",
+            "include_titles": ["System Administrator"], "source_ids": [self.source_id],
+        })
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self._create_search_operation("restart-delete-operation", "restart-delete")
+
+        from services.discovery.search_profiles import delete_search_profile
+        with patch("workers.operations.request_cancel", side_effect=RuntimeError("simulated process exit")):
+            with self.assertRaisesRegex(RuntimeError, "simulated process exit"):
+                delete_search_profile(self.store, "restart-delete", "fixture")
+        self.assertEqual(self.client.get("/search-profiles/restart-delete").status_code, 404)
+
+        self.store.engine.dispose()
+        reopened = Store(self.store.url)
+        try:
+            from services.discovery.scheduler import schedule_due_search_profiles
+            schedule_due_search_profiles(reopened, datetime(2026, 11, 24, 12, tzinfo=timezone.utc))
+            with reopened.engine.connect() as connection:
+                operation = connection.execute(select(m.operations).where(
+                    m.operations.c.id == "restart-delete-operation")).mappings().one()
+                completed = connection.execute(select(m.audit.c.id).where(
+                    m.audit.c.entity_id == "restart-delete",
+                    m.audit.c.action == "SEARCH_PROFILE_DELETION_COMPLETED")).first()
+            self.assertEqual(operation["state"], "CANCELLED")
+            self.assertIsNotNone(completed)
+        finally:
+            reopened.engine.dispose()
+
+    def test_deleted_search_cannot_enter_outbox_after_collection_validation(self):
+        saved = self.client.put("/search-profiles", json={
+            "id": "delete-admission", "profile_id": "fixture", "name": "Delete during admission",
+            "enabled": True, "include_titles": ["System Administrator"],
+            "source_ids": [self.source_id],
+        })
+        self.assertEqual(saved.status_code, 200, saved.text)
+        from services.discovery.search_profiles import delete_search_profile
+        from workers.dispatch import enqueue_operation as persist_operation
+
+        def deleted_before_outbox(*args, **kwargs):
+            self.assertEqual(delete_search_profile(
+                self.store, "delete-admission", "fixture"),
+                {"deleted": True, "cancellation_pending": False})
+            return persist_operation(*args, **kwargs)
+
+        with patch("apps.api.main.enqueue_operation", side_effect=deleted_before_outbox):
+            response = self.client.post(f"/sources/{self.source_id}/collect", json={
+                "profile_id": "fixture", "search_profile_id": "delete-admission",
+                "request_id": "delete-admission-race",
+            })
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertEqual(response.json()["detail"], "Saved search was deleted")
+        with self.store.engine.connect() as connection:
+            admitted = [row for row in connection.execute(select(m.operations.c.params)).mappings()
+                        if isinstance(row["params"], dict)
+                        and row["params"].get("search_profile_id") == "delete-admission"]
+        self.assertEqual(admitted, [])
+
+    def test_deleted_search_replay_is_refused_with_cancelled_state_unchanged(self):
+        from services.discovery.search_profiles import delete_search_profile
+        from workers.dispatch import enqueue_operation
+
+        saved = self.client.put("/search-profiles", json={
+            "id": "delete-replay", "profile_id": "fixture", "name": "Delete replay",
+            "enabled": True, "include_titles": ["System Administrator"],
+            "source_ids": [self.source_id],
+        })
+        self.assertEqual(saved.status_code, 200, saved.text)
+        params = {"source_id": self.source_id, "search_profile_id": "delete-replay",
+                  "profile_ids": ["fixture"], "request_id": "delete-replay"}
+        operation_id = enqueue_operation(self.store, "DISCOVER", "fixture", params)
+        self.assertEqual(delete_search_profile(
+            self.store, "delete-replay", "fixture"),
+            {"deleted": True, "cancellation_pending": False})
+        with self.assertRaisesRegex(ValueError, "^SAVED_SEARCH_DELETED$"):
+            enqueue_operation(self.store, "DISCOVER", "fixture", params)
+        with self.store.engine.connect() as connection:
+            state = connection.execute(select(m.operations.c.state).where(
+                m.operations.c.id == operation_id)).scalar_one()
+        self.assertEqual(state, "CANCELLED")
+
     def test_all_jobs_snapshot_retains_stored_arrangement(self):
         with self.store.engine.begin() as connection:
             for title, description, stored in (

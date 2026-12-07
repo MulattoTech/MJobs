@@ -132,6 +132,21 @@ class OperationActionError(ValueError):
         super().__init__(code)
 
 
+def fence_saved_search_admission(connection, kind, profile_id, params):
+    """Fence every saved-search admission before acquiring an operation-row lock."""
+    if kind != "DISCOVER" or not isinstance(params, dict) or not params.get("search_profile_id"):
+        return
+    if connection.dialect.name == "sqlite" and not connection.connection.driver_connection.in_transaction:
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+    connection.execute(select(m.profiles.c.id).where(
+        m.profiles.c.id == profile_id).with_for_update()).first()
+    deleted = connection.execute(select(m.audit.c.id).where(
+        m.audit.c.entity_id == params["search_profile_id"],
+        m.audit.c.action == "SEARCH_PROFILE_DELETION_REQUESTED").limit(1)).first()
+    if deleted:
+        raise OperationActionError("SAVED_SEARCH_DELETED")
+
+
 def register_operation_cancellation(operation_id):
     """Expose one process-local wakeup while durable state remains authoritative."""
     cancellation = _LocalCancellation()
@@ -662,10 +677,25 @@ def retry_dead_letter(store, operation_id):
     with store.engine.begin() as connection:
         if connection.dialect.name == "sqlite":
             connection.exec_driver_sql("BEGIN IMMEDIATE")
+        # Read identity without locking, then use the same parent fence as
+        # deletion and normal outbox admission. Keep profile -> operation lock
+        # order so a concurrent scheduler cannot deadlock against a retry.
+        initial = connection.execute(select(m.operations).where(
+            m.operations.c.id == operation_id)).mappings().one_or_none()
+        if initial is None:
+            raise OperationActionError("OPERATION_NOT_FOUND")
+        if initial["state"] != "DEAD_LETTERED":
+            raise OperationActionError("OPERATION_NOT_DEAD_LETTERED")
+        if initial["kind"] not in QUEUES:
+            raise OperationActionError("OPERATION_NOT_RETRYABLE")
+        fence_saved_search_admission(
+            connection, initial["kind"], initial["entity_id"], initial["params"])
         row = connection.execute(select(m.operations).where(
             m.operations.c.id == operation_id).with_for_update()).mappings().one_or_none()
         if row is None:
             raise OperationActionError("OPERATION_NOT_FOUND")
+        if any(row[key] != initial[key] for key in ("kind", "entity_id", "params")):
+            raise OperationActionError("OPERATION_NOT_RETRYABLE")
         if row["state"] != "DEAD_LETTERED":
             raise OperationActionError("OPERATION_NOT_DEAD_LETTERED")
         if row["kind"] not in QUEUES:
