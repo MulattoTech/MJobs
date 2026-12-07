@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "MJ-REF-023",
+  "objective": "Recover preserved Gmail verification work and finish an explicit, read-only, profile-scoped review UI with encrypted token storage and safe disconnect.",
+  "owner": "ChatGPT-Web recovery reviewer",
+  "branch": "recovery/mjobs-121-gmail-verification",
+  "head_sha": "e0bcb1b20038739f06bfab3c24bff16de0dee24f",
+  "routing_state": "VERIFY",
+  "next_action": "Independent non-author review and protected GitHub checks before integration; retain PARTIAL acceptance until live OAuth provisioning and all canonical criteria are separately qualified.",
+  "created_at": "2026-12-07T15:05:04.151913+00:00",
+  "requirements": [],
+  "tests": [
+    {
+      "command": "17 synthetic backend, API, and migration tests; 7 UI tests; production typecheck/build; ESLint; 1 loopback Chromium flow with credential-export exclusion. Browser and lint receipts identify clean source revision e0bcb1b20038739f06bfab3c24bff16de0dee24f; exact final-head reruns follow this documentation checkpoint.",
+      "result": "PASS"
+    },
+    {
+      "command": "Real Gmail account, live OAuth consent callback, real provider timing, and external application submission: NOT_RUN. Refresh-token provisioning remains manual and no live mailbox was accessed.",
+      "result": "NOT_RUN"
+    }
+  ],
+  "blockers": [
+    "Independent review and hosted protected checks remain pending; canonical acceptance matrices have not been promoted."
+  ]
+}
