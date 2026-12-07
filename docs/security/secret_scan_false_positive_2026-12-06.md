@@ -31,3 +31,19 @@ credential; the value is intentionally not reproduced here.
 Only the corresponding exact commit, path, rule, and line fingerprint was
 added to `.gitleaksignore`. The existing `--all` scan and all other findings
 remain enabled. This review classifies this single finding only.
+
+## Duplicate finding from PR #1057 run `47722881860`
+
+The redacted report identified `generic-api-key` at line 45 of
+`docs/evidence/2026-11-07-ref002-bounded-story-import.json` in commit
+`fc322c6b3e5d8c694bb5502acb0a8b255e7acec8`, reachable through an unrelated
+fetched ref. The evidence maps `input_sha256` to
+`tests/integration/test_career_story_import_api.py`; its recorded digest matches
+that source file at the finding commit. The source blob is identical to the one
+in commit `4d58fc492c1b1593a20873da5fe180a1891285cf`, whose corresponding
+fingerprint was previously reviewed above. The digest value is intentionally
+not reproduced here.
+
+Only the exact commit, path, rule, and line fingerprint for this duplicate was
+added to `.gitleaksignore`. The full-history scan and all other findings remain
+enabled; this review classifies this single finding only.
