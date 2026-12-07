@@ -12,7 +12,9 @@ import re
 from collections.abc import Mapping
 from urllib.parse import urlsplit
 
-from services.applications.form_analysis import analyze_form_page
+from services.applications.form_analysis import (
+    analyze_form_page, call_bounded_browser_operation, count_page_selector,
+)
 from services.applications.upload_integrity import (
     UploadSnapshot, attach_verified_files, snapshot_bytes,
 )
@@ -105,22 +107,14 @@ class GreenhouseApplicationAdapter:
             return {"status": "REVIEW_REQUIRED", "reason": "FORM_REQUIRES_HUMAN_REVIEW"}
         if check is not None:
             check()
-        timeout_kwargs = {}
-        if check is not None:
-            remaining = getattr(check, "remaining_seconds", None)
-            if callable(remaining):
-                timeout_kwargs["timeout"] = max(1, min(10000, int(remaining() * 1000)))
         try:
-            # Locator.evaluate_all has no timeout argument. Evaluate against the
-            # single analyzed form to bound locator resolution. The operation
-            # check after evaluation enforces the cooperative worker deadline.
-            validity = page.locator("form").evaluate(
+            validity = call_bounded_browser_operation(
+                page, page.locator("form"), "evaluate",
                 'form => Array.from(form.querySelectorAll('
                 '\'input:not([type="file"]), select, textarea\')).map(node => ({'
                 "validates: Boolean(node.willValidate), "
                 "valid: Boolean(node.validity && node.validity.valid)"
-                "}))",
-                **timeout_kwargs,
+                "}))", check=check,
             )
         except (OperationCancelled, OperationTimedOut, OperationControlUnavailable):
             # Control failures must reach the worker instead of becoming form errors.
@@ -198,7 +192,10 @@ class GreenhouseApplicationAdapter:
         file_fields = [field for field in fields
                        if (field.get("input_type") or "").casefold() == "file"]
         locator = page.locator('form input[type="file"]')
-        if len(file_fields) != 2 or locator.count() != len(file_fields):
+        file_count = count_page_selector(
+            page, 'input[type="file"]', check=check, scope_selector="form"
+        )
+        if len(file_fields) != 2 or file_count != len(file_fields):
             raise ValueError("GREENHOUSE_FILE_FIELDS_UNSUPPORTED")
 
         targets = {}

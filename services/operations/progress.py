@@ -120,6 +120,11 @@ def get_operation_progress(store, operation_id):
             m.operations.c.id == operation_id)).mappings().one_or_none()
     if row is None:
         raise ValueError("OPERATION_NOT_FOUND")
+    return operation_progress_read_model(row)
+
+
+def operation_progress_read_model(row):
+    """Project a persisted operation row to safe progress fields."""
     return _read_model(row)
 
 
@@ -206,4 +211,4 @@ def record_operation_progress(store, operation_id, *, current_step, progress, st
     return _read_model(updated)
 
 
-__all__ = ["get_operation_progress", "record_operation_progress"]
+__all__ = ["get_operation_progress", "operation_progress_read_model", "record_operation_progress"]

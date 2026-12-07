@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 
 from unittest.mock import patch
@@ -71,10 +72,16 @@ class GreenhouseApplicationAdapterTests(unittest.TestCase):
         with self.assertRaises(OperationCancelled):
             self.adapter.validate_page(None, check=check)
 
-    def test_validate_page_bounds_eval_timeout_to_remaining_budget(self):
+    def test_validate_page_bounds_dom_evaluation_to_remaining_budget(self):
         class MockLocator:
             def __init__(self):
                 self.calls = []
+                class Implementation:
+                    async def evaluate(inner_self, script, arg=None):
+                        self.calls.append("bounded")
+                        return [{"validates": True, "valid": True}]
+                self._impl_obj = Implementation()
+
             def evaluate(self, script, *, timeout=None):
                 self.calls.append({"timeout": timeout})
                 return [{"validates": True, "valid": True}]
@@ -82,6 +89,10 @@ class GreenhouseApplicationAdapterTests(unittest.TestCase):
         class MockPage:
             def __init__(self, locator):
                 self._locator = locator
+
+            def _sync(self, coroutine):
+                return asyncio.run(coroutine)
+
             def locator(self, selector):
                 return self._locator
 
@@ -89,20 +100,25 @@ class GreenhouseApplicationAdapterTests(unittest.TestCase):
         mock_page = MockPage(mock_locator)
 
         class BudgetCheck:
+            remaining_calls = 0
+
             def __call__(self):
                 pass
+
             def remaining_seconds(self):
+                self.remaining_calls += 1
                 return 3.5
 
+        budget = BudgetCheck()
         analysis = {
             "status": "PASS",
             "fields": [{"input_type": "text", "sensitivity": "STANDARD", "ambiguous": False}],
         }
         with patch.object(self.adapter, "analyze_page", return_value=analysis):
-            result = self.adapter.validate_page(mock_page, analysis, check=BudgetCheck())
+            result = self.adapter.validate_page(mock_page, analysis, check=budget)
         self.assertEqual(result, {"status": "PASS", "reason": None})
-        self.assertEqual(len(mock_locator.calls), 1)
-        self.assertEqual(mock_locator.calls[0], {"timeout": 3500})
+        self.assertEqual(mock_locator.calls, ["bounded"])
+        self.assertEqual(budget.remaining_calls, 1)
 
     def test_validate_page_re_raises_cancellation_on_eval_failure(self):
         cancelled = [False]
@@ -184,6 +200,12 @@ class GreenhouseApplicationAdapterTests(unittest.TestCase):
         class MockForm:
             def __init__(self):
                 self.calls = []
+                class Implementation:
+                    async def evaluate(inner_self, script, arg=None):
+                        self.calls.append("bounded")
+                        return [{"tag": "input", "name": "email", "input_type": "email",
+                                 "labels": ["Email"], "options": []}]
+                self._impl_obj = Implementation()
 
             def evaluate(self, script, **kwargs):
                 self.calls.append(kwargs)
@@ -192,6 +214,10 @@ class GreenhouseApplicationAdapterTests(unittest.TestCase):
         class MockFormsLocator:
             def __init__(self, form):
                 self.first = form
+                class Implementation:
+                    async def count(self):
+                        return 1
+                self._impl_obj = Implementation()
 
             def count(self):
                 return 1
@@ -199,20 +225,27 @@ class GreenhouseApplicationAdapterTests(unittest.TestCase):
         mock_form = MockForm()
 
         class MockPage:
+            def _sync(self, coroutine):
+                return asyncio.run(coroutine)
+
             def locator(self, selector):
                 return MockFormsLocator(mock_form)
 
         class BudgetCheck:
+            remaining_calls = 0
+
             def __call__(self):
                 pass
 
             def remaining_seconds(self):
+                self.remaining_calls += 1
                 return 4.2
 
-        result = self.adapter.analyze_page(MockPage(), check=BudgetCheck())
+        budget = BudgetCheck()
+        result = self.adapter.analyze_page(MockPage(), check=budget)
         self.assertEqual(result["status"], "PASS")
-        self.assertEqual(len(mock_form.calls), 1)
-        self.assertEqual(mock_form.calls[0], {"timeout": 4200})
+        self.assertEqual(mock_form.calls, ["bounded"])
+        self.assertGreaterEqual(budget.remaining_calls, 1)
 
     def test_analyze_page_re_raises_cancellation_on_dom_eval_failure(self):
         cancelled = [False]

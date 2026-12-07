@@ -1,3 +1,28 @@
+## PR #1116 refresh checkpoint — 2026-12-06
+
+- Draft #1116 was refreshed from PR head `c5d6e2481d850d2d4f176a1a4400c8ce95c0407b` onto current protected `origin/main` `6b12b477e8a80b2e191418d55126435ed5896d38` with a clean merge. The two evidence records remain attributed to their exact historical tested sources.
+- On the merged tree, catalogue, progress, dashboard, agent skills, reference provenance and strict offline MJ-REQ-292 ledger validators passed; staged whitespace check passed (MJ-REQ-292: 60/60). Commit provenance passed for the merge commit.
+- No canonical acceptance status changed. Prior hosted checks pass on the old PR head; require fresh checks on the pushed head before removing draft status. Keep external application submission off.
+
+## Local scoped evidence candidate — 2026-12-05
+
+- Draft #1116 local refresh includes [merged MJ-REQ-004 timeout evidence](../docs/evidence/2026-12-05-mj-req-004-merged-rq-timeouts-518060e2.md). Protected base `518060e21cf6dd0753ca8d9406f22b3d91eb4f76` has the same tree as the tested #1026 proposed merge. The scoped result leaves MJ-REQ-004 `PARTIAL`; the refresh awaits separate exact validation, review and release.
+- Tested protected `main` is `96434b410a592a435c8380b79ef7bb1a6520a655`. [Scoped evidence and limits](../docs/evidence/2026-12-05-protected-main-scoped-acceptance-96434b41.md) cover source policy, configured caps, duplicate prevention, owned mock intervention, journal and RQ recovery, and mocked provider failure continuity.
+- Local candidate checks passed for catalogue, progress, dashboard, repository policy, agent skills and strict offline MJ-REQ-292 ledger replay (60/60). Product tests are attributed to the validator runs in the evidence record.
+- Awaiting independent review and publication scheduling by the integration coordinator. Full requirement acceptance remains unestablished. The source-policy revocation gap, actual Codex and physical host interruptions, and live provider/ATS continuity remain open. Real external application submission is off.
+
+# 2026-12-06 — MJ-REQ-183 Worker Health
+
+Issue #184 is implemented as a scoped worker health API and Activity dashboard on branch orchestrator/worker-health/root. Draft PR [#1126](https://github.com/MulattoTech/MJobs/pull/1126) is open at 208a2a3c3d9cadfb69ec1e02cef62339296a6fae; the PR queue and task handoff point to this exact head. Acceptance remains PARTIAL pending exact-head hosted checks and independent review.
+
+Local verification on the implementation source: affected Python 16 passed; web tests 1,301 passed; production build/typecheck and lint passed; catalogue, progress validation, dashboard currency, skill validation, provenance and preflight passed. Full tests/unit did not collect on Windows because fcntl is unavailable and markdown is missing. Live Redis/RQ and browser E2E were not run.
+
+Hosted CI is queued/running. The initial Orchestrator review attempt ended without submitting; retry it and monitor CI, then address any actionable findings before marking the task complete.
+
+Earlier checkpoint history follows unchanged.
+
+---
+
 ## MJ-REQ-292 acceptance checkpoint
 
 - Protected source 7ed612ede926add62fb7107b617dab32d30d62f2 from PR #1114 passed all 60 steps in guarded run mj292-protected-yubhub-7ed612ede926-v2. The independently approved journey SHA-256 is 33214f3e261920d247ac099cd98cd36e82fcb8c1756a4cb60f74961f36ae1a36.
@@ -734,6 +759,29 @@ Next: execute affected tests on actual proposed merge, obtain fresh independent 
 - Next: all protected gates on the fresh candidate, serialized merge, then guarded current-main deployment and live verification. Selected Brave access was unavailable; authenticated UI verification remains NOT RUN.
 
 
+## 2026-11-05T02:57:02.744318+00:00 - PR938 integration web-20261105T024451Z-f4dd2b32-d1a0-4538-ac3a-ce4c8890aa6f
+
+- Preserved reviewed browser-profile/manual-auth source at d35c5496898d72b5b3741b54110c7fab828494cb; tested current-main merge 7af007f9521302dff18d247fba99cb7136d09d31.
+- Focused Windows candidate: 80 passed, 8 skipped, 143 subtests passed in 9.05s. Catalogue, progress, dashboard, source preservation and provenance PASS.
+- Evidence: docs/evidence/2026-11-05-web-f4dd2b32-pr938-integration.json. MJ-REQ-171 stays PARTIAL; production NOT DEPLOYED by this run.
+- Next: fresh exact-candidate hosted gates and protected integration; current ownership must be rediscovered from refs/heads/webpro-claims/PR-938-INTEGRATION.
+
+
+## 2026-11-05T03:06:09.886260+00:00 - PR938 integration web-20261105T024451Z-f4dd2b32-d1a0-4538-ac3a-ce4c8890aa6f
+
+- Preserved reviewed browser-profile/manual-auth source at 1cd2c715594d877134a0acdab6c73ccb3c5feb76; tested current-main merge 9fce42c7cc4aab293de889e5555c474fbc668fd5.
+- Focused Windows candidate: 80 passed, 8 skipped, 143 subtests passed in 9.21s. Catalogue, progress, dashboard, source preservation and provenance PASS.
+- Evidence: docs/evidence/2026-11-05-web-f4dd2b32-pr938-integration.json. MJ-REQ-171 stays PARTIAL; production NOT DEPLOYED by this run.
+- Next: fresh exact-candidate hosted gates and protected integration; current ownership must be rediscovered from refs/heads/webpro-claims/PR-938-INTEGRATION.
+
+
+## 2026-11-05T03:38:54.188931+00:00 - PR938 integration web-20261105T024451Z-f4dd2b32-d1a0-4538-ac3a-ce4c8890aa6f
+
+- Preserved reviewed browser-profile/manual-auth source at 32ced02b56900b9f161c7397c4650a5f6025865b; tested current-main merge 52763d4c464fb0ba8b6f8a284aa96688aafcd87b.
+- Focused Windows candidate: 167 passed, 8 skipped, 171 subtests passed in 53.46s. Catalogue, progress, dashboard, source preservation and provenance PASS.
+- Includes frozen PR959 b6e3d982e7a8d404c5d70c1d91931278c5dfd146 unchanged; both components independently reviewed. Evidence: docs/evidence/2026-11-05-web-f4dd2b32-pr938-integration.json. MJ-REQ-171/018/004 stay PARTIAL; production NOT DEPLOYED by this run.
+- Next: fresh exact-candidate hosted gates and protected integration; current ownership must be rediscovered from refs/heads/webpro-claims/PR-938-INTEGRATION.
+
 ## Web sprint 58c1462f - salary numeric range and locale-order continuation
 
 - UTC: 2026-11-05T02:20:01.888354+00:00; run: web-20261104T235920Z-58c1462f-0bb0-4832-8e5b-483e6eb9d1f1; existing PR934; protected base: 0d3fbc5749fba8c682033a343a7ec9695e4dd743.
@@ -958,3 +1006,64 @@ Next: finish composition review, run live existing-PR preflight and one ordinary
 ### Hosted follow-up — rate-clock isolation
 
 Published `4e548e79fa995d6c2375805c4d8b9b4c6c7ea28a` failed one hosted unit: rate7 bootstrap proofNone (5334passed/55skipped/5203subtests). Synthetic Compose passed. A synchronized offline experiment reproduced a matching cause: the test helper patched the process-wide clock, allowing a real monitor thread to consume its fake deadline. The exact historical hosted interleaving is untraced. Test-only repair `c65ca5183ac2719dc981ea7777eab13192a05616` isolates module clock bindings and adds a failing-first negative regression; production budgets/assertions unchanged. Independent review APPROVE;174tests26subtests passed. Combined candidate `4b7a0b19de9fad7a134328d44f4a27d20da2b7a7`:864tests128subtests passed, no reported skips. Exact receipts/hashes appended to the evidence JSON. No numbered acceptance promotion. Wait for previous hosted jobs to finish before admitting corrected candidate; normal nonforce draft update only.
+
+## 2026-12-06T23:37:50Z — PR #977 rebase checkpoint
+
+User-authorized rebase of PR #977: original head e83219f418017a840069184f7a94d8d447ecc786 replayed onto origin/main 2868b4b058c1f11bbc14d2de66f9b99acb75a90f; local head 4d58fc492c1b1593a20873da5fe180a1891285cf. The SESSION_HANDOFF conflict kept current main history; the .gitleaksignore conflict kept main's file because the exact story-import fingerprint is already present there, so its duplicate-only commit was omitted. Focused story-import tests passed (11 tests, 13 subtests); diff check and commit provenance passed. Next: record this checkpoint, publish with a lease against the verified original head, and inspect hosted checks.
+
+### PR #977 secret-scan rebase follow-up — 2026-12-06
+
+Hosted secret scan on the rebased evidence commit `4d58fc492c1b1593a20873da5fe180a1891285cf` flagged its line-45 test-file digest under a new commit fingerprint. Independently verified the recorded digest against `tests/integration/test_career_story_import_api.py`; added only that exact commit/path/rule/line fingerprint to `.gitleaksignore`. The local wrapper is Linux x64 only, so local secret scanning is NOT_RUN on Windows; hosted scan and publication are pending.
+
+### MJ-REQ-204.N01 / issue #362 — acceptance dashboard follow-up
+
+PR #1122 (`orchestrator/verify-mj-req/mj-req-204-n01-evidence`) was rebased onto `origin/main` `f525e52fce4cafe8ec2ec6117daf343f31b9626c`; the `.gitleaksignore` conflict kept main's reviewed fingerprint once, and the unrelated source-adapter cancellation test is absent from the net diff. Validation snapshot `d63e141250ed8898ebe9219b92b236cf5f13dd32` contains only docs/planning changes. Its seven recorded Email implementation/test blob IDs match the base, preserving the source scope of the evidence. The focused notification suite passed locally with 209 passed and 2 PostgreSQL-only skips; the acceptance record also retains the earlier 218-pass, 2-skip, 9-subtest run for its pinned provider tree. CLI capabilities passed, external SMTP sends stayed OFF, and the progress artifacts use evidence checkpoint `2026-12-06T23:38:43Z`; progress validation and dashboard check pass. Independent reviewer `mjobs-140` APPROVED this exact snapshot at `2026-12-07T00:52:24Z`, confirming both prior findings resolved and the evidence limitations accurately stated. All 20 hosted checks on this snapshot passed, including Security / secret scan. Failure run `47717653965` was on superseded SHA `796636ec7c6b697e3ce2dad30efeaad9f7ffd683`; no change to Email code was needed. This handoff update is documentation-only; read the live PR head, review, and checks before any merge or issue closure. The PR remains open and no issue closure or merge was performed.
+### MJ-REQ-204.N03 Discord verification — 2026-12-06
+
+Verified provider source on `origin/main` `6b12b477e8a80b2e191418d55126435ed5896d38`; evidence: `docs/evidence/2026-12-06-discord-notifications.json`. N03 is `PARTIAL`; parent MJ-REQ-204 remains unchanged. Local results: 205 notification unit tests + 9 subtests, integration 13 passed / 2 PostgreSQL-only skips, CLI descriptor pass, Vitest 5 passed, Chromium 2 passed, web build and planning validators passed. Discord documents read-only Get Webhook with Token, but no selected config/token was available, so live GET is `NOT_RUN`; external POST was not made. Work branch: `orchestrator/discord-provider/verify-issue-364`; commit `4d863baa703cc1f0264cc7570bb72cb10bb013ff`. One PR remains to open after preflight warning (55 development PRs open, 6 drafts; conflicts/CI unknown), then monitor exact-head checks.
+
+## Web MJ-REF-015 provider admission and honest telemetry — 2026-11-07
+
+Run web-20261107T192718Z-9a399d59d3db, branch web/web-20261107T192718Z-9a399d59d3db/ref015-telemetry, base 971ba931418fc271e7a652e27c288e1776448b6d, source 96512e4464d58e040ac42d568203276d371148d9. OpenAI-compatible/Azure transports now acquire process-local slots before networking, observe queued cancellation, and retain the slot through cost settlement. Missing usage/pricing stays unknown; unsent attempts have explicit NOT_SENT zero usage/cost. Grouped totals preserve known partial usage. No implicit default spend ceiling is enabled.
+
+Exact-source checks: 41 Python tests and 98 subtests, 5 dashboard component tests, targeted strict TypeScript and commit provenance PASS. Independent review and overlapping reviewer tests PASS after fixing cancellation, grouped totals, and settlement race. Catalogue/progress/dashboard/reference/diff checks PASS. Full local web build FAIL in typecheck because the shared dependency cache lacks test libraries/types. Same-base full-unit collection was blocked on Windows by Linux fcntl; full unit on this branch and connected browser journey are NOT_RUN. Hosted Linux results are separate.
+
+Evidence: docs/evidence/2026-11-07-ref015-provider-admission.json, with exact tree and Git input hashes. Full requirement PARTIAL: process-local accounting, unknown-priced spend, per-task/provider budgets, rate windows, persistence, fallback correlation and connected UI remain unfinished. The dashboard was already unmounted; component tests are not a live UI claim. Matrices unchanged. PR_ONLY: no main push, merge, deployment, paid provider call or external application submission. Temporary heavy lock and dependency junction released. Next: publish isolated PR, inspect exact-head required CI, and leave integration to the authorized owner.
+## Web MJ-REF-033 terminal dispatch and elapsed page admission — 2026-11-07
+
+Run `web-20261107T192718Z-9a399d59d3db`, isolated branch `web/web-20261107T192718Z-9a399d59d3db/ref033-stop-contract`, base `971ba931418fc271e7a652e27c288e1776448b6d`, source `81abf3d8d9eec6a7d8e97a0d977a0c913e7ef4ee`. Review proposals now stop dispatch immediately; explicit REVIEW_REQUIRED remains terminal through trace writing and diagnostic reruns; page permits check elapsed budget before another fetch. Existing approval gates and sanitized trace schemas remain enforced.
+
+Exact-source verification: 51 focused tests passed, 0 skips. The three new regressions failed against the old implementation (2 failures, 1 error). Independent diff review found no blocking scoped issues. Catalogue, progress, dashboard, reference provenance, diff and commit provenance checks passed. Full `pytest -q tests/unit` stopped in collection on Windows because `infra/deploy/host_update.py` imports Linux `fcntl`; this is FAIL/blocked environment, not a suite pass. Browser journey and frontend build are NOT_RUN for this backend slice.
+
+Evidence: `docs/evidence/2026-11-07-ref033-terminal-page-contract.json`, with exact implementation tree and Git-blob input hashes. MJ-REF-033 remains PARTIAL; canonical matrices unchanged. PR_ONLY: no main push, merge, deployment, paid provider call, or real application submission. Next: publish the reviewed PR, inspect required CI on its actual head, then leave integration to the authorized owner. Full entrypoint/browser acceptance remains separate. Temporary lease is released at the publication stop; successors must recheck live ownership.
+
+## PR #975 main conflict reconciliation — 2026-12-06
+
+Merged current `origin/main` `6b12b477e8a80b2e191418d55126435ed5896d38` into PR #975 source head `422551182c1ee0e5191696d23c33f763bdbc6052` with a normal merge, preserving shared history. The only conflict was `planning/SESSION_HANDOFF.md`; the complete main handoff and #975's original MJ-REF-033 evidence note are retained. Runtime and test changes merged without code conflicts.
+
+Focused MJ-REF-033 validation on the merge candidate: 51 tests passed in 9.47 seconds; catalogue, progress journal, dashboard, reference provenance and staged diff checks passed. MJ-REF-033 remains PARTIAL; no canonical matrix promotion or merge/deployment is claimed. Exact clean committed-head verification and current hosted checks remain pending.
+
+## PR #975 refreshed against main and ownership-index repair — 2026-12-06
+
+After the initial #975 update, main advanced to `078b134af43671e02f0cf439cca84ce96513ecf3`. Merged that current head normally into the PR branch; no conflicts occurred. The exact-head `Repository / policy and docs` run reported `Ownership index stale: docs/OWNERSHIP_INDEX.json`; regenerated the index with `python -m tools.ownership_index --write`, which refreshed one AREA contract hash.
+
+Focused MJ-REF-033 validation on this refreshed merge candidate: 51 tests passed in 16.03 seconds; `tools.ci.check_repository`, ownership-index check, catalogue, progress validation, dashboard, reference provenance, and diff checks all pass. The separate secret-scan finding is from the exact head of PR #1152 and remains with its active owner; scanner policy was not changed. Live update preflight/push awaits GitHub API rate-limit recovery.
+
+
+## 2026-12-06 MJ-REF-012 / #382 delivery checkpoint
+
+- Feature branch `orchestrator/e2e-quality-monitor/mj-ref-012` starts at refreshed `origin/main` `078b134af43671e02f0cf439cca84ce96513ecf3`. Implementation commit `30e1d112c2f8c531b87f8efef5ffb4ee3fa6f505` adds the explicitly enabled isolated manifest scorer, sanitized evidence/private diagnostics, baseline diff and reviewed-update guard, synthetic fixtures, runbook, and reference provenance. Shared acceptance matrices and the requirement index were not changed.
+- Focused pre-checkpoint validation passed: seven monitor tests; Ruff; reference provenance; catalogue; synthetic CLI capture; and `git diff --check`. The source does not launch the app, call an AI provider, or participate in CI. The checked evidence uses fictional fixture text only.
+- Next: validate the checkpoint commit on a clean HEAD, run live PR capacity preflight, open the focused PR, and notify `mjobs-114`. Native goal `01a24d52-9176-7301-823f-5d6b60084eed` remains ACTIVE pending independent review; no acceptance status promotion is claimed.
+
+## 2026-12-06 PR #1035 continuation
+
+- Session `mjobs-50` refreshed `web/ef1809b6/route-save-feedback` from `cccd66bb3f40fb106905864847fcab503d94070e` and merged current `origin/main` at `6b12b477e8a80b2e191418d55126435ed5896d38`. Issue #147 / MJ-REQ-146 remains OPEN/PARTIAL; canonical acceptance is unchanged.
+- Local verification on the merged tree: route-discovery Vitest 5 passed; route-save API integration 8 tests/13 subtests passed; pending-save browser race 1 passed; frontend type-check and production build passed.
+- Hosted checks are pending for the pushed update; no integration or acceptance promotion is claimed.
+
+### MJ-REQ-206 PR #1131 integration recovery — 2026-12-06
+
+- PR #1131 remains draft on `orchestrator/realtime-ui-updates/mj-req-206`. The initial hosted shard 5 failure was `test_public_fixture_worker_pending_connect_persists_terminal_readback[deadline]`: the terminal timeout write completed, then search-history profile validation opened an independent connection and held the worker beyond its join budget.
+- Source fix `8a01f8f7ad44219f7fd35cd60dc8c81eb97a22a1` passes a new regression, search-history unit suites (17 passed, 4 subtests), the affected integration file (19 passed), and the previously failing deadline case (1 passed). Commit provenance passes.
+- Planning and task handoffs are updated at `47da3f506cdef4a2eed121951fa86ba4333e7ce1`. Updated-head hosted CI has not run yet. Next: complete the existing-PR live preflight using separately reviewed metadata, push the candidate, then wait for Orchestrator CI and review notifications. Overall MJ-REQ-206 remains PARTIAL.

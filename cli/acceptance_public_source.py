@@ -838,16 +838,19 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
             return response
 
         phase = 'initial_selection'
+        failure_stage = 'SETTINGS_READ'
         try:
             settings = request('GET', '/settings')
             _require(settings.get('operation_mode') == 'FIXTURE'
                 and settings.get('external_submission_enabled') is False, 'FIXTURE_READ_ONLY_REQUIRED')
+            failure_stage = 'BASELINE_SELECTION'
             initial_selection = _observe_selection(request, baseline, evidence, 'initial')
             evidence.update(profile_version=initial_selection['profile_version'],
                 selected_application_job_id=initial_selection['job_id'],
                 selected_application_route_id=initial_selection['route_id'],
                 selected_state_sha256=initial_selection['sha256'])
             phase = 'containment_preflight'
+            failure_stage = 'CONTAINMENT_PREFLIGHT'
             contained('preflight')
             if employer_verification:
                 from cli.ui_e2e import validate_employer_verification_witness
@@ -862,6 +865,7 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                 evidence['employer_verification_requested'] = True
                 evidence['employer_observation'] = {'status': 'NOT_RUN', 'reason': 'CHILDREN_NOT_SETTLED'}
             phase = 'source_admission'
+            failure_stage = 'SOURCE_READBACK'
             source = _source(read, provider)
             if source is None:
                 _require(_source(read, provider) is None, 'SOURCE_APPEARED_DURING_PREFLIGHT')
@@ -894,6 +898,7 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                 timedelta(seconds=source['poll_interval']) <= now, 'SOURCE_COOLDOWN')
             evidence.update(source_id=source['id'], source_policy_sha256=_policy_fingerprint(source))
             phase = 'before_dispatch'
+            failure_stage = None
             contained('dispatch')
             current = _source(read, provider)
             _require(current is not None and _policy_fingerprint(current) == evidence['source_policy_sha256']
@@ -901,12 +906,14 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                 and current.get('backoff_until') == source.get('backoff_until'), 'SOURCE_CONFIGURATION_CHANGED')
             _observe_selection(read, baseline, evidence, 'before_dispatch', initial_selection)
             phase = 'collection'
+            failure_stage = 'COLLECTION_DISPATCH'
             collection_request_id = 'public-observation-' + uuid4().hex
             contained('dispatch')
             queued = request('POST', '/sources/' + quote(source['id'], safe='') + '/collect',
                 json=dict(profile_id=baseline['profile_id'], request_id=collection_request_id))
             operation_id = queued['operation_id']
             evidence.update(collection_operation_id=operation_id, collection_request_id=collection_request_id)
+            failure_stage = None
             deadline = monotonic() + timeout_seconds
             while True:
                 operation = read('GET', '/operations/' + quote(operation_id, safe=''))
@@ -969,6 +976,12 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
             if evidence['child_discovery']['status'] == 'WAITING':
                 evidence['child_discovery'].update(status='FAIL', reason='CHILD_DISCOVERY_RECORD_INVALID')
         finally:
+            # Preserve the established phase and selection diagnostics. The
+            # fixed stage code contains no API payload or exception text.
+            if 'error_code' in evidence and failure_stage in (
+                    'SETTINGS_READ', 'BASELINE_SELECTION', 'CONTAINMENT_PREFLIGHT', 'SOURCE_READBACK',
+                    'COLLECTION_DISPATCH'):
+                evidence['failure_stage'] = failure_stage
             if operation_id and operation_state not in TERMINAL:
                 # Cancelling this helper's queued operation remains safe even
                 # after lease loss. Never retry a cancellation or collection.

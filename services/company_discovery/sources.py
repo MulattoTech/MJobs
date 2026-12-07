@@ -224,6 +224,26 @@ def list_company_job_sources(store, company_id=None):
         return [dict(row) for row in connection.execute(query).mappings()]
 
 
+def list_company_catalog(store, *, query="", limit=100, offset=0):
+    """List persisted companies independently of whether they have a source."""
+    context = store.engine.connect() if isinstance(store, Store) else nullcontext(store)
+    statement = select(
+        m.companies.c.id,
+        m.companies.c.name,
+        func.count(m.company_sources.c.id).label("source_count"),
+    ).select_from(m.companies.outerjoin(
+        m.company_sources, m.company_sources.c.company_id == m.companies.c.id,
+    )).group_by(m.companies.c.id, m.companies.c.name)
+    term = str(query or "").strip()
+    if term:
+        escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        statement = statement.where(m.companies.c.name.ilike(f"%{escaped}%", escape="\\"))
+    statement = statement.order_by(func.lower(m.companies.c.name), m.companies.c.id) \
+        .limit(limit).offset(offset)
+    with context as connection:
+        return [dict(row) for row in connection.execute(statement).mappings()]
+
+
 def _record_enrolled_profile_setting_changes(store, connection, source_id):
     enrolled_rows = connection.execute(select(
         m.audit.c.entity_id, m.audit.c.payload

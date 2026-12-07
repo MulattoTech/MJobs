@@ -12,6 +12,65 @@ MAX_CONTROLS = 100
 MAX_OPTIONS = 100
 MAX_METADATA_LENGTH = 500
 
+def call_bounded_browser_operation(page, locator, method: str, *args, check=None):
+    """Run a Playwright locator operation with cancellation at the worker deadline."""
+    if check is not None:
+        check()
+    remaining = getattr(check, "remaining_seconds", None) if check is not None else None
+    operation = getattr(locator, method)
+    if not callable(remaining):
+        return operation(*args)
+
+    timeout = max(1, min(10000, int(remaining() * 1000)))
+    sync = getattr(page, "_sync", None)
+    implementation = getattr(locator, "_impl_obj", None)
+    async_operation = getattr(implementation, method, None)
+    if not callable(sync) or not callable(async_operation):
+        raise OperationControlUnavailable("cancellable browser operation unavailable")
+
+    import asyncio
+
+    async def run_with_deadline():
+        try:
+            return await asyncio.wait_for(
+                async_operation(*args), timeout=timeout / 1000
+            )
+        except OperationTimedOut:
+            # OperationTimedOut subclasses TimeoutError; preserve the durable
+            # worker-control exception instead of treating it as wait_for's timer.
+            raise
+        except asyncio.TimeoutError:
+            if check is not None:
+                check()
+                if timeout < 10000:
+                    remaining_after_timeout = getattr(check, "remaining_seconds", None)
+                    if callable(remaining_after_timeout):
+                        wait_seconds = remaining_after_timeout()
+                        if wait_seconds > 0:
+                            await asyncio.sleep(wait_seconds)
+                        check()
+            raise OperationTimedOut("browser selector deadline expired") from None
+
+    return sync(run_with_deadline())
+
+
+def count_page_selector(
+    page, selector: str, *, check=None, scope_selector=None, base_locator=None,
+) -> int:
+    """Count CSS matches with Playwright's native selector semantics and worker budget."""
+    if base_locator is not None:
+        locator = base_locator.locator(selector)
+    elif scope_selector:
+        locator = page.locator(scope_selector).locator(selector)
+    else:
+        locator = page.locator(selector)
+    count = call_bounded_browser_operation(page, locator, "count", check=check)
+    if check is not None:
+        check()
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise ValueError("BROWSER_SELECTOR_COUNT_INVALID")
+    return count
+
 _CONTROL_TAGS = {"input", "select", "textarea"}
 _CONTROL_KEYS = {
     "tag", "label", "labels", "name", "id", "placeholder", "aria_label",
@@ -259,19 +318,16 @@ def analyze_form_page(page, *, check=None) -> dict:
     """Extract metadata from one already-loaded DOM form without interacting with controls."""
     if check is not None:
         check()
-    timeout_kwargs = {}
-    if check is not None:
-        remaining = getattr(check, "remaining_seconds", None)
-        if callable(remaining):
-            timeout_kwargs["timeout"] = max(1, min(10000, int(remaining() * 1000)))
     try:
-        forms = page.locator("form")
-        form_count = forms.count()
+        form_count = count_page_selector(page, "form", check=check)
         if check is not None:
             check()
         if form_count != 1:
             return _unknown("NO_FORM" if form_count == 0 else "AMBIGUOUS_FORM")
-        controls = forms.first.evaluate(_DOM_METADATA_SCRIPT, **timeout_kwargs)
+        forms = page.locator("form")
+        controls = call_bounded_browser_operation(
+            page, forms.first, "evaluate", _DOM_METADATA_SCRIPT, check=check
+        )
         if check is not None:
             check()
         return analyze_controls(controls)

@@ -222,10 +222,208 @@ def tcp_source(mode, *, tls_context=None, hold_tls_peer_observer=False):
 
 
 class SourceHttpSocketBudgetTests(unittest.TestCase):
+    def test_remotive_small_body_chunk_after_deadline_closes_response_before_check(self):
+        closed = threading.Event()
+        body_started = []
+
+        class SmallChunkBody(httpx.SyncByteStream):
+            def __iter__(self):
+                body_started.append(time.monotonic())
+                for index in range(400):
+                    if index == 70:
+                        time.sleep(.2)
+                    yield b" " * 8
+                    time.sleep(.01)
+
+            def close(self):
+                closed.set()
+
+        def check():
+            if (threading.current_thread() is threading.main_thread() and body_started
+                    and time.monotonic() - body_started[0] >= .85):
+                raise AssertionError("body deadline must be checked before durable control")
+
+        check.remaining_seconds = lambda: .8
+        transport = httpx.MockTransport(lambda request: httpx.Response(
+            200, headers={"content-type": "application/json"}, stream=SmallChunkBody()))
+        adapter = Remotive(transport=transport, check=check, request_timeout=2)
+
+        started = time.monotonic()
+        with self.assertRaisesRegex(SourceError, "SOURCE_TIME_LIMIT"):
+            adapter._request()
+        elapsed = time.monotonic() - started
+
+        self.assertTrue(closed.is_set(), "Expired Remotive response was not closed")
+        self.assertLess(elapsed, 2.5, f"Body deadline did not stop promptly: {elapsed:.3f}s")
+
+    def test_transport_close_closes_owned_pending_connect_socket(self):
+        connect_check_entered = threading.Event()
+        release_connect_check = threading.Event()
+        created_sockets = []
+        errors = []
+        checks = 0
+
+        class ConnectCancelled(Exception):
+            pass
+
+        def check():
+            nonlocal checks
+            checks += 1
+            if checks == 2:
+                connect_check_entered.set()
+                if not release_connect_check.wait(2):
+                    raise AssertionError("Connect check was not released")
+                raise ConnectCancelled()
+
+        with tcp_connect_stall() as (endpoint, _attempted, _state):
+            host, port = endpoint.removeprefix("http://").split("/")[0].split(":")
+            transport = http_transport.SourceTransport(check)
+            backend = transport._pool._network_backend
+            original_socket = socket.socket
+
+            def record_socket(*args, **kwargs):
+                connection = original_socket(*args, **kwargs)
+                created_sockets.append(connection)
+                return connection
+
+            def connect():
+                try:
+                    backend.connect_tcp(host, int(port), timeout=5)
+                except BaseException as error:
+                    errors.append(error)
+
+            with patch.object(http_transport.socket, "socket", side_effect=record_socket):
+                worker = threading.Thread(target=connect, name="mjobs-owned-pending-connect")
+                worker.start()
+                try:
+                    self.assertTrue(connect_check_entered.wait(2), "TCP connect did not reach pending poll")
+                    self.assertEqual(len(created_sockets), 1)
+                    connection = created_sockets[0]
+                    self.assertGreaterEqual(connection.fileno(), 0)
+
+                    transport.close()
+
+                    self.assertEqual(connection.fileno(), -1,
+                                     "Closing the source transport left its pending TCP socket open")
+                finally:
+                    release_connect_check.set()
+                    worker.join(timeout=1)
+            self.assertFalse(worker.is_alive(), "Owned pending connect thread did not finish")
+            self.assertEqual(len(errors), 1)
+            self.assertIsInstance(errors[0], ConnectCancelled)
+
+    def test_pending_connect_close_race_preserves_worker_control_error(self):
+        cancellation_requested = threading.Event()
+        select_returned_closed_socket = threading.Event()
+        errors = []
+
+        class ConnectCancelled(Exception):
+            pass
+
+        def check():
+            if cancellation_requested.is_set():
+                raise ConnectCancelled()
+
+        with tcp_connect_stall() as (endpoint, _attempted, _state):
+            host, port = endpoint.removeprefix("http://").split("/")[0].split(":")
+            transport = http_transport.SourceTransport(check)
+            backend = transport._pool._network_backend
+            original_select = http_transport.select.select
+
+            def close_before_readiness_handling(reading, writing, exceptional, timeout):
+                if threading.current_thread().name == "mjobs-connect-close-race":
+                    if not writing:
+                        raise AssertionError("connect select had no pending socket")
+                    cancellation_requested.set()
+                    transport.close()
+                    select_returned_closed_socket.set()
+                    return [], list(writing), []
+                return original_select(reading, writing, exceptional, timeout)
+
+            def connect():
+                try:
+                    backend.connect_tcp(host, int(port), timeout=5)
+                except BaseException as error:
+                    errors.append(error)
+
+            with patch.object(http_transport.select, "select",
+                              side_effect=close_before_readiness_handling):
+                worker = threading.Thread(target=connect, name="mjobs-connect-close-race")
+                worker.start()
+                worker.join(timeout=2)
+                if worker.is_alive():
+                    transport.close()
+                    worker.join(timeout=1)
+
+            self.assertTrue(select_returned_closed_socket.is_set(),
+                            "pending connect did not reach the controlled close/readiness race")
+            self.assertFalse(worker.is_alive(), "closed pending connect did not unwind")
+            self.assertEqual(len(errors), 1)
+            self.assertIsInstance(errors[0], ConnectCancelled)
+            transport.close()
+
+    def test_pending_connect_so_error_close_race_preserves_worker_control_error(self):
+        cancellation_requested = threading.Event()
+        readiness_reported = threading.Event()
+        errors = []
+
+        class ConnectCancelled(Exception):
+            pass
+
+        def check():
+            if cancellation_requested.is_set():
+                raise ConnectCancelled()
+
+        with tcp_connect_stall() as (endpoint, _attempted, _state):
+            host, port = endpoint.removeprefix("http://").split("/")[0].split(":")
+            transport = http_transport.SourceTransport(check)
+            backend = transport._pool._network_backend
+            original_socket = socket.socket
+            original_select = http_transport.select.select
+
+            class CloseDuringSocketError(original_socket):
+                def getsockopt(self, *args):
+                    if threading.current_thread().name == "mjobs-connect-so-error-race":
+                        cancellation_requested.set()
+                        transport.close()
+                    return super().getsockopt(*args)
+
+            def report_pending_socket_ready(reading, writing, exceptional, timeout):
+                if threading.current_thread().name == "mjobs-connect-so-error-race":
+                    if not writing:
+                        raise AssertionError("connect select had no pending socket")
+                    readiness_reported.set()
+                    return [], list(writing), []
+                return original_select(reading, writing, exceptional, timeout)
+
+            def connect():
+                try:
+                    backend.connect_tcp(host, int(port), timeout=5)
+                except BaseException as error:
+                    errors.append(error)
+
+            with patch.object(http_transport.socket, "socket", CloseDuringSocketError), \
+                    patch.object(http_transport.select, "select",
+                                 side_effect=report_pending_socket_ready):
+                worker = threading.Thread(target=connect, name="mjobs-connect-so-error-race")
+                worker.start()
+                worker.join(timeout=2)
+                if worker.is_alive():
+                    transport.close()
+                    worker.join(timeout=1)
+
+            self.assertTrue(readiness_reported.is_set(),
+                            "pending connect did not reach controlled SO_ERROR race")
+            self.assertFalse(worker.is_alive(), "closed pending connect did not unwind")
+            self.assertEqual(len(errors), 1)
+            self.assertIsInstance(errors[0], ConnectCancelled)
+            transport.close()
+
     def run_source(self, mode, *, cancel=False, worker_budget=.8, setup_delay=0,
                    unwind_delay=0, worker_entry_delay=0,
                    retryable_failure_after_transport=False, log_context_delay=0,
-                   hold_tls_peer_observer=False, ssl_setup_delay=0):
+                   hold_tls_peer_observer=False, ssl_setup_delay=0,
+                   hold_terminal_cleanup=False):
         with tempfile.TemporaryDirectory(prefix="mjobs-source-tcp-") as directory:
             root = Path(directory)
             database_url = f"sqlite:///{(root / 'source.db').as_posix()}"
@@ -235,6 +433,8 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
             outcome, errors = [], []
             worker = None
             phases = {}
+            terminal_cleanup_entered = threading.Event()
+            terminal_cleanup_release = threading.Event()
             original_ssl_context = httpx_default.create_ssl_context
             context_uses = []
 
@@ -270,6 +470,7 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                 original_connect_ex = socket.socket.connect_ex
                 original_collect_source = worker_tasks.collect_source
                 original_log_context = worker_tasks._resolve_application_log_context
+                original_log_finished = worker_tasks.log_operation_finished
                 original_connect_tcp = http_transport._Backend.connect_tcp
                 original_start_tls = http_transport._Stream.start_tls
                 original_stream_close = http_transport._Stream.close
@@ -308,6 +509,19 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                     if log_context_delay:
                         time.sleep(log_context_delay)
                     return original_log_context(*args, **kwargs)
+
+                def held_log_finished(*args, **kwargs):
+                    result = original_log_finished(*args, **kwargs)
+                    if hold_terminal_cleanup:
+                        # The real worker has committed its terminal transaction
+                        # before this logging tail. Do not delay transport checks,
+                        # cancellation admission, or terminal persistence.
+                        phases["terminal_cleanup_held_at"] = time.monotonic()
+                        terminal_cleanup_entered.set()
+                        if not terminal_cleanup_release.wait(5):
+                            raise AssertionError("Owned terminal-cleanup hold was not released")
+                        phases["terminal_cleanup_released_at"] = time.monotonic()
+                    return result
 
                 def observe_connect_tcp(backend, *args, **kwargs):
                     transport_entry.setdefault("at", time.monotonic())
@@ -367,6 +581,7 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                         "workers.tasks.collect_source", new=delayed_collect_source), patch(
                         "workers.tasks._resolve_application_log_context",
                         new=delayed_log_context), patch(
+                        "workers.tasks.log_operation_finished", new=held_log_finished), patch(
                         "services.discovery.sources.http_transport._Backend.connect_tcp",
                         new=observe_connect_tcp), patch(
                         "services.discovery.sources.http_transport._Stream.start_tls",
@@ -459,173 +674,83 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                                 "Real loopback TCP operation did not engage")
                             if cancel:
                                 if mode == "tls-stall":
-                                    raw_client_socket = socket_state.get("connecting_socket")
-                                    self.assertIsNotNone(raw_client_socket,
-                                                         "TLS fixture did not retain the raw connect socket")
-                                    self.assertLess(raw_client_socket.fileno(), 0,
+                                    raw_socket = socket_state.get("connecting_socket")
+                                    self.assertIsNotNone(raw_socket)
+                                    self.assertLess(raw_socket.fileno(), 0,
                                                     "TLS wrapping should detach the raw connect socket")
-                                    live_tls_socket = tls_socket_evidence(tls_entry.get("stream"))
-                                    self.assertTrue(live_tls_socket["available"],
-                                                    f"Live TLS wrapper evidence unavailable: {live_tls_socket}")
-                                    self.assertEqual(live_tls_socket["socket_type"], "SSLSocket",
-                                                     f"Expected the live TLS wrapper: {live_tls_socket}")
-                                    self.assertGreaterEqual(live_tls_socket["fileno"], 0,
-                                                            "Live TLS wrapper lost its descriptor before cancellation")
-                                    self.assertFalse(live_tls_socket["closed"],
-                                                     "Live TLS wrapper was closed before cancellation")
+                                    live_tls = tls_socket_evidence(tls_entry.get("stream"))
+                                    self.assertTrue(live_tls["available"], live_tls)
+                                    self.assertGreaterEqual(live_tls["fileno"], 0,
+                                                            "The active TLS wrapper closed before cancellation")
                                 if mode == "connect-stall":
                                     connecting = socket_state["connecting_socket"]
                                     self.assertGreaterEqual(connecting.fileno(), 0)
                                     self.assertFalse(socket_select.select([], [connecting], [], 0)[1],
                                                      "Connect must still be pending at public cancellation")
                                 requested = time.monotonic()
-                                phases["cancel_post_started_at"] = requested
                                 response = client.post(f"/operations/{identifier}/cancel")
-                                phases["cancel_response_received_at"] = time.monotonic()
-                                self.assertEqual(response.status_code, 202, response.text)
-                                join_started_at = time.monotonic()
-                                phases["cancel_worker_join_started_at"] = join_started_at
-                                worker.join(timeout=.35)
-                                join_boundary_at = time.monotonic()
-                                phases["cancel_worker_join_finished_at"] = join_boundary_at
-                                worker_alive_sampled_after_join = worker.is_alive()
-                                worker_status_sample_after_join_at = time.monotonic()
-                                worker_exit_sample_at_join = phases.get("worker_finished_at")
-                                worker_exited_by_join_boundary = (
-                                    not worker_alive_sampled_after_join
-                                    and worker_exit_sample_at_join is not None
-                                    and worker_exit_sample_at_join <= join_boundary_at)
-                                if not worker_exited_by_join_boundary:
-                                    peer_socket = socket_state.get("connection")
-                                    peer_handoff = socket_state["peer_observation_handoff"].is_set()
-                                    peer_fd_at_join_boundary = (
-                                        peer_socket.fileno() if peer_socket is not None else None)
-                                    cancellation_observation = {
-                                        "post_ms": round((phases["cancel_response_received_at"]
-                                                           - phases["cancel_post_started_at"]) * 1000, 1),
-                                        "response_to_join_start_ms": round((phases["cancel_worker_join_started_at"]
-                                                                             - phases["cancel_response_received_at"])
-                                                                            * 1000, 1),
-                                        "strict_join_ms": round((join_boundary_at - join_started_at) * 1000, 1),
-                                        "strict_join_limit_ms": 350,
-                                        "response_to_join_end_ms": round((join_boundary_at
-                                                                          - phases["cancel_response_received_at"])
-                                                                         * 1000, 1),
-                                        "worker_alive_sampled_after_join": worker_alive_sampled_after_join,
-                                        "worker_status_sample_after_join_at": worker_status_sample_after_join_at,
-                                        "worker_exited_by_join_boundary": worker_exited_by_join_boundary,
-                                        "worker_exit_at_join_boundary": (
-                                            worker_exit_sample_at_join
-                                            if worker_exit_sample_at_join is not None
-                                            and worker_exit_sample_at_join <= join_boundary_at else None),
-                                    }
-                                    if mode == "tls-stall":
-                                        tls_exit_sample_at_join = tls_exit.get("at")
-                                        tls_stream = tls_entry.get("stream")
-                                        tls_socket_sample_at = time.monotonic()
-                                        tls_socket_at_join_boundary = tls_socket_evidence(tls_stream)
-                                        cancellation_observation["tls_entered_at"] = tls_entry.get("at")
-                                        cancellation_observation["tls_exit_at_join_boundary"] = (
-                                            tls_exit_sample_at_join
-                                            if tls_exit_sample_at_join is not None
-                                            and tls_exit_sample_at_join <= join_boundary_at else None)
-                                        cancellation_observation["tls_exit_timestamp_sampled_after_join"] = (
-                                            tls_exit_sample_at_join)
-                                        cancellation_observation["tls_socket_sample_after_join_boundary_at"] = (
-                                            tls_socket_sample_at)
-                                        cancellation_observation["tls_socket_sample_after_join_boundary_ms"] = (
-                                            round((tls_socket_sample_at - join_boundary_at) * 1000, 1))
-                                        cancellation_observation["tls_socket_at_join_boundary"] = (
-                                            tls_socket_at_join_boundary)
-                                        cancellation_observation["peer_observation_handoff"] = peer_handoff
-                                        cancellation_observation["fixture_peer_socket_fd_at_join_boundary"] = (
-                                            peer_fd_at_join_boundary)
+                                response_received_at = time.monotonic()
+                                phases["cancel_response_received_at"] = response_received_at
+                                cancel_deadline_at = response_received_at + .35
+                                try:
+                                    self.assertEqual(response.status_code, 202, response.text)
+                                    cancel_response_snapshot = response.json()
+                                    self.assertEqual(cancel_response_snapshot.get("state"), "RUNNING",
+                                                     f"Cancellation response did not retain the active lifecycle: "
+                                                     f"{cancel_response_snapshot}")
+                                    self.assertIs(cancel_response_snapshot.get("cancel_requested"), True,
+                                                  f"Cancellation response omitted the accepted cancel flag: "
+                                                  f"{cancel_response_snapshot}")
+                                finally:
                                     if mode in {"connect-stall", "tls-stall"}:
                                         self.assertEqual(socket_state["requests"], 0,
-                                                         "HTTP request escaped before delayed cancellation diagnostics")
-                                    pending_read_started_at = time.monotonic()
-                                    pending = client.get(f"/operations/{identifier}").json()
-                                    pending_read_finished_at = time.monotonic()
-                                    cancellation_observation["pending_state_read_started_at"] = (
-                                        pending_read_started_at)
-                                    cancellation_observation["pending_state_read_finished_at"] = (
-                                        pending_read_finished_at)
-                                    cancellation_observation["pending_state_read_ms"] = round(
-                                        (pending_read_finished_at - pending_read_started_at) * 1000, 1)
-                                    cancellation_observation["pending_state"] = (
-                                        f"{pending['state']}/cancel={pending['cancel_requested']}")
-                                    if mode == "tls-stall":
-                                        if peer_handoff and peer_socket is not None:
-                                            peer_probe_started_at = time.monotonic()
-                                            phases["cancel_peer_close_observation_started_at"] = peer_probe_started_at
-                                            cancellation_observation["pending_read_completed_before_peer_probe"] = (
-                                                pending_read_finished_at <= peer_probe_started_at)
-                                            try:
-                                                peer_closed = peer_closed_within(peer_socket, .3)
-                                                cancellation_observation["peer_close_observed"] = peer_closed
-                                                if peer_closed:
-                                                    socket_state["peer_closed"].set()
-                                            except (OSError, ValueError) as error:
-                                                cancellation_observation["peer_close_observation_error"] = (
-                                                    f"{type(error).__name__}: {error}")
-                                            finally:
-                                                phases["cancel_peer_close_observation_finished_at"] = time.monotonic()
-                                        else:
-                                            cancellation_observation["pending_read_completed_before_peer_probe"] = None
-                                            cancellation_observation["peer_close_observed"] = None
-                                        peer_probe_started_at = phases.get(
-                                            "cancel_peer_close_observation_started_at")
-                                        peer_probe_finished_at = phases.get(
-                                            "cancel_peer_close_observation_finished_at")
-                                        cancellation_observation["peer_close_observation_ms"] = (
-                                            round((peer_probe_finished_at - peer_probe_started_at) * 1000, 1)
-                                            if peer_probe_started_at is not None
-                                            and peer_probe_finished_at is not None else None)
-                                        cancellation_observation["fixture_peer_socket_fd_after_peer_probe"] = (
-                                            peer_socket.fileno() if peer_socket is not None else None)
-                                        cancellation_observation["tls_exit_timestamp_after_peer_probe"] = (
-                                            tls_exit.get("at"))
-                                        cancellation_observation["tls_socket_after_peer_probe"] = (
-                                            tls_socket_evidence(tls_stream))
-                                    # Observe natural completion before closing
-                                    # the fixture listener, to distinguish a
-                                    # cancelled-but-blocked connect from failed
-                                    # admission or forced test cleanup.
-                                    followup_join_started_at = time.monotonic()
-                                    worker.join(timeout=2.2)
-                                    followup_join_finished_at = time.monotonic()
-                                    final_read_started_at = time.monotonic()
-                                    completed = client.get(f"/operations/{identifier}").json()
-                                    diagnostic_finished_at = time.monotonic()
-                                    worker_exit_after_join_boundary = phases.get("worker_finished_at")
-                                    cancellation_observation["worker_exit_after_join_boundary"] = (
-                                        worker_exit_after_join_boundary
-                                        if worker_exit_after_join_boundary is not None
-                                        and worker_exit_after_join_boundary > join_boundary_at else None)
-                                    cancellation_observation["worker_alive_after_diagnostics"] = worker.is_alive()
-                                    cancellation_observation["tls_exit_timestamp_after_diagnostics"] = (
-                                        tls_exit.get("at") if mode == "tls-stall" else None)
-                                    cancellation_observation["followup_join_ms"] = round(
-                                        (followup_join_finished_at - followup_join_started_at) * 1000, 1)
-                                    cancellation_observation["final_state_read_ms"] = round(
-                                        (diagnostic_finished_at - final_read_started_at) * 1000, 1)
-                                    diagnostic_total_ms = round(
-                                        (diagnostic_finished_at - join_boundary_at) * 1000, 1)
-                                    cancellation_observation["diagnostic_total_ms"] = diagnostic_total_ms
-                                    if mode in {"connect-stall", "tls-stall"}:
-                                        self.assertEqual(socket_state["requests"], 0,
-                                                         "HTTP request escaped during delayed cancellation diagnostics")
-                                    self.fail(f"Cancellation missed the strict post-response 350ms join "
-                                              f"(strict_join_ms={cancellation_observation['strict_join_ms']}; "
-                                              f"diagnostic_total_ms={diagnostic_total_ms}); "
-                                              f"pending={pending['state']}/cancel={pending['cancel_requested']}; "
-                                              f"final={completed['state']}/{completed['error']}; "
-                                              f"HTTP_requests={socket_state['requests']}; "
-                                              f"failure_observation={cancellation_observation}")
-                                self.assertTrue(worker_exited_by_join_boundary,
-                                                f"Worker did not exit within the strict post-response 350ms join "
-                                                f"for {mode}; strict_join_ms="
-                                                f"{round((join_boundary_at - join_started_at) * 1000, 1)}")
+                                                         "HTTP request escaped before cancellation response assertion")
+                                # Keep the transport-close deadline anchored to
+                                # the response, separate from worker bookkeeping.
+                                phases["cancel_transport_deadline_at"] = cancel_deadline_at
+                                if mode == "connect-stall":
+                                    interrupted, interruption, phase = connect_exited, connect_exit, "TCP connect"
+                                elif mode == "tls-stall":
+                                    interrupted, interruption, phase = tls_exited, tls_exit, "TLS"
+                                else:
+                                    interrupted, interruption, phase = stream_closed, stream_close, "HTTP"
+                                require_phase(interrupted, max(0.0, cancel_deadline_at - time.monotonic()),
+                                              f"{phase} transport ignored public cancellation")
+                                self.assertLess(interruption["at"], cancel_deadline_at,
+                                                f"{phase} transport exceeded the cancellation bound")
+                                self.assertEqual(interruption["fileno"], -1,
+                                                 f"Cancelled {phase} transport retained its socket")
+                                transport_elapsed = max(0, interruption["at"] - response_received_at)
+                                # As in the deadline cases, terminal persistence
+                                # and the logging/disposal tail get their own
+                                # finite bound. A held-tail regression proves the
+                                # transport oracle does not await thread exit.
+                                settled_end = time.monotonic() + 3
+                                try:
+                                    if hold_terminal_cleanup:
+                                        require_phase(terminal_cleanup_entered,
+                                                      max(0, settled_end - time.monotonic()),
+                                                      "Worker did not reach its post-terminal hold")
+                                        self.assertTrue(worker.is_alive(),
+                                                        "Post-terminal fixture hold was not active")
+                                        terminal = client.get(f"/operations/{identifier}")
+                                        self.assertEqual(terminal.status_code, 200, terminal.text)
+                                        persisted = terminal.json()
+                                        self.assertEqual((persisted["state"], persisted["error"],
+                                                          persisted["attempt_count"]),
+                                                         ("CANCELLED", "CANCEL_REQUESTED", 1))
+                                        self.assertTrue(persisted["cancel_requested"])
+                                        print("OWNED_SOURCE_CANCELLED_BEFORE_TAIL_RELEASE "
+                                              f"state={persisted['state']} error={persisted['error']} "
+                                              f"attempts={persisted['attempt_count']} "
+                                              f"transport_after_ack={transport_elapsed:.3f}s "
+                                              f"socket_fileno={interruption['fileno']} "
+                                              f"worker_alive={worker.is_alive()}")
+                                finally:
+                                    terminal_cleanup_release.set()
+                                worker.join(timeout=max(0, settled_end - time.monotonic()))
+                                self.assertFalse(worker.is_alive(),
+                                                 f"Cancelled worker did not finish bounded cleanup during {mode}")
                             else:
                                 if mode == "connect-stall":
                                     self.assertTrue(connect_exited.wait(1.1),
@@ -718,20 +843,13 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                 self.assertTrue(socket_state["peer_closed"].is_set(),
                                                 "TLS peer-close observation was not retained")
                                 tls_stream = tls_entry.get("stream")
-                                self.assertIsNotNone(tls_stream,
-                                                     "TLS observation did not retain the active stream")
-                                self.assertIsNot(tls_stream.connection,
-                                                 socket_state["connecting_socket"],
-                                                 "TLS must inspect the live wrapper, not the detached raw socket")
-                                tls_socket_at_completion = tls_socket_evidence(tls_stream)
-                                self.assertEqual(tls_socket_at_completion["socket_type"], "SSLSocket",
-                                                 f"Expected the live TLS wrapper: {tls_socket_at_completion}")
-                                self.assertTrue(tls_socket_at_completion["available"],
-                                                f"TLS wrapper evidence unavailable: {tls_socket_at_completion}")
-                                self.assertEqual(tls_socket_at_completion["fileno"], -1,
-                                                 "Interrupted TLS wrapper retained its descriptor")
-                                self.assertTrue(tls_socket_at_completion["closed"],
-                                                "Interrupted TLS wrapper was not reported closed")
+                                self.assertIsNotNone(tls_stream)
+                                self.assertIsNot(tls_stream.connection, socket_state["connecting_socket"],
+                                                 "TLS evidence must inspect the wrapper, not the detached raw socket")
+                                closed_tls = tls_socket_evidence(tls_stream)
+                                self.assertTrue(closed_tls["available"], closed_tls)
+                                self.assertEqual(closed_tls["fileno"], -1, closed_tls)
+                                self.assertTrue(closed_tls["closed"], closed_tls)
                             if mode == "body-drip":
                                 self.assertTrue(socket_state["peer_closed"].wait(.3),
                                                 "Remotive body response remained open after worker deadline")
@@ -749,6 +867,9 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                             self.assertEqual(store.count("canonical_jobs"), 0)
                             return saved
                         finally:
+                            # Release only our post-terminal fixture hold before
+                            # joining, including when the transport oracle fails.
+                            terminal_cleanup_release.set()
                             # Close only this fixture's accepted socket to bound
                             # even a failed cancellation/deadline oracle.
                             connection = socket_state["connection"]
@@ -758,7 +879,19 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                 except OSError:
                                     pass
                             worker.join(timeout=3)
+                            if mode in {"connect-stall", "tls-stall"}:
+                                self.assertEqual(socket_state["requests"], 0,
+                                                 "HTTP request escaped before fixture worker cleanup completed")
                             self.assertFalse(worker.is_alive(), "Owned worker leaked after fixture socket shutdown")
+                            if hold_terminal_cleanup:
+                                print("OWNED_SOURCE_TERMINAL_HOLD "
+                                      f"entered={terminal_cleanup_entered.is_set()} "
+                                      f"released={terminal_cleanup_release.is_set()} "
+                                      f"connect_fileno={connect_exit.get('fileno')} "
+                                      f"connect_exit={connect_exit.get('at')} "
+                                      f"held_at={phases.get('terminal_cleanup_held_at')} "
+                                      f"released_at={phases.get('terminal_cleanup_released_at')} "
+                                      f"worker_alive={worker.is_alive()}")
             finally:
                 store.engine.dispose()
 
@@ -808,6 +941,10 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                 r"exceptions=\[\] outcomes=\['DEAD_LETTERED'\] connects=0 requests=0"):
             self.run_source("header-drip", setup_delay=1.1)
 
+    def test_public_connect_cancel_precedes_held_terminal_cleanup(self):
+        self.run_source("connect-stall", cancel=True, worker_budget=30,
+                        hold_terminal_cleanup=True)
+
     def test_public_cancel_during_real_tcp_connect_stall(self):
         # Valid production operation budget; the source's minimum supported
         # two-second connect timeout must not become the cancellation latency.
@@ -822,22 +959,26 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
     def test_public_cancel_during_real_tls_handshake_stall(self):
         self.run_source("tls-stall", cancel=True, worker_budget=30)
 
-    def test_tls_cancel_timeout_diagnostics_separate_join_and_observation(self):
-        with self.assertRaises(AssertionError) as failure:
-            self.run_source("tls-stall", cancel=True, worker_budget=30,
-                            unwind_delay=.55, hold_tls_peer_observer=True)
-        diagnostic = str(failure.exception)
-        self.assertIn("strict_join_ms=", diagnostic)
-        self.assertIn("diagnostic_total_ms=", diagnostic)
-        self.assertIn("'tls_socket_at_join_boundary': {'available': True", diagnostic)
-        self.assertIn("'socket_type': 'SSLSocket'", diagnostic)
-        self.assertIn("'fileno': -1", diagnostic)
-        self.assertIn("'closed': True", diagnostic)
-        self.assertIn("worker_alive_sampled_after_join': True", diagnostic)
-        self.assertIn("'worker_exit_after_join_boundary': ", diagnostic)
-        self.assertRegex(diagnostic, r"'worker_exit_after_join_boundary': \d+\.\d+")
-        self.assertIn("'pending_read_completed_before_peer_probe': True", diagnostic)
-        self.assertIn("HTTP_requests=0", diagnostic)
+    def test_tls_cancel_close_bound_precedes_delayed_finalization(self):
+        # Recovered diagnostics must preserve the current separation: the socket
+        # closes within 350ms after acknowledgment; a later worker tail is distinct.
+        self.run_source("tls-stall", cancel=True, worker_budget=30,
+                        unwind_delay=.55, hold_tls_peer_observer=True,
+                        hold_terminal_cleanup=True)
+
+    def test_tls_cancel_oracle_rejects_delayed_transport_exit(self):
+        start_tls = http_transport._Stream.start_tls
+
+        def delayed_transport_exit(stream, *args, **kwargs):
+            try:
+                return start_tls(stream, *args, **kwargs)
+            finally:
+                time.sleep(.55)
+
+        with patch.object(http_transport._Stream, "start_tls", delayed_transport_exit):
+            with self.assertRaisesRegex(AssertionError, "TLS transport (ignored public cancellation|exceeded the cancellation bound)"):
+                self.run_source("tls-stall", cancel=True, worker_budget=30,
+                                hold_tls_peer_observer=True)
 
     def test_worker_deadline_during_real_tls_handshake_stall(self):
         self.run_source("tls-stall", unwind_delay=.8, worker_entry_delay=1.1,

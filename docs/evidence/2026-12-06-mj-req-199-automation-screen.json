@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "recorded_at_utc": "2026-12-06T16:11:16Z",
+  "issue": 200,
+  "requirement": "MJ-REQ-199",
+  "result": "PARTIAL",
+  "scope": "Read-only Automation Screen showing global scheduler state, durable queue depth, pending applications, source and company discovery schedules, daily submission count, configured limits, and safety rules.",
+  "source": {
+    "repository": "MulattoTech/MJobs",
+    "branch": "orchestrator/automation-screen/mj-req-199-automation-screen",
+    "base_commit": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "commit": "23a77ddf2d29027f836d36ff20b8ff1ec0590e0f",
+    "tree": "0046931b156da44a68139151b9307e89cc24beb3",
+    "inputs": [
+      {
+        "path": "apps/api/main.py",
+        "sha256": "2a7d2bc322f9b996977c66ae81e76f0b7ec9f9882aeb2d273c4fa0b27070311d",
+        "git_blob": "29a31246d94260115162a7cb7336bd9adff6286f"
+      },
+      {
+        "path": "apps/web/src/main.characterization.test.ts",
+        "sha256": "a33b33acd9349372d3eb292cd4c82219e787c770d3419bdc8380f4728974ff09",
+        "git_blob": "75ee2a2a6b1fcc071353c5f16d7855c9e6b845e1"
+      },
+      {
+        "path": "apps/web/src/main.tsx",
+        "sha256": "00915e0d1f917548a45a1a819ff17c59e7147e333f02f831128bc6741cd0a984",
+        "git_blob": "de0a03204f5452753bb4baa00ca98d8100f3c821"
+      },
+      {
+        "path": "apps/web/src/navigation.test.tsx",
+        "sha256": "bdfe265febf45fc338302b292b6bd502a44ec5763cffe5711d9875a041aadb5c",
+        "git_blob": "112d34919239cf346b2de3e018778dd8607568d8"
+      },
+      {
+        "path": "apps/web/src/navigation.tsx",
+        "sha256": "06ae1d71302cd0ffb93ad61749fb0a021e329b5181516d11915a07ceca02591f",
+        "git_blob": "95449e9e593c8be8f180b443575b29918f663add"
+      },
+      {
+        "path": "tests/integration/test_api_queue.py",
+        "sha256": "324ec62c38cf9043df23ea1d538e185b24b96e0c9085e1e9213cfd62edcd5e4a",
+        "git_blob": "d73befe5f39ee7b5a43a8e282528c1fa4ba3c9f9"
+      }
+    ]
+  },
+  "environment": {
+    "platform": "Windows 11",
+    "shell": "PowerShell",
+    "python": "C:\\Tools\\Dev\\MJobs\\.venv Python 3.12",
+    "database": "temporary synthetic SQLite",
+    "external_submission": "OFF"
+  },
+  "checks": [
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider tests/integration/test_api_queue.py::ApiQueueTests::test_operations_reports_exact_profile_scoped_queue_depth tests/integration/test_api_queue.py::ApiQueueTests::test_applications_reports_exact_pending_application_count",
+      "result": "PASS",
+      "counts": "2 passed",
+      "covers": [
+        "Queue depth is exact and scoped to the selected profile",
+        "Pending application count is returned for the selected profile"
+      ]
+    },
+    {
+      "command": "npm --prefix apps/web test",
+      "result": "PASS",
+      "counts": "166 files and 1300 tests passed",
+      "covers": [
+        "Automation tab and title",
+        "Required state, schedules, counts, limits and rules render",
+        "Daily count is 0 only with submission disabled and Unavailable when enabled"
+      ]
+    },
+    {
+      "command": "npm --prefix apps/web run build",
+      "result": "PASS",
+      "counts": "TypeScript check and Vite production build completed"
+    },
+    {
+      "command": "npm --prefix apps/web run lint",
+      "result": "PASS",
+      "counts": "316 files"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.catalogue",
+      "result": "PASS",
+      "counts": "Catalogue validation PASS"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.progress validate",
+      "result": "PASS",
+      "counts": "Progress journal validation PASS"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.progress_dashboard --check",
+      "result": "PASS",
+      "counts": "Dashboard CURRENT"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS",
+      "counts": "No whitespace errors"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q tests/unit --ignore=tests/unit/test_host_release_deploy.py",
+      "result": "PARTIAL",
+      "counts": "6558 passed, 20 failed, 68 skipped, 10 warnings, 2 errors, 5328 subtests passed",
+      "covers": [
+        "Windows protected-config filesystem/security tests fail during key setup with ProtectedConfigError",
+        "Discord acknowledgement boundary case exceeds Windows' 32767-character environment-variable limit",
+        "Slow-drip headers timing assertion did not reach its measured transport phase under this host load"
+      ]
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m pytest -q tests/unit",
+      "result": "BLOCKED",
+      "counts": "Command attempted; only tests/unit/test_host_release_deploy.py could not collect because fcntl is unavailable on Windows; that file is NOT_RUN"
+    },
+    {
+      "command": "C:\\Tools\\Dev\\MJobs\\.venv\\Scripts\\python.exe -m tools.verification.commit_provenance --commit HEAD",
+      "result": "PASS",
+      "counts": "Provenance complete for 6 source files"
+    }
+  ],
+  "limitations": [
+    "Daily submission count is shown as 0 only while the API confirms external submission is disabled; if enabled, it is Unavailable because there is no authoritative daily-count endpoint.",
+    "Connected browser acceptance and hosted checks are pending publication.",
+    "Independent non-author review is pending.",
+    "The canonical requirement index remains NOT_RUN; this source receipt does not claim full acceptance."
+  ],
+  "acceptance_basis": "The Automation screen is wired to readiness, existing configured limits, durable queue counts, pending application counts, source polling schedules, saved-search cadence, and company monitoring schedules. It explicitly labels unavailable values and keeps submission safeguards visible. Only the scoped source implementation and executed automated checks are recorded here; complete requirement acceptance remains open pending review and protected delivery."
+}

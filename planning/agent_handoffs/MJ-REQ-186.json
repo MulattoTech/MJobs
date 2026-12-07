@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "task_id": "MJ-REQ-186",
+  "objective": "Verify Jobs Screen acceptance on current origin/main",
+  "owner": "Codex (mjobs-54)",
+  "branch": "orchestrator/jobs-screen/req-186",
+  "head_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+  "routing_state": "EXECUTE",
+  "next_action": "Finish final local validators and wait for GitHub REST quota reset before live publication preflight and PR creation",
+  "created_at": "2026-12-06T15:32:33.328142+00:00",
+  "requirements": [
+    "MJ-REQ-186"
+  ],
+  "tests": [
+    {
+      "command": "Seven mapped connected Chromium cases: 7 passed on source SHA 6b12b477e8a80b2e191418d55126435ed5896d38",
+      "result": "PASS"
+    },
+    {
+      "command": "npm --prefix apps/web run build: PASS; focused validators: PASS; queue/catalogue/agent-skill unit tests: 138 passed, 5 subtests passed",
+      "result": "PASS"
+    },
+    {
+      "command": "PostgreSQL/Redis integration and live external providers",
+      "result": "NOT_RUN"
+    }
+  ],
+  "blockers": []
+}

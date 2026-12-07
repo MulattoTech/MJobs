@@ -23,7 +23,7 @@ from sqlalchemy import exc as sa_exc
 from apps.api.main import create_app
 from packages.persistence import models as m
 from packages.persistence.store import Store
-from services.company_discovery.monitoring import source_version, schedule_company_sources
+from services.company_discovery.monitoring import queue_refresh, source_version, schedule_company_sources
 from services.company_discovery.monitoring_policy import MonitoringPolicy
 from services.company_discovery.public_client import PublicCompanyClient, PublicFetchError
 from tests.integration.test_company_monitoring_recovery import MonitoringFixture
@@ -193,6 +193,14 @@ class CompanyMonitoringPolicyTransportTests(unittest.TestCase):
     def setUp(self):
         self.fixture = MonitoringFixture()
         self.addCleanup(self.fixture.close)
+        # This suite measures parallel TLS/rate behavior, so committed control
+        # reads must coexist with durable rate-cursor writes. Rollback-journal
+        # lock refusal is tested separately; never retry or relax its 100 ms gate.
+        # Change only this owned temporary database, not Store or shared fixtures.
+        with self.fixture.store.engine.connect() as connection:
+            self.assertEqual(
+                connection.exec_driver_sql('PRAGMA journal_mode=WAL').scalar_one(),
+                'wal')
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'employer.example')])
         stamp = datetime.now(timezone.utc)
@@ -332,6 +340,34 @@ class CompanyMonitoringPolicyTransportTests(unittest.TestCase):
                 self.assertIsNotNone(saved['request_not_before'])
             self.assertEqual(reopened.count('canonical_jobs'), 8)
             self.assertEqual(reopened.count('source_quality_observations'), 1)
+        finally:
+            reopened.engine.dispose()
+
+    def test_parallel_fixture_control_reads_preserve_committed_authority(self):
+        # A durable rate reservation can overlap another probe's control read.
+        # Keep a real SQLite writer open beyond the read's 100 ms lock budget;
+        # the positive transport fixture must support independent committed reads.
+        self.fixture.configure()
+        operation_id = queue_refresh(
+            self.fixture.store, self.fixture.source['id'], 'fixture')['operation_id']
+        with patch.dict(os.environ, self.fixture.env):
+            operation = operations.claim(self.fixture.store, operation_id)
+        self.assertIsNotNone(operation)
+
+        with self.fixture.store.engine.begin() as writer:
+            writer.exec_driver_sql('BEGIN EXCLUSIVE')
+            writer.execute(m.operations.update().where(m.operations.c.id == operation_id)
+                           .values(cancel_requested=True))
+            operations.check_cancelled(
+                self.fixture.store, operation_id, operation['attempt_count'])
+            self.assertTrue(writer.connection.driver_connection.in_transaction,
+                            'the control read must not end the writer transaction')
+
+        reopened = Store(self.fixture.store.url)
+        try:
+            with self.assertRaises(operations.OperationCancelled):
+                operations.check_cancelled(
+                    reopened, operation_id, operation['attempt_count'])
         finally:
             reopened.engine.dispose()
 

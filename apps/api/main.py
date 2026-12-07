@@ -7,7 +7,7 @@ import re
 import threading
 from contextlib import asynccontextmanager
 from dataclasses import asdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from time import monotonic
 from typing import Literal, Annotated
@@ -71,11 +71,13 @@ from apps.api.credential_errors import credential_error_boundary
 from services.credentials.vault import CredentialCipher
 from services.company_discovery.public_client import PublicFetchError
 from services.company_discovery.sources import (list_company_job_sources, set_company_source_watch,
-    list_company_source_view, set_company_source_pin, set_company_source_enabled)
+    list_company_source_view, set_company_source_pin, set_company_source_enabled,
+    list_company_catalog)
 from services.documents.uploads import MAX_UPLOAD_BYTES, UploadIntegrityError, list_resumes, save_resume, read_resume
 from services.documents.alignment_preview import build_alignment_preview
 from services.documents.tailor import target_fingerprint
 from services.audit_history import list_audit_history
+from services.operations.profile_scope import operation_profile_scope
 from workers.dispatch import enqueue_operation
 from workers.operations import (
     QUEUES, OperationActionError, request_cancel, retry_dead_letter, discard_dead_letter,
@@ -765,6 +767,7 @@ class SearchProfileInput(BaseModel):
     states: list[str] = Field(default_factory=list, max_length=100)
     cities: list[str] = Field(default_factory=list, max_length=100)
     remote_regions: list[str] = Field(default_factory=list, max_length=100)
+    remote_residence_state: str | None = Field(default=None, min_length=2, max_length=2)
     radius_miles: float | None = Field(default=None, ge=1, le=10000)
     radius_latitude: float | None = Field(default=None, ge=-90, le=90)
     radius_longitude: float | None = Field(default=None, ge=-180, le=180)
@@ -826,8 +829,14 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
         CREDENTIAL_PROBE_MAX_IN_FLIGHT)
     from apps.api.search_history import create_search_history_router
     app.include_router(create_search_history_router(store))
+    from apps.api.campaign_analytics import create_campaign_analytics_router
+    app.include_router(create_campaign_analytics_router(store))
+    from apps.api.dashboard_metrics import create_dashboard_metrics_router
+    app.include_router(create_dashboard_metrics_router(store))
     from apps.api.job_inventory import create_job_inventory_router
     app.include_router(create_job_inventory_router(store))
+    from apps.api.analytics import create_analytics_router
+    app.include_router(create_analytics_router(store))
     from apps.api.collection_children import create_collection_children_router
     app.include_router(create_collection_children_router(store))
     from apps.api.fact_rejections import create_fact_rejections_router
@@ -848,6 +857,8 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     app.include_router(create_application_supporting_documents_router(store))
     from apps.api.application_attempt_history import create_application_attempt_history_router
     app.include_router(create_application_attempt_history_router(store))
+    from apps.api.resume_outcomes import create_resume_outcomes_router
+    app.include_router(create_resume_outcomes_router(store))
     from apps.api.application_confirmation_recovery import create_application_confirmation_recovery_router
     app.include_router(create_application_confirmation_recovery_router(store, mock_origin, operation_mode))
     from apps.api.application_form_review import create_application_form_review_router
@@ -1547,6 +1558,18 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
             code = str(exc)
             raise HTTPException(409 if code == 'COMPANY_DISCOVERY_REQUEST_CONFLICT' else 422, code) from exc
 
+    @app.get("/companies")
+    def company_catalog(
+        q: str = Query(default="", max_length=200),
+        limit: int = Query(default=100, ge=1, le=500),
+        offset: int = Query(default=0, ge=0, le=1_000_000),
+    ):
+        return {
+            "companies": list_company_catalog(store, query=q, limit=limit, offset=offset),
+            "limit": limit,
+            "offset": offset,
+        }
+
     @app.get("/company-sources/view")
     def company_source_view(profile_id: str | None = Query(default=None, min_length=1, max_length=128)):
         from services.company_discovery.company_context import list_company_contexts
@@ -1748,6 +1771,13 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
         params = {"source_id": source_id, "profile_version": profile["version"], "request_id": value.request_id}
         if value.search_profile_id:
             params["search_profile_id"] = value.search_profile_id
+            params["campaign_snapshot"] = {
+                "id": saved_search["id"],
+                "name": saved_search["name"],
+                "criteria": saved_search["criteria"],
+                "source_ids": saved_search["source_ids"],
+                "updated_at": saved_search["updated_at"],
+            }
         return queued("DISCOVER", value.profile_id, params)
 
     @app.post("/jobs/manual")
@@ -1808,7 +1838,7 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
             raise HTTPException(409, str(error)) from None
 
     @app.get("/jobs")
-    def jobs(profile_id: str | None = None, q: str = Query(default="", max_length=200),
+    def jobs(request: Request, profile_id: str | None = None, q: str = Query(default="", max_length=200),
              title: str = Query(default="", max_length=200),
              company: str = Query(default="", max_length=200),
              location: str = Query(default="", max_length=200),
@@ -1840,9 +1870,10 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
              date_start: str | None = Query(default=None, max_length=64),
              date_end: str | None = Query(default=None, max_length=64),
              override_saved_match_score: bool = False,
+             override_saved_job_filters: bool = False,
              search_profile_id: str | None = Query(default=None, max_length=128),
-             include_dismissed: bool = False,
-             include_blacklisted: bool = False,
+             include_dismissed: bool | None = None,
+             include_blacklisted: bool | None = None,
              limit: int = Query(default=200, ge=1, le=500)):
         if salary_min is not None and salary_max is not None and salary_min > salary_max:
             raise HTTPException(422, "Minimum USD salary cannot exceed maximum for the selected pay period")
@@ -1872,15 +1903,7 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
             if not clearance_level or clearance_level not in CLEARANCE_LEVELS:
                 raise HTTPException(422, "Clearance requirement is not supported")
         if job_source_id is not None:
-            job_source_id = job_source_id.strip()
-            if not job_source_id:
-                job_source_id = None
-            else:
-                with store.engine.connect() as connection:
-                    known_source = connection.execute(select(m.job_sources.c.id).where(
-                        m.job_sources.c.id == job_source_id)).scalar_one_or_none()
-                if known_source is None:
-                    raise HTTPException(422, "Job source is not configured")
+            job_source_id = job_source_id.strip() or None
         if (application_pipeline_status is not None
                 and application_pipeline_status not in {"", *PIPELINE_STATUSES, "NOT_TRACKED"}):
             raise HTTPException(422, "Application pipeline status is not supported")
@@ -1889,133 +1912,53 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
         search_profile = get_search_profile(store, search_profile_id) if search_profile_id else None
         if search_profile and search_profile["profile_id"] != profile_id:
             raise HTTPException(409, "Search profile belongs to a different career profile")
-        saved_score = ((search_profile["criteria"].get("job_filters") or {}).get("min_match_score", "")
-                       if search_profile else "")
-        if override_saved_match_score:
-            effective_match_score = min_match_score
-        elif saved_score:
-            effective_match_score = max(min_match_score or 0, int(saved_score))
-        else:
-            effective_match_score = min_match_score
-        saved_posted_within = ((search_profile["criteria"].get("job_filters") or {}).get("posted_within_days", "")
-                               if search_profile else "")
-        saved_application_link_status = ((search_profile["criteria"].get("job_filters") or {}).get("application_link_status")
-                                         if search_profile else None)
-        effective_application_link_status = (application_link_status if application_link_status is not None
-                                             else saved_application_link_status)
-        if effective_application_link_status == "":
-            effective_application_link_status = None
-        saved_application_pipeline_status = (
-            (search_profile["criteria"].get("job_filters") or {}).get("application_pipeline_status")
-            if search_profile else None
-        )
-        effective_application_pipeline_status = (
-            application_pipeline_status if application_pipeline_status is not None
-            else saved_application_pipeline_status
-        )
-        if effective_application_pipeline_status == "":
-            effective_application_pipeline_status = None
-        if effective_application_pipeline_status is not None and not profile_id:
-            raise HTTPException(422, "Application pipeline filtering requires a career profile")
-        saved_application_capability = (
-            (search_profile["criteria"].get("job_filters") or {}).get("application_capability")
-            if search_profile else None
-        )
-        effective_application_capability = (
-            application_capability if application_capability is not None else saved_application_capability
-        )
-        if effective_application_capability == "":
-            effective_application_capability = None
-        saved_date_window = search_profile["criteria"].get("date_window", "ANY") if search_profile else "ANY"
-        explicit_date_filter = explicit_date_window or posted_within_days is not None
+        from services.discovery.jobs_query_policy import resolve_jobs_query
+
+        explicit = request.query_params
+        fields = {
+            "q": q, "title": title, "company": company, "location": location,
+            "remote_type": remote_type, "provider": provider, "ats_provider": ats_provider,
+            "salary_min": salary_min, "salary_max": salary_max, "salary_period": salary_period,
+            "salary_known_only": salary_known_only, "salary_unknown_allowed": salary_unknown_allowed,
+            "min_match_score": min_match_score, "experience_level": experience_level,
+            "employment_type": employment_type, "skill": skill_id,
+            "education_requirement": education_requirement, "clearance_level": clearance_level,
+            "job_source_id": job_source_id, "application_link_status": application_link_status,
+            "application_pipeline_status": application_pipeline_status,
+            "application_capability": application_capability,
+            "include_dismissed": include_dismissed, "include_blacklisted": include_blacklisted,
+        }
+        overrides = {key: value for key, value in fields.items() if key in explicit}
+        if "skill" in overrides:
+            overrides["skill_id"] = overrides.pop("skill")
+        date_overrides = {}
         if explicit_date_window:
-            effective_date_window = date_window
+            date_overrides = {"date_window": date_window, "date_start": date_start, "date_end": date_end}
         elif posted_within_days is not None:
-            effective_date_window = "ANY"
-        else:
-            effective_date_window = saved_date_window
-        if effective_date_window == "ANY" and not explicit_date_window:
-            effective_posted_within = posted_within_days if posted_within_days is not None else (
-                int(saved_posted_within) if saved_posted_within else None)
-        else:
-            effective_posted_within = None
-        query_time = datetime.now(timezone.utc)
-        if effective_date_window == "CUSTOM":
-            if explicit_date_window:
-                posted_after, posted_before = parsed_date_start, parsed_date_end
-            else:
-                posted_after = parse_utc_date_bound(search_profile["criteria"].get("date_start"))
-                posted_before = parse_utc_date_bound(search_profile["criteria"].get("date_end"))
-        elif effective_date_window == "TODAY":
-            posted_after = query_time.replace(hour=0, minute=0, second=0, microsecond=0)
-            posted_before = query_time
-        elif effective_date_window in {"LAST_HOUR", "LAST_24_HOURS", "LAST_3_DAYS",
-                                       "LAST_7_DAYS", "LAST_30_DAYS"}:
-            delta = {
-                "LAST_HOUR": timedelta(hours=1), "LAST_24_HOURS": timedelta(days=1),
-                "LAST_3_DAYS": timedelta(days=3), "LAST_7_DAYS": timedelta(days=7),
-                "LAST_30_DAYS": timedelta(days=30),
-            }[effective_date_window]
-            posted_after, posted_before = query_time - delta, query_time
-        elif effective_posted_within is not None:
-            posted_after, posted_before = query_time - timedelta(days=effective_posted_within), query_time
-        else:
-            posted_after = posted_before = None
+            date_overrides = {"posted_within_days": posted_within_days}
+        try:
+            options, _ = resolve_jobs_query(
+                store, profile_id, search_profile["criteria"] if search_profile else None,
+                overrides=overrides, date_overrides=date_overrides,
+                replace_saved_facets=override_saved_job_filters,
+                override_saved_score=override_saved_match_score,
+                at=datetime.now(timezone.utc),
+            )
+        except LookupError:
+            raise HTTPException(404, "Career profile not found") from None
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        if options["application_pipeline_status"] is not None and not profile_id:
+            raise HTTPException(422, "Application pipeline filtering requires a career profile")
+        if options["salary_min"] is not None and options["salary_max"] is not None \
+                and options["salary_min"] > options["salary_max"]:
+            raise HTTPException(422, "Minimum USD salary cannot exceed maximum for the selected pay period")
+        if options["salary_known_only"] and options["salary_unknown_allowed"]:
+            raise HTTPException(422, "Known-only salary and unknown-allowed salary are mutually exclusive")
         result_limit = 500 if sort == "application_priority" else limit
         database_sort = "score" if sort == "application_priority" else sort
-        excluded_company_ids = []
-        if profile_id and not include_blacklisted:
-            from services.matching.company_preferences import list_company_preferences
-            try:
-                excluded_company_ids = [
-                    item["company_id"]
-                    for item in list_company_preferences(store, profile_id)
-                    if item["status"] == "BLACKLISTED"
-                ]
-            except LookupError:
-                raise HTTPException(404, "Career profile not found") from None
-        visibility_filter = None
-        if profile_id and not include_dismissed:
-            from itertools import islice
-            from services.tracking.jobs import list_job_tracking
-
-            def visibility_filter(candidates):
-                # Read append-only tracking in bounded batches without consuming
-                # the result limit on dismissed jobs or scanning the full catalogue.
-                while batch := list(islice(candidates, 100)):
-                    tracking = list_job_tracking(store, profile_id, [row["id"] for row in batch])
-                    for row in batch:
-                        row["tracking"] = tracking[row["id"]]
-                        if row["tracking"]["disposition"] not in ("HIDDEN", "NOT_INTERESTED"):
-                            yield row
-
-        effective_search_criteria = search_profile["criteria"] if search_profile else None
-        if effective_search_criteria is not None and explicit_date_filter:
-            effective_search_criteria = {
-                **effective_search_criteria,
-                "date_window": "ANY",
-                "date_start": None,
-                "date_end": None,
-            }
-        rows = store.jobs(profile_id, q, remote_type, provider, database_sort, result_limit,
-                          title=title, company=company, location=location, ats_provider=ats_provider,
-                          salary_min=salary_min, salary_max=salary_max,
-                          salary_period=salary_period, salary_known_only=salary_known_only,
-                          salary_unknown_allowed=salary_unknown_allowed,
-                          min_match_score=effective_match_score, experience_level=experience_level,
-                          employment_type=employment_type,
-                          skill_id=skill_id,
-                          education_requirement=education_requirement,
-                          clearance_level=clearance_level,
-                          job_source_id=job_source_id,
-                          application_link_status=effective_application_link_status,
-                          application_pipeline_status=effective_application_pipeline_status,
-                          application_capability=effective_application_capability,
-                          posted_after=posted_after, posted_before=posted_before,
-                          exclude_company_ids=excluded_company_ids,
-                          search_criteria=effective_search_criteria,
-                          row_filter=visibility_filter)
-        if profile_id and include_dismissed:
+        rows = store.jobs(profile_id=profile_id, sort=database_sort, limit=result_limit, **options)
+        if profile_id and "row_filter" not in options:
             from services.tracking.jobs import list_job_tracking
             tracking = list_job_tracking(store, profile_id, [row["id"] for row in rows])
             for row in rows:
@@ -2224,6 +2167,17 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
             status = 409 if "already used for different content" in str(error) else 422
             raise HTTPException(status, str(error)) from None
 
+    @app.get("/profiles/{profile_id}/advisor/company-report")
+    def advisor_company_report_read(
+            profile_id: str,
+            start_date: date = Query(...),
+            end_date: date = Query(...)):
+        from services.tracking.advisor_company_report import advisor_company_report
+        try:
+            return advisor_company_report(store, profile_id, start_date, end_date)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+
     @app.get("/duplicate-reviews")
     def duplicate_reviews(state: str | None = Query(default=None, max_length=64)):
         return {"duplicate_reviews": list_duplicate_reviews(store, state)}
@@ -2235,6 +2189,18 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     @app.get("/applications")
     def applications(profile_id: str | None = None):
         rows = store.applications(profile_id)
+        terminal_application_states = {
+            "CONFIRMED", "EXTERNALLY_APPLIED", "FAILED", "CANCELLED",
+            "REJECTED", "DISCARDED",
+        }
+        pending_states = set(m.APPLICATION_STATES) - terminal_application_states
+        pending_statement = select(func.count()).select_from(m.applications).where(
+            m.applications.c.state.in_(pending_states))
+        if profile_id:
+            pending_statement = pending_statement.where(
+                m.applications.c.profile_id == profile_id)
+        with store.engine.connect() as connection:
+            pending_count = int(connection.execute(pending_statement).scalar_one())
         if profile_id:
             from services.tracking.applications import list_application_tracking
             tracking = list_application_tracking(store, profile_id, [row["id"] for row in rows])
@@ -2243,7 +2209,7 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
                 row["pipeline_status"] = value["status"]
                 row["pipeline_attribution"] = value["attribution"]
                 row["external_reports"] = value.get("external_reports", [])
-        return {"applications": rows}
+        return {"applications": rows, "pending_count": pending_count}
 
     @app.get("/profiles/{profile_id}/application-follow-up-drafts")
     def application_follow_up_drafts(
@@ -2696,17 +2662,18 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     @app.get("/operations")
     def operations(profile_id: str | None = None):
         from services.operations.progress import operation_public_record
+        operation_filters = ([operation_profile_scope(
+            profile_id, dialect_name=store.engine.dialect.name)] if profile_id else [])
         with store.engine.connect() as connection:
-            statement = select(m.operations)
-            if profile_id:
-                app_ids = select(m.applications.c.id).where(m.applications.c.profile_id == profile_id)
-                resume_ids = select(m.uploaded_resumes.c.id).where(m.uploaded_resumes.c.profile_id == profile_id)
-                statement = statement.where((m.operations.c.entity_id == profile_id)
-                    | m.operations.c.entity_id.in_(app_ids)
-                    | m.operations.c.entity_id.in_(resume_ids)
-                    | ((m.operations.c.kind == 'COMPANY_DISCOVER')
-                       & (m.operations.c.params['profile_id'].as_string() == profile_id)))
+            statement = select(m.operations).where(*operation_filters)
             recent = list(connection.execute(statement.order_by(m.operations.c.updated_at.desc()).limit(100)).mappings())
+            queue_counts = connection.execute(
+                select(m.operations.c.state, func.count())
+                .where(*operation_filters)
+                .where(m.operations.c.state.in_(("QUEUED", "RUNNING")))
+                .group_by(m.operations.c.state)
+            ).all()
+            queue_counts = {state: int(count) for state, count in queue_counts}
             # Recovery must remain reachable even after unrelated history grows.
             # Reuse the same profile fence and public serializer for held rows.
             held = connection.execute(statement.where(m.operations.c.kind == 'MANUAL_AUTH',
@@ -2715,20 +2682,20 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
                     m.operations.c.updated_at.desc())).mappings()
             seen = {row['id'] for row in recent}
             recent.extend(row for row in held if row['id'] not in seen)
-            return {"operations": [operation_public_record(row) for row in recent]}
+            queued = queue_counts.get("QUEUED", 0)
+            running = queue_counts.get("RUNNING", 0)
+            return {
+                "operations": [operation_public_record(row) for row in recent],
+                "queue_depth": {"queued": queued, "running": running, "total": queued + running},
+            }
 
     @app.get("/operations/dead-letter-queue")
     def dead_letter_queue(profile_id: str | None = None):
         from services.operations.progress import operation_public_record
         statement = select(m.operations).where(m.operations.c.state == "DEAD_LETTERED")
         if profile_id:
-            app_ids = select(m.applications.c.id).where(m.applications.c.profile_id == profile_id)
-            resume_ids = select(m.uploaded_resumes.c.id).where(m.uploaded_resumes.c.profile_id == profile_id)
-            statement = statement.where((m.operations.c.entity_id == profile_id)
-                | m.operations.c.entity_id.in_(app_ids)
-                | m.operations.c.entity_id.in_(resume_ids)
-                | ((m.operations.c.kind == 'COMPANY_DISCOVER')
-                   & (m.operations.c.params['profile_id'].as_string() == profile_id)))
+            statement = statement.where(operation_profile_scope(
+                profile_id, dialect_name=store.engine.dialect.name))
         with store.engine.connect() as connection:
             rows = list(connection.execute(statement.add_columns(func.count().over().label("queue_count")).order_by(
                 m.operations.c.dead_lettered_at.desc().nullslast(), m.operations.c.updated_at.desc()).limit(100)).mappings())

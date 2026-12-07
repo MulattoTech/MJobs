@@ -7,18 +7,20 @@ const navigationSource = readFileSync(new URL('./navigation.tsx', import.meta.ur
 const indexSource = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 describe('web entrypoint characterization', () => {
-  it('keeps the existing primary navigation order, labels, and titles', () => {
+  it('keeps the requirement primary navigation order, labels, and titles', () => {
     expect(MAIN_TABS.map(tab => [tab, tabTitle(tab)])).toEqual([
+      ['Dashboard', 'Your opportunities at a glance.'],
       ['Jobs', 'Find your next opportunity.'],
-      ['Pipeline', 'Move opportunities forward.'],
-      ['Profile', 'Your experience, in your words.'],
-      ['Career Stories', 'Build reusable career stories.'],
-      ['Learning', 'Understand your matches.'],
-      ['Sources', 'Choose where to look.'],
-      ['Applications', 'Every application, accounted for.'],
+      ['Saved Searches', 'Manage reusable job searches.'],
+      ['Companies', 'Explore company sources.'],
+      ['Applications', 'Track application progress.'],
       ['Review Queue', 'Review application blockers.'],
-      ['AI Settings', 'Choose models by task.'],
-      ['Activity', 'See what is happening.'],
+      ['Documents', 'Review and manage your saved documents.'],
+      ['Automation', 'See automation at a glance.'],
+      ['Sources', 'Choose where to look.'],
+      ['Analytics', 'Understand your activity and outcomes.'],
+      ['Settings', 'Configure workspace settings.'],
+      ['Diagnostics', 'Review recorded failures and recovery options.'],
     ]);
   });
 
@@ -53,6 +55,23 @@ describe('web entrypoint characterization', () => {
     expect(mainSource).toMatch(
       /function setTab\(next:Tab\) \{\s*\+\+navigationSequence\.current;\s*\+\+appSequence\.current;\s*setApplicationLoading\(null\);\s*applicationRestoreProfile\.current=profileRef\.current;\s*setTabState\(next\);\s*\}/,
     );
+  });
+
+  it('passes current Jobs visibility choices into comparison scope validation', () => {
+    expect(mainSource).toMatch(
+      /jobComparisonClient\.compare\(\s*request\.profile_id,\s*request\.search_profile_id,\s*request\.job_ids,\s*\{include_dismissed:showDismissed,include_blacklisted:showBlacklisted\},\s*\)/,
+    );
+  });
+
+  it('keeps any-title saved searches editable and unchanged on save', () => {
+    expect(mainSource).toContain('required={!editingSearchId}');
+    expect(mainSource).toContain("const titles=existingTitles&&searchTitles===existingTitles.join('\\n')");
+  });
+
+  it('keeps Jobs-filter snapshots view-only for collection and resume controls', () => {
+    expect(mainSource).toContain('return search?.criteria.job_filters!=null;');
+    expect(mainSource).toContain('viewOnly?<p className="muted">Shows jobs already in this workspace.</p>:<>');
+    expect(mainSource).toContain('{!viewOnly&&<>');
   });
 
   it('keeps the document root and startup initialization order', () => {
