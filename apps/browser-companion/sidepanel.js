@@ -38,6 +38,7 @@ let matchState = 'NOT_CHECKED';
 let connectionRevision = 0;
 let contactRevision = 0;
 let contactScope = null;
+let captureRevision = 0;
 
 function setStatus(message) {
   status.textContent = message;
@@ -198,11 +199,21 @@ function readCaptureForm() {
 }
 
 function invalidateMatch() {
+  captureRevision += 1;
   matchState = 'NOT_CHECKED';
   matchButton.disabled = false;
   saveButton.disabled = true;
   saveButton.textContent = 'Save reviewed capture to MJobs';
   resolution.textContent = 'Review the captured fields, then check MJobs for an existing canonical job.';
+}
+
+function currentCaptureScope() {
+  return { revision: captureRevision, connection: connectionRevision, origin: backendOrigin, profileId: selectedProfileId() };
+}
+
+function captureScopeIsCurrent(scope) {
+  return scope.revision === captureRevision && scope.connection === connectionRevision
+    && scope.origin === backendOrigin && scope.profileId === selectedProfileId();
 }
 
 function installCapture(captured) {
@@ -394,6 +405,7 @@ async function connect() {
   loadContactButton.disabled = true;
   resetContactReview();
   byId('materials-summary').textContent = 'Connect and choose a profile to check current materials.';
+  if (capture) invalidateMatch();
   setStatus('Requesting local backend access…');
   const granted = await chrome.permissions.request({ origins: [hostPattern(candidate)] });
   if (revision !== connectionRevision) return;
@@ -442,6 +454,7 @@ async function findExistingJob() {
     setStatus('Connect to MJobs and capture a page first.');
     return;
   }
+  const scope = currentCaptureScope();
   matchButton.disabled = true;
   saveButton.disabled = true;
   matchState = 'CHECKING';
@@ -450,6 +463,7 @@ async function findExistingJob() {
     const current = readCaptureForm();
     const query = new URLSearchParams({ title: current.title.trim(), company: current.company.trim(), limit: '500' });
     const result = await apiRequest(`/jobs?${query.toString()}`);
+    if (!captureScopeIsCurrent(scope)) return;
     const resolved = core.resolveCanonicalJob(current, result.jobs);
     matchState = resolved.status;
     if (resolved.status === 'MATCH') {
@@ -465,6 +479,7 @@ async function findExistingJob() {
     matchButton.disabled = false;
     setStatus('Canonical job check complete.');
   } catch {
+    if (!captureScopeIsCurrent(scope)) return;
     matchState = 'ERROR';
     matchButton.disabled = false;
     saveButton.disabled = true;
@@ -475,33 +490,43 @@ async function findExistingJob() {
 
 async function saveCapture() {
   if (!capture || !backendOrigin || matchState !== 'NONE') return;
+  const scope = currentCaptureScope();
+  const reviewedCapture = readCaptureForm();
   saveButton.disabled = true;
   try {
-    let payload = core.createManualCapturePayload(readCaptureForm(), selectedProfileId(), captureRequestId);
-    const fingerprintData = { ...payload };
+    let requestId = captureRequestId;
+    let payload = core.createManualCapturePayload(reviewedCapture, scope.profileId, requestId);
+    const fingerprintData = { ...payload, backendOrigin: scope.origin };
     delete fingerprintData.request_id;
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(fingerprintData)));
+    if (!captureScopeIsCurrent(scope)) return;
     const fingerprint = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
     const pending = (await chrome.storage.session.get('pendingCapture')).pendingCapture;
+    if (!captureScopeIsCurrent(scope)) return;
     if (pending && pending.fingerprint === fingerprint && typeof pending.requestId === 'string') {
-      captureRequestId = pending.requestId;
+      requestId = pending.requestId;
     } else {
-      captureRequestId = crypto.randomUUID();
-      await chrome.storage.session.set({ pendingCapture: { fingerprint, requestId: captureRequestId } });
+      requestId = crypto.randomUUID();
+      await chrome.storage.session.set({ pendingCapture: { fingerprint, requestId } });
+      if (!captureScopeIsCurrent(scope)) return;
     }
-    payload = core.createManualCapturePayload(readCaptureForm(), selectedProfileId(), captureRequestId);
+    captureRequestId = requestId;
+    payload = core.createManualCapturePayload(reviewedCapture, scope.profileId, requestId);
     const result = await apiRequest('/jobs/manual', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
+    if (!captureScopeIsCurrent(scope)) return;
     const job = result.job;
     if (!job || typeof job.id !== 'string') throw new Error('The MJobs capture response was invalid.');
     await chrome.storage.session.remove('pendingCapture');
+    if (!captureScopeIsCurrent(scope)) return;
     resolution.textContent = `${result.created ? 'Saved' : 'Already saved'} as canonical MJobs job ${job.id}: ${job.title} · ${job.company || 'Company unverified'}. Page content remains untrusted and no employer page was fetched.`;
     setStatus('Capture saved to MJobs. No application was prepared or submitted.');
     saveButton.textContent = 'Capture saved';
   } catch (error) {
+    if (!captureScopeIsCurrent(scope)) return;
     saveButton.disabled = false;
     setStatus(error && error.message.startsWith('Review a title')
       ? error.message
@@ -518,6 +543,7 @@ saveButton.addEventListener('click', () => { void saveCapture(); });
 profileSelect.addEventListener('change', () => {
   void chrome.storage.local.set({ profileId: selectedProfileId() });
   resetContactReview();
+  if (capture) invalidateMatch();
   loadContactButton.disabled = !selectedProfileId();
   void loadMaterials();
 });

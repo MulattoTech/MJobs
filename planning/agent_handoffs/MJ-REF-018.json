@@ -1,25 +1,25 @@
 {
   "schema_version": 1,
   "task_id": "MJ-REF-018",
-  "objective": "Preserve unpublished contact-fill source and qualify backend/profile/tab freshness before any contact value is used.",
+  "objective": "Preserve unpublished contact-fill source and prevent stale backend/profile/page/capture data from authorizing writes.",
   "owner": "ChatGPT-Web recovery reviewer",
   "branch": "recovery/mjobs-149-browser-companion",
-  "head_sha": "c2c4ef01a106aad731bf47e0deac83cc35d6e6f5",
+  "head_sha": "fa8da9a7c6c200800631859bd6f33e9f4044bea8",
   "routing_state": "VERIFY",
-  "next_action": "Independent non-author review of the recovered branch, followed by required hosted checks and serialized protected integration. Update the PR description to cover contact fill and its qualification limits.",
-  "created_at": "2026-12-07T15:18:21.993809+00:00",
+  "next_action": "Independent review of the contact and capture scope fixes, followed by protected hosted checks and serialized integration.",
+  "created_at": "2026-12-07T15:24:04.495626+00:00",
   "requirements": [],
   "tests": [
     {
-      "command": "18 Node tests; 3 package/capture API tests; 1 Chromium real-DOM fixture with synthetic profiles and mocked extension permission APIs; unpacked build and six-file ZIP. Six new contact-safety regressions failed against the preserved implementation before repair. Final committed-head checks follow this checkpoint.",
+      "command": "24 Node tests after contact and canonical-lookup scope repairs. Four capture/save regressions failed first against the prior implementation. Prior same-branch package/API 3, Chromium real-DOM fixture 1, build and six-file package passed; exact final-head reruns follow.",
       "result": "PASS"
     },
     {
-      "command": "Live Chrome/Edge unpacked-install permissions and real employer pages: NOT_RUN. No live extension install or external application submission was performed.",
+      "command": "Live Chrome/Edge extension install and real employer pages: NOT_RUN. The DOM fixture mocks extension permission APIs and uses synthetic profiles. No external application submission.",
       "result": "NOT_RUN"
     }
   ],
   "blockers": [
-    "Independent review and protected hosted checks pending; canonical acceptance remains unchanged."
+    "Independent review and protected hosted checks remain pending; canonical acceptance unchanged."
   ]
 }

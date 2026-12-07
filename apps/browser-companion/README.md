@@ -43,6 +43,8 @@ Changing the backend or selected profile clears contact values and selections. C
 
 Inputs need a supported standard contact token and a real associated label or ARIA label. Existing values, disabled/read-only/invisible inputs, unsupported controls, unlabeled fields, oversized prompt contexts, and recognized sensitive/legal or third-party-contact prompts are skipped. Unknown custom widgets remain manual.
 
+Canonical lookup results are also tied to the capture, backend, and profile revision. Editing or replacing a capture, reconnecting, or changing the profile invalidates the prior lookup. Capture save retains the reviewed payload and destination across its hash/session-storage awaits; a changed scope cancels the pending write before the POST. Retry fingerprints include the backend origin.
+
 ## Qualification scope
 
 The Node tests cover delayed profile responses, reconnects, profile changes during tab lookup, page navigation, active-tab changes, and sensitive or ambiguous field contexts. The Chromium browser fixture exercises the actual side-panel DOM and native input setters with synthetic profiles and an owned form; its extension permission APIs are explicitly mocked. It proves selected-only values, no form submit or external request in the fixture, and no contact persistence. Live Chrome/Edge unpacked-install permissions and real employer pages remain separate NOT_RUN checks; these automated checks do not promote canonical acceptance.

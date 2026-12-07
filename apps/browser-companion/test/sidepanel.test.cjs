@@ -405,3 +405,88 @@ test('a hidden tab cannot receive a contact write after the final active-tab che
   assert.equal(email.value, '');
   assert.deepEqual(email.events, []);
 });
+
+for (const outcome of ['NONE', 'MATCH']) {
+  test(`editing a capture invalidates a pending ${outcome} canonical lookup`, async () => {
+    const lookup = deferred();
+    const ordinary = contactResponse();
+    const harness = createHarness({ fetchResponse: (url, options) => String(url).includes('/jobs?')
+      ? lookup.promise : ordinary(url, options) });
+    await connectAndSelect(harness);
+    await harness.context.captureCurrentPage();
+    const pending = harness.context.findExistingJob();
+    harness.elements.get('job-title').value = 'Another reviewed role';
+    harness.elements.get('job-title').listeners.input();
+    const afterEdit = harness.elements.get('resolution-result').textContent;
+    lookup.resolve({ ok: true, status: 200, json: async () => ({ jobs: outcome === 'NONE' ? [] : [
+      { id: 'old-match', title: 'Systems Engineer', company: 'Example Employer' },
+    ] }) });
+    await pending;
+    assert.equal(harness.elements.get('resolution-result').textContent, afterEdit);
+    assert.equal(harness.elements.get('save-button').disabled, true);
+    await harness.context.saveCapture();
+    assert.equal(harness.calls.fetch.some(([url]) => String(url).endsWith('/jobs/manual')), false);
+  });
+}
+
+test('a reconnect cannot reuse the old backend canonical lookup', async () => {
+  const lookup = deferred();
+  const ordinary = contactResponse();
+  const harness = createHarness({ fetchResponse: (url, options) => String(url).includes('/jobs?')
+    ? lookup.promise : ordinary(url, options) });
+  await connectAndSelect(harness);
+  await harness.context.captureCurrentPage();
+  const pending = harness.context.findExistingJob();
+  harness.elements.get('backend-origin').value = 'http://127.0.0.1:8001';
+  await connectAndSelect(harness);
+  const afterReconnect = harness.elements.get('resolution-result').textContent;
+  lookup.resolve({ ok: true, status: 200, json: async () => ({ jobs: [] }) });
+  await pending;
+  assert.equal(harness.elements.get('resolution-result').textContent, afterReconnect);
+  assert.equal(harness.elements.get('save-button').disabled, true);
+  await harness.context.saveCapture();
+  assert.equal(harness.calls.fetch.some(([url]) => String(url).endsWith('/jobs/manual')), false);
+});
+
+for (const transition of ['profile', 'replacement capture']) {
+  test(`a pending canonical lookup cannot cross a ${transition} change`, async () => {
+    const lookup = deferred();
+    const ordinary = contactResponse();
+    const harness = createHarness({ fetchResponse: (url, options) => String(url).includes('/jobs?')
+      ? lookup.promise : ordinary(url, options) });
+    await connectAndSelect(harness);
+    await harness.context.captureCurrentPage();
+    const pending = harness.context.findExistingJob();
+    if (transition === 'profile') {
+      harness.elements.get('profile-select').value = 'profile-2';
+      harness.elements.get('profile-select').listeners.change();
+    } else {
+      harness.context.installCapture({ title: 'Replacement role', company: 'Another employer',
+        description: 'Reviewed replacement', location: '', applicationUrl: '',
+        pageUrl: 'https://another.example.test/role', extractionSource: 'USER_SELECTED_TEXT' });
+    }
+    const expected = harness.elements.get('resolution-result').textContent;
+    lookup.resolve({ ok: true, status: 200, json: async () => ({ jobs: [] }) });
+    await pending;
+    assert.equal(harness.elements.get('resolution-result').textContent, expected);
+    assert.equal(harness.elements.get('save-button').disabled, true);
+  });
+}
+
+test('a profile change while preparing a capture save cannot change its POST destination', async () => {
+  const ordinary = contactResponse();
+  const harness = createHarness({ fetchResponse: (url, options) => String(url).includes('/jobs?')
+    ? Promise.resolve({ ok: true, status: 200, json: async () => ({ jobs: [] }) }) : ordinary(url, options) });
+  await connectAndSelect(harness);
+  await harness.context.captureCurrentPage();
+  await harness.context.findExistingJob();
+  const digest = deferred();
+  harness.context.crypto = { randomUUID: () => webcrypto.randomUUID(), subtle: { digest: () => digest.promise } };
+  const pending = harness.context.saveCapture();
+  harness.elements.get('profile-select').value = 'profile-2';
+  harness.elements.get('profile-select').listeners.change();
+  digest.resolve(new Uint8Array(32).buffer);
+  await pending;
+  assert.equal(harness.calls.fetch.some(([url]) => String(url).endsWith('/jobs/manual')), false);
+  assert.equal(harness.elements.get('save-button').disabled, true);
+});
