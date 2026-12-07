@@ -49,35 +49,13 @@ jobs:
           python -m tools.ci.coverage_gate --kind backend --report outputs/ci/backend-coverage.json --output outputs/ci/backend-coverage-gate.json
       - name: Enforce provider-task prompt/schema fixture matrix (offline)
         run: python -m tools.ci.provider_task_matrix --output outputs/ci/provider-task-matrix.json
-      - name: Compare canonical acceptance sources
-        id: acceptance
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          EVENT_HEAD_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            git fetch --no-tags --depth=1 origin main
-            BASE_SHA="$(git rev-parse FETCH_HEAD)"
-          else
-            BASE_SHA="$EVENT_BASE_SHA"
-            if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "CI could not determine its comparison base; refusing to skip dashboard validation." >&2
-              exit 1
-            fi
-            git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          fi
-          python -m tools.ci.acceptance_source_diff --base "$BASE_SHA" --head "$EVENT_HEAD_SHA" --github-output "$GITHUB_OUTPUT"
       - name: Validate acceptance catalogues and contribution skills
         run: |
           python -m tools.verification.agent_skills
           python -m tools.verification.catalogue
           python -m tools.verification.progress validate
+          python -m tools.verification.progress_dashboard --check
           python -m tools.verification.reference_provenance
-      - name: Validate generated progress views after acceptance changes
-        if: steps.acceptance.outputs.changed == 'true'
-        run: python -m tools.verification.progress_dashboard --check
       - name: Test summary
         if: always()
         run: python -m tools.ci.test_summary outputs/ci/unit.xml

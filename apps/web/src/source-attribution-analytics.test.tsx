@@ -71,4 +71,33 @@ describe('source attribution analytics view', () => {
     expect(container.textContent).toContain('A saved state does not confirm external submission.');
     expect(container.textContent).not.toContain('secret-endpoint');
   });
+
+  it('keeps the current profile route when an aborted earlier read finishes late', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const pending: Array<(response: Response) => void> = [];
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(
+      () => new Promise<Response>(resolve => pending.push(resolve)),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+
+    await act(async () => { root!.render(<SourceAttributionAnalytics profileId="profile / one" />); });
+    await act(async () => { root!.render(<SourceAttributionAnalytics profileId="other-profile" />); });
+    expect(pending).toHaveLength(2);
+    expect((fetcher.mock.calls[0][1]!.signal as AbortSignal).aborted).toBe(true);
+
+    const current = {
+      ...result, profile_id: 'other-profile',
+      jobs: [{ ...result.jobs[0], application_source: { source: 'Alpha Board', application_state: 'PREPARED' } }],
+    };
+    await act(async () => { pending[1](Response.json(current)); });
+    expect(container.textContent).toContain('Alpha Board · saved state PREPARED');
+
+    // Cancellation is best effort once a response has already resolved.
+    await act(async () => { pending[0](Response.json(result)); });
+    expect(container.textContent).toContain('Alpha Board · saved state PREPARED');
+    expect(container.textContent).not.toContain('Beta Board · saved state PREPARED');
+  });
 });

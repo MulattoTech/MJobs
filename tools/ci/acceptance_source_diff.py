@@ -1,4 +1,4 @@
-"""Detect changes to the canonical acceptance matrices for conditional CI checks."""
+"""Report canonical matrix changes; never select or skip mandatory verification."""
 from __future__ import annotations
 
 import argparse

@@ -45,7 +45,7 @@ class ChangedFileVerificationTests(unittest.TestCase):
         displays = [check["display"] for check in plan["checks"]]
         self.assertIn("python -m tools.verification.catalogue", displays)
         self.assertIn("python -m tools.verification.progress validate", displays)
-        self.assertNotIn("python -m tools.verification.progress_dashboard --check", displays)
+        self.assertIn("python -m tools.verification.progress_dashboard --check", displays)
         self.assertIn(
             "python -m pytest -q tests/unit/test_agent_context.py tests/unit/test_agent_context_child_ids.py",
             displays,
@@ -53,18 +53,21 @@ class ChangedFileVerificationTests(unittest.TestCase):
         self.assertEqual(plan["profile"], "focused")
         self.assertFalse(plan["recommend_full_verification"])
 
-    def test_dashboard_freshness_is_only_checked_for_acceptance_authority_changes(self):
+    def test_dashboard_freshness_is_not_skipped_for_non_acceptance_changes(self):
         dashboard_check = "python -m tools.verification.progress_dashboard --check"
-        for path, expected in (
-            ("planning/CAPABILITY_MATRIX.json", True),
-            ("planning/REFERENCE_GAP_MATRIX.json", True),
-            ("planning/IMPLEMENTATION_STATE.json", False),
-            (".github/workflows/ci.yml", False),
+        for path in (
+            "planning/CAPABILITY_MATRIX.json",
+            "planning/REFERENCE_GAP_MATRIX.json",
+            "planning/IMPLEMENTATION_STATE.json",
+            ".github/workflows/ci.yml",
+            "docs/PROGRESS_DASHBOARD.md",
+            "docs/PROGRESS_CARD.json",
+            "tools/verification/progress_dashboard.py",
         ):
             with self.subTest(path=path):
                 plan = build_verification_plan(self.root, [path])
                 displays = [check["display"] for check in plan["checks"]]
-                self.assertEqual(dashboard_check in displays, expected)
+                self.assertIn(dashboard_check, displays)
 
     def test_frontend_source_uses_matching_test_and_shared_quality_checks(self):
         (self.root / "apps").mkdir()

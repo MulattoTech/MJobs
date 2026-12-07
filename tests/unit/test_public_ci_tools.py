@@ -149,56 +149,58 @@ class PublicCITests(unittest.TestCase):
         self.assertEqual(check_workflows(self.root), [])
 
     def write_acceptance_dashboard_workflow(
-        self, *, include_detector=True, condition=True, write_output=True,
+        self, *, include_check=True, condition=False, continue_on_error=False,
     ):
         folder = self.root / '.github/workflows'
         folder.mkdir(parents=True, exist_ok=True)
         steps = []
-        if include_detector:
-            output = ' --github-output "$GITHUB_OUTPUT"' if write_output else ''
-            steps.append(
-                '      - id: acceptance\n'
-                '        run: python -m tools.ci.acceptance_source_diff '
-                f'--base "$BASE_SHA" --head "$HEAD_SHA"{output}\n'
-            )
-        if condition:
-            steps.append(
-                '      - if: steps.acceptance.outputs.changed == \'true\'\n'
-                '        run: python -m tools.verification.progress_dashboard --check\n'
-            )
-        else:
-            steps.append(
-                '      - run: python -m tools.verification.progress_dashboard --check\n'
-            )
+        if include_check:
+            step = '      - name: Validate generated progress\n'
+            if condition:
+                step += "        if: steps.acceptance.outputs.changed == 'true'\n"
+            if continue_on_error:
+                step += '        continue-on-error: true\n'
+            step += '        run: python -m tools.verification.progress_dashboard --check\n'
+            steps.append(step)
         (folder / 'ci.yml').write_text(
             'jobs:\n  python:\n    steps:\n' + ''.join(steps), encoding='utf-8'
         )
 
-    def test_dashboard_freshness_workflow_gate_requires_acceptance_diff_output(self):
+    def test_dashboard_freshness_workflow_gate_accepts_unconditional_check(self):
         self.write_acceptance_dashboard_workflow()
 
         self.assertEqual(check_acceptance_dashboard_gate(self.root), [])
 
-    def test_dashboard_freshness_workflow_gate_rejects_missing_detector(self):
-        self.write_acceptance_dashboard_workflow(include_detector=False)
+    def test_dashboard_freshness_workflow_gate_rejects_missing_check(self):
+        self.write_acceptance_dashboard_workflow(include_check=False)
+
+        self.assertTrue(check_acceptance_dashboard_gate(self.root))
+
+    def test_dashboard_gate_rejects_conditional_skipping_of_generated_view_validation(self):
+        # A generated dashboard/card edit can be stale without changing either
+        # canonical matrix. The mandatory verifier cannot be selected by that diff.
+        self.write_acceptance_dashboard_workflow(condition=True)
 
         errors = check_acceptance_dashboard_gate(self.root)
 
-        self.assertTrue(any('acceptance-source detector' in error for error in errors), errors)
+        self.assertTrue(errors, "The mandatory dashboard check must not be skipped")
 
-    def test_dashboard_freshness_workflow_gate_requires_detector_output(self):
-        self.write_acceptance_dashboard_workflow(write_output=False)
-
-        errors = check_acceptance_dashboard_gate(self.root)
-
-        self.assertTrue(any('write its GitHub output' in error for error in errors), errors)
-
-    def test_dashboard_freshness_workflow_gate_rejects_unconditional_check(self):
-        self.write_acceptance_dashboard_workflow(condition=False)
+    def test_dashboard_freshness_failure_must_not_be_ignored(self):
+        self.write_acceptance_dashboard_workflow(continue_on_error=True)
 
         errors = check_acceptance_dashboard_gate(self.root)
 
-        self.assertTrue(any('must be conditional' in error for error in errors), errors)
+        self.assertTrue(any('must fail CI' in error for error in errors), errors)
+
+    def test_printing_dashboard_command_does_not_count_as_verification(self):
+        self.write_acceptance_dashboard_workflow()
+        path = self.root / '.github/workflows/ci.yml'
+        path.write_text(path.read_text(encoding='utf-8').replace(
+            'run: python -m tools.verification.progress_dashboard --check',
+            'run: echo python -m tools.verification.progress_dashboard --check',
+        ), encoding='utf-8')
+
+        self.assertTrue(check_acceptance_dashboard_gate(self.root))
 
     def write_required_ci_contract(self):
         workflows = self.root / '.github/workflows'

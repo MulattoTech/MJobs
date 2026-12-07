@@ -48,7 +48,7 @@ class AcceptanceSourceDiffTests(unittest.TestCase):
         git(self.root, "commit", "-qm", message)
         return git(self.root, "rev-parse", "HEAD")
 
-    def test_non_acceptance_progress_changes_do_not_trigger_dashboard_check(self):
+    def test_non_matrix_changes_report_no_acceptance_matrix_diff(self):
         (self.root / "planning/IMPLEMENTATION_STATE.json").write_text(
             "milestone advanced\n", encoding="utf-8"
         )
@@ -58,7 +58,7 @@ class AcceptanceSourceDiffTests(unittest.TestCase):
 
         self.assertEqual(changed_acceptance_sources(self.root, self.base, head), [])
 
-    def test_each_authoritative_acceptance_matrix_triggers_dashboard_check(self):
+    def test_each_authoritative_acceptance_matrix_is_reported(self):
         for path in ACCEPTANCE_SOURCE_PATHS:
             with self.subTest(path=path):
                 target = self.root / path
@@ -67,7 +67,7 @@ class AcceptanceSourceDiffTests(unittest.TestCase):
 
                 self.assertIn(path, changed_acceptance_sources(self.root, self.base, head))
 
-    def test_deleting_an_acceptance_matrix_triggers_dashboard_check(self):
+    def test_deleting_an_acceptance_matrix_is_reported(self):
         path = "planning/REFERENCE_GAP_MATRIX.json"
         (self.root / path).unlink()
         head = self.commit("remove acceptance matrix")

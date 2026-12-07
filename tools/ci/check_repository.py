@@ -330,7 +330,7 @@ def check_required_ci(root: Path) -> list[str]:
 
 
 def check_acceptance_dashboard_gate(root: Path) -> list[str]:
-    """Require dashboard freshness validation only after canonical acceptance changes."""
+    """Keep generated progress validation mandatory, independent of path diffs."""
     path = root / '.github/workflows/ci.yml'
     try:
         doc = yaml.load(path.read_text('utf-8'), Loader=yaml.BaseLoader)
@@ -342,37 +342,20 @@ def check_acceptance_dashboard_gate(root: Path) -> list[str]:
     if not isinstance(steps, list):
         return ['ci.yml: Python steps must be a list for acceptance dashboard gate']
 
-    detector_indexes = [
-        index for index, step in enumerate(steps)
+    command = 'python -m tools.verification.progress_dashboard --check'
+    dashboard_steps = [
+        step for step in steps
         if isinstance(step, dict)
-        and step.get('id') == 'acceptance'
-        and 'python -m tools.ci.acceptance_source_diff' in str(step.get('run', ''))
+        and command in [line.strip() for line in str(step.get('run', '')).splitlines()]
     ]
-    if len(detector_indexes) != 1:
-        return ['ci.yml: missing unique acceptance-source detector step']
-    detector_step = steps[detector_indexes[0]]
-    detector_run = str(detector_step.get('run', ''))
-    if not all(marker in detector_run for marker in (
-        '--base', '--head', '--github-output "$GITHUB_OUTPUT"',
-    )):
-        return ['ci.yml: acceptance-source detector must compare commits and write its GitHub output']
-
-    dashboard_indexes = [
-        index for index, step in enumerate(steps)
-        if isinstance(step, dict)
-        and 'python -m tools.verification.progress_dashboard --check'
-        in str(step.get('run', ''))
-    ]
-    if len(dashboard_indexes) != 1:
-        return ['ci.yml: missing unique progress dashboard freshness step']
-
-    detector_index, dashboard_index = detector_indexes[0], dashboard_indexes[0]
-    dashboard_step = steps[dashboard_index]
-    if detector_index >= dashboard_index:
-        return ['ci.yml: acceptance-source detector must precede dashboard freshness step']
-    condition = dashboard_step.get('if')
-    if not isinstance(condition, str) or condition.strip() != "steps.acceptance.outputs.changed == 'true'":
-        return ['ci.yml: progress dashboard freshness check must be conditional on acceptance changes']
+    if len(dashboard_steps) != 1:
+        return ['ci.yml: missing unique progress dashboard freshness command']
+    dashboard_step = dashboard_steps[0]
+    if dashboard_step.get('if') is not None or python_job.get('if') is not None:
+        return ['ci.yml: progress dashboard freshness check must be unconditional']
+    if any(step.get('continue-on-error') not in (None, False, 'false')
+           for step in (python_job, dashboard_step)):
+        return ['ci.yml: progress dashboard freshness failure must fail CI']
     return []
 
 
