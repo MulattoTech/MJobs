@@ -5,7 +5,7 @@
   "source_commit": "0a45c638a5c8d0cc9ac8f7bcc2a75e1e2e724a81",
   "protected_base": "282fb9d55f576a38e7fa573a8161e0996edc2d30",
   "source_reviews": "All original sources and repair descendants received independent review; original commit ancestry is retained.",
-  "status": "COMBINED_QUALIFICATION_PENDING",
+  "status": "LOCAL_QUALIFIED_HOSTED_CHECKS_PENDING",
   "original_pull_requests": [
     {
       "pull_request": 1151,
@@ -237,5 +237,57 @@
     "Final combined Python, web and connected-browser suites are pending at this checkpoint.",
     "All protected hosted checks and unresolved-thread checks are required on the published candidate.",
     "Scope review and integration do not promote overall requirement acceptance."
-  ]
+  ],
+  "qualified_functional_source_commit": "07bf88b41fbf400097d124a8825aba9c092a4ba6",
+  "qualified_at": "2026-12-07T16:56:56.216Z",
+  "combined_qualification": {
+    "backend_initial": {
+      "passed": 715,
+      "subtests_passed": 474,
+      "skipped": 14,
+      "failures": 1,
+      "diagnosis": "Missing generated browser-companion ZIP in the isolated checkout"
+    },
+    "companion_build_followup": {
+      "node_tests_passed": 24,
+      "contract_tests_passed": 2,
+      "source_change_required": false
+    },
+    "web_final": {
+      "passed": 1572,
+      "files": 185,
+      "production_build": "PASS"
+    },
+    "browser_initial": {
+      "passed": 111,
+      "failed": 4,
+      "subtests_passed": 9
+    },
+    "browser_remediation": {
+      "passed": 7,
+      "subtests_passed": 2,
+      "resolved_all_four_initial_failures": true,
+      "changes": [
+        "Current Applications heading",
+        "Explicit owned-origin SSE outage exercises real HTTP fallback; callback delivery is awaited",
+        "Selected USER_CHOICE route enables preparation and dispatches THIS_ROUTE",
+        "Saved-match fixture uses real current-evidence writer; stale409 and all isolation/write assertions remain"
+      ]
+    },
+    "schema_composition": {
+      "focused_tests_passed": 18,
+      "merge_revision": "20261207dr01",
+      "preserved": [
+        "profiles",
+        "resume outcome records",
+        "both original downgrade refusal guards"
+      ]
+    },
+    "independent_source_reviews": [
+      "540bb2b6bf5c938c7fa9451df162b7c25a0bf7f4",
+      "6373a5d576371044b1cb46fc1e0fd89d10a6f6bc"
+    ],
+    "protected_hosted_checks": "PENDING"
+  },
+  "acceptance_limit": "Integration qualification does not promote PARTIAL/NOT_RUN acceptance or claim live Gmail, employer submissions, or paid-provider qualification."
 }

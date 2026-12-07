@@ -64,7 +64,7 @@ class FleetT11OperationRecoveryProgressBrowserTests(unittest.TestCase):
                             route.fulfill(status=503, content_type="application/json",
                                           body='{"error":"SYNTHETIC_STREAM_UNAVAILABLE"}')
 
-                        context.route("**/operations/progress/events", unavailable_stream)
+                        context.route(f"{origin}/profiles/*/operations/progress/events", unavailable_stream)
                         page = context.new_page()
                         page.set_default_timeout(10000)
                         page.add_init_script("localStorage.setItem('mjobs-profile', 'fixture')")

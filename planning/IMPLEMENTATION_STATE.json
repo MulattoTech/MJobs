@@ -15,9 +15,9 @@
   "current_objective": "Finish and qualify existing MJobs work, integrate reviewed source into protected main, preserve sessions and private state, then consolidate verified source folders for user cleanup.",
   "status": "PARTIAL",
   "current_task": {
-    "status": "INTEGRATION_QUALIFICATION",
+    "status": "PROTECTED_INTEGRATION_PENDING",
     "branch": "drain/20261207-batch05",
-    "source_commit": "0a45c638a5c8d0cc9ac8f7bcc2a75e1e2e724a81",
+    "source_commit": "07bf88b41fbf400097d124a8825aba9c092a4ba6",
     "original_pull_requests": [
       1151,
       1002,
@@ -56,7 +56,7 @@
       1136
     ],
     "evidence": "docs/evidence/2026-12-07-board-drain-final-pr-cohort.json",
-    "next_action": "Qualify combined behavior, resolve findings, publish through protected GitHub checks, and finish remaining preserved unpublished source recovery."
+    "next_action": "Publish the qualified35-PR integration, pass required hosted checks, merge to main, then finish preserved-source recovery and verified consolidation."
   },
   "completed_capabilities": [
     "Control plane reconciled with existing GitHub history",
@@ -886,7 +886,7 @@
     "guide": "docs/USER_TESTING.md",
     "independent_review": "docs/evidence/2026-09-30-mvp-independent-verification.json"
   },
-  "last_implementation_commit": "0a45c638a5c8d0cc9ac8f7bcc2a75e1e2e724a81",
+  "last_implementation_commit": "07bf88b41fbf400097d124a8825aba9c092a4ba6",
   "publication": {
     "result": "SOURCE_PROTECTED_TEST_MATRIX_ACCEPTANCE_PENDING_PUBLICATION",
     "source_prs": [
