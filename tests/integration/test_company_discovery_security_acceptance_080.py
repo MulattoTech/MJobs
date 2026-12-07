@@ -35,6 +35,34 @@ def address_answer(address):
     return (family, socket.SOCK_STREAM, 6, "", target)
 
 
+def owned_loopback_socketpair(connect, family=socket.AF_INET, type=socket.SOCK_STREAM, proto=0):
+    """Create an owned event-loop wakeup pair without allowing arbitrary connects."""
+    if family not in (socket.AF_INET, socket.AF_INET6) or type != socket.SOCK_STREAM or proto != 0:
+        raise ValueError("Owned wakeup pairs require loopback TCP")
+    listener = socket.socket(family, type, proto)
+    accepted = client = None
+    try:
+        listener.settimeout(2)
+        listener.bind(("127.0.0.1" if family == socket.AF_INET else "::1", 0))
+        listener.listen(1)
+        client = socket.socket(family, type, proto)
+        client.settimeout(2)
+        # Only this freshly bound listener is reachable through the saved method.
+        connect(client, listener.getsockname())
+        accepted, _ = listener.accept()
+        accepted.settimeout(None)
+        client.settimeout(None)
+        return accepted, client
+    except BaseException:
+        if accepted is not None:
+            accepted.close()
+        if client is not None:
+            client.close()
+        raise
+    finally:
+        listener.close()
+
+
 class CompanyDiscoverySecurityAcceptance080Tests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="mjobs-company-security-080-")
@@ -61,6 +89,32 @@ class CompanyDiscoverySecurityAcceptance080Tests(unittest.TestCase):
             guard = patch(target, side_effect=AssertionError(f"Unexpected network call: {target}"))
             self.network_guards.append(guard.start())
             self.addCleanup(guard.stop)
+        if os.name == "nt":
+            # Windows builds asyncio's private wakeup pipe with TCP. Keep every
+            # production DNS/connect guard active while allowing only our owned pair.
+            pair_patch = patch("socket.socketpair", side_effect=lambda family=socket.AF_INET,
+                               type=socket.SOCK_STREAM, proto=0: owned_loopback_socketpair(
+                                   self.original_connect, family, type, proto))
+            pair_patch.start()
+            self.addCleanup(pair_patch.stop)
+
+    def test_owned_wakeup_pair_does_not_use_uncontrolled_network(self):
+        left, right = owned_loopback_socketpair(self.original_connect)
+        with left, right:
+            left.settimeout(1)
+            right.settimeout(1)
+            self.assertEqual(left.getpeername(), right.getsockname())
+            self.assertEqual(right.getpeername(), left.getsockname())
+            right.sendall(b"wake")
+            self.assertEqual(left.recv(4), b"wake")
+        self._assert_no_uncontrolled_network()
+
+    def test_unowned_loopback_and_public_connects_remain_rejected(self):
+        for address in (("127.0.0.1", 9), ("203.0.113.1", 443)):
+            with self.subTest(address=address), socket.socket() as connection:
+                with self.assertRaisesRegex(AssertionError, "Unexpected network call"):
+                    connection.connect(address)
+        self.assertEqual(self.network_guards[1].call_count, 2)
 
     def _app(self, store):
         return create_app(

@@ -261,6 +261,7 @@ class _PublicWorkerPhases:
         self.sockets = []
         self.operation_id = None
         self.transport_unwound = False
+        self.transport_unwound_at = None
         self.hold_terminal_commit = hold_terminal_commit
         self.terminal_held = threading.Event()
         self.release_terminal = threading.Event()
@@ -323,6 +324,7 @@ class _PublicWorkerPhases:
             try:
                 return self.span('mock_get', original_get)(client, *args, **kwargs)
             finally:
+                self.transport_unwound_at = time.monotonic()
                 self.transport_unwound = True
 
         def observed_http_close(client):
@@ -501,10 +503,29 @@ def _exercise_public_fixture_worker(trigger, tmp_path, monkeypatch, *, phases=No
                 time.sleep(.1)
                 assert sockets and not select.select([], [sockets[-1]], [], 0)[1], 'TCP connect not pending'
                 phases.record('pending_connect_confirmed')
+                transport_started_at = time.monotonic()
                 worker_clock.admit()
                 phases.record('worker_deadline_admitted')
                 if trigger == 'cancel':
-                    assert api.post(f'/operations/{identifier}/cancel').status_code == 202
+                    cancellation_response = api.post(f'/operations/{identifier}/cancel')
+                    transport_started_at = time.monotonic()
+                    assert cancellation_response.status_code == 202
+                # Preserve the original 1.2-second transport bound independently
+                # of the longer terminal database bookkeeping window.
+                transport_deadline = transport_started_at + 1.2
+                while True:
+                    observed_at = time.monotonic()
+                    if phases.transport_unwound and all(sock.fileno() == -1 for sock in sockets):
+                        break
+                    if observed_at >= transport_deadline:
+                        raise AssertionError(
+                            'public fixture transport exceeded its bound; phases='
+                            + phases.describe_failure(worker, phase='transport_bound_failed')
+                        )
+                    time.sleep(min(.01, transport_deadline - observed_at))
+                assert phases.transport_unwound_at <= transport_deadline
+                assert observed_at <= transport_deadline, 'owned transport socket closure exceeded its bound'
+                phases.record('transport_bound_satisfied')
                 if phases.hold_terminal_commit:
                     # The diagnostic join measures the held commit, not admission to it.
                     assert phases.terminal_held.wait(5), (
@@ -512,7 +533,7 @@ def _exercise_public_fixture_worker(trigger, tmp_path, monkeypatch, *, phases=No
                         + phases.describe_failure(worker, phase='terminal_hold_admission_failed')
                     )
                 phases.record('join_enter')
-                # Transport timeout is observed independently above. Allow a
+                # Transport unwind/socket closure was bounded above. Allow a
                 # bounded bookkeeping window for the terminal SQLite commit,
                 # which can be delayed on a loaded integration shard.
                 worker.join(timeout=3)
@@ -550,6 +571,29 @@ def _exercise_public_fixture_worker(trigger, tmp_path, monkeypatch, *, phases=No
 @pytest.mark.parametrize('trigger', ['cancel', 'deadline'])
 def test_public_fixture_worker_pending_connect_persists_terminal_readback(trigger, tmp_path, monkeypatch):
     _exercise_public_fixture_worker(trigger, tmp_path, monkeypatch)
+
+
+def test_public_worker_transport_bound_excludes_terminal_bookkeeping_window(tmp_path, monkeypatch):
+    """A delayed request unwind must fail even within the bookkeeping window."""
+    original_get = MockClient.get
+    phases = _PublicWorkerPhases()
+
+    def held_request(*args, **kwargs):
+        try:
+            return original_get(*args, **kwargs)
+        finally:
+            # Keep the request boundary blocked after its real socket closes.
+            # The existing three-second terminal window would incorrectly pass.
+            time.sleep(1.4)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(MockClient, 'get', held_request)
+        with pytest.raises(AssertionError, match='^public fixture transport exceeded its bound; phases='):
+            _exercise_public_fixture_worker('deadline', tmp_path, scoped, phases=phases)
+    assert phases.failure_snapshot['failure_phase'] == 'transport_bound_failed'
+    assert phases.failure_snapshot['open_connect_sockets'] == 0
+    assert phases.transport_unwound
+    assert phases.http_client.is_closed
 
 
 def test_public_worker_pending_connect_budget_excludes_slow_client_preparation(tmp_path, monkeypatch):
