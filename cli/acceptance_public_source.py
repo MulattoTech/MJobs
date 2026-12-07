@@ -913,6 +913,7 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                 json=dict(profile_id=baseline['profile_id'], request_id=collection_request_id))
             operation_id = queued['operation_id']
             evidence.update(collection_operation_id=operation_id, collection_request_id=collection_request_id)
+            failure_stage = None
             deadline = monotonic() + timeout_seconds
             while True:
                 operation = read('GET', '/operations/' + quote(operation_id, safe=''))
@@ -972,15 +973,14 @@ def run(base_url, baseline, evidence_path, *, acceptance_run_id, provider='wwr',
                 evidence['child_discovery'].update(status='FAIL', reason=str(error))
         except Exception:
             evidence.update(error_code='PUBLIC_OBSERVATION_API_OR_RECORD_INVALID', failure_phase=phase)
-            if failure_stage in ('SETTINGS_READ', 'BASELINE_SELECTION', 'CONTAINMENT_PREFLIGHT', 'SOURCE_READBACK'):
-                evidence['failure_stage'] = failure_stage
             if evidence['child_discovery']['status'] == 'WAITING':
                 evidence['child_discovery'].update(status='FAIL', reason='CHILD_DISCOVERY_RECORD_INVALID')
         finally:
             # Preserve the established phase and selection diagnostics. The
-            # finer early-stage code contains no API payload or exception text.
+            # fixed stage code contains no API payload or exception text.
             if 'error_code' in evidence and failure_stage in (
-                    'SETTINGS_READ', 'BASELINE_SELECTION', 'CONTAINMENT_PREFLIGHT', 'SOURCE_READBACK'):
+                    'SETTINGS_READ', 'BASELINE_SELECTION', 'CONTAINMENT_PREFLIGHT', 'SOURCE_READBACK',
+                    'COLLECTION_DISPATCH'):
                 evidence['failure_stage'] = failure_stage
             if operation_id and operation_state not in TERMINAL:
                 # Cancelling this helper's queued operation remains safe even
