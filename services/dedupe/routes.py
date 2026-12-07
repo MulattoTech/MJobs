@@ -254,7 +254,8 @@ def qualify_route_authority(connection, routes):
         tenant = str(route.get("tenant") or "").casefold()
         evidence_key = (route.get("job_id"), route.get("url"), route.get("company_id"),
                         provider, tenant, provider, tenant)
-        if evidence_key in integrated_board_evidence:
+        if (provider in TRUSTED_INTEGRATED_BOARD_PROVIDERS
+                and evidence_key in integrated_board_evidence):
             route["authority"] = "TRUSTED_INTEGRATED_BOARD"
     return result
 
