@@ -3,7 +3,7 @@ name: AI task settings acceptance - synthetic
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
     paths:
       - '.github/workflows/ai-task-settings-acceptance.yml'
       - 'services/ai/tasks.py'
