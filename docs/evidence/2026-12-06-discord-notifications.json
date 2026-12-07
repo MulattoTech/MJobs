@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "requirement_id": "MJ-REQ-204.N03",
+  "parent_requirement": "MJ-REQ-204",
+  "issue": "https://github.com/MulattoTech/MJobs/issues/364",
+  "recorded_at_utc": "2026-12-06T14:53:02.236541Z",
+  "source": {
+    "repository": "MulattoTech/MJobs",
+    "tested_sha": "6b12b477e8a80b2e191418d55126435ed5896d38",
+    "tested_tree": "d6854680f9cb661d53aeeb5f1b2ad6dde1ec80f6",
+    "branch": "origin/main",
+    "scope": "Provider implementation and tests were verified at this exact main revision. This PR reconciles documentation, evidence and the N03 acceptance row; it does not change provider code or tests."
+  },
+  "acceptance": {
+    "result": "PARTIAL",
+    "criteria": [
+      {
+        "criterion": "Declare exact capabilities supported rather than implying unsupported behavior.",
+        "result": "PASS",
+        "evidence": "python -m cli.notifications capabilities listed Discord server execution, operator-managed webhook token, generic text, bounded requests, no redirects, acknowledgement-only guarantee and unsupported surfaces."
+      },
+      {
+        "criterion": "Add deterministic fixtures/contract tests.",
+        "result": "PASS",
+        "evidence": "205 notification unit tests and 9 subtests passed; 13 durable-delivery integration tests passed. All Discord HTTP behavior used mock transports. Two PostgreSQL-only integration parameterizations were skipped because MJOBS_TEST_POSTGRES_URL was unset."
+      },
+      {
+        "criterion": "Perform bounded live read-only validation where appropriate and safe.",
+        "result": "NOT_RUN",
+        "evidence": "The official Discord API documents a read-only Get Webhook with Token operation. No notification configuration or Discord token was available in this task environment, so no live GET was made. No POST was made."
+      },
+      {
+        "criterion": "Record limitations and last-tested evidence.",
+        "result": "PASS",
+        "evidence": "This record is bound to tested_sha and docs/NOTIFICATIONS.md documents support boundaries, read-only validation availability, and the unrun live check."
+      },
+      {
+        "criterion": "Never add anti-bot/access-control circumvention to make the integration appear supported.",
+        "result": "PASS",
+        "evidence": "No circumvention was added or exercised. No Discord network request was made."
+      }
+    ],
+    "parent_requirement": "MJ-REQ-204 remains unchanged and is not accepted by this child verification."
+  },
+  "local_validation": [
+    {
+      "command": "Python 3.12 pytest with temporary oversized-node-ID collector hook: tests/unit/test_notification_configuration.py tests/unit/test_discord_provider.py tests/unit/test_ntfy_provider.py tests/unit/test_slack_provider.py tests/unit/test_email_provider.py tests/unit/test_email_status.py",
+      "result": "PASS",
+      "summary": "205 passed, 9 subtests passed, 2.31s.",
+      "runner_note": "The hook shortens only collected node IDs longer than 1000 characters, preserving their parameters and assertions. This avoids Windows' 32767-character environment-variable limit when pytest sets PYTEST_CURRENT_TEST. Python 3.12 pytest used a temporary copy of Pygments 2.21.0 because that interpreter's global Pygments dependency was absent."
+    },
+    {
+      "command": "py -3.12 -m pytest -q --tb=short tests/integration/test_notification_delivery.py",
+      "result": "PARTIAL",
+      "summary": "13 passed, 2 skipped, 3.46s.",
+      "skips": "PostgreSQL-only parameterizations were skipped because MJOBS_TEST_POSTGRES_URL was unset."
+    },
+    {
+      "command": "py -3.12 -m cli.notifications capabilities",
+      "result": "PASS",
+      "summary": "Exit 0; Discord capability descriptor present with declared supported and unsupported behavior."
+    },
+    {
+      "command": "npm --prefix apps/web run test -- src/operation-notifications.test.tsx",
+      "result": "PASS",
+      "summary": "1 file passed; 5 tests passed."
+    },
+    {
+      "command": "npm --prefix apps/web run build",
+      "result": "PASS",
+      "summary": "TypeScript check and Vite production build passed. Vite emitted its existing large-chunk advisory."
+    },
+    {
+      "command": "py -3.12 -m pytest -q --tb=short tests/browser/test_operation_notifications.py",
+      "result": "PASS",
+      "summary": "2 Chromium browser tests passed in 23.54s.",
+      "scope": "Local in-app notification readback, polling, dismissal and profile isolation; the fixture blocks external requests and asserts no writes. This is not Discord delivery evidence."
+    }
+  ],
+  "planning_validation": [
+    {
+      "command": "py -3.12 tools/mjobs_reconcile_planning.py --apply",
+      "result": "PASS",
+      "summary": "Indexed 425 requirements; updated metadata, compact index and label definitions."
+    },
+    {
+      "command": "py -3.12 -m tools.verification.catalogue",
+      "result": "PASS"
+    },
+    {
+      "command": "py -3.12 -m tools.verification.progress validate",
+      "result": "PASS"
+    },
+    {
+      "command": "py -3.12 -m tools.verification.progress_dashboard --write",
+      "result": "PASS: dashboard updated after the N03 acceptance change."
+    },
+    {
+      "command": "py -3.12 -m tools.verification.progress_dashboard --check",
+      "result": "PASS: dashboard current."
+    }
+  ],
+  "live_validation": {
+    "discord_get_webhook_with_token": "NOT_RUN: no selected notification configuration or Discord token was available.",
+    "discord_webhook_post": "NOT_RUN: external real Discord message publication remained off.",
+    "provider_delivery_or_recipient_receipt": "NOT_RUN"
+  },
+  "limitations": [
+    "Discord's read-only webhook metadata operation requires an operator-managed webhook token; no credential was supplied for this run.",
+    "Two PostgreSQL-only delivery integration parameterizations were skipped; SQLite-backed integration cases passed.",
+    "The browser test verifies the shared in-app notification UI, not Discord delivery.",
+    "No real Discord request, recipient delivery, read receipt, exactly-once delivery, deployment, or parent MJ-REQ-204 acceptance is claimed."
+  ]
+}

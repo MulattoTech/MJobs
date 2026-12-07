@@ -67,6 +67,14 @@ device receipts, exactly-once delivery, email, and direct application submission
 are unsupported. Contract tests use synthetic tokens and a mock transport; they
 do not contact Discord.
 
+Discord's API also exposes a read-only [Get Webhook with Token](https://docs.discord.com/developers/resources/webhook)
+metadata operation, separately from Execute Webhook, which publishes a message.
+The 2026-12-06 N03 verification had no selected notification configuration or
+Discord credential, so this live read-only check was **NOT_RUN**. No Discord GET
+or POST was made; the child remains **PARTIAL** pending credentialed read-only
+validation. Exact local results and limitations are recorded in
+[`docs/evidence/2026-12-06-discord-notifications.json`](evidence/2026-12-06-discord-notifications.json).
+
 ## Slack incoming-webhook provider
 
 Slack uses the same opt-in worker and durable delivery journal. Select
