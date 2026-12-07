@@ -114,7 +114,7 @@ class ApplicationNavigationRestoreTests(unittest.TestCase):
                         expect(page.get_by_role('alert').filter(has_text='SYNTHETIC_READ_FAILURE')).to_be_visible()
                         release.set()
                         page.get_by_role('button', name='Refresh matches', exact=True).click()
-                        expect(page.get_by_role('heading', name='Every application, accounted for.', exact=True)).to_be_visible()
+                        expect(page.get_by_role('heading', name='Track application progress.', exact=True)).to_be_visible()
                         expect(page.get_by_role('region', name='Application tracking', exact=True)).to_be_visible()
                         self.assertEqual(store.application(application_id)['state'], 'PREPARED')
                         self.assertEqual(external, [])
