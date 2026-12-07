@@ -2,7 +2,7 @@
   "schema_version": 1,
   "recorded_at": "2026-12-07T16:38:15.349284+00:00",
   "source_commit": "41231c19319c0e0746ceca84d78c2b9b51ad1287",
-  "status": "COMBINED_QUALIFICATION_PENDING",
+  "status": "LOCAL_QUALIFIED_HOSTED_CHECKS_PENDING",
   "base_composition": "540bb2b6bf5c938c7fa9451df162b7c25a0bf7f4",
   "recovered_cohorts": [
     {
@@ -71,12 +71,84 @@
     "web_composition_tests_passed": 22,
     "production_web_build": "PASS"
   },
-  "combined_tests": "PENDING",
+  "combined_tests": {
+    "python": {
+      "source_commit": "1e2957b4972802eb486f78af65698f26a15a328a",
+      "passed": 1020,
+      "subtests_passed": 290,
+      "skipped": 12,
+      "selection_files": 33,
+      "private_filesystem_fixture": "Validated task-owned NTFS temporary directory; original protection checks preserved",
+      "source_reuse": "Production Python files unchanged from this tested source; changed PostgreSQL tests qualified separately"
+    },
+    "web": {
+      "source_commit": "4ae3e710197b7d2d5a08748c4f372b644e40d80d",
+      "passed": 1587,
+      "files": 187,
+      "production_build": "PASS",
+      "source_reuse": "Frontend, extension and browser inputs unchanged from tested source"
+    },
+    "browser": {
+      "source_commit": "4ae3e710197b7d2d5a08748c4f372b644e40d80d",
+      "combined_passed": 14,
+      "subtests_passed": 2,
+      "additional_real_sse_passed": 1,
+      "scope": "Bulk actions, Gmail, Breezy, pipeline, saved-search deletion, navigation restoration, route selection, saved matching, HTTP fallback and actual SSE"
+    },
+    "postgres_recovery_and_jd_audit": {
+      "source_commit": "c05d7355e659e303f9e1ee6b5393c93fa9de14a8",
+      "passed": 108,
+      "subtests_passed": 79,
+      "failed": 1,
+      "skipped": 0,
+      "failure": "The source-control test observer used an ORM alias instead of the physical PostgreSQL table name. Product refresh reached FOR UPDATE and completed after release."
+    },
+    "postgres_remediation": {
+      "source_commit": "b1c82eee542c70e574e035ad21b63d7dc1012313",
+      "passed": 108,
+      "subtests_passed": 22,
+      "skipped": 0,
+      "changes": "Only the affected test now observes the physical model table and FOR UPDATE, surfaces worker errors, and uses the existing disposable URL guard. Original wait bounds and control assertions remain. Five malicious libpq query-override regression cases failed first."
+    },
+    "migration": {
+      "revision": "20261207dr02",
+      "joined_parents": [
+        "20261207dr01",
+        "20261206gm01"
+      ],
+      "qualified": "Original resume outcomes, freshness provenance, Gmail ciphertext and profile canaries preserved from each prior branch. Both original data-loss downgrade refusal guards retained."
+    },
+    "hosted": "PENDING"
+  },
   "protected_hosted_checks": "PENDING",
   "limits": [
     "No external employer submission or paid-provider qualification performed.",
     "Live Gmail authorization and provider validation remain unqualified; historical evidence remains historical.",
     "Source integration does not promote PARTIAL or NOT_RUN product acceptance claims.",
     "Private databases, authentication and native session material are not published."
-  ]
+  ],
+  "qualified_at": "2026-12-07T17:47:07.466Z",
+  "qualified_source_commit": "4150dfab8cb4d3c233775cd563fb7273f008d3ca",
+  "accepted_base": "7479304c1a07da46f6ce3ec0ca742405346337ed",
+  "historical_reference_recovery": {
+    "commit": "5374da8780315e9b7151c1d692043ca4b945bce9",
+    "path": "planning/agent_handoffs/MJ-REQ-292.json",
+    "scope": "Recover the exact preserved secondary35 diagnosis-only correction. Missing historical Step25 diagnosis remains STALE_MISSING; retain its original path and bounded negative search. Current MJ-REQ-292 PASS60/60 and broader MJ-REQ-293 status unchanged."
+  },
+  "ref041_scope_reconciliation": {
+    "source_pr": 1127,
+    "implementation": "Included in accepted base through PR1161",
+    "current_execution": "All selected JD audit, validation, provenance, prepare-route and submission-preflight cases passed in the disposable PostgreSQL composition run. The one failed case was the separately remediated source-control observer.",
+    "reference_result": "PARTIAL",
+    "reason": "Historical start-time matrix update was omitted and is not backdated. The current matrix and evidence preserve that limitation.",
+    "overlap_requirements": {
+      "MJ-REQ-096": "Existing scoped PASS unchanged",
+      "MJ-REQ-112": "Broad matching PARTIAL unchanged"
+    }
+  },
+  "publication_context": {
+    "original_prs_verified_merged": 83,
+    "original_backlog_open_prs": 0,
+    "remaining_source_task": "Dice source adapter is a separate remediation of an existing board task; not included in this recovery cohort."
+  }
 }
