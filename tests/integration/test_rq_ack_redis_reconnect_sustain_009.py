@@ -1,0 +1,480 @@
+"""P0 recovery evidence for RQ ACK loss and Redis reconnect during a lease.
+
+The tests require the dedicated ``MJOBS_T11_REDIS_URL`` opt-in to a disposable
+loopback Redis database (DB 1 or higher), Linux process identity support, and
+the production ``OwnedWorker`` harness. They never flush Redis or alter RQ / SQL
+timestamps: abandoned executions are recovered only by RQ's normal maintenance
+after their real execution-registry TTL expires.
+"""
+from __future__ import annotations
+
+import importlib
+import ipaddress
+import json
+import os
+from pathlib import Path
+import select
+import socket
+import socketserver
+import sys
+import tempfile
+import threading
+import time
+from urllib.parse import urlparse
+import unittest
+from unittest.mock import patch
+from uuid import uuid4
+
+from redis import Redis
+from redis.exceptions import RedisError
+from rq import Queue, Retry
+from rq.executions import Execution
+from rq.job import Job
+from rq.registry import (
+    DeferredJobRegistry,
+    FailedJobRegistry,
+    FinishedJobRegistry,
+    ScheduledJobRegistry,
+    StartedJobRegistry,
+)
+from sqlalchemy import select
+
+from packages.persistence import models as m
+from packages.persistence.store import Store
+from tests.integration.rq_workhorse_fixture import (
+    OwnedWorker,
+    delete_owned_job,
+    redelivery_seconds,
+    running,
+    until,
+)
+from tests.integration.test_spine import PROFILE
+from fixtures.mock_server import fixture_server
+from workers.dispatch import dispatch_pending, enqueue_operation
+from workers.operations import QUEUES
+from workers.tasks import execute_operation
+
+
+REDIS_URL = os.environ.get("MJOBS_T11_REDIS_URL")
+TASK_MODULE = "tests.integration.test_rq_ack_redis_reconnect_sustain_009"
+
+
+def _admitted_target(url: str | None) -> tuple[str, int] | None:
+    """Accept only explicit loopback Redis with a nonzero numeric DB."""
+    if not isinstance(url, str) or not url:
+        return None
+    try:
+        parsed = urlparse(url)
+        database = parsed.path.removeprefix("/")
+        host = parsed.hostname
+        if (parsed.scheme != "redis" or not host or not database.isdigit()
+                or int(database) < 1 or parsed.username is not None
+                or parsed.password is not None or parsed.query or parsed.fragment
+                or parsed.port != 6379 or parsed.netloc.rsplit("@", 1)[-1].endswith(":")):
+            return None
+        if host.casefold() != "localhost" and not ipaddress.ip_address(host).is_loopback:
+            return None
+        return host, int(database)
+    except (TypeError, ValueError):
+        return None
+
+
+def _write_marker(path: str, value: str = "ready") -> None:
+    target = Path(path)
+    temporary = target.with_name(target.name + ".tmp")
+    temporary.write_text(value, encoding="utf-8")
+    temporary.replace(target)
+
+
+def _wait_for_path(path: str, seconds: float = 300) -> None:
+    deadline = time.monotonic() + seconds
+    while not Path(path).exists():
+        if time.monotonic() >= deadline:
+            raise TimeoutError("owned integration barrier was not released")
+        time.sleep(0.05)
+
+
+def rq_commit_then_wait(operation_id: str, result_path: str, release_path: str) -> dict:
+    """Commit the real operation, then hold the RQ horse before ACK."""
+    result = execute_operation(operation_id)
+    _write_marker(result_path, json.dumps(result, sort_keys=True))
+    _wait_for_path(release_path)
+    return result
+
+
+def rq_reconnect_attempt(operation_id: str, marker_prefix: str, release_first: str) -> dict:
+    """Pause attempt 1 after effects commit; let a later attempt fence it."""
+    task_module = importlib.import_module("workers.tasks")
+    store = Store(os.environ["MJOBS_DATABASE_URL"])
+    try:
+        with store.engine.connect() as connection:
+            prior_attempt = connection.execute(select(
+                m.operations.c.attempt_count,
+            ).where(m.operations.c.id == operation_id)).scalar_one()
+    finally:
+        store.engine.dispose()
+    attempt = prior_attempt + 1
+    original_recalculate = task_module.recalculate
+    original_timeout = task_module.timeout
+
+    def recalculate_and_gate(*args, **kwargs):
+        value = original_recalculate(*args, **kwargs)
+        if attempt == 1:
+            _write_marker(marker_prefix + ".attempt-1-effects")
+            _wait_for_path(release_first)
+        else:
+            _write_marker(marker_prefix + f".attempt-{attempt}-effects")
+        return value
+
+    # The operation lease still uses workers.operations.timeout (30s); only the
+    # task's execution deadline is widened so attempt 1 can remain alive while
+    # the natural lease/registry expirations and recovery occur.
+    task_module.recalculate = recalculate_and_gate
+    task_module.timeout = lambda: 300
+    try:
+        result = task_module.execute_operation(operation_id)
+        _write_marker(marker_prefix + f".attempt-{attempt}-result", json.dumps(result, sort_keys=True))
+        return result
+    finally:
+        task_module.recalculate = original_recalculate
+        task_module.timeout = original_timeout
+
+
+class _RedisDisconnectProxy:
+    """A test-owned loopback TCP relay that can drop only its own sockets."""
+
+    class _Server(socketserver.ThreadingTCPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+        block_on_close = False
+
+    def __init__(self, backend_host: str, backend_port: int, database: int):
+        self.backend = (backend_host, backend_port)
+        self.database = database
+        self.enabled = True
+        self.lock = threading.Lock()
+        self.pairs: set[tuple[socket.socket, socket.socket]] = set()
+        owner = self
+
+        class Handler(socketserver.BaseRequestHandler):
+            def handle(self):
+                client = self.request
+                upstream = None
+                try:
+                    with owner.lock:
+                        if not owner.enabled:
+                            return
+                    upstream = socket.create_connection(owner.backend, timeout=3)
+                    pair = (client, upstream)
+                    with owner.lock:
+                        if not owner.enabled:
+                            return
+                        owner.pairs.add(pair)
+                    while True:
+                        readable, _, _ = select.select([client, upstream], [], [], 0.25)
+                        if not readable:
+                            with owner.lock:
+                                if not owner.enabled:
+                                    return
+                            continue
+                        for source in readable:
+                            data = source.recv(65536)
+                            if not data:
+                                return
+                            destination = upstream if source is client else client
+                            destination.sendall(data)
+                except (ConnectionError, OSError, socket.timeout, ValueError):
+                    return
+                finally:
+                    if upstream is not None:
+                        with owner.lock:
+                            owner.pairs.discard((client, upstream))
+                        for endpoint in (client, upstream):
+                            try:
+                                endpoint.close()
+                            except OSError:
+                                pass
+
+        self.server = self._Server(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def url(self) -> str:
+        return f"redis://127.0.0.1:{self.server.server_address[1]}/{self.database}"
+
+    def disconnect(self) -> None:
+        with self.lock:
+            self.enabled = False
+            pairs = list(self.pairs)
+        for pair in pairs:
+            for endpoint in pair:
+                try:
+                    endpoint.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                try:
+                    endpoint.close()
+                except OSError:
+                    pass
+
+    def reconnect(self) -> None:
+        with self.lock:
+            self.enabled = True
+
+    def close(self) -> None:
+        self.disconnect()
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=3)
+
+
+def _effect_snapshot(database_url: str, profile_id: str) -> tuple:
+    store = Store(database_url)
+    try:
+        with store.engine.connect() as connection:
+            rows = connection.execute(select(
+                m.matches.c.job_id,
+                m.matches.c.profile_id,
+                m.matches.c.profile_version,
+                m.matches.c.score,
+                m.matches.c.missing,
+                m.matches.c.components,
+            ).where(m.matches.c.profile_id == profile_id).order_by(
+                m.matches.c.job_id,
+            )).mappings()
+            return tuple(tuple(row[key] for key in (
+                "job_id", "profile_id", "profile_version", "score", "missing", "components",
+            )) for row in rows)
+    finally:
+        store.engine.dispose()
+
+
+def _operation_and_audit(database_url: str, operation_id: str) -> tuple[dict, list[tuple[str, dict]]]:
+    store = Store(database_url)
+    try:
+        with store.engine.connect() as connection:
+            operation = dict(connection.execute(select(m.operations).where(
+                m.operations.c.id == operation_id,
+            )).mappings().one())
+            audit = [(row.action, row.payload) for row in connection.execute(select(
+                m.audit.c.action, m.audit.c.payload,
+            ).where(m.audit.c.entity_id == operation_id).order_by(m.audit.c.timestamp))]
+        return operation, audit
+    finally:
+        store.engine.dispose()
+
+
+def _assert_registry_state(test: unittest.TestCase, redis, queue: Queue, operation_id: str) -> None:
+    registries = (
+        StartedJobRegistry(queue=queue),
+        FailedJobRegistry(queue=queue),
+        ScheduledJobRegistry(queue=queue),
+        DeferredJobRegistry(queue=queue),
+    )
+    for registry in registries:
+        test.assertNotIn(operation_id, registry.get_job_ids(cleanup=False), registry.name)
+    test.assertNotIn(operation_id, queue.get_job_ids())
+    test.assertIn(operation_id, FinishedJobRegistry(queue=queue).get_job_ids(cleanup=False))
+
+
+@unittest.skipUnless(sys.platform == "linux", "Requires Linux process identity and pidfd support")
+@unittest.skipUnless(_admitted_target(REDIS_URL), "Set MJOBS_T11_REDIS_URL to disposable loopback Redis DB 1+")
+class RqAckRedisReconnectRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        admitted = _admitted_target(REDIS_URL)
+        if admitted is None:
+            self.skipTest("MJOBS_T11_REDIS_URL is not an admitted disposable loopback DB")
+        self.redis = Redis.from_url(REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
+        try:
+            self.redis.ping()
+        except RedisError as error:
+            self.redis.close()
+            self.skipTest(f"isolated Redis prerequisite is unreachable: {type(error).__name__}")
+        self.addCleanup(self.redis.close)
+        self.queue = Queue(QUEUES["DISCOVER"], connection=self.redis)
+        registries = (
+            StartedJobRegistry(queue=self.queue), FailedJobRegistry(queue=self.queue),
+            ScheduledJobRegistry(queue=self.queue), DeferredJobRegistry(queue=self.queue),
+        )
+        if self.queue.get_job_ids() or any(r.get_job_ids(cleanup=False) for r in registries):
+            self.skipTest("dedicated RQ queue/registries are occupied; preserving unrelated jobs")
+        self.directory = tempfile.TemporaryDirectory(prefix="mjobs-rq-ack-reconnect-009-")
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.database_url = f"sqlite:///{(self.root / 'operations.db').as_posix()}"
+        self.store = Store(self.database_url)
+        self.store.migrate()
+        self.store.bind_workspace_mode("FIXTURE")
+        self.addCleanup(self.store.engine.dispose)
+        self.profile_id = "rq-ack-" + uuid4().hex
+        self.profile = {**PROFILE, "id": self.profile_id}
+        self.store.save_profile(self.profile)
+        with fixture_server() as origin:
+            from services.discovery.pipeline import discover
+            discover(self.store, origin, self.profile_id)
+        self.origin = origin
+        self.operation_id = enqueue_operation(
+            self.store, "DISCOVER", self.profile_id, {"rescore_only": True},
+        )
+        self.workers: list[OwnedWorker] = []
+        self.captured_executions: set[str] = set()
+        self.job: Job | None = None
+
+    def _start_worker(self, suffix: str, redis_url: str) -> OwnedWorker:
+        worker = OwnedWorker(
+            self.store, self.redis, redis_url, self.origin, self.root, suffix,
+            queue=QUEUES["DISCOVER"],
+        )
+        worker.__enter__()
+        self.workers.append(worker)
+        until(lambda: worker.registered(), "production RQ worker did not register", seconds=20)
+        return worker
+
+    def _enqueue(self, function_name: str, *args) -> Job:
+        original_enqueue = Queue.enqueue
+
+        def enqueue_wrapped(queue, function, *job_args, **kwargs):
+            if function == "workers.tasks.execute_operation" and job_args == (self.operation_id,):
+                options = {**kwargs, "job_timeout": 300, "retry": Retry(max=1)}
+                return original_enqueue(
+                    queue, function_name, self.operation_id, *args, **options,
+                )
+            return original_enqueue(queue, function, *job_args, **kwargs)
+
+        with patch("workers.dispatch.Queue.enqueue", new=enqueue_wrapped):
+            dispatched = dispatch_pending(self.store, REDIS_URL)
+        self.assertEqual(dispatched, {"status": "DISPATCHED", "count": 1})
+        job = Job.fetch(self.operation_id, connection=self.redis)
+        self.job = job
+        return job
+
+    def _capture_and_abandon(self, worker: OwnedWorker, job: Job) -> None:
+        execution = until(
+            lambda: worker.capture_horse(job),
+            "owned RQ workhorse did not enter the active lease",
+            seconds=20,
+        )
+        self.captured_executions.add(execution.id)
+        worker.abandon()
+        until(lambda: not any(running(item) for item in worker.owned.values()),
+              "owned worker tree survived its verified interruption", seconds=5)
+
+    def tearDown(self):
+        for worker in reversed(self.workers):
+            if worker.log and not worker.log.closed:
+                worker.__exit__()
+        if self.job is not None:
+            self.captured_executions.update(
+                execution.id for execution in self.job.get_executions()
+            )
+            if self.captured_executions:
+                # Wait for RQ's real per-execution retention window. The helper
+                # removes only expired references captured from this UUID job.
+                until(lambda: all(
+                    self.redis.pttl(Execution(identifier, self.job.id, self.redis).key) == -2
+                    for identifier in self.captured_executions
+                ), "owned RQ execution references did not expire naturally", seconds=150)
+                delete_owned_job(self.job, self.captured_executions, self.workers)
+            else:
+                self.job.delete()
+
+    def test_terminal_commit_before_rq_ack_is_idempotent_after_natural_retry(self):
+        before = _effect_snapshot(self.database_url, self.profile_id)
+        marker = str(self.root / "terminal-commit.json")
+        release = str(self.root / "release-terminal-retry")
+        job = self._enqueue(f"{TASK_MODULE}.rq_commit_then_wait", marker, release)
+        first_worker = self._start_worker("ack-loss-first", REDIS_URL)
+        until(lambda: Path(marker).exists(), "operation did not commit before RQ ACK", seconds=40)
+        operation, audit_before_retry = _operation_and_audit(self.database_url, self.operation_id)
+        self.assertEqual(operation["state"], "COMPLETED")
+        self.assertEqual(operation["attempt_count"], 1)
+        self.assertEqual(json.loads(Path(marker).read_text(encoding="utf-8"))["status"], "COMPLETED")
+        self.assertEqual(sum(action == "OPERATION_ATTEMPT_STARTED" for action, _ in audit_before_retry), 1)
+        self.assertEqual(sum(action == "OPERATION_ATTEMPT_FINISHED" for action, _ in audit_before_retry), 1)
+        self.assertEqual(job.get_status(refresh=True), "started")
+        self.assertIn(job.id, StartedJobRegistry(queue=self.queue).get_job_ids(cleanup=False))
+        self._capture_and_abandon(first_worker, job)
+        ttl_wait = redelivery_seconds(self.redis, job)
+        Path(release).touch()
+
+        # Let RQ's real execution expiry elapse; a fresh production worker
+        # invokes normal registry maintenance, which retries this same UUID job.
+        time.sleep(ttl_wait)
+        second_worker = self._start_worker("ack-loss-retry", REDIS_URL)
+        until(lambda: job.get_status(refresh=True) == "finished",
+              "natural RQ maintenance did not redeliver and finish the stable job", seconds=60)
+        second_worker.__exit__()
+
+        reopened, replay_audit = _operation_and_audit(self.database_url, self.operation_id)
+        self.assertEqual(reopened["state"], "COMPLETED")
+        self.assertEqual(reopened["attempt_count"], 1)
+        self.assertEqual(reopened["retry_count"], 0)
+        self.assertEqual(_effect_snapshot(self.database_url, self.profile_id), before)
+        actions = [action for action, _payload in replay_audit]
+        self.assertEqual(actions.count("OPERATION_ATTEMPT_STARTED"), 1)
+        self.assertEqual(actions.count("OPERATION_ATTEMPT_FINISHED"), 1)
+        self.assertEqual(json.loads(Path(marker).read_text(encoding="utf-8"))["status"],
+                         "ALREADY_CLAIMED_OR_CAPACITY")
+        _assert_registry_state(self, self.redis, self.queue, self.operation_id)
+
+    def test_proxy_disconnect_natural_expiry_reclaims_and_fences_stale_attempt(self):
+        before = _effect_snapshot(self.database_url, self.profile_id)
+        marker_prefix = str(self.root / "reconnect")
+        release_first = str(self.root / "release-stale-attempt")
+        _backend_host, database = _admitted_target(REDIS_URL)
+        proxy = _RedisDisconnectProxy("127.0.0.1", 6379, database)
+        self.addCleanup(proxy.close)
+        job = self._enqueue(f"{TASK_MODULE}.rq_reconnect_attempt", marker_prefix, release_first)
+        first_worker = self._start_worker("redis-disconnect-first", proxy.url)
+        until(lambda: Path(marker_prefix + ".attempt-1-effects").exists(),
+              "attempt 1 did not commit its deterministic effect before the Redis outage", seconds=40)
+        operation_before_outage, _audit_before_outage = _operation_and_audit(
+            self.database_url, self.operation_id,
+        )
+        self.assertEqual(operation_before_outage["state"], "RUNNING")
+        self.assertEqual(operation_before_outage["attempt_count"], 1)
+        self.assertEqual(_effect_snapshot(self.database_url, self.profile_id), before)
+        execution = until(
+            lambda: first_worker.capture_horse(job),
+            "attempt 1 was not running in the owned production workhorse", seconds=20,
+        )
+        self.captured_executions.add(execution.id)
+        proxy.disconnect()
+        ttl_wait = redelivery_seconds(self.redis, job)
+        time.sleep(ttl_wait)
+        proxy.reconnect()
+
+        # A second real worker first performs dispatch/recovery and then RQ's
+        # natural Started registry maintenance; no scores or SQL timestamps are
+        # edited by the test.
+        second_worker = self._start_worker("redis-disconnect-reclaim", proxy.url)
+        until(lambda: Path(marker_prefix + ".attempt-2-result").exists(),
+              "recovered operation did not complete its second attempt", seconds=90)
+        second_result = json.loads(Path(marker_prefix + ".attempt-2-result").read_text(encoding="utf-8"))
+        self.assertEqual(second_result["status"], "COMPLETED")
+        Path(release_first).touch()
+        until(lambda: Path(marker_prefix + ".attempt-1-result").exists(),
+              "stale attempt did not return after ownership was reclaimed", seconds=40)
+        stale_result = json.loads(Path(marker_prefix + ".attempt-1-result").read_text(encoding="utf-8"))
+        self.assertEqual(stale_result["status"], "OWNERSHIP_EXPIRED")
+        until(lambda: job.get_status(refresh=True) == "finished",
+              "reclaimed RQ delivery did not reach a terminal status", seconds=30)
+        second_worker.__exit__()
+
+        operation, audit = _operation_and_audit(self.database_url, self.operation_id)
+        self.assertEqual(operation["state"], "COMPLETED")
+        self.assertEqual(operation["attempt_count"], 2)
+        self.assertEqual(operation["retry_count"], 1)
+        self.assertEqual(_effect_snapshot(self.database_url, self.profile_id), before)
+        starts = [payload for action, payload in audit if action == "OPERATION_ATTEMPT_STARTED"]
+        self.assertEqual([entry["attempt_count"] for entry in starts], [1, 2])
+        self.assertEqual(sum(action == "LEASE_RECOVERY" for action, _ in audit), 1)
+        finishes = [payload for action, payload in audit if action == "OPERATION_ATTEMPT_FINISHED"]
+        self.assertEqual(len(finishes), 1)
+        self.assertEqual(finishes[0]["attempt_count"], 2)
+        _assert_registry_state(self, self.redis, self.queue, self.operation_id)
+
+
+if __name__ == "__main__":
+    unittest.main()
