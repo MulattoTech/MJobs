@@ -88,6 +88,26 @@ describe('job comparison client', () => {
     );
   });
 
+  it('carries the effective Jobs visibility choices into the comparison request', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(responseBody));
+    const client = createJobComparisonClient(fetchImpl);
+    const compareWithVisibility = client.compare as unknown as (
+      profileId: string,
+      searchProfileId: string,
+      jobIds: string[],
+      visibility: { include_dismissed: boolean; include_blacklisted: boolean },
+    ) => Promise<unknown>;
+
+    await compareWithVisibility(profileId, searchProfileId, jobIds, {
+      include_dismissed: true, include_blacklisted: false,
+    });
+
+    const request = fetchImpl.mock.calls[0][1];
+    expect(JSON.parse(String(request?.body))).toEqual({
+      job_ids: jobIds, include_dismissed: true, include_blacklisted: false,
+    });
+  });
+
   it('rejects mismatched profile or saved-search echoes without exposing the body', async () => {
     for (const override of [
       { profile_id: 'foreign-profile' },

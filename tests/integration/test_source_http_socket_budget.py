@@ -206,6 +206,203 @@ def tcp_source(mode, *, tls_context=None, hold_tls_peer_observer=False):
 
 
 class SourceHttpSocketBudgetTests(unittest.TestCase):
+    def test_remotive_small_body_chunk_after_deadline_closes_response_before_check(self):
+        closed = threading.Event()
+        body_started = []
+
+        class SmallChunkBody(httpx.SyncByteStream):
+            def __iter__(self):
+                body_started.append(time.monotonic())
+                for index in range(400):
+                    if index == 70:
+                        time.sleep(.2)
+                    yield b" " * 8
+                    time.sleep(.01)
+
+            def close(self):
+                closed.set()
+
+        def check():
+            if (threading.current_thread() is threading.main_thread() and body_started
+                    and time.monotonic() - body_started[0] >= .85):
+                raise AssertionError("body deadline must be checked before durable control")
+
+        check.remaining_seconds = lambda: .8
+        transport = httpx.MockTransport(lambda request: httpx.Response(
+            200, headers={"content-type": "application/json"}, stream=SmallChunkBody()))
+        adapter = Remotive(transport=transport, check=check, request_timeout=2)
+
+        started = time.monotonic()
+        with self.assertRaisesRegex(SourceError, "SOURCE_TIME_LIMIT"):
+            adapter._request()
+        elapsed = time.monotonic() - started
+
+        self.assertTrue(closed.is_set(), "Expired Remotive response was not closed")
+        self.assertLess(elapsed, 2.5, f"Body deadline did not stop promptly: {elapsed:.3f}s")
+
+    def test_transport_close_closes_owned_pending_connect_socket(self):
+        connect_check_entered = threading.Event()
+        release_connect_check = threading.Event()
+        created_sockets = []
+        errors = []
+        checks = 0
+
+        class ConnectCancelled(Exception):
+            pass
+
+        def check():
+            nonlocal checks
+            checks += 1
+            if checks == 2:
+                connect_check_entered.set()
+                if not release_connect_check.wait(2):
+                    raise AssertionError("Connect check was not released")
+                raise ConnectCancelled()
+
+        with tcp_connect_stall() as (endpoint, _attempted, _state):
+            host, port = endpoint.removeprefix("http://").split("/")[0].split(":")
+            transport = http_transport.SourceTransport(check)
+            backend = transport._pool._network_backend
+            original_socket = socket.socket
+
+            def record_socket(*args, **kwargs):
+                connection = original_socket(*args, **kwargs)
+                created_sockets.append(connection)
+                return connection
+
+            def connect():
+                try:
+                    backend.connect_tcp(host, int(port), timeout=5)
+                except BaseException as error:
+                    errors.append(error)
+
+            with patch.object(http_transport.socket, "socket", side_effect=record_socket):
+                worker = threading.Thread(target=connect, name="mjobs-owned-pending-connect")
+                worker.start()
+                try:
+                    self.assertTrue(connect_check_entered.wait(2), "TCP connect did not reach pending poll")
+                    self.assertEqual(len(created_sockets), 1)
+                    connection = created_sockets[0]
+                    self.assertGreaterEqual(connection.fileno(), 0)
+
+                    transport.close()
+
+                    self.assertEqual(connection.fileno(), -1,
+                                     "Closing the source transport left its pending TCP socket open")
+                finally:
+                    release_connect_check.set()
+                    worker.join(timeout=1)
+            self.assertFalse(worker.is_alive(), "Owned pending connect thread did not finish")
+            self.assertEqual(len(errors), 1)
+            self.assertIsInstance(errors[0], ConnectCancelled)
+
+    def test_pending_connect_close_race_preserves_worker_control_error(self):
+        cancellation_requested = threading.Event()
+        select_returned_closed_socket = threading.Event()
+        errors = []
+
+        class ConnectCancelled(Exception):
+            pass
+
+        def check():
+            if cancellation_requested.is_set():
+                raise ConnectCancelled()
+
+        with tcp_connect_stall() as (endpoint, _attempted, _state):
+            host, port = endpoint.removeprefix("http://").split("/")[0].split(":")
+            transport = http_transport.SourceTransport(check)
+            backend = transport._pool._network_backend
+            original_select = http_transport.select.select
+
+            def close_before_readiness_handling(reading, writing, exceptional, timeout):
+                if threading.current_thread().name == "mjobs-connect-close-race":
+                    if not writing:
+                        raise AssertionError("connect select had no pending socket")
+                    cancellation_requested.set()
+                    transport.close()
+                    select_returned_closed_socket.set()
+                    return [], list(writing), []
+                return original_select(reading, writing, exceptional, timeout)
+
+            def connect():
+                try:
+                    backend.connect_tcp(host, int(port), timeout=5)
+                except BaseException as error:
+                    errors.append(error)
+
+            with patch.object(http_transport.select, "select",
+                              side_effect=close_before_readiness_handling):
+                worker = threading.Thread(target=connect, name="mjobs-connect-close-race")
+                worker.start()
+                worker.join(timeout=2)
+                if worker.is_alive():
+                    transport.close()
+                    worker.join(timeout=1)
+
+            self.assertTrue(select_returned_closed_socket.is_set(),
+                            "pending connect did not reach the controlled close/readiness race")
+            self.assertFalse(worker.is_alive(), "closed pending connect did not unwind")
+            self.assertEqual(len(errors), 1)
+            self.assertIsInstance(errors[0], ConnectCancelled)
+            transport.close()
+
+    def test_pending_connect_so_error_close_race_preserves_worker_control_error(self):
+        cancellation_requested = threading.Event()
+        readiness_reported = threading.Event()
+        errors = []
+
+        class ConnectCancelled(Exception):
+            pass
+
+        def check():
+            if cancellation_requested.is_set():
+                raise ConnectCancelled()
+
+        with tcp_connect_stall() as (endpoint, _attempted, _state):
+            host, port = endpoint.removeprefix("http://").split("/")[0].split(":")
+            transport = http_transport.SourceTransport(check)
+            backend = transport._pool._network_backend
+            original_socket = socket.socket
+            original_select = http_transport.select.select
+
+            class CloseDuringSocketError(original_socket):
+                def getsockopt(self, *args):
+                    if threading.current_thread().name == "mjobs-connect-so-error-race":
+                        cancellation_requested.set()
+                        transport.close()
+                    return super().getsockopt(*args)
+
+            def report_pending_socket_ready(reading, writing, exceptional, timeout):
+                if threading.current_thread().name == "mjobs-connect-so-error-race":
+                    if not writing:
+                        raise AssertionError("connect select had no pending socket")
+                    readiness_reported.set()
+                    return [], list(writing), []
+                return original_select(reading, writing, exceptional, timeout)
+
+            def connect():
+                try:
+                    backend.connect_tcp(host, int(port), timeout=5)
+                except BaseException as error:
+                    errors.append(error)
+
+            with patch.object(http_transport.socket, "socket", CloseDuringSocketError), \
+                    patch.object(http_transport.select, "select",
+                                 side_effect=report_pending_socket_ready):
+                worker = threading.Thread(target=connect, name="mjobs-connect-so-error-race")
+                worker.start()
+                worker.join(timeout=2)
+                if worker.is_alive():
+                    transport.close()
+                    worker.join(timeout=1)
+
+            self.assertTrue(readiness_reported.is_set(),
+                            "pending connect did not reach controlled SO_ERROR race")
+            self.assertFalse(worker.is_alive(), "closed pending connect did not unwind")
+            self.assertEqual(len(errors), 1)
+            self.assertIsInstance(errors[0], ConnectCancelled)
+            transport.close()
+
     def run_source(self, mode, *, cancel=False, worker_budget=.8, setup_delay=0,
                    unwind_delay=0, worker_entry_delay=0,
                    retryable_failure_after_transport=False, log_context_delay=0,
@@ -465,27 +662,38 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                                      "Connect must still be pending at public cancellation")
                                 requested = time.monotonic()
                                 response = client.post(f"/operations/{identifier}/cancel")
-                                self.assertEqual(response.status_code, 202, response.text)
-                                # Preserve the original .35s window after the
-                                # successful public cancellation response. Its
-                                # endpoint is real transport exit/socket closure,
-                                # independent of subsequent worker bookkeeping.
-                                acknowledged = time.monotonic()
-                                phases["cancel_acknowledged_at"] = acknowledged
-                                cancellation_end = acknowledged + .35
+                                response_received_at = time.monotonic()
+                                phases["cancel_response_received_at"] = response_received_at
+                                cancel_deadline_at = response_received_at + .35
+                                try:
+                                    self.assertEqual(response.status_code, 202, response.text)
+                                    cancel_response_snapshot = response.json()
+                                    self.assertEqual(cancel_response_snapshot.get("state"), "RUNNING",
+                                                     f"Cancellation response did not retain the active lifecycle: "
+                                                     f"{cancel_response_snapshot}")
+                                    self.assertIs(cancel_response_snapshot.get("cancel_requested"), True,
+                                                  f"Cancellation response omitted the accepted cancel flag: "
+                                                  f"{cancel_response_snapshot}")
+                                finally:
+                                    if mode in {"connect-stall", "tls-stall"}:
+                                        self.assertEqual(socket_state["requests"], 0,
+                                                         "HTTP request escaped before cancellation response assertion")
+                                # Keep the transport-close deadline anchored to
+                                # the response, separate from worker bookkeeping.
+                                phases["cancel_transport_deadline_at"] = cancel_deadline_at
                                 if mode == "connect-stall":
                                     interrupted, interruption, phase = connect_exited, connect_exit, "TCP connect"
                                 elif mode == "tls-stall":
                                     interrupted, interruption, phase = tls_exited, tls_exit, "TLS"
                                 else:
                                     interrupted, interruption, phase = stream_closed, stream_close, "HTTP"
-                                require_phase(interrupted, max(0, cancellation_end - time.monotonic()),
+                                require_phase(interrupted, max(0.0, cancel_deadline_at - time.monotonic()),
                                               f"{phase} transport ignored public cancellation")
-                                self.assertLess(interruption["at"], cancellation_end,
+                                self.assertLess(interruption["at"], cancel_deadline_at,
                                                 f"{phase} transport exceeded the cancellation bound")
                                 self.assertEqual(interruption["fileno"], -1,
                                                  f"Cancelled {phase} transport retained its socket")
-                                transport_elapsed = max(0, interruption["at"] - acknowledged)
+                                transport_elapsed = max(0, interruption["at"] - response_received_at)
                                 # As in the deadline cases, terminal persistence
                                 # and the logging/disposal tail get their own
                                 # finite bound. A held-tail regression proves the
@@ -636,6 +844,9 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                 except OSError:
                                     pass
                             worker.join(timeout=3)
+                            if mode in {"connect-stall", "tls-stall"}:
+                                self.assertEqual(socket_state["requests"], 0,
+                                                 "HTTP request escaped before fixture worker cleanup completed")
                             self.assertFalse(worker.is_alive(), "Owned worker leaked after fixture socket shutdown")
                             if hold_terminal_cleanup:
                                 print("OWNED_SOURCE_TERMINAL_HOLD "

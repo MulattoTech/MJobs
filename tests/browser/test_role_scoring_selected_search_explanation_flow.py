@@ -7,6 +7,7 @@ this browser acceptance seeds its local persisted result after the editor save.
 """
 
 from copy import deepcopy
+from datetime import datetime, timedelta
 from pathlib import Path
 import tempfile
 import threading
@@ -14,12 +15,11 @@ import time
 import unittest
 from urllib.parse import urlsplit
 
-from tests.browser.visit_oracle import VisitOracle
-
 from fastapi.testclient import TestClient
 from playwright.sync_api import expect, sync_playwright
 import uvicorn
 from sqlalchemy import select
+from tests.browser.visit_oracle import VisitOracle
 
 from apps.api.main import create_app
 from fixtures.browser_ports import bound_browser_socket
@@ -222,10 +222,13 @@ class RoleScoringSelectedSearchExplanationBrowserTests(unittest.TestCase):
             ai_requests = []
             submission_requests = []
             blocked_writes = []
-            visits = VisitOracle(self, store, origin, [('fixture', 'selected-job'), ('fixture', 'other-job')])
             profile_reads = []
             profile_writes = []
             explanation_reads = []
+            view_receipts = []
+            visits = VisitOracle(self, store, origin, [
+                ("fixture", "selected-job"), ("fixture", "other-job")
+            ])
             try:
                 thread.start()
                 deadline = time.monotonic() + 10
@@ -238,7 +241,7 @@ class RoleScoringSelectedSearchExplanationBrowserTests(unittest.TestCase):
                     browser = playwright.chromium.launch(headless=True)
                     context = browser.new_context()
 
-                    def local_scoring_read_and_profile_write_only(route):
+                    def local_scoring_boundary(route):
                         request = route.request
                         parsed = urlsplit(request.url)
                         path = parsed.path.lower()
@@ -276,7 +279,7 @@ class RoleScoringSelectedSearchExplanationBrowserTests(unittest.TestCase):
                         else:
                             route.continue_()
 
-                    context.route("**/*", local_scoring_read_and_profile_write_only)
+                    context.route("**/*", local_scoring_boundary)
                     page = context.new_page()
                     page.set_default_timeout(8000)
                     page.goto(origin, wait_until="domcontentloaded")
@@ -342,14 +345,30 @@ class RoleScoringSelectedSearchExplanationBrowserTests(unittest.TestCase):
                     expect(editor.get_by_label("Role family", exact=True)).to_have_value(
                         "Network Operations")
                     saved_search.select_option("selected-search")
-                    with page.expect_response(lambda response:
-                        urlsplit(response.url).path ==
-                        "/profiles/fixture/search-profiles/selected-search/jobs/selected-job/match-explanation"
-                    ) as selected_explanation:
-                        with visits.response(page) as view_response:
-                            page.locator(".job-card").filter(
-                                has_text="Cloud Systems Engineer").click()
-                        visits.verify(view_response.value)
+                    selected_view_path = "/profiles/fixture/jobs/selected-job/view"
+                    with (
+                        page.expect_response(lambda response:
+                            response.request.method == "POST"
+                            and response.url == f"{origin}{selected_view_path}"
+                        ) as selected_viewed,
+                        page.expect_response(lambda response:
+                            urlsplit(response.url).path ==
+                            "/profiles/fixture/search-profiles/selected-search/jobs/selected-job/match-explanation"
+                        ) as selected_explanation,
+                    ):
+                        page.locator(".job-card").filter(
+                            has_text="Cloud Systems Engineer").click()
+                    selected_view_receipt = selected_viewed.value.json()
+                    visits.verify(selected_viewed.value)
+                    self.assertEqual(selected_viewed.value.status, 201)
+                    self.assertEqual(set(selected_view_receipt), {"profile_id", "job_id", "viewed_at"})
+                    self.assertEqual(selected_view_receipt["profile_id"], "fixture")
+                    self.assertEqual(selected_view_receipt["job_id"], "selected-job")
+                    self.assertEqual(
+                        datetime.fromisoformat(selected_view_receipt["viewed_at"]).utcoffset(),
+                        timedelta(0),
+                    )
+                    view_receipts.append(selected_view_receipt)
                     selected_body = selected_explanation.value.json()
                     self.assertEqual(selected_body["profile_id"], "fixture")
                     self.assertEqual(selected_body["search_profile_id"], "selected-search")
@@ -375,14 +394,30 @@ class RoleScoringSelectedSearchExplanationBrowserTests(unittest.TestCase):
                         has_text="Education")).to_contain_text("UNKNOWN")
 
                     saved_search.select_option("other-search")
-                    with page.expect_response(lambda response:
-                        urlsplit(response.url).path ==
-                        "/profiles/fixture/search-profiles/other-search/jobs/other-job/match-explanation"
-                    ) as other_explanation:
-                        with visits.response(page) as view_response:
-                            page.locator(".job-card").filter(
-                                has_text="Network Operations Engineer").click()
-                        visits.verify(view_response.value)
+                    other_view_path = "/profiles/fixture/jobs/other-job/view"
+                    with (
+                        page.expect_response(lambda response:
+                            response.request.method == "POST"
+                            and response.url == f"{origin}{other_view_path}"
+                        ) as other_viewed,
+                        page.expect_response(lambda response:
+                            urlsplit(response.url).path ==
+                            "/profiles/fixture/search-profiles/other-search/jobs/other-job/match-explanation"
+                        ) as other_explanation,
+                    ):
+                        page.locator(".job-card").filter(
+                            has_text="Network Operations Engineer").click()
+                    other_view_receipt = other_viewed.value.json()
+                    visits.verify(other_viewed.value)
+                    self.assertEqual(other_viewed.value.status, 201)
+                    self.assertEqual(set(other_view_receipt), {"profile_id", "job_id", "viewed_at"})
+                    self.assertEqual(other_view_receipt["profile_id"], "fixture")
+                    self.assertEqual(other_view_receipt["job_id"], "other-job")
+                    self.assertEqual(
+                        datetime.fromisoformat(other_view_receipt["viewed_at"]).utcoffset(),
+                        timedelta(0),
+                    )
+                    view_receipts.append(other_view_receipt)
                     other_body = other_explanation.value.json()
                     self.assertEqual(other_body["search_profile_id"], "other-search")
                     self.assertEqual(other_body["job_id"], "other-job")
@@ -393,10 +428,20 @@ class RoleScoringSelectedSearchExplanationBrowserTests(unittest.TestCase):
                     expect(explanation).not_to_contain_text("Cloud Platform Operations")
                     expect(explanation).not_to_contain_text("fixture:cloud-ai")
 
+                    # The complete index contains only these two ordered fixture visits.
+                    with store.engine.connect() as connection:
+                        history = [dict(row) for row in connection.execute(select(
+                            m.profile_job_views.c.profile_id, m.profile_job_views.c.job_id,
+                            m.profile_job_views.c.viewed_at, m.profile_job_views.c.visit_order,
+                        ).order_by(m.profile_job_views.c.visit_order)).mappings()]
+                    self.assertEqual(history, [
+                        {**receipt, "visit_order": order}
+                        for order, receipt in enumerate(view_receipts, start=1)
+                    ])
+                    visits.finish()
                     self.assertEqual(len(profile_writes), 1)
                     self.assertGreaterEqual(len(profile_reads), 3)
                     self.assertGreaterEqual(len(explanation_reads), 2)
-                    visits.finish()
                     self.assertEqual(blocked_writes, [])
                     self.assertEqual(external_requests, [])
                     self.assertEqual(ai_requests, [])

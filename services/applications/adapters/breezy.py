@@ -10,7 +10,10 @@ import re
 from collections.abc import Mapping
 from urllib.parse import urlsplit
 
-from services.applications.form_analysis import analyze_controls, analyze_form_page
+from services.applications.form_analysis import (
+    analyze_controls, analyze_form_page, call_bounded_browser_operation,
+    count_page_selector,
+)
 from workers.operations import (
     OperationCancelled, OperationControlUnavailable, OperationTimedOut,
 )
@@ -456,28 +459,22 @@ class BreezyApplicationAdapter:
         try:
             if check is not None:
                 check()
-            forms = page.locator("form")
-            if forms.count() != 1:
+            if count_page_selector(page, "form", check=check) != 1:
                 return analysis
-            timeout_kwargs = {}
-            if check is not None:
-                remaining = getattr(check, "remaining_seconds", None)
-                if callable(remaining):
-                    timeout_kwargs["timeout"] = max(
-                        1, min(10000, int(remaining() * 1000))
-                    )
-            # Keep strict single-form resolution and the cooperative deadline.
-            # Locator.evaluate_all has no timeout argument; this timeout bounds
-            # locator resolution, not JavaScript execution in the renderer.
-            states = forms.evaluate(
+            forms = page.locator("form")
+            states = call_bounded_browser_operation(
+                page, forms, "evaluate",
                 "form => (" + _CONTROL_STATE_SCRIPT + ")("
                 "Array.from(form.querySelectorAll('input, select, textarea')))",
-                **timeout_kwargs,
+                check=check,
             )
             if check is not None:
                 check()
             # Playwright locators also count controls inside open shadow roots.
-            control_count = forms.locator("input, select, textarea").count()
+            control_count = count_page_selector(
+                page, "input, select, textarea", check=check,
+                scope_selector="form", base_locator=forms,
+            )
             if check is not None:
                 check()
         except (OperationCancelled, OperationTimedOut, OperationControlUnavailable):
@@ -642,16 +639,12 @@ class BreezyApplicationAdapter:
         try:
             if check is not None:
                 check()
-            forms = page.locator("form")
-            if forms.count() != 1:
+            if count_page_selector(page, "form", check=check) != 1:
                 return unknown("AMBIGUOUS_FORM")
-            timeout_kwargs = {}
-            if check is not None:
-                remaining = getattr(check, "remaining_seconds", None)
-                if callable(remaining):
-                    timeout_kwargs["timeout"] = max(1, min(10000, int(remaining() * 1000)))
-            controls = forms.first.evaluate(
-                _SAFE_LABEL_METADATA_SCRIPT, sorted(_CONTACT_PROMPTS), **timeout_kwargs
+            forms = page.locator("form")
+            controls = call_bounded_browser_operation(
+                page, forms.first, "evaluate",
+                _SAFE_LABEL_METADATA_SCRIPT, sorted(_CONTACT_PROMPTS), check=check,
             )
             if check is not None:
                 check()

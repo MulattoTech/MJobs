@@ -5,6 +5,7 @@ Only cold-SSL accounting uses an owned operation clock; socket/cancellation
 budgets retain the real clock. No production transport/check/stream is replaced.
 Synthetic loopback stores only.
 """
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
 import asyncio
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -65,6 +66,29 @@ def source_tenant(provider):
     return "synthetic" if provider == "greenhouse" else "default"
 
 
+class OwnedRequestThreads:
+    """Include only the owned worker and its real Greenhouse request pool."""
+
+    def __init__(self, worker):
+        self.worker = worker
+        self._pool = threading.local()
+
+    def owns_current_thread(self):
+        return threading.current_thread() is self.worker or getattr(self._pool, "owned", False)
+
+    def executor(self, max_workers=None, thread_name_prefix="", initializer=None, initargs=()):
+        if (threading.current_thread() is not self.worker
+                or (initializer is not None and not callable(initializer))):
+            return ThreadPoolExecutor(max_workers, thread_name_prefix, initializer, initargs)
+
+        def initialize():
+            self._pool.owned = True
+            if initializer is not None:
+                initializer(*initargs)
+
+        return ThreadPoolExecutor(max_workers, thread_name_prefix, initialize)
+
+
 @contextmanager
 def empty_source(provider):
     state = {"requests": 0}
@@ -105,6 +129,35 @@ def empty_source(provider):
 
 
 class SourceAdapterConnectCancellationTests(unittest.TestCase):
+    def test_ssl_readiness_owns_only_worker_created_request_threads(self):
+        scope = OwnedRequestThreads(threading.current_thread())
+        self.assertTrue(scope.owns_current_thread())
+        initialized = []
+
+        def initialize(marker):
+            initialized.append((threading.current_thread(), marker))
+
+        with scope.executor(1, "mjobs-greenhouse", initialize, ("owned",)) as executor:
+            self.assertIsInstance(executor, ThreadPoolExecutor)
+            thread, owned = executor.submit(
+                lambda: (threading.current_thread(), scope.owns_current_thread())).result(timeout=3)
+        self.assertTrue(owned)
+        self.assertIsNot(thread, scope.worker)
+        self.assertEqual(initialized, [(thread, "owned")])
+
+        def unrelated_pool():
+            self.assertFalse(scope.owns_current_thread())
+            with scope.executor(1, "mjobs-greenhouse", initialize, ("unrelated",)) as executor:
+                return executor.submit(
+                    lambda: (threading.current_thread(), scope.owns_current_thread())).result(timeout=3)
+
+        # Identical pool names do not establish fixture ownership. An unrelated
+        # caller must retain its real initializer and remain outside this scope.
+        with ThreadPoolExecutor(1, "mjobs-greenhouse") as unrelated:
+            thread, owned = unrelated.submit(unrelated_pool).result(timeout=3)
+        self.assertFalse(owned)
+        self.assertEqual(initialized[-1], (thread, "unrelated"))
+
     def test_worker_phase_diagnostic_excludes_private_results(self):
         private = "SYNTHETIC_PRIVATE /private/path SELECT secret FROM private"
         for category in (private, {"message": private}, [private]):
@@ -156,8 +209,10 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
 
     def run_source(self, provider, mode, *, tenant=None, coordinator_delay=0,
                    transport_setup_delay=0, worker_unwind_delay=0, ssl_setup_delay=0,
+                   connect_ex_entry_delay=0,
                    cancel_dispatch_delay=0, cancel_service_delay=0,
-                   profile_setup_delay=0, profile_read_delay=0, profile_delay_sleep=None):
+                   profile_setup_delay=0, profile_read_delay=0, profile_delay_sleep=None,
+                   deadline_timeout=.8):
         tenant = tenant or source_tenant(provider)
         cold_ssl = mode == "cold_ssl_deadline"
         pre_ssl_deadline = mode == "pre_ssl_deadline"
@@ -208,6 +263,7 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
             cancel_calls = []
             worker_finished_at = []
             worker = None
+            request_threads = None
 
             def observe_phase(name, action):
                 def observed(*args, **kwargs):
@@ -317,9 +373,10 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                 self.assertTrue(ssl_context.check_hostname)
                 self.assertGreaterEqual(ssl_context_ready_at - ssl_setup_started_at, ssl_setup_delay)
             ssl_context_uses = []
+            ssl_context_threads = []
 
             def ready_ssl_context(verify=True, cert=None, trust_env=True):
-                if (threading.current_thread() is worker and verify is True
+                if (request_threads is not None and request_threads.owns_current_thread() and verify is True
                         and cert is None and trust_env is False):
                     phases.setdefault("ssl_factory_entered_at", time.monotonic())
                     if unprepared_ssl:
@@ -344,6 +401,7 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                         phases.setdefault("ssl_factory_completed_at", time.monotonic())
                         return context
                     ssl_context_uses.append(time.monotonic())
+                    ssl_context_threads.append(threading.current_thread())
                     phases.setdefault("ssl_factory_completed_at", time.monotonic())
                     return ssl_context
                 return original_ssl_context(verify=verify, cert=cert, trust_env=trust_env)
@@ -414,14 +472,15 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                     if worker_unwind_delay:
                         time.sleep(worker_unwind_delay)
 
-            def mark_transport_entry(connection, address, operation):
+            def mark_transport_entry(connection, address, operation, *, signal=True):
                 if mode != "positive" and address[:2] == state["address"]:
                     state["connects"] += 1
                     state["connecting_socket"] = connection
                     phases["transport_call"] = operation
                     phases["transport_call_entered_at"] = time.monotonic()
                     state["connect_entered_at"] = phases["transport_call_entered_at"]
-                    transport_entered.set()
+                    if signal:
+                        transport_entered.set()
                     return True
                 return False
 
@@ -436,7 +495,11 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                         engaged.set()
 
             def observe_connect_ex(connection, address):
-                owned = mark_transport_entry(connection, address, "connect_ex")
+                # connect_ex is nonblocking here: publish transport entry only
+                # after the OS has returned its in-progress/complete status.
+                owned = mark_transport_entry(connection, address, "connect_ex", signal=False)
+                if owned and connect_ex_entry_delay:
+                    time.sleep(connect_ex_entry_delay)
                 try:
                     status = original_connect_ex(connection, address)
                     if owned:
@@ -449,6 +512,7 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                 finally:
                     if owned:
                         phases["transport_call_completed_at"] = time.monotonic()
+                        transport_entered.set()
                         transport_completed.set()
                         engaged.set()
 
@@ -473,7 +537,7 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                     deadline_started_at.append(started_at)
                     phases["operation_deadline_started_at"] = started_at
                     deadline_guard_released.set()
-                    return started_at + .8
+                    return started_at + deadline_timeout
 
             def record_timeout():
                 return GuardedDeadline() if finite_deadline else 30
@@ -582,6 +646,11 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                             phases["worker_finished_at"] = finished_at
 
                     worker = threading.Thread(target=execute, name="mjobs-owned-adapter-worker", daemon=True)
+                    request_threads = OwnedRequestThreads(worker)
+                    if provider == "greenhouse":
+                        endpoints.enter_context(patch(
+                            "services.discovery.sources.greenhouse.ThreadPoolExecutor",
+                            new=request_threads.executor))
                     started = time.monotonic()
                     worker.start()
                     try:
@@ -637,17 +706,21 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                             self.assertLessEqual(deadline_started_at[0], phases["collector_entered_at"],
                                 f"{provider} source collector entry preceded operation-deadline construction; "
                                 f"{phase_diagnostic()}")
-                            self.assertTrue(engaged.wait(1),
+                            connect_window_seconds = deadline_timeout + .2
+                            self.assertTrue(engaged.wait(connect_window_seconds),
                                 f"{provider} did not complete one owned TCP connect attempt; "
                                 f"{phase_diagnostic()}")
-                            connect_window_end = deadline_started_at[0] + 1.0
+                            connect_window_end = deadline_started_at[0] + connect_window_seconds
                             entry_wait = max(0, connect_window_end - time.monotonic())
                             entry_observed = transport_entered.wait(entry_wait)
                             self.assertTrue(entry_observed,
                                 f"{provider} reached the collector but no owned transport connect call was entered "
-                                f"within 1s of the operation-deadline start; {phase_diagnostic()}")
-                            self.assertLessEqual(phases["transport_call_entered_at"] - deadline_started_at[0], 1.0,
-                                f"{provider} transport connect entry exceeded the 1s operation-start window; "
+                                f"within {connect_window_seconds:.1f}s of the operation-deadline start; "
+                                f"{phase_diagnostic()}")
+                            self.assertLessEqual(phases["transport_call_entered_at"] - deadline_started_at[0],
+                                connect_window_seconds,
+                                f"{provider} transport connect entry exceeded the {connect_window_seconds:.1f}s "
+                                f"operation-start window; "
                                 f"{phase_diagnostic()}")
                             self.assertLessEqual(phases["collector_entered_at"],
                                                  phases["transport_call_entered_at"],
@@ -657,9 +730,11 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                             completion_observed = transport_completed.wait(completion_wait)
                             self.assertTrue(completion_observed,
                                 f"{provider} entered the transport connect call but it did not return within "
-                                f"the same 1s window; {phase_diagnostic()}")
-                            self.assertLessEqual(phases["transport_call_completed_at"] - deadline_started_at[0], 1.0,
-                                f"{provider} transport connect call completed after the 1s operation-start window; "
+                                f"the same {connect_window_seconds:.1f}s window; {phase_diagnostic()}")
+                            self.assertLessEqual(phases["transport_call_completed_at"] - deadline_started_at[0],
+                                connect_window_seconds,
+                                f"{provider} transport connect call completed after the "
+                                f"{connect_window_seconds:.1f}s operation-start window; "
                                 f"{phase_diagnostic()}")
                         elif mode == "cancel":
                             # Coordinate cancellation from entry to the real
@@ -668,6 +743,9 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                             # ordering on a genuinely pending socket.
                             self.assertTrue(transport_entered.wait(3),
                                 f"{provider} did not enter an owned TCP boundary; {phase_diagnostic()}")
+                            self.assertIn("connect_ex_status", phases,
+                                f"{provider} signaled transport entry before connect_ex returned; "
+                                f"{phase_diagnostic()}")
                             self.assertLessEqual(phases["collector_entered_at"],
                                                  phases["transport_call_entered_at"],
                                 f"{provider} transport entry preceded collector readiness; "
@@ -677,9 +755,9 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                             self.assertEqual(len(deadline_started_at), 1)
                             self.assertGreater(deadline_started_at[0] - worker_ready_at[0], .8,
                                 "Forced coordinator delay must precede deadline construction")
-                            self.assertLess(state["collection_entered_at"] - deadline_started_at[0], .8,
+                            self.assertLess(state["collection_entered_at"] - deadline_started_at[0], deadline_timeout,
                                 "Source collection entry must occur within the new deadline")
-                            self.assertLess(state["connect_entered_at"] - deadline_started_at[0], .8,
+                            self.assertLess(state["connect_entered_at"] - deadline_started_at[0], deadline_timeout,
                                 "TCP connect entry must not inherit coordinator scheduling delay")
                         pending = None
                         if mode == "cancel":
@@ -818,6 +896,14 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
                         elif mode != "positive":
                             self.assertEqual(state["connects"], 1)
                             self.assertEqual(state["connecting_socket"].fileno(), -1)
+                        if not unprepared_ssl:
+                            if provider in ("greenhouse", "remoteok"):
+                                self.assertTrue(ssl_context_uses,
+                                    f"Owned {provider} transport did not use its ready SSL context")
+                                if provider == "greenhouse":
+                                    self.assertTrue(any(thread is not worker for thread in ssl_context_threads),
+                                        "Owned greenhouse request pool did not use its ready SSL context")
+                            self.assertTrue(all(used_at >= ssl_context_ready_at for used_at in ssl_context_uses))
                         if prepare_profile:
                             preparation_reads = [sample for sample in profile_reads
                                                  if sample["phase"] == "preparation"]
@@ -867,11 +953,23 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
     def test_greenhouse_public_cancel_during_real_tcp_connect(self):
         self.run_source("greenhouse", "cancel")
 
+    def test_greenhouse_ssl_readiness_rejects_outer_worker_only_scope(self):
+        # Recreate the old ownership boundary. Healthy real HTTP requests still
+        # complete, but the fixture must reject bypassed prepared SSL readiness.
+        with patch.object(OwnedRequestThreads, "owns_current_thread",
+                          new=lambda scope: threading.current_thread() is scope.worker):
+            with self.assertRaisesRegex(AssertionError,
+                                       "Owned greenhouse transport did not use its ready SSL context"):
+                self.run_source("greenhouse", "positive")
+
     def test_remoteok_public_cancel_during_real_tcp_connect(self):
         self.run_source("remoteok", "cancel", worker_unwind_delay=.4)
 
     def test_wwr_public_cancel_during_real_tcp_connect(self):
         self.run_source("wwr", "cancel")
+
+    def test_wwr_cancel_waits_until_connect_ex_attempt_is_started(self):
+        self.run_source("wwr", "cancel", connect_ex_entry_delay=.1)
 
     def test_public_cancel_budget_excludes_fixture_dispatch_delay(self):
         self.run_source("greenhouse", "cancel", cancel_dispatch_delay=.8)
@@ -890,7 +988,14 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
             with self.subTest(provider=provider):
                 self.run_source(provider, "deadline",
                                 coordinator_delay=1.05 if provider == "remoteok" else 0,
-                                ssl_setup_delay=1.1 if provider == "remoteok" else 0)
+                                ssl_setup_delay=1.1 if provider in ("greenhouse", "remoteok") else 0)
+
+    def test_greenhouse_cold_ssl_setup_exhausts_worker_deadline_before_connect(self):
+        self.run_source("greenhouse", "cold_ssl_deadline", ssl_setup_delay=1.1)
+
+    def test_greenhouse_real_deadline_expires_before_ssl_setup_without_connect(self):
+        self.run_source("greenhouse", "pre_ssl_deadline",
+                        transport_setup_delay=1.0, ssl_setup_delay=1.1)
 
     def test_remoteok_cold_ssl_setup_exhausts_worker_deadline_before_connect(self):
         # Genuine SSL setup must consume the original logical deadline even
@@ -919,7 +1024,8 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
         self.run_source("lever", "deadline", tenant="global:synthetic")
 
     def test_lever_eu_finite_deadline_during_real_tcp_connect(self):
-        self.run_source("lever", "deadline", tenant="eu:synthetic", coordinator_delay=1.05)
+        self.run_source("lever", "deadline", tenant="eu:synthetic", coordinator_delay=1.05,
+                        transport_setup_delay=1.0, deadline_timeout=1.5)
 
     def test_lever_eu_finite_deadline_with_slow_profile_preparation(self):
         self.run_source("lever", "deadline", tenant="eu:synthetic",

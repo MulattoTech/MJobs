@@ -166,6 +166,121 @@ class PublicSourceObservationTests(unittest.TestCase):
             containment_preflight=kwargs.pop('containment_preflight', lambda *_: deepcopy(PROOF)),
             utc_now=kwargs.pop('utc_now', lambda: datetime.fromisoformat(STAMP)), **kwargs)
 
+    def test_settings_exception_records_safe_stage_only(self):
+        def request(method, path, **kwargs):
+            if path == '/settings':
+                raise RuntimeError('synthetic-secret-never-serialize')
+            return self.api.request(method, path, **kwargs)
+        result = run('http://127.0.0.1:18700', BASELINE, self.path,
+            acceptance_run_id='campaign', request=request,
+            execution_scope='CONTROLLED_TRANSPORT',
+            containment_preflight=lambda *_: deepcopy(PROOF),
+            utc_now=lambda: datetime.fromisoformat(STAMP))
+        self.assertEqual(result['error_code'], 'PUBLIC_OBSERVATION_API_OR_RECORD_INVALID')
+        self.assertEqual(result['failure_stage'], 'SETTINGS_READ')
+        self.assertNotIn('synthetic-secret', json.dumps(result))
+        self.assertFalse(any(method != 'GET' for method, _, _ in self.api.calls))
+
+    def test_baseline_exception_records_safe_stage_only(self):
+        def request(method, path, **kwargs):
+            if path == '/profiles/profile':
+                raise ValueError('synthetic-secret-never-serialize')
+            return self.api.request(method, path, **kwargs)
+        result = run('http://127.0.0.1:18700', BASELINE, self.path,
+            acceptance_run_id='campaign', request=request,
+            execution_scope='CONTROLLED_TRANSPORT',
+            containment_preflight=lambda *_: deepcopy(PROOF),
+            utc_now=lambda: datetime.fromisoformat(STAMP))
+        self.assertEqual(result['failure_stage'], 'BASELINE_SELECTION')
+        self.assertNotIn('synthetic-secret', json.dumps(result))
+
+    def test_preflight_exception_records_safe_stage_only(self):
+        def containment(stage, context):
+            raise ValueError('synthetic-secret-never-serialize')
+        result = self.observe(containment_preflight=containment)
+        self.assertEqual(result['failure_stage'], 'CONTAINMENT_PREFLIGHT')
+        self.assertNotIn('synthetic-secret', json.dumps(result))
+        self.assertIsNone(self.api.source)
+
+
+    def test_early_observation_errors_keep_existing_phase_and_fixed_error_codes(self):
+        cases = (
+            ('settings', 'SETTINGS_READ', 'initial_selection', 'FIXTURE_READ_ONLY_REQUIRED'),
+            ('baseline', 'BASELINE_SELECTION', 'initial_selection', 'BASELINE_SELECTION_CHANGED'),
+            ('preflight', 'CONTAINMENT_PREFLIGHT', 'containment_preflight', 'SCHEDULER_CONTAINMENT_REQUIRED'),
+            ('source', 'SOURCE_READBACK', 'source_admission', 'SOURCE_IDENTITY_AMBIGUOUS'),
+        )
+        for stage, expected_stage, expected_phase, expected_code in cases:
+            with self.subTest(stage=stage):
+                self.api = ControlledAPI()
+                original = self.api.request
+                def request(method, path, **kwargs):
+                    if stage == 'settings' and path == '/settings':
+                        return {'operation_mode': 'LIVE', 'external_submission_enabled': False}
+                    if stage == 'baseline' and path == '/profiles/profile':
+                        return {**self.api.profile, 'id': 'different-profile'}
+                    if stage == 'source' and path == '/sources':
+                        return {'sources': [{'provider': 'wwr', 'tenant': 'default'}] * 2}
+                    return original(method, path, **kwargs)
+                self.api.request = request
+                result = self.observe(containment_preflight=(
+                    (lambda *_: {}) if stage == 'preflight' else (lambda *_: deepcopy(PROOF))))
+                self.assertEqual(result['result'], 'FAIL')
+                self.assertEqual(result['error_code'], expected_code)
+                self.assertEqual(result['failure_phase'], expected_phase)
+                self.assertEqual(result['failure_stage'], expected_stage)
+                self.assertEqual(result['cleanup']['status'], 'NOT_REQUIRED')
+                self.assertFalse(any(method != 'GET' for method, _, _ in self.api.calls))
+                self.assertIsNone(self.api.source)
+                self.assertEqual(result['acceptance_observations'][0]['status'], 'NOT_RUN')
+                if stage == 'baseline':
+                    self.assertEqual(result['selection_failures'], [{
+                        'phase': 'initial', 'witness': 'profile', 'check': 'id',
+                        'error_code': 'BASELINE_SELECTION_CHANGED'}])
+
+    def test_source_readback_exception_records_safe_stage_without_private_text(self):
+        original = self.api.request
+        def request(method, path, **kwargs):
+            if path == '/sources':
+                raise RuntimeError('synthetic-secret-never-serialize')
+            return original(method, path, **kwargs)
+        self.api.request = request
+        result = self.observe()
+        self.assertEqual(result['error_code'], 'PUBLIC_OBSERVATION_API_OR_RECORD_INVALID')
+        self.assertEqual(result['failure_phase'], 'source_admission')
+        self.assertEqual(result['failure_stage'], 'SOURCE_READBACK')
+        self.assertNotIn('synthetic-secret', json.dumps(result))
+        self.assertIsNone(self.api.source)
+        self.assertFalse(any(method != 'GET' for method, _, _ in self.api.calls))
+
+    def test_collection_dispatch_exception_records_safe_stage_without_private_text(self):
+        original = self.api.request
+        def request(method, path, **kwargs):
+            if method == 'POST' and path.endswith('/collect'):
+                raise RuntimeError('synthetic-secret-never-serialize')
+            return original(method, path, **kwargs)
+        self.api.request = request
+        result = self.observe()
+        self.assertEqual(result['error_code'], 'PUBLIC_OBSERVATION_API_OR_RECORD_INVALID')
+        self.assertEqual(result['failure_phase'], 'collection')
+        self.assertEqual(result.get('failure_stage'), 'COLLECTION_DISPATCH')
+        self.assertNotIn('synthetic-secret', json.dumps(result))
+        self.assertEqual(result['cleanup']['status'], 'RESTORED_DISABLED')
+
+    def test_early_failure_stage_is_absent_after_dispatch_and_success(self):
+        self.api.state = 'FAILED'
+        failed = self.observe()
+        self.assertEqual(failed['error_code'], 'PUBLIC_COLLECTION_FAILED')
+        self.assertEqual(failed['failure_phase'], 'collection')
+        self.assertNotIn('failure_stage', failed)
+        self.assertEqual(failed['cleanup']['status'], 'RESTORED_DISABLED')
+        self.api = ControlledAPI()
+        passed = self.observe()
+        self.assertEqual(passed['result'], 'PASS')
+        self.assertNotIn('failure_stage', passed)
+        self.assertNotIn('failure_phase', passed)
+        self.assertEqual(passed['acceptance_observations'][0]['status'], 'NOT_RUN')
+
     def test_safe_containment_codes_are_preserved_without_changing_failure_or_cleanup(self):
         from cli.acceptance_containment import ContainmentError
         for code in ('CHILD_READBACK_PARENT_STATE_INVALID', 'CHILD_OPERATION_CHANGED',

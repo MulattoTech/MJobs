@@ -11,9 +11,10 @@ from playwright.sync_api import expect, sync_playwright
 import uvicorn
 
 from apps.api.main import create_app
-from fixtures.browser_ports import bound_browser_socket
+from fixtures.browser_ports import bound_browser_socket, run_owned_browser_server
 from fixtures.mock_server import fixture_server
-from packages.persistence.store import Store
+from packages.persistence import models as m
+from packages.persistence.store import Store, upsert
 from services.discovery.pipeline import discover
 from services.documents.generate import prepare
 from tests.integration.test_spine import PROFILE
@@ -27,6 +28,117 @@ SENSITIVE_QUESTION = "Are you legally authorized to work in the United States?"
 @unittest.skipUnless((ROOT / "apps/web/dist/index.html").is_file(),
                      "Build apps/web before browser acceptance")
 class ApplicationReviewQueueBrowserTests(unittest.TestCase):
+    def test_saved_blocker_guidance_matches_target_and_workspace_mode(self):
+        cases = (
+            ("Mock login", "MOCK", "AUTH_REQUIRED", "AUTH_REQUIRED"),
+            ("Mock CAPTCHA", "MOCK", "USER_INTERVENTION_REQUIRED", "CAPTCHA_REQUIRED"),
+            ("Real login", "REAL", "AUTH_REQUIRED", "AUTH_REQUIRED"),
+            ("Real CAPTCHA", "REAL", "USER_INTERVENTION_REQUIRED", "CAPTCHA_REQUIRED"),
+        )
+        for mode in ("FIXTURE", "PERSONAL"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory(prefix="mjobs-blocker-guidance-") as directory:
+                root = Path(directory)
+                store = Store(f"sqlite:///{(root / 'browser.db').as_posix()}")
+                store.migrate()
+                store.bind_workspace_mode(mode)
+                store.save_profile(dict(PROFILE))
+                profile_version = store.profile("fixture")["version"]
+                with store.engine.begin() as connection:
+                    upsert(connection, m.companies, {"id": "synthetic", "name": "Synthetic Company", "domain": "example.invalid"})
+                    for title, target, state, marker in cases:
+                        key = title.lower().replace(" ", "-")
+                        upsert(connection, m.jobs, {
+                            "id": key, "company_id": "synthetic", "requisition": key, "title": title,
+                            "description": "Synthetic role", "skills": [], "location": "Remote", "remote_type": "REMOTE",
+                        })
+                        upsert(connection, m.routes, {
+                            "id": key, "job_id": key, "company_id": "synthetic",
+                            "provider": "mock-ats" if target == "MOCK" else "rss", "tenant": "synthetic",
+                            "requisition": key, "url": f"http://127.0.0.1:1/{key}",
+                        })
+                        connection.execute(m.applications.insert().values(
+                            id=key, job_id=key, route_id=key, profile_id="fixture", profile_version=profile_version,
+                            state=state, target=target, fact_ids=[], trace=[marker], created_at="2026-10-11T12:00:00Z",
+                        ))
+                before = store.applications("fixture")
+                app = create_app(store, "http://127.0.0.1:1", root, "redis://127.0.0.1:1/0", operation_mode=mode)
+                sock = bound_browser_socket()
+                origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
+                server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
+                thread = threading.Thread(target=run_owned_browser_server, args=(server,), kwargs={"sockets": [sock]}, daemon=True)
+                thread.start()
+                try:
+                    deadline = time.monotonic() + 10
+                    while not server.started:
+                        if not thread.is_alive() or time.monotonic() > deadline:
+                            self.fail("Saved blocker fixture API did not start")
+                        time.sleep(0.02)
+                    unexpected, errors = [], []
+                    with sync_playwright() as playwright:
+                        browser = playwright.chromium.launch(headless=True)
+                        context = browser.new_context(service_workers="block")
+
+                        def reads_only(route):
+                            request = route.request
+                            if urlsplit(request.url).netloc != urlsplit(origin).netloc or request.method not in {"GET", "HEAD", "OPTIONS"}:
+                                unexpected.append((request.method, request.url))
+                                route.abort()
+                            else:
+                                route.continue_()
+
+                        context.route("**/*", reads_only)
+                        page = context.new_page()
+                        page.set_default_timeout(8000)
+                        page.on("pageerror", lambda error: errors.append(str(error)))
+                        page.goto(origin, wait_until="domcontentloaded")
+                        expect(page.locator(".layout")).to_have_attribute("data-operation-mode", mode)
+                        page.get_by_label("Active profile").select_option("fixture")
+                        queue_tab = page.get_by_role("button", name="Review Queue", exact=False)
+                        queue_tab.click()
+                        queue = page.get_by_role("region", name="Application review queue")
+                        expect(queue).to_contain_text("4 known blockers")
+                        expect(page.locator(".layout")).to_contain_text("External submission OFF")
+                        mock_captcha = queue.get_by_role("listitem").filter(has_text="Synthetic Company — Mock CAPTCHA")
+                        expect(mock_captcha).to_contain_text("Simulated CAPTCHA stopped the run")
+                        expect(mock_captcha).to_contain_text("Open the saved application review")
+                        expect(mock_captcha).not_to_contain_text("Complete the CAPTCHA yourself")
+                        real_login = queue.get_by_role("listitem").filter(has_text="Synthetic Company — Real login")
+                        expect(real_login).to_contain_text("Sign in yourself through the provider")
+                        real_captcha = queue.get_by_role("listitem").filter(has_text="Synthetic Company — Real CAPTCHA")
+                        expect(real_captcha).to_contain_text("Complete the CAPTCHA yourself on the provider")
+                        mock_login = queue.get_by_role("listitem").filter(has_text="Synthetic Company — Mock login")
+                        if mode == "FIXTURE":
+                            expect(mock_login).to_contain_text("then choose Open MOCK sign-in")
+                        else:
+                            expect(mock_login).to_contain_text("MOCK sign-in is unavailable in personal mode")
+                            expect(mock_login).not_to_contain_text("Open MOCK sign-in")
+                        mock_captcha.get_by_role("button", name="Review application", exact=False).click()
+                        expect(page.get_by_role("region", name="Application review", exact=True)).to_contain_text("Mock CAPTCHA")
+                        queue_tab.click()
+                        mock_login.get_by_role("button", name="Review application", exact=False).click()
+                        expect(page.get_by_role("region", name="Application review", exact=True)).to_contain_text("Mock login")
+                        sign_in = page.get_by_role("button", name="Open MOCK sign-in", exact=True)
+                        if mode == "FIXTURE":
+                            expect(sign_in).to_be_enabled()
+                        else:
+                            expect(sign_in).to_have_count(0)
+                        queue_tab.click()
+                        real_login.get_by_role("button", name="Review application", exact=False).click()
+                        expect(page.get_by_role("region", name="Application review", exact=True)).to_contain_text("Real login")
+                        expect(sign_in).to_have_count(0)
+                        self.assertEqual(unexpected, [])
+                        self.assertEqual(errors, [])
+                        self.assertEqual(store.applications("fixture"), before)
+                        self.assertEqual(store.count("application_attempts"), 0)
+                        context.close()
+                        browser.close()
+                finally:
+                    server.should_exit = True
+                    thread.join(timeout=10)
+                    sock.close()
+                    store.engine.dispose()
+                    self.assertFalse(thread.is_alive())
+
     def test_unresolved_question_routes_to_review_and_saves_only_with_explicit_consent(self):
         with tempfile.TemporaryDirectory(prefix="mjobs-review-queue-") as directory:
             root = Path(directory)
@@ -290,7 +402,7 @@ class ApplicationReviewQueueBrowserTests(unittest.TestCase):
                     saved_candidate = azure_review.get_by_role("list", name="Saved answer match candidates").get_by_role(
                         "listitem").filter(has_text=current_candidate["source"])
                     expect(saved_candidate).to_have_count(1)
-                    expect(saved_candidate).to_contain_text("88% confidence")
+                    expect(saved_candidate).to_contain_text("Confidence: 88%")
                     saved_candidate.get_by_role("button", name="Select answer as draft: An alternate synthetic answer from the profile bank.", exact=True).click()
                     expect(azure_review.get_by_label("I reviewed this exact answer for this job")).not_to_be_checked()
                     azure_review.get_by_label("I reviewed this exact answer for this job").check()
@@ -323,7 +435,7 @@ class ApplicationReviewQueueBrowserTests(unittest.TestCase):
                     page.get_by_label("Active profile").select_option("other-profile")
                     page.get_by_role("button", name="Review Queue", exact=False).click()
                     isolated_queue = page.get_by_role("region", name="Application review queue")
-                    expect(isolated_queue).to_contain_text("No saved applications currently need question review.")
+                    expect(isolated_queue).to_contain_text("No saved applications currently need review.")
                     expect(isolated_queue).not_to_contain_text(job["company"])
                     self.assertFalse(outside)
                     self.assertFalse(errors, errors)

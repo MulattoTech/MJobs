@@ -30,6 +30,14 @@ def _worker_runtime_dependencies():
     return Queue, Worker, DEFAULT_WORKER_TTL
 
 
+def _worker_health_dependencies():
+    """Load the RQ objects needed for bounded operator health summaries."""
+    from rq import Queue, Worker
+    from rq.defaults import DEFAULT_WORKER_TTL
+    from rq.job import Job
+    return Queue, Worker, Job, DEFAULT_WORKER_TTL
+
+
 def _parse_timestamp(value: object) -> datetime | None:
     if isinstance(value, bytes):
         try:
@@ -244,6 +252,155 @@ def read_runtime_health(redis_connection, *, now: datetime | None = None) -> dic
         except Exception:
             continue
     return {"scheduler": scheduler, "workers": workers}
+
+
+WORKER_HEALTH_DURATION_SAMPLE_SIZE = 100
+
+
+def _registry_count(registry) -> int:
+    count = registry.get_job_count(cleanup=False)
+    if type(count) is not int or count < 0:
+        raise ValueError("Invalid worker registry count")
+    return count
+
+
+def _completed_duration(job, *, now: datetime) -> float | None:
+    started_at = _parse_timestamp(getattr(job, "started_at", None))
+    ended_at = _parse_timestamp(getattr(job, "ended_at", None))
+    if started_at is None or ended_at is None or ended_at < started_at or ended_at > now:
+        return None
+    return (ended_at - started_at).total_seconds()
+
+
+def _read_registered_worker_health(redis_connection, Worker, default_worker_ttl):
+    """Observe RQ worker hashes without Worker.all cleanup or construction.
+
+    Worker.all removes expired registrations. Worker construction also raises the
+    shared Redis socket timeout to its blocking-worker timeout. Neither belongs
+    in the operator's bounded, read-only health request.
+    """
+    from rq.utils import decode_redis_hash
+
+    prefix = Worker.redis_worker_namespace_prefix
+    for key in Worker.all_keys(connection=redis_connection):
+        if not isinstance(key, str) or not key.startswith(prefix) or key == prefix:
+            raise ValueError("Invalid worker registry key")
+        raw = redis_connection.hgetall(key)
+        if not raw:
+            # Registrations can outlive their worker hash; leave cleanup to RQ.
+            continue
+        data = decode_redis_hash(raw, decode_values=True)
+        yield {
+            "name": key[len(prefix):],
+            "queues": data.get("queues", "").split(","),
+            "state": data.get("state"),
+            "last_heartbeat": data.get("last_heartbeat"),
+            "worker_ttl": default_worker_ttl,
+        }
+
+
+def read_worker_health(redis_connection, *, now: datetime | None = None) -> dict:
+    """Read bounded RQ worker and queue summaries without cleaning registries."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("Worker health reference time must be timezone-aware")
+    current = current.astimezone(timezone.utc)
+    Queue, Worker, Job, default_worker_ttl = _worker_health_dependencies()
+    registered_workers = _read_registered_worker_health(redis_connection, Worker, default_worker_ttl)
+
+    worker_rows = []
+    workers_by_queue = {queue: [] for queue in REQUIRED_QUEUES}
+    valid_states = {"started", "busy", "idle", "suspended"}
+    for index, worker in enumerate(registered_workers, start=1):
+        try:
+            name = worker.get("name")
+        except Exception:
+            name = None
+        if not isinstance(name, str) or not name.strip():
+            name = f"worker-{index}"
+        name = name[:120]
+
+        metadata_valid = True
+        try:
+            queue_names = sorted(set(worker["queues"]).intersection(REQUIRED_QUEUES))
+        except Exception:
+            queue_names = []
+            metadata_valid = False
+        try:
+            state = worker.get("state")
+        except Exception:
+            state = None
+            metadata_valid = False
+        if not isinstance(state, str) or state not in valid_states:
+            state = "unknown"
+            metadata_valid = False
+        try:
+            heartbeat = _parse_timestamp(worker.get("last_heartbeat"))
+        except Exception:
+            heartbeat = None
+        try:
+            worker_ttl = worker.get("worker_ttl", default_worker_ttl)
+        except Exception:
+            worker_ttl = None
+        fresh = (
+            metadata_valid
+            and heartbeat is not None
+            and type(worker_ttl) is int
+            and worker_ttl > 0
+            and _is_fresh(heartbeat, now=current, max_age_seconds=worker_ttl + 60)
+        )
+        row = {
+            "name": name,
+            "queues": queue_names,
+            "state": state,
+            "heartbeat": heartbeat.isoformat() if heartbeat is not None else None,
+            "stale": not fresh,
+        }
+        worker_rows.append(row)
+        for queue_name in queue_names:
+            workers_by_queue[queue_name].append(row)
+
+    queue_rows = []
+    for queue_name in REQUIRED_QUEUES:
+        queue = Queue(queue_name, connection=redis_connection)
+        finished_registry = queue.finished_job_registry
+        finished_ids = finished_registry.get_job_ids(
+            start=0,
+            end=WORKER_HEALTH_DURATION_SAMPLE_SIZE - 1,
+            desc=True,
+            cleanup=False,
+        )
+        if len(finished_ids) > WORKER_HEALTH_DURATION_SAMPLE_SIZE:
+            finished_ids = finished_ids[:WORKER_HEALTH_DURATION_SAMPLE_SIZE]
+        completed_jobs = Job.fetch_many(finished_ids, connection=redis_connection) if finished_ids else []
+        durations = [duration for job in completed_jobs if job is not None
+                     if (duration := _completed_duration(job, now=current)) is not None]
+        queue_workers = workers_by_queue[queue_name]
+        heartbeats = [parsed for row in queue_workers
+                      if (parsed := _parse_timestamp(row["heartbeat"])) is not None]
+        active_workers = sum(
+            not row["stale"] and row["state"] in {"started", "busy", "idle"}
+            for row in queue_workers
+        )
+        queue_depth = queue.count
+        if type(queue_depth) is not int or queue_depth < 0:
+            raise ValueError("Invalid worker queue depth")
+        queue_rows.append({
+            "name": queue_name,
+            "worker_heartbeat": max(heartbeats).isoformat() if heartbeats else None,
+            "active_workers": active_workers,
+            "stale_workers": sum(row["stale"] for row in queue_workers),
+            "running_tasks": _registry_count(queue.started_job_registry),
+            "queue_depth": queue_depth,
+            "failed_tasks": _registry_count(queue.failed_job_registry),
+            "average_duration_seconds": round(sum(durations) / len(durations), 3) if durations else None,
+        })
+
+    return {
+        "observed_at": current.isoformat(),
+        "workers": sorted(worker_rows, key=lambda row: row["name"]),
+        "queues": queue_rows,
+    }
 
 
 if __name__ == "__main__":

@@ -137,8 +137,10 @@ def test_same_count_unit_substitution_and_unexpected_skip_fail(tmp_path):
 
 
 def test_all_hosted_workflows_enforce_skip_contract():
-    for suite,count in (("unit",55),("browser",5),("integration",53)):
+    for suite,count in (("unit",56),("browser",5),("integration",53)):
         assert len(load_hosted_skips(ROOT,suite))==count
+    unit_skips=load_hosted_skips(ROOT,"unit")
+    assert unit_skips.get("tests/unit/test_e2e_quality_monitor.py::test_windows_monitor_private_diagnostics_do_not_inherit_run_root_acl") == "Windows ACL integration"
     for workflow, commands in (
         ("ci.yml",["tools.ci.unit_shard_evidence"]),
         ("browser-regression.yml",["tools.ci.run_shard","tools.ci.shard_evidence"]),
@@ -148,3 +150,12 @@ def test_all_hosted_workflows_enforce_skip_contract():
         for command in commands:
             matching=[step["run"] for job in jobs.values() for step in job.get("steps",[]) if command in step.get("run","")]
             assert len(matching)==1 and "--hosted" in matching[0]
+
+
+def test_cancel_sensitive_pr_workflows_do_not_rerun_when_draft_becomes_ready():
+    for workflow in ("ci.yml", "integration.yml"):
+        events = yaml.load(
+            (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8"),
+            Loader=yaml.BaseLoader,
+        )["on"]["pull_request"]
+        assert "ready_for_review" not in events.get("types", [])

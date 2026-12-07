@@ -31,6 +31,11 @@ cross-profile and stale-profile decisions, and exposes the review in history.
 `POST /applications` can carry that evaluation run ID; the API refuses the
 AI-funnel preparation path unless the same profile explicitly reviewed that job.
 The existing preparation flow remains a second deliberate user action.
+`GET /profiles/{profile_id}/campaign-analytics` groups attributed saved-search
+discovery runs by campaign, source, and UTC day, with optional `start_at` and
+`end_at` bounds. Each run keeps the campaign configuration captured when the
+collection was queued. Match and application outcomes stay unknown until they
+have direct campaign attribution; these observed counts do not establish cause.
 Depends on domain/services/persistence; browser work belongs in workers. Contact
 and facts are bounded and strict; cross-origin mutations are rejected; default
 deployment publishes only localhost. Test: python -m unittest

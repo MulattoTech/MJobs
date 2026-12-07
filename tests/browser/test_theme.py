@@ -12,6 +12,7 @@ from playwright.sync_api import expect, sync_playwright
 import uvicorn
 
 from apps.api.main import create_app
+from cli.ui_navigation import navigate_to_tab
 from fixtures.browser_ports import bound_browser_socket
 from packages.persistence.store import Store
 from tests.integration.test_spine import PROFILE
@@ -84,7 +85,7 @@ class ThemeBrowserTests(unittest.TestCase):
                             page.evaluate("localStorage.setItem('mjobs-profile','fixture')")
                             page.reload()
                             for tab in ('Profile', 'Sources', 'Pipeline', 'Activity', 'AI Settings'):
-                                page.get_by_role('navigation', name='Main navigation').get_by_role('button', name=tab, exact=True).click()
+                                navigate_to_tab(page, tab)
                                 expect(page.locator('html')).to_have_attribute('data-theme', theme)
                                 self.assert_readable(page, 'main')
                                 self.assert_readable(page, '.sidebar nav button[aria-current]')

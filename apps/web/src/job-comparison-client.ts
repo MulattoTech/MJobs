@@ -68,6 +68,11 @@ export type JobComparisonResult = {
   unknowns: JobComparisonUnknown[];
 };
 
+export type JobComparisonVisibility = {
+  include_dismissed: boolean;
+  include_blacklisted: boolean;
+};
+
 export type JobComparisonRecovery = 'NONE' | 'REFRESH' | 'RETRY';
 export type JobComparisonErrorKind =
   | 'INVALID_REQUEST' | 'INVALID_RESPONSE' | 'SCOPE_MISMATCH'
@@ -94,6 +99,7 @@ export type JobComparisonClient = {
     profileId: string,
     searchProfileId: string,
     jobIds: string[],
+    visibility?: JobComparisonVisibility,
   ): Promise<JobComparisonResult>;
 };
 
@@ -396,7 +402,7 @@ export function createJobComparisonClient(
   fetchImpl: typeof fetch = fetch,
 ): JobComparisonClient {
   return {
-    async compare(profileId, searchProfileId, jobIds) {
+    async compare(profileId, searchProfileId, jobIds, visibility) {
       return withRequestDeadline(async fetchImpl => {
         const selectedProfile = requireIdentifier(profileId, 'profile identifier');
         const selectedSearch = requireIdentifier(searchProfileId, 'saved-search identifier');
@@ -415,7 +421,7 @@ export function createJobComparisonClient(
           response = await fetchImpl(url, {
             method: 'POST',
             headers: { accept: 'application/json', 'content-type': 'application/json' },
-            body: JSON.stringify({ job_ids: selectedJobs }),
+            body: JSON.stringify({ job_ids: selectedJobs, ...visibility }),
           });
         } catch {
           throw fail('NETWORK', 'Job comparison service could not be reached.', null, 'RETRY', true);

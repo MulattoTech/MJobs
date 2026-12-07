@@ -412,13 +412,16 @@ class WeWorkRemotelyTests(unittest.TestCase):
         self.assertEqual(postings, [base["link"]])
         history, = list_search_history(self.store, "fixture")["runs"]
         self.assertEqual((history["status"], history["results"], history["new_jobs"], history["duplicates"]),
-                         ("COMPLETED", 1, 1, None))
+                         ("COMPLETED", 1, 1, 0))
+        posting_activity = {"new": 1, "unchanged": 0, "updated": 0}
+        self.assertEqual(history["posting_activity"], posting_activity)
         # A complete operation can yield a partial source collection. Feed
         # repeats count once, and the quarantined identity counts as rejected.
         self.assertEqual(
             {"operation": tuple(operation), "source": tuple(source), "quality": tuple(quality), "audit": audit},
             {"operation": ("COMPLETED", None), "source": ("PARTIAL", 1, None), "quality": (2, 1, True),
-             "audit": {"jobs_seen": 1, "rejected": 1, "provider": "wwr"}},
+             "audit": {"jobs_seen": 1, "rejected": 1, "provider": "wwr",
+                       "posting_activity": posting_activity}},
         )
 
     # ── Error handling ──────────────────────────────────────────────────

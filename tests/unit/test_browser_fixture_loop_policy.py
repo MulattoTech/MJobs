@@ -35,11 +35,19 @@ def test_fixture_adapter_only_selects_owned_loopback_worker_thread():
             assert original.call_count == 7
 
 
-def test_fixture_adapter_rejects_non_loopback_and_closed_sockets():
+def test_fixture_adapter_accepts_only_loopback_tcp_sockets():
     with socket.socket() as sock:
-        sock.bind(("0.0.0.0", 0))
-        assert not transport.is_owned_fixture_socket(sock)
+        sock.bind(("127.0.0.1", 0))
+        assert transport.is_owned_fixture_socket(sock)
     assert not transport.is_owned_fixture_socket(sock)
+
+    class NonLoopbackSocket(socket.socket):
+        def getsockname(self):
+            return ("192.0.2.1", 12345)
+
+    with NonLoopbackSocket() as non_loopback:
+        assert not transport.is_owned_fixture_socket(non_loopback)
+
     with socket.socket(type=socket.SOCK_DGRAM) as datagram:
         datagram.bind(("127.0.0.1", 0))
         assert not transport.is_owned_fixture_socket(datagram)

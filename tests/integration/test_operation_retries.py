@@ -1,10 +1,12 @@
 """Transient worker failures survive restart and respect durable retry deadlines."""
-from datetime import datetime, timedelta, timezone
-from functools import partial
+import http.client
 import os
-from pathlib import Path
+import ssl
 import tempfile
 import unittest
+from datetime import UTC, datetime, timedelta
+from functools import partial
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -13,16 +15,112 @@ from sqlalchemy import select, update
 
 from packages.persistence import models as m
 from packages.persistence.store import Store
-from services.discovery.sources.collect import configure_source, collect_source
+from services.company_discovery.flywheel import discover_company_source
+from services.company_discovery.public_client import (
+    PublicCompanyClient,
+    PublicFetchError,
+)
+from services.discovery.sources.collect import collect_source, configure_source
 from services.discovery.sources.greenhouse import SourceError
 from services.operations.progress import get_operation_progress
 from tests.integration.test_spine import PROFILE
-from workers.dispatch import enqueue_operation, _pending_operations
+from tests.unit.test_public_company_retry_classification import public_transport_failure
+from workers.dispatch import _pending_operations, enqueue_operation
 from workers.operations import claim, request_cancel
 from workers.tasks import execute_operation
 
 
 class OperationRetryTests(unittest.TestCase):
+    def test_public_transport_failure_survives_restart_and_completes(self):
+        for load_robots in (False, True):
+            with self.subTest(initial_robots=load_robots):
+                candidate = {"company_name": "Synthetic Retry", "company_website": "https://example.test"}
+                identifier = enqueue_operation(self.store, "COMPANY_DISCOVER", "transport-candidate-" + str(load_robots), {
+                    "candidate": candidate})
+                before = datetime.now(UTC)
+                def fail(*args, candidate=candidate, load_robots=load_robots, **kwargs):
+                    raise public_transport_failure(ConnectionResetError("private transport diagnostic"), load_robots=load_robots,
+                        fetch=lambda client: discover_company_source(args[0], candidate, client, **kwargs))
+                with patch("workers.tasks.discover_company_source", side_effect=fail):
+                    self.assertEqual(execute_operation(identifier)["status"], "QUEUED")
+                row = self.row(identifier)
+                self.assertEqual((row["error"], row["retry_count"], row["attempt_count"]),
+                                 ("TRANSPORT_TRANSIENT", 1, 1))
+                self.assertGreaterEqual(datetime.fromisoformat(row["next_attempt_at"]), before + timedelta(seconds=60))
+                self.assertNotIn("private transport diagnostic", str(row))
+                self.assertIsNone(claim(self.store, identifier))
+                with self.store.engine.connect() as connection:
+                    self.assertEqual(_pending_operations(connection), [])
+                self.store.engine.dispose()
+                self.store = Store(self.url)
+                self.assertEqual(self.row(identifier)["next_attempt_at"], row["next_attempt_at"])
+                self.assertIsNone(claim(self.store, identifier))
+                self.make_due(identifier)
+                retry_requests = []
+                def complete(_store, _candidate, _client, retry_requests=retry_requests, **_kwargs):
+                    fresh = PublicCompanyClient("https://example.test")
+                    self.assertFalse(fresh._robots_loaded)
+                    def request(url, _deadline):
+                        retry_requests.append(url)
+                        body = "User-agent: *\nAllow: /jobs\nDisallow: /" if url.endswith("/robots.txt") else "synthetic page"
+                        return httpx.Response(200, text=body, request=httpx.Request("GET", url))
+                    try:
+                        with patch.object(fresh, "_request_once", side_effect=request):
+                            self.assertEqual(fresh.get("https://example.test/jobs").text, "synthetic page")
+                    finally:
+                        fresh.close()
+                    return {"provider": "none"}
+                with patch("workers.tasks.discover_company_source", side_effect=complete):
+                    self.assertEqual(execute_operation(identifier)["status"], "COMPLETED")
+                self.assertEqual(retry_requests, ["https://example.test/robots.txt", "https://example.test/jobs"])
+                self.assertEqual(self.row(identifier)["attempt_count"], 2)
+                self.assertIsNone(self.row(identifier)["next_attempt_at"])
+
+    def test_public_transport_retry_stops_if_fresh_robots_policy_denies(self):
+        identifier = enqueue_operation(self.store, "COMPANY_DISCOVER", "retry-robots-denied", {
+            "candidate": {"company_website": "https://example.test"}})
+        failure = public_transport_failure(ConnectionResetError(), load_robots=True)
+        with patch("workers.tasks.discover_company_source", side_effect=failure):
+            self.assertEqual(execute_operation(identifier)["status"], "QUEUED")
+        self.assertIsNone(claim(self.store, identifier))
+        self.make_due(identifier)
+        requests = []
+        def denied(_store, _candidate, _client, **_kwargs):
+            fresh = PublicCompanyClient("https://example.test")
+            def request(url, _deadline):
+                requests.append(url)
+                return httpx.Response(403, request=httpx.Request("GET", url))
+            try:
+                with patch.object(fresh, "_request_once", side_effect=request):
+                    fresh.get("https://example.test/jobs")
+            finally:
+                fresh.close()
+        with patch("workers.tasks.discover_company_source", side_effect=denied):
+            self.assertEqual(execute_operation(identifier)["status"], "BLOCKED")
+        row = self.row(identifier)
+        self.assertEqual((row["error"], row["retry_count"], row["attempt_count"]), ("ROBOTS_DENIED", 1, 2))
+        self.assertIsNone(row["next_attempt_at"])
+        self.assertIsNone(claim(self.store, identifier))
+        self.assertEqual(requests, ["https://example.test/robots.txt"])
+
+    def test_public_permanent_and_policy_failures_are_terminal(self):
+        failures = [public_transport_failure(ssl.SSLCertVerificationError(1, "private")),
+                    public_transport_failure(ssl.SSLError(1, "private")),
+                    public_transport_failure(OSError("unknown")),
+                    public_transport_failure(ssl.SSLCertVerificationError(1, "timeout"), load_robots=True),
+                    public_transport_failure(http.client.RemoteDisconnected(), load_robots=True),
+                    PublicFetchError("ROBOTS_DENIED"), PublicFetchError("DNS_PRIVATE")]
+        for index, failure in enumerate(failures):
+            with self.subTest(index=index):
+                identifier = enqueue_operation(self.store, "COMPANY_DISCOVER", f"terminal-{index}", {
+                    "candidate": {"company_website": "https://example.test"}})
+                with patch("workers.tasks.discover_company_source", side_effect=failure):
+                    result = execute_operation(identifier)
+                self.assertIn(result["status"], {"BLOCKED", "DEAD_LETTERED"})
+                self.assertEqual(self.row(identifier)["retry_count"], 0)
+                self.assertIsNone(self.row(identifier)["next_attempt_at"])
+                self.assertIsNone(claim(self.store, identifier))
+
     def database_url(self):
         return f"sqlite:///{(self.root / 'retry.db').as_posix()}"
 
@@ -57,7 +155,7 @@ class OperationRetryTests(unittest.TestCase):
     def make_due(self, identifier):
         with self.store.engine.begin() as connection:
             connection.execute(update(m.operations).where(m.operations.c.id == identifier).values(
-                next_attempt_at=(datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()))
+                next_attempt_at=(datetime.now(UTC) - timedelta(seconds=1)).isoformat()))
 
     def run_failure(self, identifier, failure):
         # Only the provider boundary is replaced. Real worker claim, error
@@ -67,7 +165,7 @@ class OperationRetryTests(unittest.TestCase):
 
     def test_transient_failure_persists_backoff_and_completes_same_operation_after_restart(self):
         identifier = self.enqueue()
-        before = datetime.now(timezone.utc)
+        before = datetime.now(UTC)
         self.run_failure(identifier, httpx.ReadTimeout("private-provider-message"))
         row = self.row(identifier)
         self.assertEqual(row["state"], "QUEUED")
@@ -114,7 +212,7 @@ class OperationRetryTests(unittest.TestCase):
             self.store.engine.dispose(); self.store = Store(self.url)
             # Advance persisted policy timestamps in this controlled test;
             # ordinary dispatch cannot bypass either deadline.
-            past = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+            past = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
             with self.store.engine.begin() as connection:
                 connection.execute(update(m.job_sources).where(m.job_sources.c.id == self.source).values(
                     last_attempt=past, backoff_until=past))
@@ -127,7 +225,7 @@ class OperationRetryTests(unittest.TestCase):
     def test_retry_limit_and_exponential_delay_are_bounded_without_reopening_terminal_work(self):
         identifier = self.enqueue()
         for attempt, delay in ((1, 60), (2, 120)):
-            before = datetime.now(timezone.utc)
+            before = datetime.now(UTC)
             self.run_failure(identifier, SourceError("SOURCE_HTTP_503"))
             row = self.row(identifier)
             self.assertEqual(row["state"], "QUEUED")
@@ -146,10 +244,10 @@ class OperationRetryTests(unittest.TestCase):
 
     def test_provider_backoff_and_poll_interval_prevent_an_early_retry(self):
         identifier = self.enqueue()
-        provider_due = datetime.now(timezone.utc) + timedelta(hours=2)
+        provider_due = datetime.now(UTC) + timedelta(hours=2)
         with self.store.engine.begin() as connection:
             connection.execute(update(m.job_sources).where(m.job_sources.c.id == self.source).values(
-                backoff_until=provider_due.isoformat(), last_attempt=datetime.now(timezone.utc).isoformat()))
+                backoff_until=provider_due.isoformat(), last_attempt=datetime.now(UTC).isoformat()))
         self.run_failure(identifier, SourceError("SOURCE_RATE_LIMITED", retry_seconds=3600))
         self.assertGreaterEqual(datetime.fromisoformat(self.row(identifier)["next_attempt_at"]), provider_due)
         self.assertIsNone(claim(self.store, identifier))

@@ -1,4 +1,6 @@
 # Reviewed historical false positives only; no rule or directory-wide suppression.
+# Public taxonomy field alias, not a LinkedIn OAuth client ID.
+214bb9e0ffc8fbe3086070fd386fb54ee3ab9e68:contracts/semantic_field_taxonomy.v1.json:linkedin-client-id:24
 # Verified SHA-256 of committed tests/unit/test_agent_dashboard_api.py; not a credential.
 12e9165538d571809af8e5270c39e6eca59d788b:docs/evidence/2026-10-11-dashboard-log-confinement.json:generic-api-key:10
 # Evidence file/container SHA-256 digest; not a credential
@@ -338,6 +340,9 @@ c5339366e7372f9a5fca24c4c0410edacf8a6b2d:docs/evidence/2026-11-05-web-30d19610-p
 # Reviewed source SHA-256 false positive; exact Git blob independently verified.
 # MJ-REF-002 implementation 951ab7d7d48a2982a4508e2a57d1822e3a0249e3; no rule or path-wide exclusion.
 20fea5e07086c8180beff97f5307e0ef3ce2aa89:docs/evidence/2026-11-07-ref002-bounded-story-import.json:generic-api-key:45
+# Rebased evidence commit's SHA-256 digest of the API test; independently verified against the file.
+# Exact historical fingerprint only; scanner rules and path-wide coverage remain unchanged.
+4d58fc492c1b1593a20873da5fe180a1891285cf:docs/evidence/2026-11-07-ref002-bounded-story-import.json:generic-api-key:45
 
 # PR1013: five Git SHA-1 blob/commit IDs proven against GitHub objects, not keys.
 # Proof: docs/evidence/2026-11-09-mission-secret-scan-fingerprint-review.md
@@ -621,3 +626,16 @@ b57e2c4101baf724725ac1d05b735f42db3825dd:docs/evidence/2026-11-13-usajobs-source
 9d7961eb9eb6c9ca709ab9159a2b2b8ea6787dbb:docs/evidence/2026-12-05-mj292-connected-7ed612ed/public.json:generic-api-key:161
 9d7961eb9eb6c9ca709ab9159a2b2b8ea6787dbb:docs/evidence/2026-12-05-mj292-connected-7ed612ed/startup-receipt.json:generic-api-key:45
 9d7961eb9eb6c9ca709ab9159a2b2b8ea6787dbb:docs/evidence/2026-12-05-mj292-connected-7ed612ed/startup.json:generic-api-key:60
+# False-positive review: docs/security/secret_scan_false_positive_2026-12-06.md; taxonomy enum ID `linkedin`, not a provider client ID or credential (verified in commit 214bb9e0).
+# SHA-256 of the reviewed source file, verified against commit 4d58fc49; details in the review note.
+# SHA-256 of the reviewed story-import test source in the original evidence commit; not a credential.
+fc322c6b3e5d8c694bb5502acb0a8b255e7acec8:docs/evidence/2026-11-07-ref002-bounded-story-import.json:generic-api-key:45
+# Verified Git commit/tree object IDs in PR #979 retention evidence; not credentials.
+173cdd9bc844937199e475e451a384fb133fd19c:docs/evidence/2026-11-09-475f811ba74e-retention-admission.json:generic-api-key:8
+173cdd9bc844937199e475e451a384fb133fd19c:docs/evidence/2026-11-09-475f811ba74e-retention-admission.json:generic-api-key:9
+173cdd9bc844937199e475e451a384fb133fd19c:docs/evidence/2026-11-09-475f811ba74e-retention-admission.json:generic-api-key:10
+173cdd9bc844937199e475e451a384fb133fd19c:docs/evidence/2026-11-09-475f811ba74e-retention-admission.json:generic-api-key:26
+173cdd9bc844937199e475e451a384fb133fd19c:docs/evidence/2026-11-09-475f811ba74e-retention-admission.json:generic-api-key:35
+# Taxonomy enum ID `linkedin`, verified in commit 214bb9e0; not a provider client ID or credential.
+# Evidence entry is the SHA-256 digest of a test source file, not a credential.
+# Evidence entry is the SHA-256 digest of a test source file, not a credential.

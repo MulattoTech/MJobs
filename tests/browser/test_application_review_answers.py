@@ -558,7 +558,7 @@ class ApplicationReviewAnswersBrowserTests(unittest.TestCase):
                     resume_validation = refreshed_answer.locator(
                         '[aria-label="Resume validation for question 1"]')
                     resume_button = resume_validation.get_by_role(
-                        "button", name="Resume and validate current form", exact=True)
+                        "button", name="Continue", exact=True)
                     # Re-preparation invalidated the old preflight. The UI must
                     # refuse resume until a real dry run checks the new revision.
                     expect(resume_button).to_be_disabled()

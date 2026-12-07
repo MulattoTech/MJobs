@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "requirement_id": "MJ-REQ-199",
+  "source_pr": 1135,
+  "reviewed_source_head": "e4aa0cd436edc7a765a31396d515da66c6ac4366",
+  "status": "TARGETED_REPAIR_TESTED_AWAITING_INDEPENDENT_REVIEW",
+  "observed_at": "2026-12-07T15:35:24.697Z",
+  "problem": "Automation relabeled old operation queue and pending application counts as the newly selected profile while its refresh was delayed or failed.",
+  "change": [
+    "Store count values with their profile owner in one snapshot.",
+    "Clear the snapshot when refreshing the current profile or switching profiles.",
+    "Accept a response only when its count-request sequence and current profile still match; render only the selected owner snapshot."
+  ],
+  "verification": {
+    "failing_first": {
+      "tests": 1,
+      "failed": 1,
+      "log_sha256": "89f7b34ec8d4735c69f9675b567570e6b23a95d9e69ec745e4b6651cf9b7e347",
+      "observed": "Real Chromium displayed the first profile queue count while the second profile HTTP response was held."
+    },
+    "after": {
+      "browser_tests": 1,
+      "passed": 1,
+      "log_sha256": "cd6223508276c484c61f0ef8d3022e0b478a7411676e08828c657dd4b866d9c3",
+      "checks": [
+        "Delayed refresh renders both counts unavailable.",
+        "Failed refresh keeps both counts unavailable.",
+        "Successful explicit refresh displays actual second-profile durable counts.",
+        "Returning to the first profile reads a newer durable snapshot; a late response from its earlier visit cannot overwrite it."
+      ]
+    },
+    "vitest": {
+      "tests": 7,
+      "passed": 7,
+      "log_sha256": "4f8592624d480600720c3fdca7ecfdf055b5e048a23b891aac3c6561e8a4423a"
+    },
+    "typecheck": "PASS",
+    "production_build": "PASS",
+    "policy_checks": [
+      "catalogue PASS",
+      "progress validate PASS",
+      "progress_dashboard --check CURRENT",
+      "reference_provenance PASS",
+      "git diff --check PASS"
+    ]
+  },
+  "limits": [
+    "Isolated synthetic SQLite/API/Chromium execution only.",
+    "No production profile, application, worker or external employer action.",
+    "No numbered acceptance promotion and no hosted CI claim for this unpublished repair."
+  ],
+  "source_sha256": {
+    "apps/web/src/main.tsx": "625a6cd67a913029744fd9bf20b27f2b09ca14634378b0db2d602acc28b2862e",
+    "tests/browser/test_automation_profile_counts.py": "a82ce9d7683bf1552b9ae234dafa8418aeb97ac7cd05bc30e8ed386835ffef85"
+  }
+}

@@ -26,6 +26,87 @@ class TalentHopCatalogTests(unittest.TestCase):
                 data["features"][0]["issue_state"] = "closed"
                 self.assertIn("FEATURE_DELIVERY_EVIDENCE_MISSING", validate_catalog(data, ROOT))
 
+    def test_verification_records_require_a_supported_shape_and_state(self):
+        for verification in (None, [], "NOT_RUN"):
+            with self.subTest(verification=verification):
+                data = copy.deepcopy(self.data)
+                data["features"][0]["verification"] = verification
+                self.assertIn("FEATURE_VERIFICATION_INVALID", validate_catalog(data, ROOT))
+        data = copy.deepcopy(self.data)
+        data["features"][0]["verification"]["status"] = "UNKNOWN"
+        self.assertIn("FEATURE_VERIFICATION_STATUS_INVALID", validate_catalog(data, ROOT))
+
+    def test_unhashable_verification_status_is_rejected_without_raising(self):
+        for status in ([], {"unexpected": "value"}):
+            with self.subTest(status=status):
+                data = copy.deepcopy(self.data)
+                data["features"][0]["verification"]["status"] = status
+                self.assertIn(
+                    "FEATURE_VERIFICATION_STATUS_INVALID",
+                    validate_catalog(data, ROOT),
+                )
+
+    def test_github_delivery_lineage_requires_a_pr_before_merge_and_deploy(self):
+        data = copy.deepcopy(self.data)
+        row = data["features"][0]
+        row["implementation_state"] = "DEPLOYED"
+        data["delivery_evidence"] = [{
+            "id": "TEST-RUN-001",
+            "kind": "TEST_RUN",
+            "reference": "https://github.com/MulattoTech/MJobs/actions/runs/123",
+        }]
+        row["verification"].update(
+            status="PASS",
+            pr=None,
+            merge_sha="1" * 40,
+            deployed_sha="2" * 40,
+            acceptance_evidence=["TEST-RUN-001"],
+        )
+        errors = validate_catalog(data, ROOT)
+        self.assertIn("FEATURE_PULL_REQUEST_INVALID", errors)
+
+        row["verification"]["pr"] = 905
+        row["verification"]["merge_sha"] = None
+        errors = validate_catalog(data, ROOT)
+        self.assertIn("FEATURE_DEPLOYMENT_LINEAGE_INVALID", errors)
+
+    def test_acceptance_evidence_must_be_a_bounded_unique_list(self):
+        for value in ("TH-AUTH-002", ["", "TH-AUTH-002"], ["TH-AUTH-002"] * 51,
+                      ["UNKNOWN-DELIVERY-EVIDENCE"]):
+            with self.subTest(value=value):
+                data = copy.deepcopy(self.data)
+                verification = data["features"][0]["verification"]
+                verification["status"] = "PASS"
+                verification["acceptance_evidence"] = value
+                self.assertIn(
+                    "FEATURE_ACCEPTANCE_EVIDENCE_INVALID",
+                    validate_catalog(data, ROOT),
+                )
+
+    def test_acceptance_evidence_uses_the_separate_delivery_ledger(self):
+        data = copy.deepcopy(self.data)
+        verification = data["features"][0]["verification"]
+        verification["status"] = "PASS"
+        verification["acceptance_evidence"] = ["TH-AUTH-002"]
+        self.assertIn("FEATURE_ACCEPTANCE_EVIDENCE_INVALID", validate_catalog(data, ROOT))
+
+        data["delivery_evidence"] = [{
+            "id": "TEST-RUN-001",
+            "kind": "TEST_RUN",
+            "reference": "https://github.com/MulattoTech/MJobs/actions/runs/123",
+        }]
+        verification["acceptance_evidence"] = ["TEST-RUN-001"]
+        self.assertEqual(validate_catalog(data, ROOT), [])
+
+    def test_malformed_delivery_evidence_is_reported_without_raising(self):
+        data = copy.deepcopy(self.data)
+        data["delivery_evidence"] = [{
+            "id": "TEST-RUN-001",
+            "kind": [],
+            "reference": "https://github.com/MulattoTech/MJobs/actions/runs/123",
+        }]
+        self.assertIn("DELIVERY_EVIDENCE_INVALID", validate_catalog(data, ROOT))
+
     def test_duplicate_ids_cycles_invalid_sources_and_unknown_states_fail(self):
         mutations = [
             (lambda d: d["features"][1].update(id=d["features"][0]["id"]), "FEATURE_IDS_INVALID"),

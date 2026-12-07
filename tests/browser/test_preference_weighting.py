@@ -1,13 +1,16 @@
 """Connected local Chromium journey: edit native weights, reload and explain ranking."""
+from datetime import datetime, timedelta
 import threading
 import time
 import unittest
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
+from sqlalchemy import select
 import uvicorn
 
 from fixtures.browser_ports import bound_browser_socket
+from packages.persistence import models as m
 from tests.browser.visit_oracle import VisitOracle
 from tests.integration.test_preference_weighting import (
     CONFIG_URL, app_for, create_workspace, criteria, rescore,
@@ -81,10 +84,24 @@ def test_preferences_save_reload_and_show_real_persisted_contributions(tmp_path)
                 "heading", name="Role-specific scoring profile", exact=True))
             expect(editor.get_by_label("Remote work region weight", exact=True)).to_have_value("10")
             expect(editor.get_by_label("Title weight", exact=True)).to_have_value("10")
-            with page.expect_response(lambda r: urlsplit(r.url).path.endswith("/aligned-job/match-explanation")) as explained:
-                with visits.response(page) as visit_response:
-                    page.locator(".job-list .job-card").filter(has_text="Systems Administrator").click()
-                visits.verify(visit_response.value)
+            view_path = "/profiles/fixture/jobs/aligned-job/view"
+            with (
+                page.expect_response(lambda r:
+                    r.request.method == "POST" and r.url == f"{origin}{view_path}"
+                ) as viewed,
+                page.expect_response(lambda r:
+                    urlsplit(r.url).path.endswith("/aligned-job/match-explanation")
+                ) as explained,
+            ):
+                page.locator(".job-list .job-card").filter(
+                    has_text="Systems Administrator").click()
+            view_receipt = viewed.value.json()
+            visits.verify(viewed.value)
+            assert viewed.value.status == 201
+            assert set(view_receipt) == {"profile_id", "job_id", "viewed_at"}
+            assert view_receipt["profile_id"] == "fixture"
+            assert view_receipt["job_id"] == "aligned-job"
+            assert datetime.fromisoformat(view_receipt["viewed_at"]).utcoffset() == timedelta(0)
             body = explained.value.json()
             assert explained.value.status == 200
             assert body["score"] == 75
@@ -93,8 +110,15 @@ def test_preferences_save_reload_and_show_real_persisted_contributions(tmp_path)
             contributions = page.get_by_role("table", name="Scoring signal contributions", exact=True)
             expect(contributions).to_contain_text("DETERMINISTIC_PROFILE_JOB_FIT")
             expect(contributions).to_contain_text("match:fit_factors/remote_location")
-            assert len(saved_requests) == 1
+            # Inspect every scope so a second job/profile write cannot be hidden.
+            with store.engine.connect() as connection:
+                history = [dict(row) for row in connection.execute(select(
+                    m.profile_job_views.c.profile_id, m.profile_job_views.c.job_id,
+                    m.profile_job_views.c.viewed_at, m.profile_job_views.c.visit_order,
+                )).mappings()]
+            assert history == [{**view_receipt, "visit_order": 1}]
             visits.finish()
+            assert len(saved_requests) == 1
             assert outside_requests == [] and forbidden_writes == []
             context.close()
             browser.close()

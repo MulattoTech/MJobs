@@ -56,7 +56,7 @@ class ApiMainCharacterizationTests(unittest.TestCase):
             }
             self.assertEqual(
                 paths,
-                {"/health", "/readiness", "/ready", "/__deployment", "/settings"},
+                {"/health", "/readiness", "/ready", "/__deployment", "/settings", "/worker-health"},
             )
         finally:
             store.engine.dispose()
