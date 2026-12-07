@@ -4,10 +4,8 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from time import monotonic
-from unittest.mock import patch
 from uuid import uuid4
 
-from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import event, inspect, select, text
@@ -18,7 +16,7 @@ from services.tracking.resume_outcomes import (
     ResumeOutcomeConflict,
     record_observed_outcome,
 )
-from tests.integration.test_lever_form_review_flow import _disposable_postgres_url
+from fixtures.postgres_ci_template import OwnedDatabaseTemplate
 from tests.integration.test_spine import PROFILE
 
 
@@ -27,10 +25,11 @@ from tests.integration.test_spine import PROFILE
 class ResumeOutcomeRetryPostgresTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.url = _disposable_postgres_url(os.environ["MJOBS_TEST_POSTGRES_URL"])
-        config = Config("alembic.ini")
-        with patch.dict(os.environ, {"MJOBS_DATABASE_URL": cls.url.render_as_string(hide_password=False)}):
-            command.upgrade(config, "head")
+        # Other shard fixtures may populate a shared base schema without Alembic.
+        # Exercise the migration against an independently owned pristine database.
+        pool = OwnedDatabaseTemplate(os.environ["MJOBS_TEST_POSTGRES_URL"])
+        cls.addClassCleanup(pool.close)
+        _, cls.url = pool.fresh()
 
     def setUp(self):
         self.store = Store(self.url)
