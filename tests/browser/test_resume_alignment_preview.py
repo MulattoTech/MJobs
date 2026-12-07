@@ -92,7 +92,7 @@ class ResumeAlignmentPreviewBrowserTests(unittest.TestCase):
                     page.get_by_label('Order approved skills for this job', exact=True).check()
                     preview_button = page.get_by_role('button', name='Preview keyword alignment', exact=True)
                     expect(preview_button).to_be_visible()
-                    prepare_button = page.get_by_role('button', name='Prepare documents', exact=True)
+                    prepare_button = page.get_by_role('button', name="Prepare Application", exact=True)
                     expect(prepare_button).to_be_disabled()
                     preview_button.click()
                     preview = page.get_by_role('region', name='Resume keyword alignment preview')

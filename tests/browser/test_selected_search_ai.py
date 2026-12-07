@@ -11,6 +11,7 @@ from apps.api.main import create_app
 from fixtures.browser_ports import bound_browser_socket
 from packages.persistence import models as m
 from tests.integration import test_selected_search_ai as fixture
+from cli.ui_navigation import navigate_to_tab
 
 
 class SelectedSearchAIBrowserTests(fixture.SelectedSearchAIHarness):
@@ -42,7 +43,7 @@ class SelectedSearchAIBrowserTests(fixture.SelectedSearchAIHarness):
                     page.route('**/*', local_only)
                     page.goto(origin, wait_until='domcontentloaded')
                     page.locator('#active-profile').select_option('fixture')
-                    page.get_by_role('button',name='AI Settings',exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     panel = page.get_by_role('region',name='AI cost controls',exact=True)
                     with self.store.engine.begin() as connection:
                         connection.execute(update(m.jobs).where(m.jobs.c.id == self.cloud).values(skills=[]))
@@ -83,7 +84,7 @@ class SelectedSearchAIBrowserTests(fixture.SelectedSearchAIHarness):
                         c.execute(update(m.search_profiles).where(m.search_profiles.c.id=='cloud').values(name='Changed after admission'))
                     self.assertEqual(self.run_worker(operation)['status'],'COMPLETED')
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button',name='AI Settings',exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     history=page.get_by_role('region',name='AI evaluation history',exact=True)
                     expect(history).to_contain_text('Cloud revised')
                     expect(history).to_contain_text('Cloud engineer')
@@ -97,13 +98,13 @@ class SelectedSearchAIBrowserTests(fixture.SelectedSearchAIHarness):
                     consent.check()
                     history.get_by_role('button', name='Confirm review and open job', exact=True).click()
                     expect(page.get_by_role('status').filter(has_text='Review saved. Confirm document preparation on the job page')).to_be_visible()
-                    page.get_by_role('button', name='AI Settings', exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     expect(history.get_by_role('button', name='Prepare reviewed documents', exact=True)).to_be_enabled()
                     with self.store.engine.begin() as connection:
                         connection.execute(update(m.jobs).where(m.jobs.c.id == self.cloud).values(
                             description='Changed synthetic posting after evaluation and review.'))
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='AI Settings', exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     expect(history).to_contain_text('Job or profile changed')
                     expect(history.get_by_role('button', name='Prepare reviewed documents', exact=True)).to_have_count(0)
                     expect(history.get_by_role('checkbox')).to_have_count(0)
@@ -115,7 +116,7 @@ class SelectedSearchAIBrowserTests(fixture.SelectedSearchAIHarness):
                         connection.execute(update(m.ai_job_evaluations).where(
                             m.ai_job_evaluations.c.run_id == operation).values(job_fingerprint=None))
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button', name='AI Settings', exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     expect(history).to_contain_text('Input freshness cannot be verified')
                     expect(history.get_by_role('button', name='Prepare reviewed documents', exact=True)).to_have_count(0)
                     page.locator('#active-profile').select_option('other')
@@ -133,7 +134,7 @@ class SelectedSearchAIBrowserTests(fixture.SelectedSearchAIHarness):
                             m.operations.c.id != operation)).scalar_one()
                     self.assertEqual(self.run_worker(grounded_operation)['status'], 'COMPLETED')
                     page.reload(wait_until='domcontentloaded')
-                    page.get_by_role('button',name='AI Settings',exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     grounded_history = history.get_by_role('region',name='AI evaluation results',exact=True).filter(
                         has=page.get_by_role('heading',name='Infrastructure engineer · Synthetic Company',exact=True))
                     expect(grounded_history).to_contain_text('current approved skill evidence')

@@ -13,6 +13,7 @@ import uvicorn
 from apps.api.main import create_app
 from packages.persistence.store import Store
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -57,7 +58,7 @@ class CompanyDiscoveryPolicyBrowserTests(unittest.TestCase):
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     page.goto(origin, wait_until="domcontentloaded")
                     page.get_by_label("Active profile", exact=True).select_option(str(PROFILE["id"]))
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     enabled = page.get_by_label("Enable company discovery", exact=False)
                     expect(enabled).to_be_checked()
                     verification = page.get_by_label("Verify employer links from imported jobs", exact=True)
@@ -81,7 +82,7 @@ class CompanyDiscoveryPolicyBrowserTests(unittest.TestCase):
                     self.assertEqual(first["mode"], "GREENHOUSE_RECIPROCAL_V1")
                     self.assertRegex(first["activation_id"], r"^[0-9a-f]{32}$")
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(verification).to_be_checked()
                     verification.uncheck()
                     save_profile()
@@ -106,7 +107,7 @@ class CompanyDiscoveryPolicyBrowserTests(unittest.TestCase):
                         page.get_by_role("button", name="Save profile", exact=True).first.click()
                     expect(enabled).not_to_be_checked()
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(page.get_by_label("Enable company discovery", exact=False)).not_to_be_checked()
                     expect(page.get_by_label("Minimum match score for discovery")).to_have_value("65")
                     expect(page.get_by_label("Match score for priority discovery")).to_have_value("90")
@@ -198,7 +199,7 @@ class EmployerVerificationOptInHarnessBrowserTests(unittest.TestCase):
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     page.goto(origin, wait_until="domcontentloaded")
                     page.get_by_label("Active profile", exact=True).select_option(profile_id)
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     control = page.get_by_label("Verify employer links from imported jobs", exact=True)
                     expect(control).not_to_be_checked()
 
@@ -244,7 +245,7 @@ class EmployerVerificationOptInHarnessBrowserTests(unittest.TestCase):
                     page.get_by_label("Full name", exact=True).fill("Updated Synthetic Opt-in Applicant")
                     normal_save()
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(control).to_be_checked()
                     current = get_json("/profiles/" + profile_id)
                     self.assertNotEqual(current["version"], saved["version"])

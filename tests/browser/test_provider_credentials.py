@@ -18,6 +18,7 @@ from apps.api.main import create_app
 from fixtures.browser_ports import bound_browser_socket
 from packages.persistence.store import Store
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -70,7 +71,7 @@ class ProviderCredentialBrowserTests(unittest.TestCase):
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     page.goto(origin, wait_until="domcontentloaded")
                     page.locator("#active-profile").select_option("fixture")
-                    page.get_by_role("button", name="AI Settings", exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     panel = page.get_by_role("region", name="Provider credentials")
                     expect(panel).to_be_visible()
                     openai = panel.get_by_role("group", name="OpenAI")
@@ -83,7 +84,7 @@ class ProviderCredentialBrowserTests(unittest.TestCase):
                     self.assertNotIn(secret, panel.inner_text())
 
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="AI Settings", exact=True).click()
+                    navigate_to_tab(page, "AI Settings")
                     panel = page.get_by_role("region", name="Provider credentials")
                     expect(panel.get_by_text("Configured · ********", exact=False)).to_be_visible()
                     openai = panel.get_by_role("group", name="OpenAI")

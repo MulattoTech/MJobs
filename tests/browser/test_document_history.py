@@ -152,7 +152,7 @@ class DocumentHistoryBrowserTests(unittest.TestCase):
                         exact=True,
                     ).click()
                     expect(page.get_by_role('heading',name=first_job['title'],exact=True)).to_be_visible()
-                    expect(page.get_by_role('button',name='Prepare documents',exact=True)).to_be_visible()
+                    expect(page.get_by_role('button',name="Prepare Application",exact=True)).to_be_visible()
                     self.assertFalse(external)
                     context.close();browser.close()
             finally:

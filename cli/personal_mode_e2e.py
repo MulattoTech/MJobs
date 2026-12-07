@@ -10,6 +10,7 @@ import time
 
 import httpx
 from playwright.sync_api import sync_playwright
+from cli.ui_navigation import navigate_to_tab
 
 
 def run(api_url: str, evidence_path: Path | None = None) -> dict:
@@ -64,7 +65,7 @@ def run(api_url: str, evidence_path: Path | None = None) -> dict:
             if page.get_by_role("heading", name="Fictional local source").count():
                 raise RuntimeError("Personal UI still offers fictional source actions")
             page.locator("#active-profile").select_option(profile_id)
-            page.get_by_role("button", name="Profile", exact=True).click()
+            navigate_to_tab(page, "Profile")
             page.get_by_label("Choose a resume (up to 10 MiB)").set_input_files({
                 "name": "Synthetic Resume.pdf", "mimeType": "application/pdf", "buffer": sample})
             page.get_by_role("button", name="Store resume").click()

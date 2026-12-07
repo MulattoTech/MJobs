@@ -25,6 +25,7 @@ from packages.persistence import models as m
 from packages.persistence.store import Store, upsert
 from services.discovery.sources.collect import configure_source
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -157,13 +158,13 @@ class ApplicationRoutePreferenceBrowserTests(unittest.TestCase):
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     page.goto(origin, wait_until="domcontentloaded")
                     page.get_by_label("Active profile", exact=True).select_option(str(PROFILE["id"]))
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     page.get_by_role("radio", name="Ask me to choose a route for each job").check()
                     with page.expect_response(lambda response: response.request.method == "PUT"
                                                and urlsplit(response.url).path == "/profiles"):
                         page.get_by_role("button", name="Save profile", exact=True).first.click()
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="Profile", exact=True).click()
+                    navigate_to_tab(page, "Profile")
                     expect(page.get_by_role("radio", name="Ask me to choose a route for each job")).to_be_checked()
                     page.get_by_role("button", name=re.compile(r"^Jobs(?:\s|$)")).click()
                     page.get_by_role("button", name=re.compile("Route Selection Engineer")).click()
@@ -177,7 +178,7 @@ class ApplicationRoutePreferenceBrowserTests(unittest.TestCase):
                         "same employer requisition has verified ATS route: greenhouse · routechoice")
                     expect(route_picker.locator("option").nth(3)).to_contain_text(
                         "remotive · public · trusted integrated board evidence")
-                    prepare = page.get_by_role("button", name="Prepare documents", exact=True)
+                    prepare = page.get_by_role("button", name="Prepare Application", exact=True)
                     expect(prepare).to_be_disabled()
                     route_picker.select_option("browser-route-board")
                     expect(prepare).to_be_enabled()
@@ -233,7 +234,7 @@ class ApplicationRoutePreferenceBrowserTests(unittest.TestCase):
                     expect(route_picker).to_have_value("browser-route-board")
                     expect(route_picker.locator(f"option[value='{saved_route_id}']")).to_be_attached()
                     expect(page.get_by_role("button", name="Clear employer route preference", exact=True)).to_be_visible()
-                    prepare = page.get_by_role("button", name="Prepare documents", exact=True)
+                    prepare = page.get_by_role("button", name="Prepare Application", exact=True)
                     route_picker.select_option(saved_route_id)
                     expect(prepare).to_be_enabled()
                     prepare.click()
@@ -459,7 +460,7 @@ def test_pending_route_save_blocks_recheck_and_later_result_starts_unsaved(recor
         page.on("pageerror", lambda _error: traffic.__setitem__("page_errors", traffic["page_errors"] + 1))
         page.goto(origin, wait_until="domcontentloaded")
         page.get_by_label("Active profile", exact=True).select_option(str(PROFILE["id"]))
-        page.get_by_role("button", name="Profile", exact=True).click()
+        navigate_to_tab(page, "Profile")
         expect(page.get_by_role("radio", name="Ask me to choose a route for each job")).to_be_checked()
         page.get_by_role("button", name=re.compile(r"^Jobs(?:\s|$)")).click()
         with page.expect_response(lambda response: response.request.method == "POST"

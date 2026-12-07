@@ -17,6 +17,7 @@ from apps.api.main import create_app
 from fixtures.browser_ports import bound_browser_socket
 from packages.persistence.store import Store
 from workers.transient_retention import CONFIG_ENV, preview_with_config
+from cli.ui_navigation import navigate_to_tab
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -101,7 +102,7 @@ class TransientRetentionBrowserTests(unittest.TestCase):
                         with page.expect_response(lambda response:
                                 response.request.method == "GET"
                                 and urlsplit(response.url).path == "/retention/preview") as first:
-                            page.get_by_role("button", name="Activity", exact=True).click()
+                            navigate_to_tab(page, "Activity")
                         first_response = first.value
                         self.assertEqual(first_response.status, 200, first_response.text())
                         first_payload = first_response.json()
@@ -124,7 +125,7 @@ class TransientRetentionBrowserTests(unittest.TestCase):
                         with page.expect_response(lambda response:
                                 response.request.method == "GET"
                                 and urlsplit(response.url).path == "/retention/preview") as second:
-                            page.get_by_role("button", name="Activity", exact=True).click()
+                            navigate_to_tab(page, "Activity")
                         second_response = second.value
                         self.assertEqual(second_response.status, 200, second_response.text())
                         expect(panel).to_contain_text("1 item ·")

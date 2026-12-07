@@ -13,6 +13,7 @@ from fixtures.browser_ports import bound_browser_socket
 from tests.integration import test_preparation_priority as priority_fixtures
 from tests.integration.test_spine import PROFILE
 from workers.tasks import execute_operation
+from cli.ui_navigation import navigate_to_tab
 
 
 @unittest.skipUnless((Path(__file__).resolve().parents[2] / "apps/web/dist/index.html").is_file(),
@@ -54,14 +55,14 @@ class PreparationPriorityBrowserTests(unittest.TestCase):
                     page.goto(origin)
                     page.evaluate("localStorage.setItem('mjobs-profile', 'fixture')")
                     page.reload()
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     panel = page.get_by_role("region", name="Saved operation progress", exact=True)
                     expect(panel.get_by_role("article")).to_have_count(2)
                     expect(panel).to_contain_text("Fresh excellent match")
                     expect(panel).to_contain_text("Waiting work moves up one tier each hour")
                     self.assertEqual(execute_operation(high)["status"], "COMPLETED")
                     page.reload()
-                    page.get_by_role("button", name="Activity", exact=True).click()
+                    navigate_to_tab(page, "Activity")
                     expect(panel).to_contain_text("Completed")
                     expect(panel).to_contain_text("Fresh excellent match")
                     page.get_by_label("Active profile", exact=True).select_option("other")

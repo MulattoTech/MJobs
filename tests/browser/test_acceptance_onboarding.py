@@ -16,6 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 import uvicorn
 
 from apps.api.main import create_app
+from cli.ui_navigation import navigate_to_tab
 from cli.acceptance_onboarding import begin_first_run, observe_first_run
 from fixtures.browser_ports import bound_browser_socket
 from fixtures.mock_server import fixture_server
@@ -205,7 +206,7 @@ class FirstRunAcceptanceTests(unittest.TestCase):
         self.assertEqual(search_operation['params']['profile_version'], search_profile_version)
         # A later visible user edit must not rewrite the version used by the
         # already completed search or make its first-run history disappear.
-        self.page.get_by_role('navigation').get_by_role('button', name='Profile', exact=True).click()
+        navigate_to_tab(self.page, "Profile")
         self.page.get_by_label('city', exact=True).fill('Synthetic Later City')
         self.page.get_by_role('button', name='Save profile', exact=True).click()
         expect(self.page.get_by_role('status').filter(has_text='Profile saved')).to_be_visible()

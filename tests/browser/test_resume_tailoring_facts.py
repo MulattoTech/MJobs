@@ -120,7 +120,7 @@ class ResumeTailoringFactsBrowserTests(unittest.TestCase):
                     expect(review.get_by_label(
                         'I reviewed the proposed wording for fact experience', exact=True,
                     )).to_be_disabled()
-                    expect(page.get_by_role('button', name='Prepare documents', exact=True)).to_be_disabled()
+                    expect(page.get_by_role('button', name="Prepare Application", exact=True)).to_be_disabled()
                     self.assertEqual(prepare_requests, [])
 
                     rows = application_documents(store, application_id)

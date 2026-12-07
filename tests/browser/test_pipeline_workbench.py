@@ -16,6 +16,7 @@ from fixtures.browser_ports import bound_browser_socket
 from packages.persistence import models as m
 from packages.persistence.store import Store
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -86,7 +87,7 @@ class PipelineWorkbenchBrowserTests(unittest.TestCase):
                     self.assertEqual(response.status, 200)
                     expect(page.get_by_label("Active profile", exact=True)).to_have_value("fixture")
 
-                    page.get_by_role("button", name="Pipeline", exact=True).click()
+                    navigate_to_tab(page, "Pipeline")
                     workbench = page.get_by_role("region", name="Pipeline workbench")
                     expect(workbench).to_be_visible()
                     expect(workbench).to_contain_text("Synthetic Pipeline Engineer")
@@ -99,7 +100,7 @@ class PipelineWorkbenchBrowserTests(unittest.TestCase):
                         "This job is marked closed, filled, expired, or removed.")
                     expect(prepare_button).to_have_count(0)
                     page.reload(wait_until="domcontentloaded")
-                    page.get_by_role("button", name="Pipeline", exact=True).click()
+                    navigate_to_tab(page, "Pipeline")
                     expect(workbench).to_contain_text(
                         "This job is marked closed, filled, expired, or removed.")
                     expect(prepare_button).to_have_count(0)

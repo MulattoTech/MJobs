@@ -26,6 +26,7 @@ from services.documents.generate import prepare
 from services.documents.history import application_documents
 from tests.integration.test_spine import PROFILE
 from workers.tasks import execute_operation
+from cli.ui_navigation import navigate_to_tab
 
 
 class FactReviewBrowserTests(unittest.TestCase):
@@ -93,8 +94,7 @@ class FactReviewBrowserTests(unittest.TestCase):
                     page = context.new_page()
                     page.goto(origin)
                     if not navigate_while_loading:
-                        page.get_by_role('navigation', name='Main navigation').get_by_role(
-                            'button', name='Profile', exact=True).click()
+                        navigate_to_tab(page, "Profile")
                     page.get_by_role('button', name='Load fictional demo', exact=True).first.click()
                     deadline = time.monotonic() + 5
                     while not profile_read_started.is_set() and time.monotonic() < deadline:
@@ -103,7 +103,7 @@ class FactReviewBrowserTests(unittest.TestCase):
                     expect(page.get_by_role('status').filter(has_text='Loading fictional demo')).to_be_visible()
                     save = page.get_by_role('button', name='Save profile', exact=True)
                     if navigate_while_loading:
-                        page.get_by_role('button', name='Profile', exact=True).click()
+                        navigate_to_tab(page, "Profile")
                         expect(page.get_by_role('status').filter(
                             has_text='Loading the selected profile before edits can be made.')).to_be_visible(timeout=1000)
                         expect(save).to_be_disabled()
@@ -126,8 +126,7 @@ class FactReviewBrowserTests(unittest.TestCase):
                         expect(page.get_by_role('status').filter(has_text='Profile saved.')).to_be_visible()
                         self.assertEqual(store.profile(demo_id)['name'], 'Reviewed Fictional Applicant')
                         page.reload(wait_until='domcontentloaded')
-                        page.get_by_role('navigation', name='Main navigation').get_by_role(
-                            'button', name='Profile', exact=True).click()
+                        navigate_to_tab(page, "Profile")
                         expect(name).to_have_value('Reviewed Fictional Applicant')
                     self.assertEqual(store.count('applications'), 0)
                     context.close()
@@ -191,7 +190,7 @@ class FactReviewBrowserTests(unittest.TestCase):
 
                     def open_profile():
                         page.reload()
-                        page.get_by_role('button', name='Profile', exact=True).click()
+                        navigate_to_tab(page, "Profile")
                         row = page.get_by_role('group', name=re.compile(r'^Fact 1 (?:Eligible|Pending)$'))
                         expect(row.get_by_role('textbox', name='Fact text', exact=True)).to_be_visible()
                         return row
@@ -220,7 +219,7 @@ class FactReviewBrowserTests(unittest.TestCase):
                         expect(detail.get_by_role('heading', name=job['title'], exact=True)).to_be_visible()
                         expect(detail.locator(':scope > .eyebrow')).to_have_text(job['company'])
                         with page.expect_response(lambda r: r.url == origin+'/applications' and r.request.method == 'POST') as response:
-                            page.get_by_role('button', name='Prepare documents', exact=True).click()
+                            page.get_by_role('button', name="Prepare Application", exact=True).click()
                         operation = response.value.json()
                         run_operation(operation['operation_id'])
                         rows = application_documents(store, operation['application_id'])

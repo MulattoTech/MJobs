@@ -1,6 +1,5 @@
 """Connected Chromium recovery and reload acceptance for the skill-gap heatmap."""
 from pathlib import Path
-import re
 import tempfile
 import threading
 import time
@@ -18,6 +17,7 @@ from services.discovery.matching import recalculate
 from services.documents.generate import prepare
 from services.tracking.applications import set_application_pipeline_status
 from tests.integration.test_spine import PROFILE
+from cli.ui_navigation import navigate_to_tab
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -123,7 +123,7 @@ class SkillGapHeatmapReloadRecoveryBrowserTests(unittest.TestCase):
                     with page.expect_response(lambda response:
                             response.url.startswith(origin + HEATMAP_PATH)
                             and response.request.method == "GET") as failed_response:
-                        page.get_by_role("button", name=re.compile(r"Learning|Matching", re.I)).click()
+                        navigate_to_tab(page, "Learning")
                     self.assertEqual(failed_response.value.status, 503)
                     heatmap = page.get_by_role("region", name="Skill gap heatmap", exact=True)
                     expect(heatmap.get_by_role("alert")).to_be_visible()
@@ -176,7 +176,7 @@ class SkillGapHeatmapReloadRecoveryBrowserTests(unittest.TestCase):
                     with page.expect_response(lambda response:
                             response.url.startswith(origin + HEATMAP_PATH)
                             and response.request.method == "GET") as reloaded_response:
-                        page.get_by_role("button", name=re.compile(r"Learning|Matching", re.I)).click()
+                        navigate_to_tab(page, "Learning")
                     self.assertEqual(reloaded_response.value.status, 200)
                     self.assertEqual(reloaded_response.value.json(), payload)
                     expect(page.get_by_role("region", name="Skill gap heatmap", exact=True)).to_contain_text(

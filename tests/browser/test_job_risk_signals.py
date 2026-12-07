@@ -211,7 +211,7 @@ class JobRiskSignalsBrowserTests(unittest.TestCase):
                     self.assertNotRegex(risk_text.casefold(), r"\bthis employer is fraudulent\b")
                     expect(page.get_by_text("External submission OFF", exact=True)).to_be_visible()
 
-                    prepare = page.get_by_role("button", name="Prepare documents", exact=True)
+                    prepare = page.get_by_role("button", name="Prepare Application", exact=True)
                     expect(prepare).to_be_visible()
                     expect(prepare).to_be_enabled()
                     self.assertEqual(writes, [])
