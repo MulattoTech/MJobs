@@ -11,12 +11,12 @@
   },
   "reference": {
     "pass": 20,
-    "partial": 5,
-    "not_run": 34,
+    "partial": 6,
+    "not_run": 33,
     "total": 59,
     "accepted_percent": 33.9,
     "as_of": "2026-12-06T21:14:20Z"
   },
-  "milestone": "MJ-REQ-206-REALTIME-UI-LOCALLY-VERIFIED-20261206",
+  "milestone": "MJ-REF-039-RECORDING-VERIFIED-20261120-d9b89794",
   "release_readiness": "UNKNOWN"
 }
