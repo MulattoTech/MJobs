@@ -167,6 +167,12 @@ verification, exactly-once delivery, and arbitrary event streams are
 unsupported. Contract tests use an injected synthetic SMTP transport and do not
 contact an external mail server.
 
+The current-main verification snapshot for issue [#362](https://github.com/MulattoTech/MJobs/issues/362)
+is recorded in [the Email provider evidence](evidence/2026-12-06-email-notifications.json).
+It pins the tested source revision, focused unit/integration results, and CLI
+capability output. The provider has no browser configuration or delivery UI;
+browser acceptance does not apply. No external SMTP message was sent.
+
 ## Private configuration
 
 Create a private JSON file outside the repository and outside public/shared
