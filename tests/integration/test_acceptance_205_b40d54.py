@@ -83,7 +83,7 @@ def test_job_save_prepare_application_list_and_retry_survive_reopen(tmp_path):
                 applications = client.get("/applications", params={"profile_id": "fixture"})
                 applications.raise_for_status()
                 assert [row["id"] for row in applications.json()["applications"]] == [application_id]
-                assert client.get("/applications", params={"profile_id": "other"}).json() == {"applications": []}
+                assert client.get("/applications", params={"profile_id": "other"}).json() == {"applications": [], "pending_count": 0}
                 application = client.get(f"/profiles/fixture/applications/{application_id}")
                 application.raise_for_status()
                 assert application.json()["state"] == "PREPARED"
@@ -130,7 +130,7 @@ def test_job_save_prepare_application_list_and_retry_survive_reopen(tmp_path):
                 assert [row["id"] for row in client.get(
                     "/applications", params={"profile_id": "fixture"},
                 ).json()["applications"]] == [application_id]
-                assert client.get("/applications", params={"profile_id": "other"}).json() == {"applications": []}
+                assert client.get("/applications", params={"profile_id": "other"}).json() == {"applications": [], "pending_count": 0}
                 assert client.get(f"/profiles/fixture/documents/{resume['id']}/txt").text == download.text
                 assert client.get(f"/operations/{run_id}").json()["state"] == "QUEUED"
                 assert client.get(f"/profiles/fixture/applications/{application_id}").json()["state"] == "PREPARED"
