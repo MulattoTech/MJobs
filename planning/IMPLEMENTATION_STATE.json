@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-02T16:38:42.091786+00:00",
+  "generated_at": "2026-12-07T15:03:30.099292+00:00",
   "baseline": {
     "local_path": "C:\\Tools\\Dev\\MJobs",
     "github_repo": "MulattoTech/MJobs",
@@ -12,7 +12,7 @@
     "current_verified_at": "2026-11-01T06:31:43.869016+00:00"
   },
   "current_milestone": "MJ-REF-039-RECORDING-VERIFIED-20261120-d9b89794",
-  "current_objective": "Complete protected test-matrix publication and guarded final delivery; then resume remaining literal P0/P1 criteria.",
+  "current_objective": "Complete and reconcile existing MJobs Orchestrator work into protected GitHub main, preserve local source and sessions, then consolidate authorized MJobs directories.",
   "status": "PARTIAL",
   "completed_capabilities": [
     "Control plane reconciled with existing GitHub history",
@@ -202,7 +202,9 @@
     "2026-12-06 Issue #204 / MJ-REQ-203: local first-party freshness implementation at source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229; metrics use full candidate history and capture-time verified employer/ATS provenance, and native Greenhouse authority survives disabled polling. Exact-SHA focused tests pass; Reviewer A/B reported provisional product-code APPROVE and independent validator #5 reported focused tests successful. These are source-verification results only. Legacy candidates without captured trust proof and jobs without candidate history remain unknown. No external PR; formal acceptance remains NOT_RUN, not PASS."
   ],
   "blocked_capabilities": [],
-  "active_requirements": [],
+  "active_requirements": [
+    "MJ-REQ-186"
+  ],
   "active_prs": [],
   "tests_passed": [
     "28 domain/control-plane unit tests",
@@ -506,7 +508,8 @@
     "2026-11-02: Source PRs #881/#882/#883 exact proposed-merge required gates 5/5 each; native first merge 90 tests/83 subtests, second merge 168 tests/113 subtests; fixture merge 35 tests/25 subtests without skips; hosted new PostgreSQL categories/capabilities/configuration executed. Overlapping runs are not additive. See docs/evidence/2026-11-02-pro-ops-delivery.json",
     "2026-11-02T16:31:30.298740+00:00 Exact proposed merge PR886:406 PASS/372 subtests/4 skips; PR887:164 PASS/166 subtests/0 skips; PR888:144 PASS/150 subtests/3 skips. Native/hosted platform coverage is explicit; overlapping runs are not summed.",
     "2026-11-02T16:31:30.298740+00:00 Delivered public DRY_RUN11 and FULL13 exit0 with owned cleanup, stable matching clean source/deployment, observed PostgreSQL/Redis/workers/scheduler/schema and read-only50-table/84-FK production validation.",
-    "2026-12-06 Exact source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229: python -m pytest -q tests/integration/test_source_value_resolution.py tests/integration/test_source_value_integrity.py tests/unit/test_normalization_contract.py -> 29 passed + 8 subtests; python -m pytest -q tests/integration/test_greenhouse.py tests/integration/test_lever_autodiscovery.py -> 52 passed + 2 subtests; standalone disable-then-resolve regression -> 1 passed; commit provenance PASS for 2 source files; Alembic head f203a91c57d0."
+    "2026-12-06 Exact source SHA c68371e63c1e5e7e45b31ff10c5dc32e22460229: python -m pytest -q tests/integration/test_source_value_resolution.py tests/integration/test_source_value_integrity.py tests/unit/test_normalization_contract.py -> 29 passed + 8 subtests; python -m pytest -q tests/integration/test_greenhouse.py tests/integration/test_lever_autodiscovery.py -> 52 passed + 2 subtests; standalone disable-then-resolve regression -> 1 passed; commit provenance PASS for 2 source files; Alembic head f203a91c57d0.",
+    "MJ-REQ-186 current origin/main 6b12b477e8a80b2e191418d55126435ed5896d38: 7 mapped connected Chromium cases passed across search, sort, filters, cards and detail pane; web build and focused repository validators passed. Full unit suite limitations and dashboard stale state recorded in docs/evidence/2026-12-06-mj-req-186-jobs-screen-current-main.json; canonical requirement remains PARTIAL."
   ],
   "tests_failed": [
     "MJ-REQ-004 clean-tree guard full local suite: 661 tests, 1 failure, 0 skips. Existing timing-sensitive application-pipeline browser test failed its server-thread shutdown assertion; isolated rerun passed. See docs/evidence/2026-10-06-fact-review-clean-tree.json and %TEMP%\\mjobs-req004-clean-tree-full-suite.log.",
@@ -551,7 +554,9 @@
     "Historical sprint failures retained: fenced confirmation compatibility defect fixed; socket/cancellation timing oracle and Windows monotonic injected-delay fixture corrected; initial debug and capability/WWR observer harness errors preserved. Final qualified source gates and native tests pass; no failed attempt is relabeled. See docs/evidence/2026-11-02-pro-ops-delivery.json",
     "Main f955e1b9f9ebeacf49fc3f96c0f57973c4ff0912 failed Integration run41371046952 and deployment candidate run41371046815 after its protected PR passed. The original pre-transport failure lacked terminal diagnostics, so its precise hosted cause remains unproven. The controlled reproduction and fixture-only correction are preserved separately; original gates remain failures. See docs/evidence/2026-11-02-source-transport-fixture.json and docs/evidence/2026-11-02-pro-ops/ci-history.json",
     "2026-11-02T16:31:30.298740+00:00 Historical resumed-sprint failures retained: PR887 timing runs, protected-backup Windows ctime/private-Temp first run, and main d86 deployment-candidate GitHub HTTPError before imagebuild. See docs/evidence/2026-11-02-pro-resume/delivery.json; none are relabeled PASS.",
-    "2026-11-02T16:38:42.091786+00:00 Required progress record invocation appended exactly once and wrote matching output, then exited1 due to missing args.state in post-write validation. The one-line dispatch fix has14 progress-journal tests passed, including three actual-CLI regression tests; the real record command was not repeated."
+    "2026-11-02T16:38:42.091786+00:00 Required progress record invocation appended exactly once and wrote matching output, then exited1 due to missing args.state in post-write validation. The one-line dispatch fix has14 progress-journal tests passed, including three actual-CLI regression tests; the real record command was not repeated.",
+    "Windows full unit suite: collection blocked by unavailable fcntl; excluding tests/unit/test_host_release_deploy.py yielded 6,578 passed, 48 skipped, 21 failed, 2 errors, 5,363 subtests. Non-Jobs failures are recorded in docs/evidence/2026-12-06-mj-req-186-jobs-screen-current-main.json; no failures were in the mapped Jobs Screen cases.",
+    "PR #1133 initial head 8a01479: hosted Python/unit-integrity ran 6,593 tests (55 skipped), AI coverage 50 passed; job failed because progress_dashboard --check found generated docs stale after the worker temporarily changed current_milestone. The accepted origin/main milestone is restored; rerun on corrected head is required."
   ],
   "tests_not_run": [
     "Remaining full-spec integrations and product/release requirements",
