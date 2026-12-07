@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "task_id": "batch02-policy-control",
+  "scope": "Parallel TLS monitoring fixture isolation; no production behavior or formal acceptance change",
+  "base_revision": "9a0273d9ae9f33aa1badbd84c905a008530e7563",
+  "hosted_failure": {
+    "run_url": "https://github.com/MulattoTech/MJobs/actions/runs/47841875100",
+    "job": "Integration / shard 5",
+    "test": "CompanyMonitoringPolicyTransportTests.test_real_tls_worker_policy_parallel_sampling_receipt_and_fresh_readback",
+    "result": "BLOCKED / OPERATION_CONTROL_UNAVAILABLE",
+    "sqlite_error_code": 5,
+    "control_read_elapsed_ms": [
+      101.512,
+      101.804
+    ],
+    "interpretation": "The 100 ms control-read gate correctly failed closed on real database contention. The hosted trace does not identify which writer held the blocking lock."
+  },
+  "baseline_rerun": {
+    "revision": "9a0273d9ae9f33aa1badbd84c905a008530e7563",
+    "result": "PASS",
+    "tests": 1,
+    "duration_seconds": 9.86,
+    "limitation": "The original hosted timing failure did not recur in this local Windows run."
+  },
+  "failing_first": {
+    "configuration": "Original rollback-journal fixture with the new held-writer regression only",
+    "tests": 1,
+    "failed": 1,
+    "duration_seconds": 2.16,
+    "result": "Real check_cancelled raised OperationControlUnavailable while the independent writer stayed open."
+  },
+  "repair": {
+    "path": "tests/integration/test_company_monitoring_policy_transport.py",
+    "fixture_database": "Only the temporary database owned by CompanyMonitoringPolicyTransportTests",
+    "journal_mode": "WAL; asserted at setup",
+    "reason": "The parallel TLS/rate success scenario requires committed authority reads to coexist with durable rate-cursor writes.",
+    "regression": "An independent SQLite transaction holds an uncommitted cancellation while the production reader confirms prior committed authority without ending the writer transaction. After commit, a fresh Store observes cancellation and refuses work.",
+    "unchanged": [
+      "Global Store and shared MonitoringFixture defaults",
+      "Production 100 ms control-read lock budget and fail-closed semantics",
+      "Actual TLS, request timeout, rate spacing, parallel peak, receipt replay, fresh readback and cleanup assertions",
+      "Existing rollback-journal lock-refusal tests"
+    ],
+    "retries_added": 0,
+    "skips_added": 0
+  },
+  "validation": [
+    {
+      "command": "python -X utf8 -m pytest -q tests/integration/test_company_monitoring_policy_transport.py::CompanyMonitoringPolicyTransportTests::test_parallel_fixture_control_reads_preserve_committed_authority tests/integration/test_company_monitoring_policy_transport.py::CompanyMonitoringPolicyTransportTests::test_real_tls_worker_policy_parallel_sampling_receipt_and_fresh_readback",
+      "result": "PASS",
+      "passed": 2,
+      "duration_seconds": 11.51
+    },
+    {
+      "command": "python -X utf8 -m pytest -q -rs tests/integration/test_company_monitoring_policy_transport.py tests/unit/test_operation_control_reads.py tests/integration/test_request_deadline_database_lock.py",
+      "result": "PASS_WITH_ENVIRONMENT_SKIP",
+      "passed": 21,
+      "skipped": 1,
+      "subtests_passed": 7,
+      "duration_seconds": 61.63,
+      "skip_reason": "PostgreSQL-specific test requires a disposable PostgreSQL URL."
+    }
+  ],
+  "limitations": [
+    "This fixture change does not eliminate production rollback-journal contention or weaken its intentional refusal.",
+    "WAL is not a universal guarantee against every SQLITE_BUSY condition.",
+    "Fresh required hosted checks must pass on the final protected integration head.",
+    "No real employer requests, applications, paid providers or production databases were used."
+  ],
+  "references": [
+    {
+      "title": "SQLite write-ahead logging and concurrency behavior",
+      "url": "https://www.sqlite.org/wal.html"
+    }
+  ],
+  "recorded_at": "2026-12-07T14:55:41.174Z",
+  "test_file_blob": "2616ec3a70d3e03f534186eabf72fbd7f661d5cb",
+  "unchanged_production_blobs": {
+    "workers/operations.py": "3928bd8e99c320529daa7148d6a2756e7bc43847",
+    "packages/persistence/store.py": "5858a260db46fb25191e8cfad6b183ea27009a63",
+    "tests/integration/test_company_monitoring_recovery.py": "87b957467445a6d508b0ebc4fd39bcdc16111fcb"
+  }
+}
