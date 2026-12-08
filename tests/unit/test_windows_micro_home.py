@@ -335,6 +335,39 @@ class RelocatedBaselineTests(PrivateHomeFixture):
             for effect in (verify, main, digest, command, compose):
                 effect.assert_not_called()
 
+    def test_relocated_source_rejects_outside_and_unc_before_path_probe(self):
+        _old, _new = self.baseline()
+        previous = json.loads(cd.STATE.read_text(encoding="utf-8"))
+        native_path = cd.Path
+        sources = (
+            str(self.root / "uncreated-outside-release"),
+            r"\\mjobs-synthetic.invalid\share\release",
+        )
+        for source in sources:
+            with self.subTest(source=source):
+                previous["source"] = source
+                cd.STATE.write_text(json.dumps(previous), encoding="utf-8")
+                probe = Mock(side_effect=AssertionError("Supplied source was probed"))
+                construct = Mock(return_value=SimpleNamespace(is_dir=probe))
+
+                def guarded_path(value="."):
+                    # Never construct or stat the synthetic untrusted target.
+                    return construct(value) if value == source else native_path(value)
+
+                with patch.object(cd, "Path", side_effect=guarded_path), \
+                        patch.object(cd, "verify_candidate") as verify, \
+                        patch.object(cd, "main_sha") as main, \
+                        patch.object(cd, "migration_digest") as digest, \
+                        patch.object(cd, "command") as command, \
+                        patch.object(cd, "compose") as compose:
+                    with self.assertRaisesRegex(
+                            RuntimeError, "^Invalid relocated deployment source$"):
+                        cd.run_update(explicit_home=True)
+                    construct.assert_not_called()
+                    probe.assert_not_called()
+                    for effect in (verify, main, digest, command, compose):
+                        effect.assert_not_called()
+
     def test_old_clone_validation_precedes_even_an_unchanged_main_check(self):
         old, _new = self.baseline()
         with patch.object(cd, "verify_candidate", side_effect=RuntimeError("INVALID_OLD_CLONE")) as verify, \
