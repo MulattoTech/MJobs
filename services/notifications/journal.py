@@ -224,7 +224,10 @@ class DeliveryJournal:
             row = connection.execute("SELECT * FROM deliveries WHERE event_key=?", (event_key,)).fetchone()
             if row is None:
                 raise NotificationError("NOTIFICATION_EVENT_NOT_FOUND")
-            if row["status"] != "REJECTED" or row["code"] not in _RETRYABLE:
+            retryable = row["code"] in _RETRYABLE or (
+                self.provider == "email" and row["code"] == "NOTIFICATION_SMTP_REJECTED"
+            )
+            if row["status"] != "REJECTED" or not retryable:
                 raise NotificationError("NOTIFICATION_RETRY_UNSAFE")
             if row["attempts"] >= _MAX_ATTEMPTS:
                 raise NotificationError("NOTIFICATION_RETRY_EXHAUSTED")
