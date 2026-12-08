@@ -10,6 +10,7 @@ from services.ats_detection import board_links
 from services.ats_detection.detector import detect_ats
 from services.discovery.sources.registry import source_adapter
 from services.discovery.sources.errors import SourceError
+from services.discovery.sources.lever import native_posting_pointer, listing_url
 
 
 def posting(number=1, *, host='jobs.lever.co', site='example', workplace_type='remote'):
@@ -22,6 +23,34 @@ def posting(number=1, *, host='jobs.lever.co', site='example', workplace_type='r
 
 
 class LeverSourceTests(unittest.TestCase):
+    def test_untrusted_native_posting_pointer_is_region_bound_and_non_authorizing(self):
+        identifier = posting()['id']
+        for region, host in [('global', 'jobs.lever.co'), ('eu', 'jobs.eu.lever.co')]:
+            with self.subTest(region=region):
+                url = f'https://{host}/example/{identifier}'
+                expected = {'provider': 'lever', 'tenant': region + ':example',
+                            'posting_id': identifier, 'listing_url': url}
+                self.assertEqual(native_posting_pointer(url), expected)
+                self.assertEqual(native_posting_pointer(url + '/apply'), expected)
+                self.assertEqual(listing_url(region + ':example', url), url)
+                self.assertIsNone(listing_url(('eu' if region == 'global' else 'global')
+                                              + ':example', url))
+
+    def test_untrusted_native_posting_pointer_rejects_ambiguous_or_foreign_urls(self):
+        url = posting()['hostedUrl']
+        invalid = [None, 123, '', 'http' + url[5:], url + '?tracking=1',
+                   url + '#apply', url + '/other',
+                   url.replace('jobs.lever.co', 'jobs.lever.co.attacker.invalid'),
+                   url.replace('jobs.lever.co', 'api.lever.co'),
+                   url.replace('https://', 'https://user@'),
+                   url.replace('jobs.lever.co/', 'jobs.lever.co:443/'),
+                   url.replace('/example/', '/%65xample/'), url + '//',
+                   'https://jobs.lever.co/example/not-a-uuid']
+        for candidate in invalid:
+            with self.subTest(candidate=candidate):
+                self.assertIsNone(native_posting_pointer(candidate))
+        self.assertIsNone(listing_url('global:example', url + '?tracking=1'))
+
     def test_inventory_deadline_interrupts_an_inflight_stream_and_restores_parent_check(self):
         closed = threading.Event()
         class SlowStream(httpx.SyncByteStream):

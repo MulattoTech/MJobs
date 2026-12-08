@@ -612,6 +612,13 @@ def spawn_watchdog(project, token, expiry, recovery_mode=False):
 
 
 def run(args):
+    if getattr(args, "exact_image", False) or any(
+            getattr(args, name, None) is not None for name in
+            ("docker_endpoint", "postgres_image_id", "redis_image_id")):
+        raise ValueError(
+            "Exact-image fixture admission is disabled pending verified runtime isolation, "
+            "lease handling and approved image provenance"
+        )
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
         raise ValueError("Supply a verification command after --")
@@ -713,6 +720,11 @@ def main(argv=None):
     r.add_argument("--build", action="store_true")
     r.add_argument("--recovery", action="store_true",
                    help="Use the separately bounded restart-count recovery overlay")
+    r.add_argument("--exact-image", action="store_true",
+                   help="Reserved; exact-image fixture admission is disabled")
+    r.add_argument("--docker-endpoint", help=argparse.SUPPRESS)
+    r.add_argument("--postgres-image-id", help=argparse.SUPPRESS)
+    r.add_argument("--redis-image-id", help=argparse.SUPPRESS)
     r.add_argument("--image-ref", help="Recovery-only local tagged campaign image to admit")
     r.add_argument("--mock-scenario", choices=RECOVERY_MOCK_SCENARIOS,
                    help="Recovery-only synthetic mock ATS scenario (default: baseline)")

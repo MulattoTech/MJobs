@@ -648,6 +648,42 @@ class FixtureGuardTests(TestCase):
         watchdog.assert_called_once_with(self.PROJECT, self.TOKEN, 1234567890,
                                          recovery_mode=True)
 
+    def test_exact_image_request_fails_closed_before_inspection_sweep_or_start(self):
+        exact = ["--exact-image", "--docker-context", self.DOCKER_CONTEXT,
+                 "--docker-endpoint", self.DOCKER_ENDPOINT, "--image-ref", self.IMAGE_REF,
+                 "--image-id", self.IMAGE_ID, "--postgres-image-id", "sha256:" + "b" * 64,
+                 "--redis-image-id", "sha256:" + "d" * 64]
+        with patch.object(guard, "docker") as docker, patch.object(guard, "sweep") as sweep, \
+                patch.object(guard, "spawn_watchdog") as watchdog, \
+                patch.object(guard.subprocess, "run") as child:
+            for options in (exact, [*exact, "--recovery"], [*exact, "--build"],
+                            ["--docker-endpoint", self.DOCKER_ENDPOINT],
+                            ["--postgres-image-id", self.IMAGE_ID],
+                            ["--redis-image-id", self.IMAGE_ID]):
+                with self.subTest(options=options), self.assertRaisesRegex(ValueError, "admission is disabled"):
+                    guard.main(["run", *options, "--", "python", "-m", "cli.mock_e2e"])
+        docker.assert_not_called()
+        sweep.assert_not_called()
+        watchdog.assert_not_called()
+        child.assert_not_called()
+
+    def test_retired_exact_watchdog_arguments_cannot_trigger_standard_cleanup(self):
+        with patch.object(guard, "watchdog") as watchdog, patch.object(guard, "docker") as docker:
+            with self.assertRaises(SystemExit) as rejected:
+                guard.main(["watchdog", self.PROJECT, self.TOKEN, "1234567890",
+                            "--exact-endpoint", self.DOCKER_ENDPOINT, "--exact-digest", "a" * 64])
+        self.assertEqual(rejected.exception.code, 2)
+        watchdog.assert_not_called()
+        docker.assert_not_called()
+
+    def test_standard_sweep_does_not_remove_retired_exact_mode_projects(self):
+        exact = self.labelled(**{guard.MODE_LABEL: "exact-image", guard.EXPIRY_LABEL: "1"})
+        with patch.object(guard, "containers", return_value=[exact]), \
+                patch.object(guard, "recovery_resource_inventory", return_value=[]), \
+                patch.object(guard, "cleanup") as cleanup:
+            guard.sweep(apply=True)
+        cleanup.assert_not_called()
+
     def test_quota_rejects_existing_live_fixture_including_unmanaged(self):
         args = argparse.Namespace(max_fixtures=1, command=["--", "python", "-c", "pass"])
         with patch.object(guard, "sweep"), \

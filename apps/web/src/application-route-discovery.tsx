@@ -27,7 +27,12 @@ export function safeCandidateUrl(value?: string) {
   }
 }
 
-export function ApplicationRouteDiscovery({ routeId, routeLabel, disabled = false,
+export function ApplicationRouteDiscovery(props: Props) {
+  // A new route owns new results and pending work; old completions keep their old state.
+  return <RouteDiscoveryState key={props.routeId} {...props}/>;
+}
+
+function RouteDiscoveryState({ routeId, routeLabel, disabled = false,
   onCheck, onSaveDestination }: Props) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);

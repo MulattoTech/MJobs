@@ -1,221 +1,222 @@
-import React, {Children, isValidElement, type ReactElement, type ReactNode} from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+// @vitest-environment jsdom
+import React, { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { fireEvent, getByRole, queryByRole, queryByText } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const hooks = vi.hoisted(() => ({
-  states: [] as unknown[],
-  refs: [] as {current: unknown}[],
-  stateCursor: 0,
-  refCursor: 0,
-}));
-
-vi.mock('react', async importOriginal => {
-  const actual = await importOriginal<typeof import('react')>();
-  return {
-    ...actual,
-    useState: <T,>(initial: T | (() => T)) => {
-      const index = hooks.stateCursor++;
-      if (!(index in hooks.states)) hooks.states[index] = typeof initial === 'function'
-        ? (initial as () => T)() : initial;
-      const setState = (next: T | ((current: T) => T)) => {
-        hooks.states[index] = typeof next === 'function'
-          ? (next as (current: T) => T)(hooks.states[index] as T) : next;
-      };
-      return [hooks.states[index] as T, setState] as const;
-    },
-    useRef: <T,>(initial: T) => {
-      const index = hooks.refCursor++;
-      if (!(index in hooks.refs)) hooks.refs[index] = {current: initial};
-      return hooks.refs[index] as {current: T};
-    },
-  };
-});
-
 import { ApplicationRouteDiscovery, safeCandidateUrl,
   type ApplicationRouteDiscoveryResult } from './application-route-discovery';
 
-type ElementProps = {children?: ReactNode; disabled?: boolean; onClick?: () => void; href?: string};
 type Props = Parameters<typeof ApplicationRouteDiscovery>[0];
-
 const destinationA: ApplicationRouteDiscoveryResult = {
-  source_route_id: 'aggregator', status: 'RESOLVED_ATS_ROUTE',
+  source_route_id: 'aggregator-a', status: 'RESOLVED_ATS_ROUTE',
   candidate_url: 'https://boards.greenhouse.io/routefeedback/jobs/1',
   provider: 'greenhouse', tenant: 'routefeedback',
 };
-const destinationB = {...destinationA,
-  candidate_url: 'https://boards.greenhouse.io/routefeedback/jobs/2'};
+const destinationB: ApplicationRouteDiscoveryResult = {
+  ...destinationA, source_route_id: 'aggregator-b',
+  candidate_url: 'https://boards.greenhouse.io/routefeedback/jobs/2',
+};
+const checkLabel = 'Check employer route';
+const saveLabel = 'Save detected destination as selectable route';
+const savedText = /Saved as a selectable route\./;
+let container: HTMLDivElement;
+let root: Root;
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: Error) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
+  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
   return {promise, resolve, reject};
 }
-
-function findElements(node: ReactNode, type: string): ReactElement<ElementProps>[] {
-  return Children.toArray(node).flatMap(child => {
-    if (!isValidElement<ElementProps>(child)) return [];
-    return [...(child.type === type ? [child] : []), ...findElements(child.props.children, type)];
-  });
+function props(overrides: Partial<Props> = {}): Props {
+  return {routeId: destinationA.source_route_id, routeLabel: 'Synthetic board A',
+    onCheck: vi.fn(async () => destinationA), onSaveDestination: vi.fn(async () => {}),
+    ...overrides};
 }
-
-function renderDiscovery(props: Props) {
-  hooks.stateCursor = 0;
-  hooks.refCursor = 0;
-  return ApplicationRouteDiscovery(props);
+function button(name: string) { return getByRole(container, 'button', {name}) as HTMLButtonElement; }
+async function render(value: Props, key?: string) {
+  await act(async () => root.render(<ApplicationRouteDiscovery key={key} {...value}/>));
 }
-
-function button(tree: ReactNode, label: string) {
-  const found = findElements(tree, 'button').find(item => item.props.children === label);
-  if (!found) throw new Error('Expected route control: ' + label);
-  return found;
+async function click(name: string) {
+  await act(async () => { fireEvent.click(button(name)); });
 }
-
-function observation(tree: ReactNode) {
-  const html = renderToStaticMarkup(tree);
-  return {
-    destination: findElements(tree, 'a')[0]?.props.href ?? null,
-    saved: html.includes('Saved as a selectable route.'),
-    saveAvailable: findElements(tree, 'button').some(item =>
-      item.props.children === 'Save detected destination as selectable route' && !item.props.disabled),
-  };
+function snapshot() {
+  return {destination: queryByRole(container, 'link')?.getAttribute('href') ?? null,
+    saved: queryByText(container, savedText) !== null,
+    saveAvailable: !(queryByRole(container, 'button', {name: saveLabel}) as HTMLButtonElement | null)?.disabled
+      && queryByRole(container, 'button', {name: saveLabel}) !== null};
 }
-
-async function settle() {
-  await Promise.resolve();
-  await Promise.resolve();
-}
-
 beforeEach(() => {
-  hooks.states.length = 0;
-  hooks.refs.length = 0;
-  hooks.stateCursor = 0;
-  hooks.refCursor = 0;
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
 });
-afterEach(() => vi.clearAllMocks());
+afterEach(async () => {
+  await act(async () => root.unmount()); container.remove();
+  vi.restoreAllMocks(); vi.unstubAllGlobals();
+});
 
 describe('application route discovery', () => {
-  it('offers a user-triggered check and explains that the saved route stays selected', () => {
-    const onCheck = vi.fn(async () => ({source_route_id:'aggregator', status:'UNRESOLVED' as const}));
-    const html = renderToStaticMarkup(<ApplicationRouteDiscovery
-      routeId="aggregator" routeLabel="job-board · board" onCheck={onCheck}/>);
-    expect(html).toContain('Check employer route');
-    expect(html).toContain('Check only when requested');
-    expect(html).toContain('never changes the selected route or submits');
-    expect(onCheck).not.toHaveBeenCalled();
+  it('checks only when requested and leaves the saved selection unchanged', async () => {
+    const value = props(); await render(value);
+    expect(container.textContent).toContain('Check only when requested');
+    expect(container.textContent).toContain('never changes the selected route or submits');
+    expect(value.onCheck).not.toHaveBeenCalled();
+    expect(button(checkLabel).disabled).toBe(false);
   });
 
-  it('does not render a candidate from an unsafe scheme, query string, or fragment', () => {
-    expect(safeCandidateUrl('javascript:alert(1)')).toBeNull();
-    expect(safeCandidateUrl('https://ats.example/job?token=secret')).toBeNull();
-    expect(safeCandidateUrl('https://ats.example/job#personal')).toBeNull();
+  it('rejects unsafe destination schemes, credentials, query strings and fragments', () => {
+    for (const url of ['javascript:alert(1)', 'https://user:private@ats.example/job',
+      'https://ats.example/job?token=private', 'https://ats.example/job#private']) {
+      expect(safeCandidateUrl(url)).toBeNull();
+    }
     expect(safeCandidateUrl('https://ats.example/job')).toBe('https://ats.example/job');
   });
 
   it('keeps a pending save bound across attempted and subsequent rechecks', async () => {
-    const firstSave = deferred<void>();
-    const onCheck = vi.fn<(...args: [string]) => Promise<ApplicationRouteDiscoveryResult>>()
-      .mockResolvedValueOnce(destinationA).mockResolvedValue(destinationB);
-    const onSaveDestination = vi.fn<(...args: [string]) => Promise<void>>()
-      .mockReturnValue(firstSave.promise);
-    const props = {routeId: 'aggregator', routeLabel: 'job-board · board', onCheck, onSaveDestination};
-
-    button(renderDiscovery(props), 'Check employer route').props.onClick!();
-    await settle();
-    button(renderDiscovery(props), 'Save detected destination as selectable route').props.onClick!();
-
-    const pendingCheck = button(renderDiscovery(props), 'Check employer route');
-    const disabledDuringSave = pendingCheck.props.disabled;
-    // Invoke the handler even when disabled: admission must be synchronous, not just visual.
-    pendingCheck.props.onClick!();
-    await settle();
-    const duringSave = {...observation(renderDiscovery(props)), checks: onCheck.mock.calls.length};
-
-    firstSave.resolve(undefined);
-    await settle();
-    const afterSave = observation(renderDiscovery(props));
-
-    button(renderDiscovery(props), 'Check employer route').props.onClick!();
-    await settle();
-    const laterCheck = observation(renderDiscovery(props));
-
-    // Complete the entire sequence before asserting: an attribute-only check cannot prove this race.
-    expect({disabledDuringSave, duringSave, afterSave, laterCheck,
-      checkRoutes: onCheck.mock.calls.map(call => call[0]),
-      saveRoutes: onSaveDestination.mock.calls.map(call => call[0])}).toEqual({
-      disabledDuringSave: true,
-      duringSave: {destination: destinationA.candidate_url, saved: false, saveAvailable: false, checks: 1},
-      afterSave: {destination: destinationA.candidate_url, saved: true, saveAvailable: false},
-      laterCheck: {destination: destinationB.candidate_url, saved: false, saveAvailable: true},
-      checkRoutes: ['aggregator', 'aggregator'],
-      saveRoutes: ['aggregator'],
-    });
+    const pending = deferred<void>();
+    const later = {...destinationA, candidate_url: destinationB.candidate_url};
+    const onCheck = vi.fn< Props['onCheck'] >().mockResolvedValueOnce(destinationA).mockResolvedValue(later);
+    const value = props({onCheck, onSaveDestination: vi.fn(() => pending.promise)});
+    await render(value); await click(checkLabel); await click(saveLabel);
+    expect(button(checkLabel).disabled).toBe(true);
+    expect(button('Saving verified destination…').disabled).toBe(true);
+    await click(checkLabel);
+    expect(onCheck).toHaveBeenCalledTimes(1);
+    expect(snapshot()).toEqual({destination: destinationA.candidate_url, saved: false, saveAvailable: false});
+    await act(async () => pending.resolve(undefined));
+    expect(snapshot()).toEqual({destination: destinationA.candidate_url, saved: true, saveAvailable: false});
+    await click(checkLabel);
+    expect(snapshot()).toEqual({destination: destinationB.candidate_url, saved: false, saveAvailable: true});
+    expect(value.onSaveDestination).toHaveBeenCalledExactlyOnceWith(destinationA.source_route_id);
   });
 
-  it('recovers from rejected checks and saves without allowing an intervening action', async () => {
-    const firstSave = deferred<void>();
-    const onCheck = vi.fn<(...args: [string]) => Promise<ApplicationRouteDiscoveryResult>>()
-      .mockRejectedValueOnce(new Error('private check diagnostics')).mockResolvedValue(destinationA);
-    const onSaveDestination = vi.fn<(...args: [string]) => Promise<void>>()
-      .mockReturnValueOnce(firstSave.promise).mockResolvedValue(undefined);
-    const props = {routeId: 'aggregator', routeLabel: 'job-board · board', onCheck, onSaveDestination};
+  it('admits one same-turn check and one same-turn save with real React state batching', async () => {
+    const check = deferred<ApplicationRouteDiscoveryResult>(); const save = deferred<void>();
+    const value = props({onCheck: vi.fn(() => check.promise), onSaveDestination: vi.fn(() => save.promise)});
+    await render(value);
+    const checkButton = button(checkLabel);
+    await act(async () => { fireEvent.click(checkButton); fireEvent.click(checkButton); });
+    expect(value.onCheck).toHaveBeenCalledTimes(1);
+    await act(async () => check.resolve(destinationA));
+    const saveButton = button(saveLabel);
+    await act(async () => { fireEvent.click(saveButton); fireEvent.click(saveButton); });
+    expect(value.onSaveDestination).toHaveBeenCalledTimes(1);
+    await act(async () => save.resolve(undefined));
+    expect(snapshot().saved).toBe(true);
+  });
 
-    button(renderDiscovery(props), 'Check employer route').props.onClick!();
-    await settle();
-    const failedCheck = renderDiscovery(props);
-    expect(renderToStaticMarkup(failedCheck)).toContain('This route could not be checked.');
-    expect(renderToStaticMarkup(failedCheck)).not.toContain('private check diagnostics');
-    expect(button(failedCheck, 'Check employer route').props.disabled).toBe(false);
-
-    button(failedCheck, 'Check employer route').props.onClick!();
-    await settle();
-    button(renderDiscovery(props), 'Save detected destination as selectable route').props.onClick!();
-    button(renderDiscovery(props), 'Check employer route').props.onClick!();
-    await settle();
-    firstSave.reject(new Error('private save diagnostics'));
-    await settle();
-
-    const failedSave = renderDiscovery(props);
-    expect(renderToStaticMarkup(failedSave)).toContain('The destination could not be saved.');
-    expect(renderToStaticMarkup(failedSave)).not.toContain('private save diagnostics');
-    expect(observation(failedSave)).toEqual({
-      destination: destinationA.candidate_url, saved: false, saveAvailable: true,
-    });
-    button(failedSave, 'Save detected destination as selectable route').props.onClick!();
-    await settle();
-    expect(observation(renderDiscovery(props))).toEqual({
-      destination: destinationA.candidate_url, saved: true, saveAvailable: false,
-    });
+  it('recovers from check and save failures without exposing private diagnostics', async () => {
+    const onCheck = vi.fn<Props['onCheck']>().mockRejectedValueOnce(new Error('PRIVATE_CHECK')).mockResolvedValue(destinationA);
+    const onSaveDestination = vi.fn<NonNullable<Props['onSaveDestination']>>()
+      .mockRejectedValueOnce(new Error('PRIVATE_SAVE')).mockResolvedValue(undefined);
+    await render(props({onCheck, onSaveDestination}));
+    await click(checkLabel);
+    expect(container.textContent).toContain('This route could not be checked.');
+    expect(container.textContent).not.toContain('PRIVATE_CHECK');
+    expect(button(checkLabel).disabled).toBe(false);
+    await click(checkLabel); await click(saveLabel);
+    expect(getByRole(container, 'alert').textContent).toContain('The destination could not be saved.');
+    expect(container.textContent).not.toContain('PRIVATE_SAVE');
+    expect(button(saveLabel).disabled).toBe(false);
+    await click(saveLabel);
+    expect(snapshot().saved).toBe(true);
+    expect(queryByRole(container, 'alert')).toBeNull();
     expect(onCheck).toHaveBeenCalledTimes(2);
     expect(onSaveDestination).toHaveBeenCalledTimes(2);
   });
 
-  it('admits one same-turn check and one same-turn save', async () => {
-    const pendingCheck = deferred<ApplicationRouteDiscoveryResult>();
-    const pendingSave = deferred<void>();
-    const onCheck = vi.fn(() => pendingCheck.promise);
-    const onSaveDestination = vi.fn(() => pendingSave.promise);
-    const props = {routeId: 'aggregator', routeLabel: 'job-board · board', onCheck, onSaveDestination};
-    const check = button(renderDiscovery(props), 'Check employer route');
-    check.props.onClick!();
-    check.props.onClick!();
-    const checksBeforeCompletion = onCheck.mock.calls.length;
-    pendingCheck.resolve(destinationA);
-    await settle();
+  it('does not admit disabled actions or a mismatched route response', async () => {
+    const value = props({disabled: true, onCheck: vi.fn(async () => destinationB)});
+    await render(value); await click(checkLabel); expect(value.onCheck).not.toHaveBeenCalled();
+    await render({...value, disabled: false}); await click(checkLabel);
+    expect(container.textContent).toContain('This route could not be checked.');
+    expect(snapshot()).toEqual({destination: null, saved: false, saveAvailable: false});
+    expect(value.onSaveDestination).not.toHaveBeenCalled();
+  });
 
-    const save = button(renderDiscovery(props), 'Save detected destination as selectable route');
-    save.props.onClick!();
-    save.props.onClick!();
-    const savesBeforeCompletion = onSaveDestination.mock.calls.length;
-    pendingSave.resolve(undefined);
-    await settle();
-    expect({checksBeforeCompletion, savesBeforeCompletion,
-      result: observation(renderDiscovery(props))}).toEqual({
-      checksBeforeCompletion: 1, savesBeforeCompletion: 1,
-      result: {destination: destinationA.candidate_url, saved: true, saveAvailable: false},
+  it.each(['resolve', 'reject'] as const)('ignores an old check %s while a different route is checking', async outcome => {
+    const old = deferred<ApplicationRouteDiscoveryResult>(); const current = deferred<ApplicationRouteDiscoveryResult>();
+    const onCheck = vi.fn<Props['onCheck']>(id => id === destinationA.source_route_id ? old.promise : current.promise);
+    const value = props({onCheck}); await render(value); await click(checkLabel);
+    await render({...value, routeId: destinationB.source_route_id, routeLabel: 'Synthetic board B'});
+    expect(button(checkLabel).disabled).toBe(false);
+    expect(snapshot().destination).toBeNull();
+    await click(checkLabel);
+    await act(async () => {
+      if (outcome === 'resolve') old.resolve(destinationA); else old.reject(new Error('PRIVATE_OLD_CHECK'));
     });
+    expect(button('Checking employer route…').disabled).toBe(true);
+    expect(snapshot().destination).toBeNull();
+    expect(container.textContent).not.toContain('could not be checked');
+    await act(async () => current.resolve(destinationB));
+    expect(snapshot()).toEqual({destination: destinationB.candidate_url, saved: false, saveAvailable: true});
+    expect(onCheck.mock.calls.map(call => call[0])).toEqual([destinationA.source_route_id, destinationB.source_route_id]);
+  });
+
+  it.each(['resolve', 'reject'] as const)('ignores an old save %s while a different route is saving', async outcome => {
+    const old = deferred<void>(); const current = deferred<void>();
+    const onCheck = vi.fn<Props['onCheck']>(async id => id === destinationA.source_route_id ? destinationA : destinationB);
+    const onSaveDestination = vi.fn<NonNullable<Props['onSaveDestination']>>(id => id === destinationA.source_route_id ? old.promise : current.promise);
+    const value = props({onCheck, onSaveDestination});
+    await render(value); await click(checkLabel); await click(saveLabel);
+    await render({...value, routeId: destinationB.source_route_id, routeLabel: 'Synthetic board B'});
+    expect(snapshot().destination).toBeNull();
+    await click(checkLabel); await click(saveLabel);
+    await act(async () => {
+      if (outcome === 'resolve') old.resolve(undefined); else old.reject(new Error('PRIVATE_OLD_SAVE'));
+    });
+    expect(button('Saving verified destination…').disabled).toBe(true);
+    expect(button(checkLabel).disabled).toBe(true);
+    expect(queryByRole(container, 'alert')).toBeNull();
+    expect(snapshot()).toEqual({destination: destinationB.candidate_url, saved: false, saveAvailable: false});
+    await act(async () => current.resolve(undefined));
+    expect(snapshot()).toEqual({destination: destinationB.candidate_url, saved: true, saveAvailable: false});
+  });
+
+  it('does not reuse a pending save after leaving and returning to the same route', async () => {
+    const old = deferred<void>(); const current = deferred<void>();
+    const onSaveDestination = vi.fn<NonNullable<Props['onSaveDestination']>>()
+      .mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise);
+    const value = props({onSaveDestination});
+    await render(value); await click(checkLabel); await click(saveLabel);
+    await render({...value, routeId: destinationB.source_route_id, routeLabel: 'Synthetic board B'});
+    await render(value); await click(checkLabel); await click(saveLabel);
+    await act(async () => old.resolve(undefined));
+    expect(snapshot().saved).toBe(false);
+    expect(button('Saving verified destination…').disabled).toBe(true);
+    await act(async () => current.resolve(undefined));
+    expect(snapshot().saved).toBe(true);
+    expect(onSaveDestination).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps pending feedback across same-route parent renders with new callback identities', async () => {
+    const pending = deferred<void>(); const value = props({onSaveDestination: vi.fn(() => pending.promise)});
+    await render(value); await click(checkLabel); await click(saveLabel);
+    await render({...value, onCheck: vi.fn(async () => destinationA), onSaveDestination: vi.fn(async () => {})});
+    expect(button(checkLabel).disabled).toBe(true);
+    expect(snapshot().destination).toBe(destinationA.candidate_url);
+    await act(async () => pending.resolve(undefined));
+    expect(snapshot().saved).toBe(true);
+  });
+
+  it('keeps a remounted profile view unsaved when the old profile save finishes', async () => {
+    const pending = deferred<void>();
+    await render(props({onSaveDestination: vi.fn(() => pending.promise)}), 'profile-a');
+    await click(checkLabel); await click(saveLabel);
+    await render(props(), 'profile-b');
+    await click(checkLabel);
+    await act(async () => pending.resolve(undefined));
+    expect(snapshot()).toEqual({destination: destinationA.candidate_url, saved: false, saveAvailable: true});
+  });
+
+  it('keeps employer destinations subject to the same save interlock', async () => {
+    const pending = deferred<void>();
+    await render(props({onCheck: vi.fn(async () => ({...destinationA, status: 'RESOLVED_EMPLOYER_ROUTE' as const})),
+      onSaveDestination: vi.fn(() => pending.promise)}));
+    await click(checkLabel); await click(saveLabel);
+    expect(getByRole(container, 'link', {name: 'Review detected employer destination ↗'})).toBeTruthy();
+    expect(button(checkLabel).disabled).toBe(true);
+    await act(async () => pending.resolve(undefined));
+    expect(snapshot().saved).toBe(true);
   });
 });
