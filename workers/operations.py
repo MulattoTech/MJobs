@@ -521,6 +521,18 @@ def check_cancelled(store, operation_id, attempt_count=None, local_cancellation=
         raise OperationCancelled("Operation no longer authorized to continue")
 
 
+def check_source_transport_cancelled(store, operation_id, attempt_count, local_cancellation, *, timeout):
+    """Pause owned source socket polling while a durable local cancel is pending.
+
+    A committed local cancellation can interrupt the request immediately. Failed
+    or absent local attempts still require the same bounded durable row read.
+    This is not an authorization shortcut for execution or persistence paths.
+    """
+    if local_cancellation is not None and local_cancellation.wait_for_commit(timeout=timeout):
+        raise OperationCancelled("Operation no longer authorized to continue")
+    check_cancelled(store, operation_id, attempt_count, local_cancellation)
+
+
 def _read_operation_control(store, operation_id):
     """Bound SQL lock contention on this read's owned connection.
 

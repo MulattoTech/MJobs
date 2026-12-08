@@ -51,7 +51,7 @@ from services.discovery.search_history import record_search_history
 from services.discovery.search_history_events import build_search_history_record
 from services.discovery.search_profiles import FixtureSearchUnavailable
 from workers.operations import (
-    claim, check_cancelled, company_refresh_saved, dry_run_saved,
+    claim, check_cancelled, check_source_transport_cancelled, company_refresh_saved, dry_run_saved,
     register_operation_cancellation, unregister_operation_cancellation,
     OperationCancelled, OperationControlUnavailable, OperationTimedOut, timeout,
 )
@@ -289,9 +289,23 @@ def execute_operation(operation_id, *, registry_module=None,
             def check():
                 remaining_seconds()
 
+            def source_transport_poll():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise OperationTimedOut("OPERATION_TIMEOUT")
+                check_source_transport_cancelled(
+                    store, operation_id, operation["attempt_count"], local_cancellation,
+                    timeout=min(1, remaining),
+                )
+                if time.monotonic() >= deadline:
+                    raise OperationTimedOut("OPERATION_TIMEOUT")
+
             # Browser adapters use this same cancellation-aware monotonic
             # budget to cap each individual Playwright wait.
             check.remaining_seconds = remaining_seconds
+            # Only request-owned source transport polling uses the explicit
+            # local-commit pause. Ordinary execution keeps the durable check.
+            check.source_transport_poll = source_transport_poll
 
             origin = os.environ.get("MJOBS_MOCK_ORIGIN", "")
             check()
