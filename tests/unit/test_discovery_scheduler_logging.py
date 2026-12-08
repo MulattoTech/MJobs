@@ -17,14 +17,17 @@ class DiscoverySchedulerLoggingTests(unittest.TestCase):
             "MJOBS_OPERATION_MODE": "FIXTURE",
             "MJOBS_SCHEDULER_TICK_SECONDS": "5",
         }
+        # Replace only this module binding, not process-wide time functions.
+        clock = Mock()
+        clock.monotonic.side_effect = [0.0, 5.0]
+        clock.sleep.side_effect = [None, SystemExit(0)]
         with patch.dict(os.environ, environment, clear=True), \
                 patch.object(scheduler, "Store", return_value=store), \
                 patch.object(scheduler.Redis, "from_url", return_value=redis), \
                 patch.object(scheduler, "schedule_due_sources", side_effect=[first_result, {}]) as schedule, \
                 patch.object(scheduler, "publish_scheduler_heartbeat") as heartbeat, \
                 patch.object(scheduler, "run_transient_retention_if_configured") as retention, \
-                patch.object(scheduler.time, "monotonic", side_effect=[0.0, 5.0]), \
-                patch.object(scheduler.time, "sleep", side_effect=[None, SystemExit(0)]) as sleep:
+                patch.object(scheduler, "time", clock):
             with self.assertRaises(SystemExit) as stopped:
                 scheduler.run_forever()
 
@@ -33,7 +36,7 @@ class DiscoverySchedulerLoggingTests(unittest.TestCase):
         self.assertEqual(heartbeat.call_args_list, [
             call(redis, at=None, interval_seconds=5),
         ] * expected_heartbeats)
-        self.assertEqual(sleep.call_args_list, [call(5), call(5)])
+        self.assertEqual(clock.sleep.call_args_list, [call(5), call(5)])
         retention.assert_called_once_with(store=store)
         store.bind_workspace_mode.assert_called_once_with("FIXTURE")
         redis.close.assert_called_once_with()
