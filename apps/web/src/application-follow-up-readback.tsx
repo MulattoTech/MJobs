@@ -30,11 +30,19 @@ type ApplicationTracking = {
   history?: readonly TrackingEvent[] | null;
 };
 
+export type ApplicationFollowUpReadbackIdentity = {
+  profileId: string;
+  applicationId: string;
+  sequence: number;
+};
+
 export type ApplicationFollowUpReadbackProps = {
   profileId: string;
   applications: readonly ApplicationSummary[];
   selectedApplication?: ApplicationSummary | null;
   tracking?: ApplicationTracking | null;
+  requestedReadback: ApplicationFollowUpReadbackIdentity | null;
+  successfulReadback: ApplicationFollowUpReadbackIdentity | null;
 };
 
 function externalReportRevision(report: ExternalApplicationReport): string {
@@ -76,6 +84,17 @@ function readbackRevision({
 }
 
 export function ApplicationFollowUpReadback(props: ApplicationFollowUpReadbackProps) {
+  const { profileId, requestedReadback, successfulReadback, selectedApplication, tracking } = props;
+  // A settled request can have failed while the parent still displays the previous application.
+  if (!requestedReadback || !successfulReadback || !selectedApplication || !tracking
+      || requestedReadback.profileId !== profileId || selectedApplication.profile_id !== profileId
+      || requestedReadback.applicationId !== selectedApplication.id
+      || successfulReadback.profileId !== requestedReadback.profileId
+      || successfulReadback.applicationId !== requestedReadback.applicationId
+      || successfulReadback.sequence !== requestedReadback.sequence) {
+    return null;
+  }
+
   // A durable history change removes old draft/copy controls in the same commit,
   // before the replacement GET resolves. The existing child cancels stale reads
   // when unmounted. A changed durable readback or selected-application context
