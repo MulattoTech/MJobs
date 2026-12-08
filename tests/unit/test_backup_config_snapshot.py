@@ -33,9 +33,70 @@ PROFILE_NOTIFICATION_LOG_SETTINGS = {
     "MJOBS_NOTIFICATIONS_ENABLED": "1",
     "MJOBS_WORKER_LOG_LEVEL": " warning ",
 }
+SCORE_KEY = "MJOBS_SUBMISSION_MINIMUM_MATCH_SCORE"
 
 
 class BackupConfigurationSnapshotTests(unittest.TestCase):
+    def test_runtime_v4_captures_exact_score_and_mode_without_private_values(self):
+        for mode in ("PERSONAL", "FIXTURE"):
+            for score in ("0", "080", "100"):
+                settings = {**SAFE_SETTINGS, **SUBMISSION_SETTINGS, **PROFILE_NOTIFICATION_LOG_SETTINGS,
+                            SCORE_KEY: score, "MJOBS_OPERATION_MODE": mode,
+                            "MJOBS_COMPOSE_MOCK": "1" if mode == "FIXTURE" else "0"}
+                environment = [f"{name}={value}" for name, value in settings.items()]
+                environment.append("MJOBS_CREDENTIAL_ENCRYPTION_KEY=" + PRIVATE_SENTINEL)
+                with self.subTest(mode=mode, score=score):
+                    with patch.object(local_backup, "_run", return_value=json.dumps(environment).encode()):
+                        snapshot = local_backup._runtime_configuration_snapshot("synthetic-api-container", mode)
+                    self.assertEqual(snapshot, {"schema_version": 4, "operation_mode": mode, "settings": settings})
+                    self.assertNotIn(PRIVATE_SENTINEL, json.dumps(snapshot))
+
+    def test_runtime_v4_requires_all_fields_and_keeps_prior_validation_gates(self):
+        valid = {**SAFE_SETTINGS, **SUBMISSION_SETTINGS, **PROFILE_NOTIFICATION_LOG_SETTINGS, SCORE_KEY: "90"}
+        variants = [
+            *({key: value for key, value in valid.items() if key != missing} for missing in valid),
+            *({**valid, SCORE_KEY: value} for value in (
+                "", "101", "0000", "80.5", "\u0668\u0660", None, True, PRIVATE_SENTINEL)),
+            {**valid, "MJOBS_BROWSER_PROFILE": "../private"},
+            {**valid, "MJOBS_NOTIFICATIONS_ENABLED": "true"},
+            {**valid, "MJOBS_WORKER_LOG_LEVEL": "TRACE"},
+            {**valid, "MJOBS_CREDENTIAL_ENCRYPTION_KEY": PRIVATE_SENTINEL},
+        ]
+        for index, settings in enumerate(variants):
+            with self.subTest(case=index):
+                with self.assertRaises(local_backup.BackupError) as failure:
+                    local_backup._validate_runtime_configuration({
+                        "schema_version": 4, "operation_mode": "PERSONAL", "settings": settings}, "PERSONAL")
+                self.assertNotIn(PRIVATE_SENTINEL, str(failure.exception))
+
+    def test_score_presence_prevents_legacy_downgrade_and_duplicate_capture(self):
+        complete = {**SAFE_SETTINGS, **SUBMISSION_SETTINGS, **PROFILE_NOTIFICATION_LOG_SETTINGS, SCORE_KEY: "90"}
+        incomplete = (
+            {**SAFE_SETTINGS, SCORE_KEY: "90"},
+            {**SAFE_SETTINGS, **SUBMISSION_SETTINGS, SCORE_KEY: "90"},
+            {key: value for key, value in complete.items() if key != "MJOBS_NOTIFICATIONS_ENABLED"},
+            {**complete, SCORE_KEY: ""},
+        )
+        rows = [[f"{name}={value}" for name, value in settings.items()] for settings in incomplete]
+        rows.append([f"{name}={value}" for name, value in complete.items()] + [f"{SCORE_KEY}=90"])
+        for index, environment in enumerate(rows):
+            with self.subTest(case=index), patch.object(
+                    local_backup, "_run", return_value=json.dumps(environment).encode()):
+                with self.assertRaises(local_backup.BackupError):
+                    local_backup._runtime_configuration_snapshot("synthetic-api-container", "PERSONAL")
+
+    def test_legacy_runtime_keysets_remain_exact_and_ignore_ambient_score(self):
+        versions = ((1, SAFE_SETTINGS), (2, {**SAFE_SETTINGS, **SUBMISSION_SETTINGS}),
+                    (3, {**SAFE_SETTINGS, **SUBMISSION_SETTINGS, **PROFILE_NOTIFICATION_LOG_SETTINGS}))
+        for version, settings in versions:
+            with self.subTest(version=version), patch.dict(os.environ, {SCORE_KEY: PRIVATE_SENTINEL}):
+                local_backup._validate_runtime_configuration({
+                    "schema_version": version, "operation_mode": "PERSONAL", "settings": settings}, "PERSONAL")
+                with self.assertRaises(local_backup.BackupError):
+                    local_backup._validate_runtime_configuration({
+                        "schema_version": version, "operation_mode": "PERSONAL",
+                        "settings": {**settings, SCORE_KEY: "80"}}, "PERSONAL")
+
     def test_runtime_v3_records_validated_nonsecret_configuration_without_private_values(self):
         for mode in ("PERSONAL", "FIXTURE"):
             settings = {**SAFE_SETTINGS, **SUBMISSION_SETTINGS, **PROFILE_NOTIFICATION_LOG_SETTINGS,
@@ -216,6 +277,14 @@ class BackupConfigurationSnapshotTests(unittest.TestCase):
             (archive / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
             self.assertEqual(local_backup.verify_backup(archive), manifest)
 
+            runtime.update(schema_version=4, settings={
+                **SAFE_SETTINGS, **SUBMISSION_SETTINGS, **PROFILE_NOTIFICATION_LOG_SETTINGS, SCORE_KEY: "90"})
+            runtime_path.write_text(json.dumps(runtime), encoding="utf-8")
+            files["configuration/runtime.json"] = local_backup.checksum(runtime_path)
+            (archive / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            self.assertEqual(local_backup.verify_backup(archive), manifest)
+            self.assertEqual(manifest["schema_version"], 2)
+
     def test_schema_two_rejects_secret_fields_and_unknown_configuration_files(self):
         with tempfile.TemporaryDirectory() as directory:
             archive = Path(directory)
@@ -269,6 +338,59 @@ class BackupConfigurationSnapshotTests(unittest.TestCase):
             (archive / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
             with self.assertRaisesRegex(local_backup.BackupError, "size limit"):
                 local_backup.verify_backup(archive)
+
+    def test_runtime_v4_round_trips_through_personal_and_fixture_archive_boundaries(self):
+        states = {service: "exited" for service in local_backup.WRITERS}
+        states.update(postgres="running", mock="exited")
+
+        def fake_compose(_project, *_arguments, stdout=None, **_kwargs):
+            stdout.write(b"synthetic-database-dump")
+            return b""
+
+        for mode, outer_version in (("PERSONAL", 2), ("FIXTURE", 3)):
+            settings = {**SAFE_SETTINGS, **SUBMISSION_SETTINGS, **PROFILE_NOTIFICATION_LOG_SETTINGS,
+                        SCORE_KEY: "090", "MJOBS_OPERATION_MODE": mode,
+                        "MJOBS_COMPOSE_MOCK": "1" if mode == "FIXTURE" else "0"}
+
+            def fake_run(command, **_kwargs):
+                if command[:2] == ["docker", "inspect"]:
+                    return json.dumps([f"{name}={value}" for name, value in settings.items()] + [
+                        "MJOBS_CREDENTIAL_ENCRYPTION_KEY=" + PRIVATE_SENTINEL]).encode()
+                self.assertEqual(command[:2], ["docker", "cp"])
+                destination = Path(command[-1])
+                if destination.name == "mock":
+                    (destination / "receipts.json").write_text("{}", encoding="utf-8")
+                else:
+                    (destination / "synthetic.pdf").write_bytes(b"synthetic-document")
+                return b""
+
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                archive = Path(directory) / "backup"
+                sql_results = (mode, "synthetic-revision", "[]") if mode == "FIXTURE" else (mode, "synthetic-revision")
+                with patch.object(local_backup, "_config", return_value={}), \
+                     patch.object(local_backup, "_service_states", return_value=states), \
+                     patch.object(local_backup, "_container", return_value="synthetic-api-container"), \
+                     patch.object(local_backup, "_sql", side_effect=sql_results), \
+                     patch.object(local_backup, "_compose", side_effect=fake_compose), \
+                     patch.object(local_backup, "_run", side_effect=fake_run):
+                    manifest = local_backup.create_backup("synthetic-source", archive)
+                self.assertEqual(manifest["schema_version"], outer_version)
+                self.assertEqual(local_backup.verify_backup(archive), manifest)
+                runtime_path = archive / "configuration" / "runtime.json"
+                runtime = json.loads(runtime_path.read_text(encoding="utf-8"))
+                self.assertEqual(runtime, {"schema_version": 4, "operation_mode": mode, "settings": settings})
+                self.assertNotIn(PRIVATE_SENTINEL, runtime_path.read_text(encoding="utf-8"))
+                if mode == "FIXTURE":
+                    self.assertIn("mock/receipts.json", manifest["files"])
+
+                # Recompute the checksum so rejection proves semantic runtime
+                # validation, rather than only detecting corrupt archive bytes.
+                runtime["settings"][SCORE_KEY] = "101"
+                runtime_path.write_text(json.dumps(runtime), encoding="utf-8")
+                manifest["files"]["configuration/runtime.json"] = local_backup.checksum(runtime_path)
+                (archive / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+                with self.assertRaises(local_backup.BackupError):
+                    local_backup.verify_backup(archive)
 
     def test_backup_writes_only_the_validated_runtime_projection_and_public_compose_source(self):
         states = {service: "exited" for service in local_backup.WRITERS}

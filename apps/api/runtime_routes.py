@@ -149,6 +149,7 @@ def create_runtime_router(
                 "hourly": submission_policy.hourly_limit,
                 "daily": submission_policy.daily_limit,
                 "company": submission_policy.company_limit,
+                "minimum_match_score": submission_policy.minimum_match,
             },
             "browser_workers": limit("APPLY_MOCK") if operation_mode == "FIXTURE" else 0,
             "worker_limits": {kind: limit(kind) for kind in QUEUES},

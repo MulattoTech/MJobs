@@ -6,6 +6,8 @@ import re
 from packages.domain.safety import Policy
 
 
+MINIMUM_MATCH_SETTING_NAME = "MJOBS_SUBMISSION_MINIMUM_MATCH_SCORE"
+
 _LIMITS = {
     "hourly_limit": ("MJOBS_SUBMISSION_HOURLY_LIMIT", "3"),
     "daily_limit": ("MJOBS_SUBMISSION_DAILY_LIMIT", "10"),
@@ -14,7 +16,7 @@ _LIMITS = {
 
 
 def configured_submission_policy(environ=None) -> Policy:
-    """Read bounded decimal caps; configuration cannot enable external submission."""
+    """Read bounded decimal limits; configuration cannot enable external submission."""
     environment = os.environ if environ is None else environ
     limits = {}
     for field, (name, default) in _LIMITS.items():
@@ -23,4 +25,10 @@ def configured_submission_policy(environ=None) -> Policy:
                 or int(value) > 10000):
             raise ValueError(f"{name}_INVALID")
         limits[field] = int(value)
-    return Policy(external_submissions_enabled=False, **limits)
+    minimum_match = environment.get(MINIMUM_MATCH_SETTING_NAME, "80")
+    if (not isinstance(minimum_match, str)
+            or not re.fullmatch(r"[0-9]{1,3}", minimum_match)
+            or int(minimum_match) > 100):
+        raise ValueError(f"{MINIMUM_MATCH_SETTING_NAME}_INVALID")
+    return Policy(external_submissions_enabled=False,
+                  minimum_match=int(minimum_match), **limits)
