@@ -332,6 +332,12 @@
         "nodeids": [
           "tests/integration/test_migration_recovery.py::MigrationRecoveryTests::test_interrupted_postgresql_protected_credential_migration_preserves_data_and_resumes"
         ]
+      },
+      {
+        "reason": "NOT_RUN: bounded live company discovery requires MJOBS_ENABLE_LIVE_COMPANY_DISCOVERY_230=1",
+        "nodeids": [
+          "tests/integration/test_live_company_discovery_sustain_230.py::test_live_company_discovery_persists_first_party_ats_and_current_job_after_reopen"
+        ]
       }
     ]
   }
