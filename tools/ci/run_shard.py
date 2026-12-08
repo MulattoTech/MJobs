@@ -45,8 +45,19 @@ def select_files(root: Path, suite: str, index: int, count: int) -> list[str]:
         targets, timings = paths, data['seconds']
         if suite == 'integration':
             targets, timings = target_weights(paths, timings, data.get('case_seconds', {}))
-        return weighted_groups(targets, count, timings)[index]
-    return [path for n, path in enumerate(paths) if n % count == index]
+        selected = weighted_groups(targets, count, timings)[index]
+    else:
+        selected = [path for n, path in enumerate(paths) if n % count == index]
+    if suite == 'integration':
+        # Exercise real socket timing contracts before unrelated tests in the
+        # same shard. Stable ordering must not change weighted assignments,
+        # split-node ownership, or the exact test inventory.
+        priority = {
+            'tests/integration/test_source_http_socket_budget.py': 0,
+            'tests/integration/test_source_adapter_connect_cancellation.py': 1,
+        }
+        selected.sort(key=lambda path: priority.get(path, len(priority)))
+    return selected
 
 
 def main() -> int:
