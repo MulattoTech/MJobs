@@ -1,4 +1,4 @@
-"""Opt-in ntfy delivery, sanitized status and explicitly safe retries.
+"""Opt-in activity notification delivery, sanitized status and explicitly safe retries.
 
 Use: python -m cli.notifications --config <private-file> run [--once]
 """
@@ -61,6 +61,12 @@ def main(argv=None):
         if args.command == "health":
             status_value = journal.status(limit=1, stale_after=config.request_timeout + 5)
             healthy = time.time() - status_value["last_tick"] <= config.poll_seconds * 3 + config.request_timeout
+            if config.provider in {"discord", "slack"}:
+                blocked = status_value["destination_paused"]
+                result = {"healthy": healthy and not blocked, "worker_healthy": healthy,
+                          "destination_paused": blocked, "pause_code": status_value["pause_code"]}
+                _print(result)
+                return 0 if result["healthy"] else 1
             _print({"healthy": healthy})
             return 0 if healthy else 1
 
