@@ -111,7 +111,7 @@ class _RequestScopedBackend(httpcore.SyncBackend):
                 connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 # Keep the socket registered until HTTPCore's immediately
                 # following connect-complete trace transfers stream ownership.
-                return _RequestScopedStream(connection, self.guard)
+                return self.guard.create_tcp_stream(connection)
             except AIProviderError:
                 self.guard.release_connecting(connection, close=True)
                 raise
@@ -164,21 +164,22 @@ class _RequestScopedStream(SyncStream):
 
     def start_tls(self, ssl_context, server_hostname=None, timeout=None):
         stream = super().start_tls(ssl_context, server_hostname, timeout)
-        if isinstance(stream, SyncStream):
-            return _RequestScopedStream(stream._sock, self.guard)
-        return stream
+        replacement = (_RequestScopedStream(stream._sock, self.guard)
+                       if isinstance(stream, SyncStream) else stream)
+        self.guard.replace_tls_stream(self, replacement)
+        return replacement
 
 
-def _shutdown_response_socket(response) -> None:
-    """Wake an in-flight read before close; close alone can leave Linux recv blocked.
-
-    HTTPX exposes the request-owned network stream as a documented response
-    extension. Custom transports may omit it; their normal close still applies.
-    No socket is reused: this request's client is closed immediately afterward.
-    """
-    if response is None:
+def _shutdown_response_socket(response, *, guard=None) -> None:
+    """Wake only this guard's owned stream, never borrowed response metadata."""
+    if response is None or guard is None:
         return
-    _shutdown_stream_socket(response.extensions.get("network_stream"))
+    with guard.lock:
+        stream = guard.stream
+        if (guard.response is not response
+                or response.extensions.get("network_stream") is not stream):
+            return
+    _shutdown_stream_socket(stream)
 
 
 def _shutdown_stream_socket(stream):
@@ -270,14 +271,37 @@ class _RequestGuard:
             except OSError:
                 pass
 
+    def create_tcp_stream(self, connection):
+        stream = _RequestScopedStream(connection, self)
+        with self.lock:
+            if self.connecting_socket is connection and not self.interrupted:
+                self.stream = stream
+                return stream
+            code = self.interruption_code or "AI_PROVIDER_UNAVAILABLE"
+        stream.close()
+        raise AIProviderError(code)
+
+    def replace_tls_stream(self, previous, replacement):
+        with self.lock:
+            if self.stream is previous:
+                self.stream = replacement
+                return
+            code = self.interruption_code or "AI_PROVIDER_UNAVAILABLE"
+        replacement.close()
+        raise AIProviderError(code)
+
     def trace(self, event, info):
         # HTTPX's documented trace extension exposes these streams before any
         # response exists. httpcore is pinned; the loopback tests exercise this
         # actual hook. Never retain/log request, header or TLS trace metadata.
         if event in {"connection.connect_tcp.complete", "connection.start_tls.complete"}:
             with self.lock:
-                self.stream = info.get("return_value")
-                if event == "connection.connect_tcp.complete" and self.interrupt_socket is None:
+                # Traces are observations, not ownership grants. Only our
+                # backend and TLS transfer may install a request-owned stream.
+                owned_return = self.stream is not None and info.get("return_value") is self.stream
+                if (owned_return and not self.interrupted
+                        and event == "connection.connect_tcp.complete"
+                        and self.interrupt_socket is None):
                     # SSL wrapping detaches the raw socket before its handshake
                     # returns. Keep our own handle to the same connection so
                     # shutdown can still wake that handshake. Closing this
@@ -299,7 +323,7 @@ class _RequestGuard:
                             # stream rather than leak it or enter unguarded I/O.
                             self.stream.close()
                             raise AIProviderError("AI_PROVIDER_UNAVAILABLE") from None
-            if event == "connection.start_tls.complete":
+            if owned_return and event == "connection.start_tls.complete":
                 # The replacement TLS stream now owns a usable socket. Retain
                 # the duplicate only across ownership transfer: on Windows an
                 # extra live handle can keep a later body recv blocked on close.
@@ -312,7 +336,8 @@ class _RequestGuard:
     def bind_response(self, response):
         with self.lock:
             self.response = response
-            self.stream = response.extensions.get("network_stream", self.stream)
+            # Custom transports can expose borrowed or unrelated sockets.
+            # Keep the stream established by our backend/TLS ownership chain.
         # Plain HTTP reaches response ownership without a TLS-complete trace.
         self.close()
         self.check()
