@@ -108,6 +108,7 @@ describe('search history panel', () => {
         items: [
           { ...record, search_profile_id: 'search-1' },
           { ...record, id: 'run-2', search_profile_id: 'foreign-search' },
+          { ...record, id: 'foreign-run', profile_id: 'profile-2', search_profile_id: 'search-1' },
           { ...record, id: 'run-3' },
         ],
       },
@@ -129,7 +130,8 @@ describe('search history panel', () => {
     const reviewButton = findButtons(tree).find(button => button.props.children === 'Review jobs');
     expect(reviewButton).toBeDefined();
     reviewButton?.props.onClick?.();
-    expect(onReviewJobs).toHaveBeenCalledExactlyOnceWith('search-1');
+    expect(findButtons(tree).filter(button => button.props.children === 'Review jobs')).toHaveLength(1);
+    expect(onReviewJobs).toHaveBeenCalledExactlyOnceWith('profile-1', 'search-1');
   });
 
   it('shows unmeasured nullable counts as Unknown and preserves a measured zero', () => {

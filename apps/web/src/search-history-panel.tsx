@@ -33,7 +33,7 @@ export type SearchHistoryPanelProps = {
   profileId: string;
   loadHistory: (profileId: string, page?: { limit?: number; cursor?: string | null }) => Promise<SearchHistoryResponse>;
   searchProfiles?: Array<{ id: string; profile_id: string; name: string }>;
-  onReviewJobs?: (searchProfileId: string) => void;
+  onReviewJobs?: (profileId: string, searchProfileId: string) => void;
 };
 
 type SearchHistoryPanelViewProps = {
@@ -44,7 +44,7 @@ type SearchHistoryPanelViewProps = {
   loadingMore?: boolean;
   loadMoreError?: boolean;
   searchProfiles?: Array<{ id: string; profile_id: string; name: string }>;
-  onReviewJobs?: (searchProfileId: string) => void;
+  onReviewJobs?: (profileId: string, searchProfileId: string) => void;
 };
 
 export async function loadProfileSearchHistory(
@@ -170,13 +170,13 @@ export function SearchHistoryPanelView({
                   const started = timestamp(item.started_at);
                   const finished = timestamp(item.finished_at);
                   const errorDetail = safeErrorDetail(item.error_detail);
-                  const savedSearch = item.search_profile_id
+                  const savedSearch = item.profile_id === profileId && item.search_profile_id
                     ? searchProfiles.find(search => search.id === item.search_profile_id && search.profile_id === profileId)
                     : undefined;
                   return <tr key={item.id}>
                     <td>{item.source || 'Unknown source'}</td>
                     <td>{savedSearch
-                      ? <>{savedSearch.name}{onReviewJobs&&<><br/><button type="button" onClick={()=>onReviewJobs(savedSearch.id)}>Review jobs</button></>}</>
+                      ? <>{savedSearch.name}{onReviewJobs&&<><br/><button type="button" onClick={()=>onReviewJobs(profileId, savedSearch.id)}>Review jobs</button></>}</>
                       : item.search_profile_id?'Saved search unavailable':'—'}</td>
                     <td>{item.query || 'No query recorded'}</td>
                     <td>{started.dateTime ? <time dateTime={started.dateTime}>{started.label}</time> : started.label}</td>
