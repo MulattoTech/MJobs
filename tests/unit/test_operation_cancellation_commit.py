@@ -83,7 +83,7 @@ class OperationCancellationCommitTests(unittest.TestCase):
 
     def exercise_pending_commit(self, kind, watcher_name, *, rollback=False,
                                 prior_rollback=False, rollback_error=RuntimeError,
-                                wait_for_commit_entry=False, precommit_delay=0):
+                                wait_for_commit_entry=False, precommit_delay=0, transport_poll=False):
         identifier = self.seed(kind)
         local = operations.register_operation_cancellation(identifier)
         poll_entered = threading.Event()
@@ -233,7 +233,12 @@ class OperationCancellationCommitTests(unittest.TestCase):
                 return
             record_phase("watcher_check_enter")
             try:
-                operations.check_cancelled(self.store, identifier, 1, local)
+                if transport_poll:
+                    operations.check_source_transport_cancelled(
+                        self.store, identifier, 1, local, timeout=1,
+                    )
+                else:
+                    operations.check_cancelled(self.store, identifier, 1, local)
                 watcher_results.append("RUNNING")
             except operations.OperationCancelled:
                 watcher_results.append("CANCELLED")
@@ -469,6 +474,17 @@ class OperationCancellationCommitTests(unittest.TestCase):
         message = str(raised.exception)
         self.assertIn("premature_read_released@mjobs-synthetic-execution=", message)
         self.assertNotIn("dbapi_commit_enter@", message)
+
+    def test_owned_socket_polling_does_not_block_commit_and_observes_rollback(self):
+        # The same real SQLite cursor trap used by the execution negative
+        # control must not be reached by request-owned socket polling.
+        for kind in SOURCE_KINDS:
+            for rollback in (False, True):
+                with self.subTest(kind=kind, rollback=rollback):
+                    self.exercise_pending_commit(
+                        kind, "mjobs-synthetic-transport", rollback=rollback,
+                        transport_poll=True,
+                    )
 
     def test_source_watchers_observe_rollback_without_false_cancellation(self):
         for watcher in SOURCE_WATCHERS:

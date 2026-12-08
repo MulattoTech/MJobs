@@ -274,7 +274,11 @@ class _Backend(httpcore.NetworkBackend):
 class SourceTransport(httpx.HTTPTransport):
     def __init__(self, check, *, verify=True):
         super().__init__(verify=verify, trust_env=False)
-        self._source_backend = _Backend(check)
+        # Only an explicitly installed worker callback may pause local
+        # socket polling during the cancellation writer's transaction.
+        # Arbitrary callback objects (including mocks) retain their own check.
+        poll = getattr(check, "__dict__", {}).get("source_transport_poll")
+        self._source_backend = _Backend(poll if callable(poll) else check)
         self._pool._network_backend = self._source_backend
 
     def close(self):
