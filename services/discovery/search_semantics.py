@@ -450,6 +450,44 @@ def classify_location(location_text, description=""):
         "location_text": location,
     }
 
+_LOCALITY_CITY = re.compile(r"[^\W\d_][\w. '’\-]*")
+_LOCALITY_PAIR_CUE = re.compile(r"(?<![\w])[^,;/|\r\n]+,\s*[A-Za-z]{2,}(?![A-Za-z])", re.I)
+_US_COUNTRY_LOCATION = re.compile(r"United States(?: of America)?|USA|U\.S\.A\.?|U\.S\.?|US", re.I)
+
+
+def _locality_evidence(location_text):
+    """Use one complete locality, and distinguish conflicting text from missing data."""
+    text = str(location_text or "").strip()
+    reported = classify_location(text)
+    if reported["country"] not in {None, "US"}:
+        return {}, True
+    parts = [part.strip() for part in text.split(",") if part.strip()]
+    if parts and re.fullmatch(r"hybrid|on[- ]?site", parts[0], re.I):
+        parts = parts[1:]
+    if parts:
+        parts[0] = _LOCAL_ARRANGEMENT_PREFIX.sub("", parts[0])
+    if len(parts) > 1 and _US_COUNTRY_LOCATION.fullmatch(
+            _LOCATION_ARRANGEMENT_SUFFIX.sub("", parts[-1]).strip()):
+        parts.pop()
+
+    complete = False
+    if len(parts) == 2:
+        city = _LOCATION_ARRANGEMENT_SUFFIX.sub("", parts[0]).strip()
+        complete = bool(_LOCALITY_CITY.fullmatch(city) and _normalize_location_state(parts[1]))
+    elif len(parts) == 1:
+        locality = _LOCATION_ARRANGEMENT_SUFFIX.sub("", parts[0]).strip()
+        city_state = _LOCATION_CITY_STATE.fullmatch(locality)
+        complete = bool(_normalize_location_state(locality) or (
+            city_state and city_state["state"].upper() in US_STATES
+            and not re.search(r"\b(remote|hybrid|onsite|on-site)\b", city_state["city"], re.I)
+        ))
+    if complete and reported["state"]:
+        return reported, False
+    # Supported arrangement/country wrappers alone are not locality evidence.
+    # A remaining city/region pair is explicit even when the region is a full name.
+    return {}, bool(_LOCALITY_PAIR_CUE.search(", ".join(parts)))
+
+
 _STATE_NAME = "|".join(sorted(map(re.escape, US_STATE_NAMES.values()), key=len, reverse=True))
 # Postal abbreviations are uppercase in prose so that "in" and "or" are not interpreted as states.
 _STATE_TOKEN = rf"\b(?:{_STATE_NAME}|(?-i:{'|'.join(sorted(US_STATES))}))\b"
@@ -560,6 +598,36 @@ _EXPLICIT_APPLICANT_TIMEZONE_ELIGIBILITY = re.compile(
     r"(?:only\s+)?(?:are\s+)?(?:eligible|may\s+apply|can\s+apply|will\s+be\s+considered)\b",
     re.I,
 )
+_APPLICANT_PLACE_PREFIX = re.compile(
+    r"\b(?:applicants?|candidates?)\s+(?:(?:based|residing|located|living)\s+)?(?:in|within)\s+", re.I,
+)
+_APPLICANT_ELIGIBILITY_DECISION = (
+    r"(?:only\s+)?(?:(?:are\s+)?(?:eligible|may\s+apply|can\s+apply|will\s+be\s+considered)\b"
+    rf"|{_APPLY_DENIED})"
+)
+_APPLICANT_ELIGIBILITY_SUFFIX = re.compile(rf"\b{_APPLICANT_ELIGIBILITY_DECISION}", re.I)
+_TIMEZONE_SCOPE_END = re.compile(r"\btime[- ]?zones?\s*(?:only\s*)?$", re.I)
+_TIMEZONE_APPLICANTS = re.compile(
+    r"\btime[- ]?zones?\s+(?:applicants?|candidates?)\s+"
+    rf"{_APPLICANT_ELIGIBILITY_DECISION}", re.I,
+)
+
+
+def _has_unresolved_applicant_timezone(text):
+    if _TIMEZONE_APPLICANTS.search(text):
+        return True
+    for clause in _RESIDENT_CLAUSE_BOUNDARIES.split(text):
+        cursor = 0
+        while prefix := _APPLICANT_PLACE_PREFIX.search(clause, cursor):
+            suffix = _APPLICANT_ELIGIBILITY_SUFFIX.search(clause, prefix.end())
+            if suffix is None:
+                break
+            if _TIMEZONE_SCOPE_END.search(clause[prefix.end():suffix.start()]):
+                return True
+            cursor = suffix.end()
+    return False
+
+
 _LOCATION_SCOPE = re.compile(
     r"^(?:fully\s+)?remote(?:\s*[-–—,:|]\s*|\s+(?:(?:in|within|from|across)\s+)?)", re.I,
 )
@@ -775,7 +843,8 @@ def _remote_residence_status(job, state, arrangement):
     if any(state in _stated_us_states(exclusion["states"])
            for pattern in _STATE_EXCLUSIONS for exclusion in pattern.finditer(text)):
         return "EXCLUDED"
-    if _EXPLICIT_APPLICANT_TIMEZONE_ELIGIBILITY.search(text):
+    if (_EXPLICIT_APPLICANT_TIMEZONE_ELIGIBILITY.search(text)
+            or _has_unresolved_applicant_timezone(text)):
         return "UNKNOWN"
 
     expressly_eligible = False
@@ -1315,13 +1384,13 @@ def evaluate_search(criteria, job, at=None):
         reasons.append("WORK_ARRANGEMENT_MISMATCH")
 
     local_geo = {}
+    local_geo_ambiguous = False
     if arrangement in {"HYBRID", "ONSITE"} and (criteria.get("states") or criteria.get("cities")):
-        reported_location = classify_location(job.get("location"))
-        if reported_location["state"] and reported_location["country"] in {None, "US"}:
-            local_geo = reported_location
+        local_geo, local_geo_ambiguous = _locality_evidence(job.get("location"))
     for key, job_key in (("countries", "country"), ("states", "state"), ("cities", "city")):
         allowed = {_fold(v) for v in criteria.get(key, [])}
-        observed = local_geo.get(job_key) or attrs.get(job_key)
+        observed = (None if local_geo_ambiguous and job_key in {"state", "city"}
+                    else local_geo.get(job_key) or attrs.get(job_key))
         if job_key == "city" and local_geo and not local_geo["city"] and _fold(observed) == _fold(local_geo["state"]):
             observed = None
         if allowed and _fold(observed) not in allowed:

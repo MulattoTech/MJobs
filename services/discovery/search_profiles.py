@@ -344,6 +344,7 @@ def save_search_profile(store, data):
         if existing:
             # Partial updates preserve criteria not included in the request.
             criteria = dict(existing["criteria"])
+            previous_filters = criteria.get("job_filters") or {}
             for key in new_criteria:
                 if key in data:
                     criteria[key] = new_criteria[key]
@@ -351,7 +352,6 @@ def save_search_profile(store, data):
                 if job_filters is None:
                     criteria.pop("job_filters", None)
                 else:
-                    previous_filters = criteria.get("job_filters") or {}
                     if "arrangement_basis" in previous_filters and "arrangement_basis" not in job_filters:
                         job_filters["arrangement_basis"] = previous_filters["arrangement_basis"]
                     criteria["job_filters"] = job_filters
