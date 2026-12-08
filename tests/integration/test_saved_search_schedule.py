@@ -171,6 +171,53 @@ class SavedSearchScheduleTests(unittest.TestCase):
         self.assertEqual(len(self._schedule_events("other-slow")), 1)
         self.assertEqual(self.store.count("job_postings"), 0)
 
+    def test_resumed_tick_coalesces_missed_intervals_without_duplicate_receipts(self):
+        search_id = "fixture-missed-ticks"
+        interval = timedelta(minutes=10)
+        self._save_search(search_id, "fixture", {
+            "enabled": True, "interval_seconds": int(interval.total_seconds()),
+        })
+        initial_at = datetime(2026, 10, 8, 12, tzinfo=timezone.utc)
+        initial, = schedule_due_sources(self.store, initial_at)["saved_searches"]["scheduled"]
+        self._complete_discoveries()
+
+        database_url = self.store.url
+        self.store.engine.dispose()
+        self.store = Store(database_url)
+        resumed_at = initial_at + 6 * interval + timedelta(minutes=3)
+        resumed, = schedule_due_sources(self.store, resumed_at)["saved_searches"]["scheduled"]
+        self.assertEqual(resumed["scheduled_for"], resumed_at.isoformat())
+        self.assertNotEqual(initial["operation_id"], resumed["operation_id"])
+
+        # Complete the resumed work so replay has to rely on the durable
+        # schedule receipt rather than the active-operation guard.
+        self._complete_discoveries()
+        self.store.engine.dispose()
+        self.store = Store(database_url)
+        replay = schedule_due_sources(self.store, resumed_at)["saved_searches"]
+        self.assertEqual(replay["scheduled"], [])
+        next_due = resumed_at + interval
+        self.assertEqual(replay["skipped"], [{
+            "source_id": self.source_id, "search_profile_id": search_id,
+            "reason": "PROFILE_NOT_DUE", "due_at": next_due.isoformat(),
+        }])
+        self.assertCountEqual(
+            [(row["id"], row["state"], row["params"]["scheduled_for"])
+             for row in self._search_operations()],
+            [(initial["operation_id"], "SUCCEEDED", initial_at.isoformat()),
+             (resumed["operation_id"], "SUCCEEDED", resumed_at.isoformat())],
+        )
+        self.assertCountEqual(
+            [event["payload"] for event in self._schedule_events(search_id)],
+            [{"profile_id": "fixture", "source_id": self.source_id, "scheduled_for": tick.isoformat()}
+             for tick in (initial_at, resumed_at)],
+        )
+
+        early = schedule_due_sources(self.store, next_due - timedelta(seconds=1))
+        self.assertEqual(early["saved_searches"]["scheduled"], [])
+        next_run, = schedule_due_sources(self.store, next_due)["saved_searches"]["scheduled"]
+        self.assertEqual(next_run["scheduled_for"], next_due.isoformat())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import delete, inspect, select, text, update
 
 from packages.persistence import models as m
@@ -284,6 +285,49 @@ class ResumeOutcomeObservationTests(unittest.TestCase):
 
 
 class ResumeOutcomeMigrationTests(unittest.TestCase):
+    def test_populated_predecessor_upgrade_preserves_history(self):
+        with tempfile.TemporaryDirectory(prefix="mjobs-resume-outcomes-upgrade-") as directory:
+            url = f"sqlite:///{(Path(directory) / 'upgrade.db').as_posix()}"
+            config = Config("alembic.ini")
+            config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+            script = ScriptDirectory.from_config(config)
+            heads = script.get_heads()
+            self.assertEqual(len(heads), 1)
+            self.assertIn("20261106ro01", {revision.revision for revision in script.walk_revisions(base="base", head=heads[0])})
+            store = Store(url)
+            try:
+                with patch.dict(os.environ, {"MJOBS_DATABASE_URL": url}):
+                    command.upgrade(config, "20261104rv01")
+                    self.assertFalse(inspect(store.engine).has_table("resume_outcome_bindings"))
+                    with store.engine.begin() as connection:
+                        connection.execute(m.profiles.insert().values(
+                            id="retained-profile", name="Synthetic", email="synthetic@example.invalid",
+                            version="retained-v1"))
+                        connection.execute(m.profile_job_views.insert().values(
+                            id="retained-view", profile_id="retained-profile", job_id="retained-job",
+                            viewed_at="2026-11-04T00:00:00+00:00", visit_order=7))
+                        before = {
+                            table.name: list(connection.execute(select(table)).mappings())
+                            for table in (m.profiles, m.profile_job_views)
+                        }
+                    command.upgrade(config, "head")
+                    command.upgrade(config, "head")
+                    with store.engine.connect() as connection:
+                        self.assertEqual(connection.execute(text(
+                            "SELECT version_num FROM alembic_version")).scalars().all(),
+                            heads)
+                        self.assertTrue({"profile_job_views", "resume_outcome_bindings",
+                                         "resume_outcome_events"}.issubset(
+                                             inspect(connection).get_table_names()))
+                        for table in (m.profiles, m.profile_job_views):
+                            self.assertEqual(list(connection.execute(select(table)).mappings()),
+                                             before[table.name])
+                        for table_name in ("resume_outcome_bindings", "resume_outcome_events"):
+                            self.assertEqual(connection.execute(text(
+                                "SELECT COUNT(*) FROM " + table_name)).scalar_one(), 0)
+            finally:
+                store.engine.dispose()
+
     def test_upgrade_and_empty_downgrade(self):
         with tempfile.TemporaryDirectory(prefix="mjobs-resume-outcomes-schema-") as directory:
             url = f"sqlite:///{(Path(directory) / 'schema.db').as_posix()}"

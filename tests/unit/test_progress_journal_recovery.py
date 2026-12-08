@@ -1,4 +1,4 @@
-"""Explicit sync repairs a derived checkpoint after an interrupted canonical write."""
+"""Recover checkpoints after interruptions around canonical publication."""
 from __future__ import annotations
 
 import json
@@ -62,30 +62,49 @@ class ProgressJournalRecoveryTests(unittest.TestCase):
         completed = self.cli("record", "--entry", path)
         self.assertEqual(completed.returncode, 0, completed.stderr)
 
+    def interrupt_at_canonical_replace(self, next_entry, *, replace_first):
+        script = """
+import json, os, sys
+from pathlib import Path
+from tools.verification import progress
+state = Path(sys.argv[1])
+replace_first = json.loads(sys.argv[3])
+replace = progress.os.replace
+fsync = progress.os.fsync
+flushed = None
+
+def observe_fsync(descriptor):
+    global flushed
+    fsync(descriptor)
+    flushed = os.fstat(descriptor)
+
+def interrupt_replace(source, target):
+    if Path(target) != state:
+        return replace(source, target)
+    if flushed is None or not os.path.samestat(os.stat(source), flushed):
+        raise AssertionError("Canonical staging file was not fsynced before replacement")
+    if replace_first:
+        replace(source, target)
+    os._exit(73)
+
+progress.os.fsync = observe_fsync
+progress.os.replace = interrupt_replace
+progress.append_milestone(state, json.loads(sys.argv[2]))
+"""
+        completed = subprocess.run(
+            [sys.executable, "-B", "-c", script, str(self.state), json.dumps(next_entry),
+             json.dumps(replace_first)],
+            cwd=self.root, capture_output=True, text=True, check=False, timeout=10,
+        )
+        self.assertEqual(completed.returncode, 73, completed.stderr)
+
     def interrupt_after_canonical_replace(self):
         next_entry = {
             **self.entry, "milestone_id": "CHECKPOINT-2",
             "timestamp": "2026-11-03T00:01:00Z", "current_phase": "SECOND",
             "completed_steps": ["New checkpoint committed before output publication"],
         }
-        script = """
-import json, os, sys
-from pathlib import Path
-from tools.verification import progress
-state = Path(sys.argv[1])
-replace = progress.os.replace
-def replace_and_exit(source, target):
-    replace(source, target)
-    if Path(target) == state:
-        os._exit(73)
-progress.os.replace = replace_and_exit
-progress.append_milestone(state, json.loads(sys.argv[2]))
-"""
-        completed = subprocess.run(
-            [sys.executable, "-B", "-c", script, str(self.state), json.dumps(next_entry)],
-            cwd=self.root, capture_output=True, text=True, check=False, timeout=10,
-        )
-        self.assertEqual(completed.returncode, 73, completed.stderr)
+        self.interrupt_at_canonical_replace(next_entry, replace_first=True)
         canonical = json.loads(self.state.read_text(encoding="utf-8"))
         self.assertEqual(canonical["milestone_journal"], [self.entry, next_entry])
         self.assertEqual(json.loads(self.output.read_text(encoding="utf-8"))["milestone_id"],
@@ -100,6 +119,26 @@ progress.append_milestone(state, json.loads(sys.argv[2]))
                                                     canonical),
         )
         self.assertEqual(progress.validate_journal(self.root), [])
+
+    def test_interrupted_staging_resumes_prior_checkpoint_and_retries_once(self):
+        next_entry = {
+            **self.entry, "milestone_id": "CHECKPOINT-2",
+            "timestamp": "2026-11-03T00:01:00Z", "current_phase": "SECOND",
+        }
+        before = self.state.read_bytes(), self.output.read_bytes()
+        self.interrupt_at_canonical_replace(next_entry, replace_first=False)
+        self.assertEqual((self.state.read_bytes(), self.output.read_bytes()), before)
+
+        # Leave any staging file from the abrupt exit in place during recovery.
+        resumed = self.cli("resume")
+        self.assertEqual(resumed.returncode, 0, resumed.stderr)
+        self.assertEqual(json.loads(resumed.stdout)["latest_milestone"], self.entry)
+        self.assertEqual((self.state.read_bytes(), self.output.read_bytes()), before)
+
+        self.record(next_entry)
+        canonical = json.loads(self.state.read_text(encoding="utf-8"))
+        self.assertEqual(canonical["milestone_journal"], [self.entry, next_entry])
+        self.assert_current_output()
 
     def test_interrupted_append_is_repaired_by_fresh_sync_then_resumed_without_duplicate(self):
         next_entry = self.interrupt_after_canonical_replace()
