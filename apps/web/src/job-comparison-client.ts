@@ -69,8 +69,8 @@ export type JobComparisonResult = {
 };
 
 export type JobComparisonVisibility = {
-  include_dismissed: boolean;
-  include_blacklisted: boolean;
+  include_dismissed?: boolean;
+  include_blacklisted?: boolean;
 };
 
 export type JobComparisonRecovery = 'NONE' | 'REFRESH' | 'RETRY';
@@ -398,6 +398,25 @@ async function httpError(response: Response): Promise<JobComparisonClientError> 
   );
 }
 
+function requireVisibility(value: JobComparisonVisibility | undefined): JobComparisonVisibility {
+  if (value === undefined) return {};
+  if (!isRecord(value) || Object.keys(value).some(key =>
+    key !== 'include_dismissed' && key !== 'include_blacklisted')) {
+    throw fail('INVALID_REQUEST', 'Invalid comparison visibility choices.');
+  }
+  const result: JobComparisonVisibility = {};
+  for (const key of ['include_dismissed', 'include_blacklisted'] as const) {
+    const choice = value[key];
+    if (choice !== undefined) {
+      if (typeof choice !== 'boolean') {
+        throw fail('INVALID_REQUEST', 'Comparison visibility choices must be boolean.');
+      }
+      result[key] = choice;
+    }
+  }
+  return result;
+}
+
 export function createJobComparisonClient(
   fetchImpl: typeof fetch = fetch,
 ): JobComparisonClient {
@@ -406,6 +425,7 @@ export function createJobComparisonClient(
       return withRequestDeadline(async fetchImpl => {
         const selectedProfile = requireIdentifier(profileId, 'profile identifier');
         const selectedSearch = requireIdentifier(searchProfileId, 'saved-search identifier');
+        const requestedVisibility = requireVisibility(visibility);
         if (!Array.isArray(jobIds) || jobIds.length < MIN_SELECTED_JOBS ||
             jobIds.length > MAX_SELECTED_JOBS) {
           throw fail('INVALID_REQUEST', 'Select between two and ten jobs to compare.');
@@ -421,7 +441,7 @@ export function createJobComparisonClient(
           response = await fetchImpl(url, {
             method: 'POST',
             headers: { accept: 'application/json', 'content-type': 'application/json' },
-            body: JSON.stringify({ job_ids: selectedJobs, ...visibility }),
+            body: JSON.stringify({ job_ids: selectedJobs, ...requestedVisibility }),
           });
         } catch {
           throw fail('NETWORK', 'Job comparison service could not be reached.', null, 'RETRY', true);

@@ -88,24 +88,40 @@ describe('job comparison client', () => {
     );
   });
 
-  it('carries the effective Jobs visibility choices into the comparison request', async () => {
+  it.each([
+    { include_dismissed: true, include_blacklisted: false },
+    { include_dismissed: false, include_blacklisted: true },
+    { include_dismissed: false, include_blacklisted: false },
+    { include_dismissed: true, include_blacklisted: true },
+    { include_dismissed: true },
+    { include_blacklisted: false },
+    {},
+  ])('preserves explicit temporary visibility without changing selected scope: %j', async visibility => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(responseBody));
     const client = createJobComparisonClient(fetchImpl);
-    const compareWithVisibility = client.compare as unknown as (
-      profileId: string,
-      searchProfileId: string,
-      jobIds: string[],
-      visibility: { include_dismissed: boolean; include_blacklisted: boolean },
-    ) => Promise<unknown>;
+    const result = await client.compare(profileId, searchProfileId, jobIds, visibility);
 
-    await compareWithVisibility(profileId, searchProfileId, jobIds, {
-      include_dismissed: true, include_blacklisted: false,
-    });
+    expect(result).toEqual(responseBody);
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe('/profiles/profile%207/search-profiles/search%20%232/jobs/compare');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ job_ids: jobIds, ...visibility });
+  });
 
-    const request = fetchImpl.mock.calls[0][1];
-    expect(JSON.parse(String(request?.body))).toEqual({
-      job_ids: jobIds, include_dismissed: true, include_blacklisted: false,
-    });
+  it.each([
+    null, [], true,
+    { include_dismissed: 'true' },
+    { include_blacklisted: 1 },
+    { include_dismissed: {} },
+    { unrelated: true },
+    { job_ids: ['foreign-job-1', 'foreign-job-2'] },
+  ])('rejects invalid visibility before fetching: %j', async visibility => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(responseBody));
+    const client = createJobComparisonClient(fetchImpl);
+    await expect(client.compare(profileId, searchProfileId, jobIds,
+      visibility as unknown as NonNullable<Parameters<typeof client.compare>[3]>))
+      .rejects.toMatchObject({ kind: 'INVALID_REQUEST', retryable: false });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('rejects mismatched profile or saved-search echoes without exposing the body', async () => {
