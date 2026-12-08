@@ -288,12 +288,14 @@ def process_command(owned, *, proc=Path("/proc")):
 class OwnedWorker:
     """Actual production entry point, with signals limited to verified PIDs."""
 
-    def __init__(self, store, redis, redis_url, origin, root, suffix, *, queue="mjobs-discovery", log_level="WARNING"):
+    def __init__(self, store, redis, redis_url, origin, root, suffix, *, queue="mjobs-discovery", log_level="WARNING", retain_root_on_exit=False):
         self.store, self.redis = store, redis
         self.redis_url, self.origin, self.root = redis_url, origin, root
         self.log_path = root / f"worker-{suffix}.log"
         self.queue = queue
         self.log_level = log_level
+        self.retain_root_on_exit = retain_root_on_exit
+        self.root_exit_receipt = root / "retained-root-exit.txt"
         self.process = None
         self.identity = None
         self.horse = None
@@ -374,8 +376,14 @@ class OwnedWorker:
                            MJOBS_OPERATION_TIMEOUT="30", PYTHONUNBUFFERED="1")
         self.log = self.log_path.open("w")
         try:
+            argv = [sys.executable, "-m", "workers.main"]
+            if self.retain_root_on_exit:
+                if self.root_exit_receipt.exists() or self.root_exit_receipt.with_suffix(".tmp").exists():
+                    raise RuntimeError("Retained root receipt is not fresh")
+                argv = [sys.executable, "-m", "tests.integration.rq_retained_worker_root",
+                        str(self.root_exit_receipt)]
             self.process = subprocess.Popen(
-                [sys.executable, "-m", "workers.main"],
+                argv,
                 cwd=Path(__file__).resolve().parents[2], env=environment,
                 stdout=self.log, stderr=self.log, start_new_session=True)
             self.identity = process_identity(self.process.pid)
@@ -556,6 +564,13 @@ class OwnedWorker:
                   "Owned worker descendants survived fixture teardown", seconds=5)
             if errors:
                 raise RuntimeError("Owned tree cleanup could not be verified") from errors[0]
+            if self.retain_root_on_exit:
+                if self.root_exit_receipt.with_suffix(".tmp").exists():
+                    raise RuntimeError("Incomplete retained root exit receipt")
+                if (self.root_exit_receipt.exists()
+                        and self.root_exit_receipt.read_text(encoding="utf-8")
+                        not in {"RETURNED", "REDIS_ERROR"}):
+                    raise RuntimeError("Unexpected retained worker exit; preserve fixture")
             self.cleanup_verified = True
             if self.worker is not None:
                 self.worker.register_death()
