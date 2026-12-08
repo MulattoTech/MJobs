@@ -20,12 +20,12 @@ def canonical_application_url(value):
         return ""
     try:
         parsed = urlsplit(raw)
+        port = parsed.port
     except ValueError:
         return ""
     if parsed.scheme.casefold() not in {"http", "https"} or not parsed.hostname:
         return ""
     host = parsed.hostname.casefold()
-    port = parsed.port
     netloc = host if port in (None, 80, 443) else f"{host}:{port}"
     path = re.sub(r"/+", "/", parsed.path or "/")
     path = path.rstrip("/") or "/"
