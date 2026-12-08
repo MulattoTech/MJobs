@@ -477,6 +477,30 @@ company_discovery_requests = table(
     ),
 )
 Index("ix_company_discovery_requests_last_seen", company_discovery_requests.c.last_seen_at)
+# Isolated staging ledger. No worker reads this table until a separate locked
+# authorization transition and read-time revalidation are implemented.
+lever_bootstrap_pending_intents = table(
+    "lever_bootstrap_pending_intents",
+    Column("request_id", ForeignKey("company_discovery_requests.id"), nullable=False),
+    Column("request_revision", Integer, nullable=False),
+    Column("operation_id", ForeignKey("worker_operations.id"), nullable=False),
+    Column("operation_attempt", Integer, nullable=False),
+    Column("profile_id", ForeignKey("career_profiles.id"), nullable=False),
+    Column("profile_version", String(64), nullable=False),
+    Column("source_id", String(128), nullable=False),
+    Column("source_sha256", String(64), nullable=False),
+    Column("binding_sha256", String(64), nullable=False),
+    Column("intent", JSON, nullable=False),
+    Column("state", String(16), nullable=False),
+    Column("created_at", String(64), nullable=False),
+    constraints=(
+        UniqueConstraint("request_id", "request_revision", name="uq_lever_pending_request_revision"),
+        UniqueConstraint("operation_id", "operation_attempt", name="uq_lever_pending_operation_attempt"),
+        CheckConstraint("request_revision >= 1 AND operation_attempt >= 1", name="ck_lever_pending_positive_revision"),
+        CheckConstraint("state IN ('PENDING', 'REVOKED')", name="ck_lever_pending_state"),
+    ),
+)
+Index("ix_lever_pending_request", lever_bootstrap_pending_intents.c.request_id)
 profile_recovery_history_snapshots = table(
     "profile_recovery_history_snapshots",
     Column("profile_id", ForeignKey("career_profiles.id", ondelete="CASCADE"), nullable=False),

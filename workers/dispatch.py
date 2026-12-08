@@ -13,6 +13,7 @@ from services.audit_history import record_application_preparation_event
 from workers.operations import (
     QUEUES,
     fence_saved_search_admission,
+    is_inert_lever_operation,
     recover_expired,
     terminalize_invalid_operation_type,
     timeout,
@@ -95,6 +96,7 @@ def _pending_operations(connection):
         m.operations.c.state == "QUEUED",
         or_(m.operations.c.next_attempt_at.is_(None), m.operations.c.next_attempt_at <= now()),
     ).order_by(priority, m.operations.c.updated_at, m.operations.c.id)).mappings())
+    rows = [row for row in rows if not is_inert_lever_operation(connection, row)]
     from services.matching.preparation_priority import scheduling_key
     timestamp = now()
     preparations = iter(sorted((row for row in rows if row["kind"] == "PREPARE"),

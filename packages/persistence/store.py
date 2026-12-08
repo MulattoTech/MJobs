@@ -226,12 +226,27 @@ class Store:
             raise ProfileVersionConflict("Profile changed since this editor was loaded; reload before saving")
         previous = self.profile(profile['id']) if current else {}
         profile['contact'] = ContactDetails.model_validate(profile.get('contact', previous.get('contact', {}))).model_dump()
-        profile['preferences'] = JobPreferences.model_validate(profile.get('preferences', previous.get('preferences', {}))).model_dump()
-        from packages.domain.employer_verification import normalize_activation
-        discovery = profile['preferences']['company_discovery']
+        # Pre-existing clients may omit Lever entirely. Preserve its stored grant or
+        # revocation rather than silently defaulting it on every legacy profile save.
+        incoming_preferences = profile.get('preferences', previous.get('preferences', {}))
+        incoming_discovery = incoming_preferences.get('company_discovery', {})
         previous_discovery = (previous.get('preferences') or {}).get('company_discovery') or {}
+        if ('lever_employer_verification' not in incoming_discovery
+                and 'lever_employer_verification' in previous_discovery):
+            incoming_preferences = dict(incoming_preferences)
+            incoming_discovery = dict(incoming_discovery)
+            incoming_discovery['lever_employer_verification'] = previous_discovery['lever_employer_verification']
+            incoming_preferences['company_discovery'] = incoming_discovery
+        profile['preferences'] = JobPreferences.model_validate(incoming_preferences).model_dump()
+        from packages.domain.employer_verification import normalize_activation
+        from packages.domain.lever_employer_verification import normalize_lever_activation
+        discovery = profile['preferences']['company_discovery']
         discovery['employer_verification'] = normalize_activation(
             discovery['employer_verification'], previous_discovery.get('employer_verification'),
+            company_discovery_enabled=discovery['company_discovery_enabled'],
+        )
+        discovery['lever_employer_verification'] = normalize_lever_activation(
+            discovery['lever_employer_verification'], previous_discovery.get('lever_employer_verification'),
             company_discovery_enabled=discovery['company_discovery_enabled'],
         )
         preferences_changed = current is not None and previous.get('preferences', {}) != profile['preferences']
@@ -261,6 +276,11 @@ class Store:
         answers = normalized_answers
         profile["answers"] = answers
         version = identity(profile)
+        if current is not None and (self._profile_version_projection(previous)
+                                    == self._profile_version_projection(profile)):
+            # The read model contains generated fact IDs and version metadata.
+            # A no-op round trip must not revoke an already staged Lever intent.
+            version = current
         same_match_inputs = bool(current) and self._match_input_projection(previous) == self._match_input_projection(profile)
         with self.engine.begin() as connection:
             if current is not None:
@@ -291,6 +311,15 @@ class Store:
             upsert(connection, m.profile_versions, {"id": identity(profile["id"], version), "profile_id": profile["id"], "version": version,
                    "contact": {"name": profile["name"], "email": profile["email"],
                                "contact": profile['contact'], "preferences": profile['preferences']}, "answers": answers})
+            # A queued Lever intent is bound to an exact profile version and
+            # independent opt-in. Invalidate old intent rows in the same commit
+            # as any profile change; no worker consumes the ledger yet.
+            if current is not None and current != version:
+                connection.execute(update(m.lever_bootstrap_pending_intents).where(
+                    m.lever_bootstrap_pending_intents.c.profile_id == profile['id'],
+                    m.lever_bootstrap_pending_intents.c.profile_version != version,
+                    m.lever_bootstrap_pending_intents.c.state == 'PENDING',
+                ).values(state='REVOKED'))
             for row, fact in zip(profile["facts"], verified):
                 data = asdict(fact)
                 data.update(id=identity(profile["id"], version, fact.id), fact_id=fact.id,
@@ -312,6 +341,25 @@ class Store:
             if preferences_changed:
                 self._audit(connection, profile["id"], "SETTING_CHANGED", {})
         return version
+
+    @staticmethod
+    def _profile_version_projection(profile):
+        # Compare durable user input, not generated snapshot/version fields.
+        fact_fields = ('text', 'source', 'verified', 'user_approved', 'confidence')
+        facts = [dict(id=row.get('fact_id', row.get('id')),
+                      kind=row.get('kind', 'skill'),
+                      **{key: row.get(key) for key in fact_fields})
+                 for row in profile.get('facts', [])]
+        facts.sort(key=lambda row: row['id'])
+        answer_fields = ('id', 'question', 'text', 'source', 'verified',
+                         'user_approved', 'confidence')
+        answers = [{key: row.get(key) for key in answer_fields}
+                   for row in profile.get('answers', [])]
+        answers.sort(key=lambda row: row['id'])
+        return {'name': profile['name'], 'email': profile['email'],
+                'contact': profile.get('contact'),
+                'preferences': profile.get('preferences'),
+                'facts': facts, 'answers': answers}
 
     @staticmethod
     def _match_input_projection(profile):

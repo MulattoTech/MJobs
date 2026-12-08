@@ -246,6 +246,19 @@ def _application_browser_busy(connection, category, kind, entity_id):
     )).scalar_one())
 
 
+def is_inert_lever_operation(connection, row):
+    """Reserve staged Lever intents for their dedicated non-executable lifecycle."""
+    if row["kind"] != "COMPANY_DISCOVER":
+        return False
+    params = row["params"]
+    if isinstance(params, dict) and "lever_bootstrap" in params:
+        return True
+    # Even a missing or changed marker must not admit a ledger-bound operation.
+    return connection.execute(select(m.lever_bootstrap_pending_intents.c.id).where(
+        m.lever_bootstrap_pending_intents.c.operation_id == row["id"],
+    ).limit(1)).first() is not None
+
+
 def claim(store, operation_id):
     with store.engine.begin() as connection:
         initial = connection.execute(select(m.operations).where(
@@ -260,6 +273,9 @@ def claim(store, operation_id):
         row = connection.execute(select(m.operations).where(m.operations.c.id == operation_id).with_for_update()).mappings().one()
         if (row["state"] != "QUEUED" or row["cancel_requested"]
                 or (row["next_attempt_at"] and row["next_attempt_at"] > now())):
+            return None
+        if is_inert_lever_operation(connection, row):
+            # The dedicated staged lifecycle does not authorize execution.
             return None
         active = connection.execute(select(func.count()).select_from(m.operations).where(
             m.operations.c.kind.in_(CATEGORY_KINDS[category]), _browser_capacity_held())).scalar_one()
@@ -788,6 +804,9 @@ def recover_expired(store):
                  m.operations.c.lease_expires_at.is_(None))),
         ).with_for_update(skip_locked=True)).mappings())
         for row in rows:
+            # Do not overwrite a dedicated inert claim's owner or replay it.
+            if is_inert_lever_operation(connection, row):
+                continue
             if row["kind"] == "MANUAL_AUTH":
                 # Cleanup by the original owning call is the only automatic
                 # release. A crashed owner requires separately proven cleanup.

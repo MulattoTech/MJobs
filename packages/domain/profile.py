@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from packages.domain.employer_verification import EmployerVerificationPreference
+from packages.domain.lever_employer_verification import LeverEmployerVerificationPreference
 
 ShortText = Annotated[str, Field(max_length=300)]
 AvoidTerm = Annotated[str, Field(min_length=1, max_length=120)]
@@ -60,6 +61,7 @@ class CompanyDiscoveryPreferences(BaseModel):
     priority_match_for_discovery: int = Field(default=80, ge=0, le=100)
     max_new_company_discoveries_per_hour: int = Field(default=12, ge=1, le=100)
     employer_verification: EmployerVerificationPreference = Field(default_factory=EmployerVerificationPreference)
+    lever_employer_verification: LeverEmployerVerificationPreference = Field(default_factory=LeverEmployerVerificationPreference)
 
     @model_validator(mode='after')
     def validate_match_thresholds(self):
