@@ -37,15 +37,20 @@ def _validated_origin(value: str) -> str:
             or parsed.path not in ("", "/") or parsed.query or parsed.fragment
             or parsed.username is not None or parsed.password is not None):
         raise CLIError("CLI_ORIGIN_INVALID")
-    if parsed.hostname != "127.0.0.1":
+    if parsed.hostname not in {"127.0.0.1", "::1"}:
         raise CLIError("CLI_ORIGIN_INVALID")
-    expected = f"127.0.0.1:{port}"
+    expected = f"[::1]:{port}" if parsed.hostname == "::1" else f"127.0.0.1:{port}"
     if parsed.netloc != expected:
         raise CLIError("CLI_ORIGIN_INVALID")
     return "http://" + expected
 
 
 async def _request_json(origin: str, path: str, *, transport=None):
+    headers = {"Accept": "application/json"}
+    parsed = urlsplit(origin)
+    if parsed.hostname == "::1":
+        # Keep the numeric destination while meeting the existing API Host policy.
+        headers["Host"] = f"localhost:{parsed.port}"
     try:
         timeout = httpx.Timeout(REQUEST_TIMEOUT_SECONDS,
                                 connect=min(1.0, REQUEST_TIMEOUT_SECONDS))
@@ -55,7 +60,7 @@ async def _request_json(origin: str, path: str, *, transport=None):
                               follow_redirects=False,
                               transport=transport) as client,
             client.stream("GET", origin + path,
-                          headers={"Accept": "application/json"}) as response,
+                          headers=headers) as response,
         ):
             if (response.status_code != 200
                     or response.headers.get("content-type", "").split(";")[0].strip().lower()
@@ -119,7 +124,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="python -m cli",
         description="Bounded read-only MJobs maintenance against a local API.")
     parser.add_argument("--base-url", default=DEFAULT_BASE_URL,
-                        help="IPv4 loopback API origin only (default: 127.0.0.1:18700)")
+                        help="Numeric loopback API origin only (default: 127.0.0.1:18700)")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("health", help="Read API liveness without changing state")
     source = commands.add_parser("source", help="Configured job source readbacks")
