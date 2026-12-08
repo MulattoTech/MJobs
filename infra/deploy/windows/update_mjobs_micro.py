@@ -521,17 +521,23 @@ def run_update(*, explicit_home=False):
     previous = json.loads(STATE.read_text(encoding='utf-8'))
     old_sha = previous.get('sha', '')
     old_image = previous.get('image', '')
-    old_source = Path(previous.get('source', ''))
-    if (not re.fullmatch('[0-9a-f]{40}', old_sha)
-            or old_image != 'mjobs-micro:sha-' + old_sha
-            or not old_source.is_dir()):
+    if (not isinstance(old_sha, str) or not re.fullmatch('[0-9a-f]{40}', old_sha)
+            or old_image != 'mjobs-micro:sha-' + old_sha):
+        raise RuntimeError('Invalid protected deployment state')
+    source_value = previous.get('source', '')
+    if explicit_home:
+        # Admit the exact relocated release path before constructing or probing
+        # the stored path. An outside or UNC value must not reach the filesystem.
+        if source_value != str(HOME / 'releases' / old_sha):
+            raise RuntimeError('Invalid relocated deployment source')
+    if not isinstance(source_value, str) or not source_value:
+        raise RuntimeError('Invalid protected deployment state')
+    old_source = Path(source_value)
+    if not old_source.is_dir():
         raise RuntimeError('Invalid protected deployment state')
     if explicit_home:
-        # A relocated baseline must be the exact old release inside this root.
-        # Verify its existing Git/source contract before GitHub, migration reads,
-        # Docker, backup, or trusting a no-op main == old_sha result.
-        if previous.get('source') != str(HOME / 'releases' / old_sha):
-            raise RuntimeError('Invalid relocated deployment source')
+        # Verify the existing Git/source contract before GitHub, migration
+        # reads, Docker, backup, or trusting a no-op main == old_sha result.
         verify_candidate(old_source, old_sha)
     sha = main_sha()
     if sha == old_sha:
