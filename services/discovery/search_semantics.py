@@ -315,7 +315,7 @@ _ONSITE_NONREQUIREMENT = re.compile(
 _ONSITE_REQUIREMENT_SUBJECT = re.compile(
     r"(?:(?:(?:this|the|a)\s+)?(?:role|position|job|work\s+schedule)|"
     r"(?:(?:our|the|all)\s+)?(?:employees?|staff|workers?|candidates?|applicants?)|you|we)"
-    r"(?:\s+(?:also|still|currently|regularly|occasionally|typically))?\s*$",
+    r"(?:\s+(?:also|still|currently|regularly|occasionally|typically|frequently|sometimes|often|usually))?\s*$",
     re.I,
 )
 _ONSITE_ROLE_CONTEXT = re.compile(
@@ -483,6 +483,11 @@ _STATE_EXCLUSIONS = (
 _RESIDENT_SCOPE_END = r"[!?;\r\n]|\.(?=\s|$)|$"
 _RESIDENT_SCOPE = rf"(?:(?!{_RESIDENT_SCOPE_END}).)+?"
 _RESIDENT_CLAUSE_BOUNDARIES = re.compile(r"[!?;\r\n]|\.(?=\s|$)")
+_EXCLUSIVITY_PREFIX_NEGATION = re.compile(
+    r"\b(?:not|never|no[ \t]+longer|isn['’]t|aren['’]t|wasn['’]t|weren['’]t)"
+    r"(?:[ \t]+(?:necessarily|strictly|always))?[ \t]*$",
+    re.I,
+)
 _OPEN_ONLY_PREFIX = re.compile(
     r"\b(?:open|available)[ \t]+(?:(?P<leading>only)[ \t]+to[ \t]+|to[ \t]+)",
     re.I,
@@ -545,7 +550,7 @@ _COUNTRY_SCOPE_CUE = re.compile(
 )
 _NAMED_US_TIME_ZONE = (
     r"(?:pacific|mountain|central|eastern|atlantic|alaska|hawaii(?:-aleutian)?)"
-    r"\s+time[- ]zones?"
+    r"\s+time[- ]?zones?"
 )
 _EXPLICIT_APPLICANT_TIMEZONE_ELIGIBILITY = re.compile(
     rf"\b(?:only\s+)?{_NAMED_US_TIME_ZONE}\s+(?:applicants?|candidates?)\s+"
@@ -644,7 +649,8 @@ def _only_residents_apply_scopes(text):
             suffix = _ONLY_RESIDENTS_APPLY_SUFFIX.search(clause, prefix.end() + 1)
             if suffix is None:
                 break
-            yield clause[prefix.end():suffix.start()]
+            if not _EXCLUSIVITY_PREFIX_NEGATION.search(clause[cursor:prefix.start()]):
+                yield clause[prefix.end():suffix.start()]
             cursor = suffix.end()
 
 
@@ -724,6 +730,38 @@ def _location_scope_states(location, *, eligibility_field=False):
     return set()
 
 
+def _is_residence_restriction(scope):
+    if _OPEN_ONLY_RESIDENCE_CUE.search(scope):
+        return True
+    # Exclusive applicant places remain restrictions even when a country or
+    # demonym is absent from the known US-state/country vocabulary.
+    applicant_place = re.fullmatch(
+        r"(?:applicants?|candidates?)\s+(?P<relation>in|within|from)\s+(?P<place>.+)",
+        scope, re.I,
+    )
+    if applicant_place:
+        qualification = (applicant_place["relation"].lower() == "in"
+                         and re.fullmatch(r"(?:training|good\s+standing)(?:\s+only)?",
+                                          applicant_place["place"], re.I))
+        return not qualification
+    if re.search(r"\bresidents?\b", scope, re.I):
+        professional = re.fullmatch(
+            r"(?:medical|surgical|dental|veterinary)\s+residents?\b(?P<qualification>.*)",
+            scope, re.I,
+        )
+        if professional:
+            qualification = professional["qualification"].strip()
+            # Experience and specialties do not describe where a resident
+            # lives. An explicit place qualifier still restricts eligibility.
+            return bool(
+                re.match(r"(?:(?:currently|now)\s+)?(?:in|within|from|of)\b", qualification, re.I)
+                or re.search(r"\b(?:based|located|living|residing|reside|live)\s+"
+                             r"(?:in|within|from)\b", qualification, re.I)
+            )
+        return True
+    return False
+
+
 def _remote_residence_status(job, state, arrangement):
     if arrangement != "REMOTE":
         return "UNKNOWN" if arrangement == "UNKNOWN" else "EXCLUDED"
@@ -758,7 +796,8 @@ def _remote_residence_status(job, state, arrangement):
             return "UNKNOWN"
 
     for sentence_prefix, scope in _open_only_residence_scopes(text):
-        if _NON_POSITIONAL_ELIGIBILITY_SUBJECT.search(sentence_prefix):
+        if (_NON_POSITIONAL_ELIGIBILITY_SUBJECT.search(sentence_prefix)
+                or _EXCLUSIVITY_PREFIX_NEGATION.search(sentence_prefix)):
             continue
         scope = scope.strip()
         states = re.fullmatch(
@@ -767,7 +806,7 @@ def _remote_residence_status(job, state, arrangement):
             scope, re.I,
         )
         if not states:
-            if _OPEN_ONLY_RESIDENCE_CUE.search(scope):
+            if _is_residence_restriction(scope):
                 return "UNKNOWN"
             continue
         allowed_states = _stated_us_states(states["states"] or states["states_of"])
@@ -784,7 +823,7 @@ def _remote_residence_status(job, state, arrangement):
             scope, re.I,
         )
         if not states:
-            if _OPEN_ONLY_RESIDENCE_CUE.search(scope):
+            if _is_residence_restriction(scope):
                 return "UNKNOWN"
             continue
         allowed_states = _stated_us_states(states["states"] or states["states_of"])
