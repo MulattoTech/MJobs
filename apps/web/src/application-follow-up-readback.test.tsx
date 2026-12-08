@@ -32,18 +32,22 @@ const applied = {
   status: 'APPLIED', attribution: 'USER_REPORTED',
 };
 
+const firstRead = { profileId: 'profile-a', applicationId: application.id, sequence: 1 };
+
 function props(overrides: Partial<ApplicationFollowUpReadbackProps> = {}): ApplicationFollowUpReadbackProps {
   return {
     profileId: 'profile-a', applications: [application], selectedApplication: application,
     tracking: { status: 'APPLIED', attribution: 'USER_REPORTED', history: [applied] },
+    requestedReadback: firstRead, successfulReadback: firstRead,
     ...overrides,
   };
 }
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>(complete => { resolve = complete; });
-  return { promise, resolve };
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<T>((complete, fail) => { resolve = complete; reject = fail; });
+  return { promise, resolve, reject };
 }
 
 function CommitObservation({ observe }: { observe: () => void }) {
@@ -94,6 +98,59 @@ describe('follow-up drafts follow durable application readback', () => {
     return Array.from(container.querySelectorAll('button')).filter(button =>
       /^Copy (email|DM)/.test(button.textContent ?? ''));
   }
+
+  it('waits for the latest durable selection and discards stale draft and copy results', async () => {
+    await render(props());
+    const obsoleteCopy = deferred<void>();
+    const writeText = vi.fn(() => obsoleteCopy.promise);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await act(async () => { copyButtons()[0].click(); });
+    expect(writeText).toHaveBeenCalledWith(candidate.email_subject);
+
+    const obsoleteDraft = deferred<Reply>();
+    vi.mocked(api).mockImplementationOnce(() => obsoleteDraft.promise as Promise<never>);
+    await chooseQuietDays(14);
+    const secondApplication = { ...application, id: 'application-b' };
+    const secondRead = { ...firstRead, applicationId: secondApplication.id, sequence: 2 };
+    await render(props({ requestedReadback: secondRead }));
+    expect(copyButtons()).toHaveLength(0);
+    expect(container.textContent).not.toContain(candidate.email_body);
+    expect(api).toHaveBeenCalledTimes(2);
+
+    // A failed read can leave main's previous selection and successful token in memory.
+    await render(props({ requestedReadback: secondRead }));
+    await act(async () => {
+      obsoleteDraft.resolve({ quiet_days: 14, candidates: [candidate] });
+      obsoleteCopy.reject(new Error('Obsolete clipboard failure'));
+    });
+    expect(copyButtons()).toHaveLength(0);
+    expect(container.textContent).not.toContain('Clipboard access is unavailable');
+    expect(api).toHaveBeenCalledTimes(2);
+
+    const fresh = { ...candidate, application_id: secondApplication.id, email_body: 'Current selection draft' };
+    vi.mocked(api).mockResolvedValueOnce({ quiet_days: 7, candidates: [fresh] });
+    await render(props({
+      applications: [application, secondApplication],
+      selectedApplication: secondApplication,
+      requestedReadback: secondRead, successfulReadback: secondRead,
+    }));
+    expect(container.textContent).toContain(fresh.email_body);
+    expect(container.textContent).not.toContain(candidate.email_body);
+    expect(api).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects a prior success for a retry of the same application or a different profile', async () => {
+    const retry = { ...firstRead, sequence: 2 };
+    await render(props({ requestedReadback: retry }));
+    expect(api).not.toHaveBeenCalled();
+    const foreignRead = { ...retry, profileId: 'profile-b' };
+    await render(props({
+      profileId: foreignRead.profileId,
+      requestedReadback: foreignRead, successfulReadback: retry,
+    }));
+    expect(copyButtons()).toHaveLength(0);
+    expect(api).not.toHaveBeenCalled();
+  });
 
   it.each(['REJECTED', 'WITHDRAWN', 'INTERVIEW'])(
     'removes an old candidate on the first %s commit while replacement readback is pending',
@@ -236,18 +293,13 @@ describe('follow-up drafts follow durable application readback', () => {
     expect(JSON.stringify({ applications, history })).toBe(before);
   });
 
-  it('ignores other-profile summaries and selected tracking while preserving the chosen threshold', async () => {
+  it('ignores other-profile summaries while preserving the chosen threshold', async () => {
     const foreign = { ...application, id: 'foreign-application', profile_id: 'profile-b' };
-    await render(props({ applications: [application, foreign], selectedApplication: foreign }));
+    await render(props({ applications: [application, foreign] }));
     vi.mocked(api).mockResolvedValue({ quiet_days: 14, candidates: [candidate] });
     await chooseQuietDays(14);
     await render(props({
       applications: [{ ...foreign, title: 'Changed private title', pipeline_status: 'WITHDRAWN' }, { ...application }],
-      selectedApplication: { ...foreign },
-      tracking: {
-        status: 'WITHDRAWN', attribution: 'EXTERNAL_USER_REPORTED',
-        history: [{ ...applied, sequence: 99, status: 'WITHDRAWN' }],
-      },
     }));
 
     expect(api).toHaveBeenCalledTimes(2);
@@ -255,5 +307,13 @@ describe('follow-up drafts follow durable application readback', () => {
     expect(container.textContent).toContain(candidate.email_body);
     expect(container.textContent).not.toContain('Changed private title');
     expect(vi.mocked(api).mock.calls.every(([path]) => path.startsWith('/profiles/profile-a/'))).toBe(true);
+  });
+
+  it('withholds drafts when selected tracking belongs to another profile', async () => {
+    const foreign = { ...application, id: 'foreign-application', profile_id: 'profile-b' };
+    await render(props({ applications: [application, foreign], selectedApplication: foreign }));
+    expect(api).not.toHaveBeenCalled();
+    expect(copyButtons()).toHaveLength(0);
+    expect(container.textContent).not.toContain(candidate.email_body);
   });
 });
