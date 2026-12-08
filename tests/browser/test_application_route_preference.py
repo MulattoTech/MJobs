@@ -1,33 +1,35 @@
 """Connected browser proof for profile route preference and explicit route selection."""
-from pathlib import Path
-from fixtures.browser_ports import bound_browser_socket
 import asyncio
-from concurrent.futures import Future
 import copy
 import hashlib
 import json
+import logging
 import re
 import tempfile
 import threading
 import time
 import unittest
-from urllib.parse import urlsplit
+from concurrent.futures import Future
+from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
-from playwright.sync_api import expect, sync_playwright
-from sqlalchemy import func, insert, select
 import pytest
 import uvicorn
+from playwright.sync_api import expect, sync_playwright
+from sqlalchemy import func, insert, select
 
 from apps.api.main import create_app
-from services.company_discovery.sources import upsert_company_job_source
+from fixtures.browser_ports import bound_browser_socket
 from packages.persistence import models as m
 from packages.persistence.store import Store, upsert
+from services.company_discovery.sources import upsert_company_job_source
 from services.discovery.sources.collect import configure_source
 from tests.integration.test_spine import PROFILE
 from cli.ui_navigation import navigate_to_tab
 
 ROOT = Path(__file__).resolve().parents[2]
+LOGGER = logging.getLogger(__name__)
 
 
 @unittest.skipUnless((ROOT / "apps/web/dist/index.html").is_file(), "Build apps/web before browser acceptance")
@@ -259,9 +261,11 @@ class ApplicationRoutePreferenceBrowserTests(unittest.TestCase):
 
 class _RouteSaveResponseGate:
     """Pause one real response body after the endpoint has committed, without blocking ASGI."""
-    def __init__(self, app, path):
+    def __init__(self, app, path, *, method="POST", armed=True):
         self.app = app
         self.path = path
+        self.method = method
+        self.armed = armed
         self.entered = threading.Event()
         self.sent = threading.Event()
         self.release_signal = Future()
@@ -279,7 +283,8 @@ class _RouteSaveResponseGate:
             self.release_signal.set_result(None)
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["method"] != "POST" or scope["path"] != self.path:
+        if (not self.armed or scope["type"] != "http"
+                or scope["method"] != self.method or scope["path"] != self.path):
             await self.app(scope, receive, send)
             return
         self.target_requests += 1
@@ -341,21 +346,32 @@ def _route_feedback_snapshot(store, job_id):
 
 @pytest.mark.skipif(not (ROOT / "apps/web/dist/index.html").is_file(),
                     reason="Build apps/web before browser acceptance")
-def test_pending_route_save_blocks_recheck_and_later_result_starts_unsaved(record_property, request):
+@pytest.mark.parametrize("selection_change", [
+    "none", "profile-before-readback", "job-before-readback",
+    "profile-during-readback", "job-during-readback",
+])
+def test_pending_route_save_blocks_recheck_and_later_result_starts_unsaved(
+        record_property, request, selection_change):
     """A delayed real save retains A; a later explicit B check is visibly unsaved."""
     job_id = "d" * 64
     route_id = "route-feedback-board"
     company_id = "route-feedback-company"
+    other_job_id = "e" * 64
+    other_profile_id = "route-feedback-other-profile"
+    detail_path = f"/jobs/{job_id}"
     candidate_a = "https://boards.greenhouse.io/routefeedback/jobs/1"
     candidate_b = "https://boards.greenhouse.io/routefeedback/jobs/2"
     source_url = "https://board.example/jobs/route-feedback"
     resolve_path = f"/jobs/{job_id}/routes/{route_id}/resolve"
     save_path = f"/jobs/{job_id}/routes/{route_id}/save-verified-destination"
     visit_path = f"/profiles/{PROFILE['id']}/jobs/{job_id}/view"
-    allowed_posts = {visit_path, resolve_path, save_path}
-    traffic = {"post_paths": [], "unexpected_mutations": [], "external_requests": 0, "page_errors": 0}
+    allowed_posts = {
+        visit_path, resolve_path, save_path,
+        f"/profiles/{PROFILE['id']}/jobs/{other_job_id}/view",
+    }
+    traffic = {"post_paths": [], "detail_gets": [], "unexpected_mutations": [], "external_requests": 0, "page_errors": 0}
     evidence = {"schema_version": 1, "scope": "pending-save-check-interlock",
-                "job_id": job_id, "source_route_id": route_id, "phases": [],
+                "job_id": job_id, "source_route_id": route_id, "selection_change": selection_change, "phases": [],
                 "resolver": "controlled synthetic return; no provider request",
                 "behavior_complete": False}
     cleanup = {"schema_version": 1, "gate_released": False, "context_closed": False,
@@ -363,7 +379,7 @@ def test_pending_route_save_blocks_recheck_and_later_result_starts_unsaved(recor
                "server_thread_stopped": False, "socket_closed": False,
                "store_disposed": False, "resolver_stopped": False,
                "temporary_directory_removed": False, "error_types": []}
-    directory = store = route_resolution = gate = sock = server = thread = None
+    directory = store = route_resolution = gate = readback_gate = sock = server = thread = None
     playwright = browser = context = None
     primary_failure = False
     try:
@@ -375,6 +391,9 @@ def test_pending_route_save_blocks_recheck_and_later_result_starts_unsaved(recor
         profile["preferences"] = {**profile.get("preferences", {}),
                                   "application_route_preference": "USER_CHOICE"}
         store.save_profile(profile)
+        other_profile = {**copy.deepcopy(profile), "id": other_profile_id,
+                         "name": "Route Feedback Other Profile", "facts": [], "answers": []}
+        store.save_profile(other_profile)
         source_id = configure_source(store, "public", provider="remotive")
         with store.engine.begin() as connection:
             upsert(connection, m.companies, {
@@ -417,6 +436,24 @@ def test_pending_route_save_blocks_recheck_and_later_result_starts_unsaved(recor
                 application_url="https://remotive.com/remote-jobs/example/1",
                 raw={}, fetched_at="2026-10-09T00:00:00Z",
             ))
+        with store.engine.begin() as connection:
+            upsert(connection, m.jobs, {
+                "id": other_job_id, "company_id": company_id, "requisition": "route-feedback-other",
+                "title": "Other Route Feedback Engineer", "description": "Another synthetic role.",
+                "skills": ["Python"], "location": "Remote", "remote_type": "REMOTE",
+                "attributes": {"source_id": source_id, "provider": "remotive", "tenant": "public"},
+            })
+            upsert(connection, m.routes, {
+                "id": "route-feedback-other-board", "job_id": other_job_id, "company_id": company_id,
+                "provider": "job-board", "tenant": "integrated-board", "requisition": "route-feedback-other",
+                "url": "https://board.example/jobs/route-feedback-other",
+            })
+            connection.execute(insert(m.postings).values(
+                id="route-feedback-other-posting", job_id=other_job_id, source="job-board",
+                source_job_id="route-feedback-other", source_url="https://board.example/jobs/route-feedback-other",
+                application_url="https://board.example/jobs/route-feedback-other", raw={},
+                fetched_at="2026-10-09T00:00:00Z",
+            ))
         app = create_app(store, "http://127.0.0.1:1", ROOT,
                          "redis://127.0.0.1:1/0", operation_mode="PERSONAL")
         route_resolution = patch("apps.api.main.resolve_aggregator_redirect", return_value={
@@ -424,7 +461,8 @@ def test_pending_route_save_blocks_recheck_and_later_result_starts_unsaved(recor
             "provider": "greenhouse", "tenant": "routefeedback",
         })
         resolver = route_resolution.start()
-        gate = _RouteSaveResponseGate(app, save_path)
+        readback_gate = _RouteSaveResponseGate(app, detail_path, method="GET", armed=False)
+        gate = _RouteSaveResponseGate(readback_gate, save_path)
         sock = bound_browser_socket()
         origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
         server = uvicorn.Server(uvicorn.Config(gate, log_level="error"))
@@ -447,6 +485,10 @@ def test_pending_route_save_blocks_recheck_and_later_result_starts_unsaved(recor
                 return
             if method == "POST":
                 traffic["post_paths"].append(parsed.path)
+            if method == "GET" and parsed.path == detail_path:
+                traffic["detail_gets"].append({
+                    "path": parsed.path, "profile_id": parse_qs(parsed.query).get("profile_id", [""])[0],
+                })
             if method not in {"GET", "HEAD", "OPTIONS"} and not (
                     method == "POST" and parsed.path in allowed_posts):
                 traffic["unexpected_mutations"].append({"method": method, "path": parsed.path})
@@ -455,6 +497,20 @@ def test_pending_route_save_blocks_recheck_and_later_result_starts_unsaved(recor
             route.continue_()
 
         context.route("**/*", local_only)
+        context.add_init_script("""
+            window.routeFeedbackConsumed = [];
+            const originalJSON = Response.prototype.json;
+            Response.prototype.json = async function(...args) {
+                const value = await originalJSON.apply(this, args);
+                const path = new URL(this.url).pathname;
+                // Observe actual production body consumption without replacing its response.
+                // Two render frames let the already-resolved callback chain publish its UI.
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    window.routeFeedbackConsumed.push(path);
+                }));
+                return value;
+            };
+        """)
         page = context.new_page()
         page.set_default_timeout(5000)
         page.on("pageerror", lambda _error: traffic.__setitem__("page_errors", traffic["page_errors"] + 1))
@@ -522,6 +578,62 @@ def test_pending_route_save_blocks_recheck_and_later_result_starts_unsaved(recor
             "resolver_calls_after_click": resolver.call_count,
             "body_withheld": not gate.sent.is_set(), "database": held,
         })
+        if selection_change != "none":
+            assert len(traffic["detail_gets"]) == 1
+            if selection_change.endswith("during-readback"):
+                readback_gate.armed = True
+                # Pump Playwright routing while the real SPA issues its follow-up GET.
+                with page.expect_response(lambda response: response.request.method == "GET"
+                                          and urlsplit(response.url).path == detail_path):
+                    gate.release()
+                assert gate.sent.wait(timeout=5) and not gate.timed_out
+                assert readback_gate.entered.wait(timeout=5), "Save readback never reached its response gate"
+                assert readback_gate.status == 200 and not readback_gate.sent.is_set()
+            if selection_change.startswith("profile-"):
+                page.get_by_label("Active profile", exact=True).select_option(other_profile_id)
+                expect(page.get_by_label("Active profile", exact=True)).to_have_value(other_profile_id)
+                expect(page.get_by_role("heading", name="Route Save Feedback Engineer", exact=True)).to_have_count(0)
+            else:
+                with page.expect_response(lambda response: response.request.method == "POST"
+                                          and urlsplit(response.url).path
+                                          == f"/profiles/{PROFILE['id']}/jobs/{other_job_id}/view") as other_visit:
+                    page.get_by_role("button", name=re.compile("Other Route Feedback Engineer")).click()
+                assert other_visit.value.ok and other_visit.value.finished() is None
+                expect(page.get_by_role("heading", name="Other Route Feedback Engineer", exact=True)).to_be_visible()
+            if selection_change.endswith("before-readback"):
+                gate.release()
+                assert gate.sent.wait(timeout=5) and not gate.timed_out
+            else:
+                readback_gate.release()
+                assert readback_gate.sent.wait(timeout=5) and not readback_gate.timed_out
+            assert saved.value.status == 201
+            assert saved.value.json()["route"]["id"] == saved_id
+            consumed_path = save_path if selection_change.endswith("before-readback") else detail_path
+            consumed_count = 1 if selection_change.endswith("before-readback") else 2
+            page.wait_for_function(
+                "({path, count}) => window.routeFeedbackConsumed.filter(value => value === path).length >= count",
+                arg={"path": consumed_path, "count": consumed_count},
+            )
+            expected_detail_gets = 1 if selection_change.endswith("before-readback") else 2
+            assert len(traffic["detail_gets"]) == expected_detail_gets, "Stale save issued an old-profile job readback"
+            expect(page.get_by_role("heading", name="Route Save Feedback Engineer", exact=True)).to_have_count(0)
+            if selection_change.startswith("job-"):
+                expect(page.get_by_role("heading", name="Other Route Feedback Engineer", exact=True)).to_be_visible()
+            expect(saved_notice).to_have_count(0)
+            assert _route_feedback_snapshot(store, job_id) == held
+            assert traffic["post_paths"].count(save_path) == 1
+            assert traffic["post_paths"].count(resolve_path) == 1
+            assert resolver.call_count == 2 and gate.target_requests == 1
+            assert traffic["unexpected_mutations"] == [] and traffic["external_requests"] == 0
+            assert traffic["page_errors"] == 0
+            evidence["phases"].append({
+                "phase": "stale_save_ignored", "selection_change": selection_change,
+                "active_profile": page.get_by_label("Active profile", exact=True).input_value(),
+                "old_detail_count": page.get_by_role("heading", name="Route Save Feedback Engineer", exact=True).count(),
+                "readback_requests": len(traffic["detail_gets"]), "database": held,
+            })
+            evidence["behavior_complete"] = True
+            return
         gate.release()
         assert saved.value.status == 201
         saved_body = saved.value.json()
@@ -581,6 +693,11 @@ def test_pending_route_save_blocks_recheck_and_later_result_starts_unsaved(recor
             "entered": gate.entered.is_set(), "sent": gate.sent.is_set(),
             "released_by_test": gate.released_by_test, "timed_out": gate.timed_out,
         }
+        evidence["readback_gate"] = None if readback_gate is None else {
+            "armed": readback_gate.armed, "target_requests": readback_gate.target_requests,
+            "entered": readback_gate.entered.is_set(), "sent": readback_gate.sent.is_set(),
+            "released_by_test": readback_gate.released_by_test, "timed_out": readback_gate.timed_out,
+        }
         request.node.route_save_feedback_receipt = copy.deepcopy(evidence)
         record_property("route_save_feedback_receipt", json.dumps(evidence, sort_keys=True))
 
@@ -589,10 +706,15 @@ def test_pending_route_save_blocks_recheck_and_later_result_starts_unsaved(recor
                 action()
                 cleanup[label] = True
             except BaseException as error:
+                LOGGER.exception("Owned route-feedback cleanup failed at %s", label)
                 cleanup["error_types"].append({"step": label, "type": type(error).__name__})
 
         if gate is not None:
-            clean("gate_released", gate.release)
+            def release_gates():
+                gate.release()
+                if readback_gate is not None:
+                    readback_gate.release()
+            clean("gate_released", release_gates)
         if context is not None:
             clean("context_closed", context.close)
         if browser is not None:

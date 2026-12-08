@@ -2077,13 +2077,21 @@ function App() {
             disabled={!!busy} onCheck={routeId=>api<ApplicationRouteDiscoveryResult>(
               `/jobs/${encodeURIComponent(detail.id)}/routes/${encodeURIComponent(routeId)}/resolve`, {method:'POST'})}
             onSaveDestination={async routeId=>{
-              await api<ApplicationRouteDiscoveryResult>(
-                `/jobs/${encodeURIComponent(detail.id)}/routes/${encodeURIComponent(routeId)}/save-verified-destination`,
-                {method:'POST'},
-              );
-              const profileQuery=profileId?'?profile_id='+encodeURIComponent(profileId):'';
-              const updated=await api<Job>('/jobs/'+encodeURIComponent(detail.id)+profileQuery);
-              setDetail(updated);
+              const selectedProfile=profileId, selectedJobId=detail.id, sequence=detailSequence.current;
+              const isCurrent=()=>selectedProfile===profileRef.current&&sequence===detailSequence.current;
+              if(!isCurrent())return;
+              try {
+                await api<ApplicationRouteDiscoveryResult>(
+                  `/jobs/${encodeURIComponent(selectedJobId)}/routes/${encodeURIComponent(routeId)}/save-verified-destination`,
+                  {method:'POST'},
+                );
+                if(!isCurrent())return;
+                const profileQuery=selectedProfile?'?profile_id='+encodeURIComponent(selectedProfile):'';
+                const updated=await api<Job>('/jobs/'+encodeURIComponent(selectedJobId)+profileQuery);
+                if(isCurrent())setDetail(current=>isCurrent()&&current?.id===selectedJobId?updated:current);
+              } catch(error) {
+                if(isCurrent())throw error;
+              }
             }}/>)}
           <JobApplicationActions
             disabled={applicationActionsDisabled}
