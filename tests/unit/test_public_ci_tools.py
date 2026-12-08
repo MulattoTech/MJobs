@@ -86,6 +86,76 @@ class PublicCITests(unittest.TestCase):
         selected = select_files(self.root, 'integration', 0, 1)
         self.assertEqual(len(selected), 2)
 
+    def test_real_socket_timing_files_run_first_without_rebucketing(self):
+        folder = self.root / 'tests/integration'
+        folder.mkdir(parents=True)
+        names = [f'test_pre_{number:02}.py' for number in range(7)] + [
+            'test_source_adapter_connect_cancellation.py',
+            'test_source_adapter_connect_helper_a.py',
+            'test_source_adapter_connect_helper_b.py',
+            'test_source_http_socket_budget.py',
+            'test_tail.py',
+        ]
+        for name in names:
+            (folder / name).write_text('')
+
+        all_files = sorted((folder / name).relative_to(self.root).as_posix() for name in names)
+        priority = [
+            'tests/integration/test_source_http_socket_budget.py',
+            'tests/integration/test_source_adapter_connect_cancellation.py',
+        ]
+        target_shards = {
+            index for index in range(3)
+            if all(path in [candidate for n, candidate in enumerate(all_files) if n % 3 == index]
+                   for path in priority)
+        }
+        self.assertEqual(target_shards, {1})
+        for index in range(3):
+            with self.subTest(index=index):
+                expected_membership = [path for n, path in enumerate(all_files) if n % 3 == index]
+                selected = select_files(self.root, 'integration', index, 3)
+                self.assertEqual(set(selected), set(expected_membership))
+                selected_priority = [path for path in priority if path in expected_membership]
+                if index in target_shards:
+                    self.assertEqual(selected_priority, priority)
+                self.assertEqual(selected[:len(selected_priority)], selected_priority)
+                self.assertEqual(selected[len(selected_priority):],
+                                 sorted(path for path in expected_membership if path not in priority))
+
+    def test_weighted_integration_priority_preserves_split_target_membership(self):
+        import json
+        from tools.ci.integration_split import RECOVERY_FILE, SPLIT_NODES, target_weights, invocation
+
+        paths = [
+            'tests/integration/test_a.py',
+            'tests/integration/test_b.py',
+            'tests/integration/test_source_adapter_connect_cancellation.py',
+            'tests/integration/test_source_http_socket_budget.py',
+            RECOVERY_FILE,
+        ]
+        for path in paths:
+            p = self.root / path
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.touch()
+        priority = [paths[3], paths[2]]
+        profile = self.root / 'tools/ci/integration_timings.json'
+        profile.parent.mkdir(parents=True)
+        timings = dict(zip(paths, [9, 5, 39, 44, 305]))
+        cases = dict.fromkeys(SPLIT_NODES, 152)
+        profile.write_text(json.dumps({'seconds': timings, 'case_seconds': cases}))
+        targets, weights = target_weights(sorted(paths), timings, cases)
+        for count in (1, 2, 3, 4):
+            before = weighted_groups(targets, count, weights)
+            after = [select_files(self.root, 'integration', i, count) for i in range(count)]
+            with self.subTest(count=count):
+                self.assertEqual(sorted(t for g in after for t in g), sorted(targets))
+                for old, new in zip(before, after):
+                    self.assertEqual(set(old), set(new))
+                    front = [p for p in priority if p in old]
+                    self.assertEqual(new, front + [p for p in old if p not in priority])
+                    self.assertEqual(set(invocation(old)[0]), set(invocation(new)[0]))
+                    self.assertEqual(invocation(old)[1], invocation(new)[1])
+
     def test_invalid_shards_rejected(self):
         for args in [('browser', 4, 4), ('unknown', 0, 1), ('browser', -1, 4)]:
             with self.assertRaises(ValueError):
