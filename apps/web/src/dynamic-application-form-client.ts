@@ -4,7 +4,7 @@ import type { DynamicApplicationField } from './dynamic-application-form';
 export type DynamicApplicationFields = {
   profile_id: string;
   application_id: string;
-  fingerprint: string;
+  fingerprint: string | null;
   status: 'READY' | 'REVIEW_REQUIRED';
   fields: DynamicApplicationField[];
 };
@@ -82,13 +82,21 @@ export function parseDynamicApplicationFields(
   if (!isRecord(value) || value.profile_id !== profileId || value.application_id !== applicationId) {
     throw new DynamicApplicationFieldsClientError('SCOPE_MISMATCH');
   }
-  if (typeof value.fingerprint !== 'string' || !fingerprint.test(value.fingerprint)
-      || !Array.isArray(value.fields) || value.fields.length < 1 || value.fields.length > 200) {
+  if (value.status !== undefined && value.status !== 'READY' && value.status !== 'REVIEW_REQUIRED') {
     throw new DynamicApplicationFieldsClientError('INVALID_RESPONSE');
   }
   const sections = optionalSections(value.optional_sections);
   const groups = repeatableGroups(value.repeatable_groups);
   if (!sections || !groups) throw new DynamicApplicationFieldsClientError('INVALID_RESPONSE');
+  if (value.fingerprint === null && value.status === 'REVIEW_REQUIRED'
+      && Array.isArray(value.fields) && value.fields.length === 0) {
+    return { profile_id: profileId, application_id: applicationId, fingerprint: null,
+      status: 'REVIEW_REQUIRED', fields: [] };
+  }
+  if (typeof value.fingerprint !== 'string' || !fingerprint.test(value.fingerprint)
+      || !Array.isArray(value.fields) || value.fields.length < 1 || value.fields.length > 200) {
+    throw new DynamicApplicationFieldsClientError('INVALID_RESPONSE');
+  }
   const seen = new Set<string>();
   const fields: DynamicApplicationField[] = [];
   let needsReview = value.status === 'REVIEW_REQUIRED';

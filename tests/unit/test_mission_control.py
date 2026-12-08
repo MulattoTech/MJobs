@@ -105,6 +105,13 @@ class MissionControlTests(unittest.TestCase):
         self.assertEqual(progress["reference"]["accepted_percent"], 50.0)
         self.assertEqual(progress["release_readiness"], "UNKNOWN")
         self.assertFalse(progress["checkpoint_current"])
+        self.assertEqual(progress["checkpoint"]["scope"], "local_checkout")
+        self.assertFalse(progress["checkpoint"]["current"])
+        self.assertEqual(progress["checkpoint"]["checkout_head_sha"], progress["git"]["checkout_head_sha"])
+        self.assertEqual(progress["checkpoint"]["checked_at"], progress["observed_at"])
+        self.assertIsNone(progress["git"]["published_matches_local_main"])
+        self.assertIsNone(progress["git"]["github_main_sha"])
+        self.assertIn("unavailable", progress["git"]["note"].casefold())
         self.assertEqual(progress["source_root"], str(self.root.resolve()))
         self.assertIn("no-store", response.headers.get("cache-control", ""))
         self.assertFalse((self.root / "docs" / "PROGRESS_CARD.json").exists())
@@ -127,6 +134,18 @@ class MissionControlTests(unittest.TestCase):
         recovered = self.client.get("/api/progress").json()
         self.assertTrue(recovered["available"], recovered)
         self.assertEqual(recovered["original"]["pass"], 1)
+
+    def test_local_checkpoint_provenance_is_separate_from_published_main_mismatch(self):
+        published_sha = "f" * 40
+        with patch.object(self.manager, "_remote_sha", return_value=(published_sha, "GitHub checked")):
+            progress = self.client.get("/api/progress").json()
+
+        self.assertTrue(progress["available"])
+        self.assertEqual(progress["checkpoint"]["scope"], "local_checkout")
+        self.assertEqual(progress["checkpoint"]["checkout_head_sha"], progress["git"]["checkout_head_sha"])
+        self.assertEqual(progress["git"]["local_main_sha"], progress["git"]["checkout_head_sha"])
+        self.assertEqual(progress["git"]["github_main_sha"], published_sha)
+        self.assertFalse(progress["git"]["published_matches_local_main"])
 
     def test_preview_unavailable_python_hides_diagnostics_in_all_copies_and_recovers(self):
         (self.root / "requirements.lock").write_text("synthetic fixture", encoding="utf-8")
@@ -320,6 +339,9 @@ class MissionControlTests(unittest.TestCase):
         self.assertEqual(second["original"]["pass"], 2)
         self.assertEqual(second["original_as_of"], "2026-10-09T23:00:00Z")
         self.assertFalse(second["checkpoint_current"])
+        self.assertEqual(second["checkpoint"]["scope"], "local_checkout")
+        self.assertFalse(second["checkpoint"]["current"])
+        self.assertEqual(second["checkpoint"]["checkout_head_sha"], second["git"]["checkout_head_sha"])
 
     def _codex_request(self):
         return {

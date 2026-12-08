@@ -110,9 +110,10 @@ export function clearDynamicApplicationFormDeviceDraft(
 export type DynamicApplicationFieldsClient = ReturnType<typeof createDynamicApplicationFieldsClient>;
 type Loading = { scopeKey: string; status: 'loading' };
 type Failed = { scopeKey: string; status: 'error'; message: string; stale?: boolean };
-type Ready = { scopeKey: string; status: 'ready'; fields: DynamicApplicationFields;
+type ReviewRequired = { scopeKey: string; status: 'review-required'; fields: DynamicApplicationFields & { fingerprint: null } };
+type Ready = { scopeKey: string; status: 'ready'; fields: DynamicApplicationFields & { fingerprint: string };
   restoredDraft?: DynamicApplicationRestoredDraft; deviceDraftOnDevice?: boolean; draftGeneration?: number; message?: string };
-type LoadState = Loading | Failed | Ready;
+type LoadState = Loading | Failed | ReviewRequired | Ready;
 
 export function DynamicApplicationFormConnected({
   profileId,
@@ -141,27 +142,33 @@ export function DynamicApplicationFormConnected({
     }
     void client.load(profileId, applicationId, controller.signal).then((fields) => {
       if (!active) return;
+      const currentFingerprint = fields.fingerprint;
+      if (currentFingerprint === null) {
+        setLoad({ scopeKey, status: 'review-required', fields: { ...fields, fingerprint: null } });
+        return;
+      }
+      const currentFields = { ...fields, fingerprint: currentFingerprint };
       let restoredDraft: DynamicApplicationRestoredDraft | undefined;
       let deviceDraftOnDevice = false;
       try {
         restoredDraft = loadDynamicApplicationFormDeviceDraft(window.localStorage,
-          profileId, applicationId, fields.fingerprint);
+          profileId, applicationId, currentFingerprint);
         deviceDraftOnDevice = !!restoredDraft;
       } catch { /* Browser storage may be unavailable in restricted contexts. */ }
       try {
         const stored = restoredDraft ? null : window.sessionStorage.getItem(dynamicApplicationFormDraftStorageKey(
-          profileId, applicationId, fields.fingerprint,
+          profileId, applicationId, currentFingerprint,
         ));
         if (stored && stored.length <= 256_000) {
           restoredDraft = parseDynamicApplicationFormDraft(
-            JSON.parse(stored), profileId, applicationId, fields.fingerprint,
+            JSON.parse(stored), profileId, applicationId, currentFingerprint,
           );
         }
       } catch {
         // Leave the form empty when session recovery is unavailable.
       }
       setSaveOnDevice(deviceDraftOnDevice);
-      setLoad({ scopeKey, status: 'ready', fields, restoredDraft, deviceDraftOnDevice, draftGeneration: 0 });
+      setLoad({ scopeKey, status: 'ready', fields: currentFields, restoredDraft, deviceDraftOnDevice, draftGeneration: 0 });
     }).catch((error: unknown) => {
       if (!active || (error instanceof DOMException && error.name === 'AbortError')) return;
       const stale = error instanceof DynamicApplicationFieldsClientError && error.code === 'STALE';
@@ -186,6 +193,16 @@ export function DynamicApplicationFormConnected({
       <p className="muted">No form answer was sent or submitted.</p>
       <button type="button" onClick={() => setReloadSequence((value) => value + 1)}>
         {current.stale ? 'Reload changed form fields' : 'Retry loading form fields'}
+      </button>
+    </section>;
+  }
+  if (current.status === 'review-required') {
+    return <section className="panel" aria-label="Dynamic application form review">
+      <h2>Dynamic application form review</h2>
+      <p role="status">Manual review is required before current dynamic fields can be loaded.</p>
+      <p className="muted">The form has no current fingerprint, so answer fields are unavailable. No answer is enabled, sent, or submitted.</p>
+      <button type="button" onClick={() => setReloadSequence((value) => value + 1)}>
+        Retry loading current fields
       </button>
     </section>;
   }
