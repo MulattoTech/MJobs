@@ -2816,7 +2816,9 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
 
 
 def create_from_env():
+    from services.applications.configuration import configured_submission_policy
     operation_mode = operation_mode_from_env()
+    configured_submission_policy()
     store = Store(os.environ["MJOBS_DATABASE_URL"])
     try:
         app = create_app(store, os.environ["MJOBS_MOCK_ORIGIN"], Path(os.environ["MJOBS_OUTPUT_DIR"]), os.environ["MJOBS_REDIS_URL"], operation_mode=operation_mode)
