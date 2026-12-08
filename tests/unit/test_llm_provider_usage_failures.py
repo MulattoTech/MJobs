@@ -239,6 +239,40 @@ class ProviderFailureUsageTests(unittest.TestCase):
                     self.assertEqual(summary["active_concurrency"], 0)
                     self.assertNotIn("sentinel", json.dumps(summary))
 
+    def test_invalid_content_preserves_attempt_when_reported_usage_overflows_cost(self):
+        for provider_type, module in self._cases():
+            for prompt_tokens in (10**308, 10**310):
+                with self.subTest(provider=provider_type.__name__, digits=len(str(prompt_tokens))):
+                    engine = LLMTelemetryEngine(budget_ceiling_usd=None)
+                    response = {
+                        "choices": [{"message": {"content": ""}}],
+                        "usage": {"prompt_tokens": prompt_tokens, "completion_tokens": 1},
+                    }
+                    transport = httpx.MockTransport(
+                        lambda _request, response=response: httpx.Response(200, json=response)
+                    )
+                    provider = provider_type(client_factory=lambda transport=transport, **kwargs: httpx.Client(
+                        transport=transport, **kwargs,
+                    ))
+                    with (
+                        patch(f"{module}.get_default_telemetry_engine", return_value=engine),
+                        self.assertRaises(AIProviderError) as error,
+                    ):
+                        self._generate(provider)
+
+                    self.assertEqual(error.exception.code, "AI_PROVIDER_RESPONSE_INVALID")
+                    summary = engine.get_summary()
+                    self.assertEqual(summary["total_calls"], 1)
+                    self.assertEqual(summary["unknown_cost_calls"], 1)
+                    self.assertEqual(summary["active_concurrency"], 0)
+                    attempt = summary["recent_attempts"][0]
+                    self.assertTrue(attempt["request_sent"])
+                    self.assertEqual(attempt["error_code"], "AI_PROVIDER_RESPONSE_INVALID")
+                    self.assertEqual(attempt["prompt_tokens"], prompt_tokens)
+                    self.assertEqual(attempt["completion_tokens"], 1)
+                    self.assertEqual(attempt["cost_provenance"], "UNAVAILABLE")
+                    self.assertIsNone(attempt["estimated_cost"])
+
     def test_invalid_content_preserves_reported_usage_and_cost(self):
         invalid_envelopes = (
             {},
