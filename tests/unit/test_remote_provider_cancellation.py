@@ -1,16 +1,158 @@
 """Cancellation closes a stalled request, rather than waiting for its read timeout."""
-from concurrent.futures import ThreadPoolExecutor
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import socket
+import ssl
+import sys
 import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import httpx
 
 from services.ai.providers import AIProviderError, AzureOpenAIProvider, OpenAIProvider
-from services.ai.providers.openai_compatible import OpenAICompatibleProvider
 from services.ai.providers.local_endpoint import LocalEndpointProvider
+from services.ai.providers.openai_compatible import OpenAICompatibleProvider
+from tests.unit.test_ai_tls_handshake import tls_contexts
 
 
 class RemoteProviderCancellationTests(unittest.TestCase):
+    def test_deadline_exits_stalled_read_while_request_thread_observer_is_blocked(self):
+        started, closed, finish = (threading.Event() for _ in range(3))
+        observer_release = threading.Event()
+        observer_entered = threading.Event()
+
+        class BlockingObserver:
+            def is_set(self):
+                frame = sys._getframe(1)
+                while frame is not None:
+                    if (frame.f_code.co_name == "read"
+                            and frame.f_globals.get("__name__") == "services.ai.providers.transport"):
+                        observer_entered.set()
+                        observer_release.wait()
+                        break
+                    frame = frame.f_back
+                return False
+
+        observer = BlockingObserver()
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_POST(self, started=started, closed=closed, finish=finish):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(200)
+                self.send_header("Content-Length", "1000")
+                self.end_headers()
+                self.wfile.flush()
+                started.set()
+                self.connection.settimeout(2)
+                try:
+                    if self.connection.recv(1) == b"":
+                        closed.set()
+                except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
+                    closed.set()
+                except TimeoutError:
+                    pass
+                finish.wait(2)
+
+            def log_message(self, *_args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server.daemon_threads = True
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        provider = OpenAICompatibleProvider(base_url=f"http://127.0.0.1:{server.server_port}",
+                                            api_key="synthetic-key")
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                work = pool.submit(provider.generate, task="test", model="fixture", prompt="synthetic",
+                                   timeout_seconds=.4, cancellation_event=observer)
+                try:
+                    self.assertTrue(started.wait(2), "Loopback response body never started")
+                    self.assertTrue(closed.wait(1), "Deadline did not close the stalled peer")
+                    with self.assertRaises(AIProviderError) as error:
+                        work.result(timeout=1)
+                    self.assertEqual(error.exception.code, "AI_PROVIDER_TIMEOUT")
+                    self.assertFalse(observer_entered.is_set(), "Read loop synchronously invoked the observer")
+                finally:
+                    observer_release.set()
+                    finish.set()
+        finally:
+            observer_release.set()
+            finish.set()
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+    def test_stalled_tls_body_deadline_read_timeout_and_cancellation_close_peer(self):
+        with tls_contexts() as (server_context, client_context):
+            for mode in ("deadline", "read-timeout", "cancel"):
+                with self.subTest(mode=mode):
+                    started, closed, finish = (threading.Event() for _ in range(3))
+
+                    class Handler(BaseHTTPRequestHandler):
+                        protocol_version = "HTTP/1.1"
+
+                        def do_POST(self, started=started, closed=closed, finish=finish):
+                            self.rfile.read(int(self.headers["Content-Length"]))
+                            self.send_response(200)
+                            self.send_header("Content-Length", "1000")
+                            self.end_headers()
+                            self.wfile.write(b"{")
+                            self.wfile.flush()
+                            started.set()
+                            self.connection.settimeout(2)
+                            try:
+                                if self.connection.recv(1) == b"":
+                                    closed.set()
+                            except (ConnectionResetError, BrokenPipeError,
+                                    ConnectionAbortedError, ssl.SSLEOFError):
+                                closed.set()
+                            except TimeoutError:
+                                pass
+                            finish.wait(2)
+
+                        def log_message(self, *_args):
+                            pass
+
+                    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                    server.daemon_threads = True
+                    server.socket = server_context.wrap_socket(server.socket, server_side=True)
+                    thread = threading.Thread(target=server.serve_forever, daemon=True)
+                    thread.start()
+                    read_timeout = .15 if mode == "read-timeout" else None
+
+                    def client_factory(_read_timeout=read_timeout, **kwargs):
+                        timeout = kwargs["timeout"]
+                        if _read_timeout is not None:
+                            timeout = httpx.Timeout(connect=2, read=_read_timeout, write=2, pool=2)
+                        return httpx.Client(trust_env=False, verify=client_context, timeout=timeout)
+
+                    provider = OpenAICompatibleProvider(
+                        base_url=f"https://127.0.0.1:{server.server_port}",
+                        api_key="synthetic-key", client_factory=client_factory,
+                    )
+                    cancellation = threading.Event() if mode == "cancel" else None
+                    budget = 3 if mode != "deadline" else .4
+                    try:
+                        with ThreadPoolExecutor(max_workers=1) as pool:
+                            work = pool.submit(provider.generate, task="test", model="fixture", prompt="synthetic",
+                                               timeout_seconds=budget, cancellation_event=cancellation)
+                            self.assertTrue(started.wait(2), "TLS loopback response body never started")
+                            if cancellation is not None:
+                                cancellation.set()
+                            with self.assertRaises(AIProviderError) as error:
+                                work.result(timeout=2)
+                            self.assertEqual(error.exception.code, "AI_PROVIDER_CANCELLED"
+                                             if mode == "cancel" else "AI_PROVIDER_TIMEOUT")
+                            self.assertTrue(closed.wait(1), "TLS peer remained connected after request exit")
+                    finally:
+                        finish.set()
+                        server.shutdown()
+                        server.server_close()
+                        thread.join(timeout=2)
+
     def test_cancel_interrupts_stalled_body_and_closes_peer(self):
         for provider_type in (OpenAICompatibleProvider, OpenAIProvider,
                               AzureOpenAIProvider, LocalEndpointProvider):
@@ -67,3 +209,56 @@ class RemoteProviderCancellationTests(unittest.TestCase):
                     server.shutdown()
                     server.server_close()
                     thread.join(timeout=2)
+
+    def test_stalled_body_without_cancellation_keeps_read_timeout(self):
+        started, closed, finish = (threading.Event() for _ in range(3))
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = 'HTTP/1.1'
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers['Content-Length']))
+                self.send_response(200)
+                self.send_header('Content-Length', '1000')
+                self.end_headers()
+                self.wfile.write(b'{')
+                self.wfile.flush()
+                started.set()
+                self.connection.settimeout(2)
+                try:
+                    if self.connection.recv(1) == b'':
+                        closed.set()
+                except (ConnectionResetError, BrokenPipeError):
+                    closed.set()
+                except socket.timeout:
+                    pass
+                finish.wait(2)
+
+            def log_message(self, *_args):
+                pass
+
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        server.daemon_threads = True
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        def client_factory(**kwargs):
+            kwargs['timeout'] = httpx.Timeout(connect=2, read=.2, write=2, pool=2)
+            return httpx.Client(**kwargs)
+
+        provider = OpenAICompatibleProvider(
+            base_url=f'http://127.0.0.1:{server.server_port}',
+            api_key='synthetic-key', client_factory=client_factory,
+        )
+        try:
+            with self.assertRaises(AIProviderError) as error:
+                provider.generate(task='test', model='fixture', prompt='synthetic',
+                                  timeout_seconds=4)
+            self.assertEqual(error.exception.code, 'AI_PROVIDER_TIMEOUT')
+            self.assertTrue(started.is_set(), 'Loopback response body never started')
+            self.assertTrue(closed.wait(1), 'Provider left its peer connected after read timeout')
+        finally:
+            finish.set()
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)

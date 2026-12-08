@@ -49,7 +49,7 @@ def listing_url(tenant, url, *, identifier=None):
         parts = parsed.path.split('/')
         if (parsed.scheme != 'https' or parsed.hostname != _INSTANCES[instance][1]
                 or parsed.username is not None or parsed.password is not None
-                or parsed.port is not None or parsed.fragment
+                or parsed.port is not None or parsed.fragment or parsed.query
                 or len(parts) not in (3,4) or parts[:2] != ['',site]
                 or (len(parts)==4 and parts[3]!='apply') or not _POSTING.fullmatch(parts[2])
                 or (identifier is not None and parts[2].casefold()!=identifier)):
@@ -57,6 +57,34 @@ def listing_url(tenant, url, *, identifier=None):
     except ValueError:
         return None
     return f'https://{_INSTANCES[instance][1]}/{site}/{parts[2].casefold()}'
+
+
+def native_posting_pointer(value):
+    """Parse an untrusted Lever job link without granting domain/ATS authority.
+
+    The returned tenant, posting UUID and URL are only a candidate pointer.
+    Native API and independent first-party JobPosting receipts are required
+    before any enrollment or official-domain decision.
+    """
+    if not isinstance(value, str) or len(value) > 2048:
+        return None
+    try:
+        parsed = urlsplit(value)
+        region = next((key for key, hosts in _INSTANCES.items()
+                       if parsed.hostname == hosts[1]), None)
+        if region is None:
+            return None
+        parts = parsed.path.split('/')
+        if len(parts) not in (3, 4) or not _SITE.fullmatch(parts[1]):
+            return None
+        tenant = f'{region}:{parts[1]}'
+        canonical = listing_url(tenant, value)
+        if canonical is None:
+            return None
+        return {'provider': 'lever', 'tenant': tenant,
+                'posting_id': parts[2].casefold(), 'listing_url': canonical}
+    except ValueError:
+        return None
 
 
 class Lever(Greenhouse):

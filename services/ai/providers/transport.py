@@ -1,15 +1,15 @@
 """Request-owned transport cleanup shared by HTTP AI providers."""
 import errno
-import httpcore
-from httpcore._backends.sync import SyncStream
 import select
 import socket
-from contextlib import contextmanager
 import threading
 import time
+from contextlib import contextmanager
+
+import httpcore
+from httpcore._backends.sync import SyncStream
 
 from services.ai.providers import AIProviderError
-
 
 _MAX_DNS_WORKERS = 4
 _MAX_ADDRESS_ATTEMPTS = 8
@@ -111,7 +111,7 @@ class _RequestScopedBackend(httpcore.SyncBackend):
                 connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 # Keep the socket registered until HTTPCore's immediately
                 # following connect-complete trace transfers stream ownership.
-                return SyncStream(connection)
+                return _RequestScopedStream(connection, self.guard)
             except AIProviderError:
                 self.guard.release_connecting(connection, close=True)
                 raise
@@ -136,6 +136,37 @@ class _RequestScopedBackend(httpcore.SyncBackend):
                 time.sleep(min(.01, remaining))
             else:
                 self.guard.cancellation_event.wait(min(.01, remaining))
+
+
+class _RequestScopedStream(SyncStream):
+    """Poll blocking reads so cancellation also wakes the local reader on Windows."""
+
+    def __init__(self, sock, guard):
+        super().__init__(sock)
+        self.guard = guard
+
+    def read(self, max_bytes, timeout=None):
+        read_deadline = None if timeout is None else time.monotonic() + timeout
+        while True:
+            self.guard.check_cached(close_resources=False)
+            remaining = None if read_deadline is None else read_deadline - time.monotonic()
+            if remaining is not None and remaining <= 0:
+                raise httpcore.ReadTimeout("Read timed out")
+            poll_timeout = _CANCELLATION_POLL_INTERVAL
+            if remaining is not None:
+                poll_timeout = min(poll_timeout, remaining)
+            try:
+                return super().read(max_bytes, poll_timeout)
+            except httpcore.ReadTimeout:
+                self.guard.check_cached(close_resources=False)
+                if read_deadline is not None and time.monotonic() >= read_deadline:
+                    raise
+
+    def start_tls(self, ssl_context, server_hostname=None, timeout=None):
+        stream = super().start_tls(ssl_context, server_hostname, timeout)
+        if isinstance(stream, SyncStream):
+            return _RequestScopedStream(stream._sock, self.guard)
+        return stream
 
 
 def _shutdown_response_socket(response) -> None:
@@ -195,6 +226,18 @@ class _RequestGuard:
         if code is not None:
             self.interrupt(code, close_resources=close_resources)
             raise AIProviderError(self.interruption_code or code)
+
+    def check_cached(self, *, close_resources=True):
+        """Interrupt from cached state/clock only; socket reads must not query observers."""
+        with self.lock:
+            code = self.interruption_code
+        if code is None and time.monotonic() >= self.deadline:
+            code = "AI_PROVIDER_TIMEOUT"
+        if code is not None:
+            self.interrupt(code, close_resources=close_resources)
+            with self.lock:
+                code = self.interruption_code or code
+            raise AIProviderError(code)
 
     def register_connecting(self, connection):
         # Own the not-yet-connected socket before any potentially blocking
