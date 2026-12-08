@@ -24,6 +24,93 @@ from services.discovery.sources.collect import collect_source, configure_source
 
 
 class SearchSemanticsTests(unittest.TestCase):
+    def test_unknown_exclusive_geography_does_not_inherit_broad_remote_scope(self):
+        cases = (
+            ("This position is open only to candidates in New Zealand.", "UNKNOWN"),
+            ("This position is open only to candidates in Sweden.", "UNKNOWN"),
+            ("This position is open only to candidates within Singapore.", "UNKNOWN"),
+            ("This position is open only to candidates from New Zealand.", "UNKNOWN"),
+            ("Only Japanese residents may apply.", "UNKNOWN"),
+            ("Only Brazilian residents are eligible.", "UNKNOWN"),
+            ("Only Japanese residents with Linux experience may apply.", "UNKNOWN"),
+            ("This position is open only to candidates in Europe.", "UNKNOWN"),
+            ("Only Canadian residents may apply.", "UNKNOWN"),
+            ("This position is open only to candidates in training.", "ELIGIBLE"),
+            ("Only candidates in good standing may apply.", "ELIGIBLE"),
+            ("Only medical residents based in Canada may apply.", "UNKNOWN"),
+            ("Only dental residents living in New Zealand may apply.", "UNKNOWN"),
+            ("Only surgical residents from Sweden may apply.", "UNKNOWN"),
+            ("Only medical residents may apply.", "ELIGIBLE"),
+            ("Only dental residents may apply.", "ELIGIBLE"),
+            ("Benefits are available only to candidates in New Zealand.", "ELIGIBLE"),
+        )
+        for description, expected in cases:
+            with self.subTest(description=description):
+                location = "Remote, United States"
+                attrs = classify_location(location, description)
+                result = evaluate_search({"remote": "REQUIRED", "remote_residence_state": "OK"}, {
+                    "location": location, "description": description,
+                    "remote_type": attrs["remote_type"], "attributes": attrs,
+                })
+                self.assertEqual(result["remote_residence"], {"state": "OK", "status": expected})
+                self.assertEqual(result["matched"], expected == "ELIGIBLE", result)
+                if expected == "UNKNOWN":
+                    self.assertIn("REMOTE_RESIDENCE_UNKNOWN", result["reasons"])
+
+
+    def test_explicit_timezone_eligibility_accepts_joined_spaced_and_hyphenated_spelling(self):
+        for zone in ("timezone", "time zone", "time-zone"):
+            for description, expected in (
+                (f"Only Pacific {zone} applicants are eligible.", "UNKNOWN"),
+                (f"Only applicants in the Pacific {zone} may apply.", "UNKNOWN"),
+                (f"Applicants based in the Pacific {zone} are eligible.", "UNKNOWN"),
+                (f"Collaboration hours overlap the Pacific {zone}.", "ELIGIBLE"),
+            ):
+                with self.subTest(description=description):
+                    location = "Remote, United States"
+                    attrs = classify_location(location, description)
+                    result = evaluate_search({"remote": "REQUIRED", "remote_residence_state": "OK"}, {
+                        "location": location, "description": description,
+                        "remote_type": attrs["remote_type"], "attributes": attrs,
+                    })
+                    self.assertEqual(result["remote_residence"]["status"], expected)
+                    self.assertEqual(result["matched"], expected == "ELIGIBLE", result)
+
+
+    def test_frequency_modifiers_preserve_role_attendance_and_nonattendance_contexts(self):
+        cases = (
+            ("This role frequently requires on-site attendance.", "HYBRID"),
+            ("This role sometimes requires on-site attendance.", "HYBRID"),
+            ("The position often requires on-site work.", "HYBRID"),
+            ("Our employees usually require on-site visits.", "HYBRID"),
+            ("This role also requires on-site attendance.", "HYBRID"),
+            ("The position regularly requires on-site work.", "HYBRID"),
+            ("The position never requires on-site work.", "REMOTE_US"),
+            ("The role no longer requires on-site work.", "REMOTE_US"),
+            ("The equipment frequently requires on-site installation.", "REMOTE_US"),
+            ("Our customers frequently require on-site attendance.", "REMOTE_US"),
+            ("The equipment sometimes requires on-site attendance.", "REMOTE_US"),
+        )
+        criteria = {"remote": "REQUIRED", "remote_residence_state": "OK"}
+        location = "Remote, United States"
+        for description, expected in cases:
+            with self.subTest(description=description, stage="classify"):
+                attrs = classify_location(location, description)
+                self.assertEqual(attrs["remote_type"], expected)
+            for remote_type, attributes in (
+                (attrs["remote_type"], attrs),
+                ("REMOTE_US", {"provider": "greenhouse", "remote_indicated": True}),
+            ):
+                with self.subTest(description=description, remote_type=remote_type):
+                    result = evaluate_search(criteria, {
+                        "location": location, "description": description,
+                        "remote_type": remote_type, "attributes": attributes,
+                    })
+                    self.assertEqual(result["work_arrangement"], "HYBRID" if expected == "HYBRID" else "REMOTE")
+                    self.assertEqual(result["remote_residence"]["status"],
+                                     "EXCLUDED" if expected == "HYBRID" else "ELIGIBLE")
+                    self.assertEqual(result["matched"], expected != "HYBRID", result)
+
     def test_residence_scanning_is_bounded_for_repeated_unclosed_clauses(self):
         # Run the public evaluator in a child so a pathological posting cannot
         # hang the suite. The bound includes interpreter/import startup and is

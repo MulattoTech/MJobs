@@ -315,7 +315,7 @@ _ONSITE_NONREQUIREMENT = re.compile(
 _ONSITE_REQUIREMENT_SUBJECT = re.compile(
     r"(?:(?:(?:this|the|a)\s+)?(?:role|position|job|work\s+schedule)|"
     r"(?:(?:our|the|all)\s+)?(?:employees?|staff|workers?|candidates?|applicants?)|you|we)"
-    r"(?:\s+(?:also|still|currently|regularly|occasionally|typically))?\s*$",
+    r"(?:\s+(?:also|still|currently|regularly|occasionally|typically|frequently|sometimes|often|usually))?\s*$",
     re.I,
 )
 _ONSITE_ROLE_CONTEXT = re.compile(
@@ -545,7 +545,7 @@ _COUNTRY_SCOPE_CUE = re.compile(
 )
 _NAMED_US_TIME_ZONE = (
     r"(?:pacific|mountain|central|eastern|atlantic|alaska|hawaii(?:-aleutian)?)"
-    r"\s+time[- ]zones?"
+    r"\s+time[- ]?zones?"
 )
 _EXPLICIT_APPLICANT_TIMEZONE_ELIGIBILITY = re.compile(
     rf"\b(?:only\s+)?{_NAMED_US_TIME_ZONE}\s+(?:applicants?|candidates?)\s+"
@@ -724,6 +724,27 @@ def _location_scope_states(location, *, eligibility_field=False):
     return set()
 
 
+def _is_residence_restriction(scope):
+    if _OPEN_ONLY_RESIDENCE_CUE.search(scope):
+        return True
+    # Exclusive applicant places remain restrictions even when a country or
+    # demonym is absent from the known US-state/country vocabulary.
+    applicant_place = re.fullmatch(
+        r"(?:applicants?|candidates?)\s+(?P<relation>in|within|from)\s+(?P<place>.+)",
+        scope, re.I,
+    )
+    if applicant_place:
+        qualification = (applicant_place["relation"].lower() == "in"
+                         and re.fullmatch(r"(?:training|good\s+standing)(?:\s+only)?",
+                                          applicant_place["place"], re.I))
+        return not qualification
+    if re.search(r"\bresidents?\b", scope, re.I):
+        # Only a wholly professional scope is nongeographic; a later place
+        # qualifier must not inherit the broad location evidence.
+        return not re.fullmatch(r"(?:medical|surgical|dental|veterinary)\s+residents?", scope, re.I)
+    return False
+
+
 def _remote_residence_status(job, state, arrangement):
     if arrangement != "REMOTE":
         return "UNKNOWN" if arrangement == "UNKNOWN" else "EXCLUDED"
@@ -767,7 +788,7 @@ def _remote_residence_status(job, state, arrangement):
             scope, re.I,
         )
         if not states:
-            if _OPEN_ONLY_RESIDENCE_CUE.search(scope):
+            if _is_residence_restriction(scope):
                 return "UNKNOWN"
             continue
         allowed_states = _stated_us_states(states["states"] or states["states_of"])
@@ -784,7 +805,7 @@ def _remote_residence_status(job, state, arrangement):
             scope, re.I,
         )
         if not states:
-            if _OPEN_ONLY_RESIDENCE_CUE.search(scope):
+            if _is_residence_restriction(scope):
                 return "UNKNOWN"
             continue
         allowed_states = _stated_us_states(states["states"] or states["states_of"])
