@@ -1,7 +1,6 @@
 """Bounded Slack incoming-webhook delivery of generic activity summaries."""
 from __future__ import annotations
 
-import logging
 import re
 import time
 
@@ -11,6 +10,7 @@ from services.discovery.sources.http_transport import SourceTransport
 from services.discovery.sources.retry_after import retry_after_seconds
 from services.notifications.configuration import read_token
 from services.notifications.contract import DeliveryResult, NotificationError, ProviderCapabilities
+from services.notifications.providers.private_http import private_webhook_http
 
 
 class _DeadlineExpired(RuntimeError):
@@ -24,24 +24,6 @@ class _Deadline:
     def __call__(self):
         if time.monotonic() >= self.ends:
             raise _DeadlineExpired()
-
-
-class _WebhookSecretLogFilter(logging.Filter):
-    """Redact the webhook URL secret from HTTPX's normal request log record."""
-
-    def __init__(self, secret):
-        super().__init__()
-        self.secret = secret
-
-    def filter(self, record):
-        try:
-            message = record.getMessage()
-        except (TypeError, ValueError):
-            return True
-        if self.secret in message:
-            record.msg = message.replace(self.secret, "[REDACTED]")
-            record.args = ()
-        return True
 
 
 class SlackProvider:
@@ -90,57 +72,53 @@ class SlackProvider:
             "Content-Type": "application/json",
             "User-Agent": "MJobs-Notifications/1.0",
         }
-        deadline = _Deadline(self.config.request_timeout)
-        transport = self.transport if self.transport is not None else SourceTransport(deadline)
-        secret_filter = _WebhookSecretLogFilter(secret)
-        httpx_logger = logging.getLogger("httpx")
-        httpx_logger.addFilter(secret_filter)
-        try:
-            with httpx.Client(
-                transport=transport, timeout=self.config.request_timeout,
-                follow_redirects=False, trust_env=False, headers=headers,
-            ) as client:
-                deadline()
-                with client.stream("POST", url, json={"text": message, "mrkdwn": False}) as response:
-                    if response.status_code == 429:
-                        wait = retry_after_seconds(
-                            response.headers.get("retry-after"), default=60, minimum=1,
-                        )
-                        return DeliveryResult("REJECTED", "NOTIFICATION_RATE_LIMITED",
-                                              retry_after=wait)
-                    if response.status_code == 401:
-                        return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
-                    if response.status_code in (400, 403, 404):
-                        return DeliveryResult("REJECTED", "NOTIFICATION_DESTINATION_REJECTED")
-                    if response.status_code != 200:
-                        return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_UNCONFIRMED")
-                    if response.headers.get("content-encoding", "").strip().lower() not in ("", "identity"):
-                        return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_ENCODING_UNSUPPORTED")
-                    content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-                    if content_type != "text/plain":
-                        return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_INVALID")
-                    body = bytearray()
-                    for chunk in response.iter_bytes(chunk_size=4096):
-                        deadline()
-                        body.extend(chunk)
-                        if len(body) > 8192:
-                            return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_TOO_LARGE")
+        with private_webhook_http():
+            deadline = _Deadline(self.config.request_timeout)
+            transport = self.transport if self.transport is not None else SourceTransport(deadline)
+            try:
+                with httpx.Client(
+                    transport=transport, timeout=self.config.request_timeout,
+                    follow_redirects=False, trust_env=False, headers=headers,
+                ) as client:
                     deadline()
-                    acknowledgement = bytes(body).strip(b" \t\r\n")
-                    if acknowledgement == b"ok":
-                        return DeliveryResult("DELIVERED", "NOTIFICATION_SERVER_ACKNOWLEDGED")
-                    if acknowledgement in {
-                        b"invalid_token", b"no_active_hooks", b"no_service", b"no_service_id",
-                        b"no_team", b"team_disabled",
-                    }:
-                        return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
-                    return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_INVALID")
-        except (httpx.ConnectError, httpx.ConnectTimeout):
-            return DeliveryResult("REJECTED", "NOTIFICATION_NOT_CONNECTED")
-        except (_DeadlineExpired, httpx.TimeoutException):
-            # The webhook may have stored the message before timeout/cancellation.
-            return DeliveryResult("UNKNOWN", "NOTIFICATION_DELIVERY_TIMEOUT")
-        except httpx.HTTPError:
-            return DeliveryResult("UNKNOWN", "NOTIFICATION_TRANSPORT_UNCERTAIN")
-        finally:
-            httpx_logger.removeFilter(secret_filter)
+                    with client.stream("POST", url, json={"text": message, "mrkdwn": False}) as response:
+                        if response.status_code == 429:
+                            wait = retry_after_seconds(
+                                response.headers.get("retry-after"), default=60, minimum=1,
+                            )
+                            return DeliveryResult("REJECTED", "NOTIFICATION_RATE_LIMITED",
+                                                  retry_after=wait)
+                        if response.status_code == 401:
+                            return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
+                        if response.status_code in (400, 403, 404):
+                            return DeliveryResult("REJECTED", "NOTIFICATION_DESTINATION_REJECTED")
+                        if response.status_code != 200:
+                            return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_UNCONFIRMED")
+                        if response.headers.get("content-encoding", "").strip().lower() not in ("", "identity"):
+                            return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_ENCODING_UNSUPPORTED")
+                        content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                        if content_type != "text/plain":
+                            return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_INVALID")
+                        body = bytearray()
+                        for chunk in response.iter_bytes(chunk_size=4096):
+                            deadline()
+                            body.extend(chunk)
+                            if len(body) > 8192:
+                                return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_TOO_LARGE")
+                        deadline()
+                        acknowledgement = bytes(body).strip(b" \t\r\n")
+                        if acknowledgement == b"ok":
+                            return DeliveryResult("DELIVERED", "NOTIFICATION_SERVER_ACKNOWLEDGED")
+                        if acknowledgement in {
+                            b"invalid_token", b"no_active_hooks", b"no_service", b"no_service_id",
+                            b"no_team", b"team_disabled",
+                        }:
+                            return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
+                        return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_INVALID")
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                return DeliveryResult("REJECTED", "NOTIFICATION_NOT_CONNECTED")
+            except (_DeadlineExpired, httpx.TimeoutException):
+                # The webhook may have stored the message before timeout/cancellation.
+                return DeliveryResult("UNKNOWN", "NOTIFICATION_DELIVERY_TIMEOUT")
+            except httpx.HTTPError:
+                return DeliveryResult("UNKNOWN", "NOTIFICATION_TRANSPORT_UNCERTAIN")
