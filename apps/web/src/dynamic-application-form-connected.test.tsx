@@ -1,7 +1,12 @@
+// @vitest-environment jsdom
+
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  type DynamicApplicationFieldsClient,
   DynamicApplicationFormConnected,
   clearDynamicApplicationFormDeviceDraft,
   loadDynamicApplicationFormDeviceDraft,
@@ -97,5 +102,32 @@ describe('connected dynamic application review scope and recovery', () => {
     />);
     expect(html).toContain('Loading current profile-scoped form fields');
     expect(html).not.toContain('submit');
+  });
+
+  it('shows a truthful review-required state without enabling answers before a fingerprint exists', async () => {
+    const client = {
+      load: vi.fn().mockResolvedValue({ profile_id: 'profile-a', application_id: 'application-a',
+        fingerprint: null, status: 'REVIEW_REQUIRED', fields: [] }),
+    } as unknown as DynamicApplicationFieldsClient;
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(<DynamicApplicationFormConnected profileId="profile-a" applicationId="application-a"
+          provider="mock-ats" client={client} />);
+      });
+
+      expect(container.textContent).toContain('Manual review is required before current dynamic fields can be loaded.');
+      expect(container.textContent).toContain('The form has no current fingerprint, so answer fields are unavailable.');
+      expect(container.textContent).toContain('No answer is enabled, sent, or submitted.');
+      expect(container.querySelector('input, textarea, select, form')).toBeNull();
+      expect(container.querySelector('[aria-label="Save reviewed answers on this device"]')).toBeNull();
+      expect(container.querySelector('button')?.textContent).toContain('Retry loading current fields');
+      expect(client.load).toHaveBeenCalledTimes(1);
+    } finally {
+      await act(async () => { root.unmount(); });
+      container.remove();
+    }
   });
 });

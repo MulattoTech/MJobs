@@ -615,6 +615,11 @@
     const synced = data.git?.published_matches_local_main;
     const syncText = synced === true ? "GitHub main synced" : synced === false
       ? "GitHub differs from local main" : "GitHub verification unavailable";
+    const checkpoint = data.checkpoint;
+    const checkpointText = !checkpoint ? "Local card checkpoint status unavailable" :
+      `Local card checkpoint ${checkpoint.current ? "CURRENT" : "STALE / REFRESH REQUIRED"} ` +
+      `for checkout ${(checkpoint.checkout_head_sha || "?").slice(0,10)} ` +
+      `(checked ${fmtTime(checkpoint.checked_at)}).`;
     const priorityHtml = (data.priorities||[]).map(areaRow).join("");
     const areaHtml = (data.areas||[]).map(areaRow).join("");
     parent.innerHTML = `
@@ -648,7 +653,7 @@
         <span class="sync-pill ${synced ? "" : "warn"}">${syncText}</span>
         Local main <code>${safe(sha)}</code> · GitHub main <code>${safe(remote)}</code> ·
         Checkout <code>${safe(checkoutBranch)}</code> at <code>${safe(checkout)}</code>.
-        Card checkpoint ${data.checkpoint_current ? "CURRENT" : "STALE / INTEGRATOR REFRESH REQUIRED"}.
+        ${safe(checkpointText)}
         ${safe(data.git?.note || "")}
       </div>
       <div class="release-details">

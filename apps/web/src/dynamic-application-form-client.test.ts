@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  createDynamicApplicationFieldsClient,
   DynamicApplicationFieldsClientError,
   parseDynamicApplicationFields,
 } from './dynamic-application-form-client';
@@ -58,5 +59,51 @@ describe('dynamic application form metadata client', () => {
     expect(() => parseDynamicApplicationFields(
       { ...scopedResponse([]), fingerprint: 'bad' }, 'profile-a', 'application-a',
     )).toThrowError(DynamicApplicationFieldsClientError);
+  });
+
+  it('accepts the scoped review-required response when no current fingerprint or fields exist', () => {
+    expect(parseDynamicApplicationFields({
+      profile_id: 'profile-a', application_id: 'application-a', fingerprint: null,
+      status: 'REVIEW_REQUIRED', fields: [],
+    }, 'profile-a', 'application-a')).toEqual({
+      profile_id: 'profile-a', application_id: 'application-a', fingerprint: null,
+      status: 'REVIEW_REQUIRED', fields: [],
+    });
+  });
+
+  it('loads the API 200 no-fingerprint review response as a non-answerable snapshot', async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      profile_id: 'profile-a', application_id: 'application-a', fingerprint: null,
+      status: 'REVIEW_REQUIRED', fields: [],
+    }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    const fields = await createDynamicApplicationFieldsClient(fetcher).load('profile-a', 'application-a');
+
+    expect(fields).toEqual({
+      profile_id: 'profile-a', application_id: 'application-a', fingerprint: null,
+      status: 'REVIEW_REQUIRED', fields: [],
+    });
+    expect(fetcher).toHaveBeenCalledWith(
+      '/profiles/profile-a/applications/application-a/dynamic-fields',
+      expect.objectContaining({ method: 'GET', cache: 'no-store' }),
+    );
+  });
+
+  it('rejects wrong scope and malformed no-fingerprint fallback combinations', () => {
+    const fallback = {
+      profile_id: 'profile-a', application_id: 'application-a', fingerprint: null,
+      status: 'REVIEW_REQUIRED', fields: [],
+    };
+    expect(() => parseDynamicApplicationFields(
+      { ...fallback, application_id: 'other-application' }, 'profile-a', 'application-a',
+    )).toThrowError(expect.objectContaining({ code: 'SCOPE_MISMATCH' }));
+    for (const malformed of [
+      { ...fallback, status: 'READY' },
+      { ...fallback, fields: [{ id: 'q', label: 'Question' }] },
+      { ...fallback, status: 'UNKNOWN' },
+      { ...fallback, optional_sections: 'invalid' },
+    ]) {
+      expect(() => parseDynamicApplicationFields(malformed, 'profile-a', 'application-a'))
+        .toThrowError(expect.objectContaining({ code: 'INVALID_RESPONSE' }));
+    }
   });
 });

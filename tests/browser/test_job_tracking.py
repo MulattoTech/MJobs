@@ -15,6 +15,7 @@ from fixtures.browser_ports import bound_browser_socket
 from packages.persistence import models as m
 from packages.persistence.store import Store, upsert
 from services.discovery.manual_capture import capture_manual_job
+from services.discovery.matching import recalculate
 from tests.integration.test_spine import PROFILE
 from cli.ui_navigation import navigate_to_tab
 
@@ -37,13 +38,14 @@ class JobTrackingBrowserTests(unittest.TestCase):
                 "request_id": "synthetic-tracking-role",
                 "title": "Systems Administrator",
                 "company": "Example Infrastructure",
-                "description": "Maintain Windows Server and Active Directory.",
+                "description": "Required skills: Python and SQL. Build and support data systems.",
                 "location": "Tulsa, OK",
                 "remote_type": "UNKNOWN",
                 "reference_url": "https://jobs.example.invalid/role/42",
                 "application_url": "https://apply.example.invalid/role/42",
                 "source_details": {"synthetic": True},
             })
+            recalculate(store, "fixture")
             job_id = captured["job"]["id"]
             with store.engine.begin() as connection:
                 upsert(connection, m.routes, {
@@ -115,6 +117,9 @@ class JobTrackingBrowserTests(unittest.TestCase):
                     expect(page.get_by_text("External submission OFF", exact=True)).to_be_visible()
                     card = page.locator(".job-card").filter(has_text="Systems Administrator")
                     expect(card).to_be_visible()
+                    score = card.locator(".score").inner_text()
+                    self.assertGreaterEqual(float(score.split("%", 1)[0]), 75)
+                    self.assertRegex(score, r"(Strong|Excellent|Exceptional)")
                     card.click()
                     detail = page.locator(".job-detail")
                     expect(detail.get_by_role("region", name="Job tracking")).to_contain_text("ACTIVE")
@@ -130,6 +135,21 @@ class JobTrackingBrowserTests(unittest.TestCase):
                     self.assertEqual(external, [])
                     detail.get_by_role("button", name="Save job", exact=True).click()
                     expect(detail.get_by_text("Current status:")).to_contain_text("SAVED")
+
+                    # Prove the saved disposition itself survives reload before any
+                    # later Hide action can replace the current status.
+                    page.reload(wait_until="domcontentloaded")
+                    card = page.locator(".job-card").filter(has_text="Systems Administrator")
+                    expect(card).to_be_visible()
+                    score = card.locator(".score").inner_text()
+                    self.assertGreaterEqual(float(score.split("%", 1)[0]), 75)
+                    self.assertRegex(score, r"(Strong|Excellent|Exceptional)")
+                    card.click()
+                    detail = page.locator(".job-detail")
+                    expect(detail.get_by_text("Current status:")).to_contain_text("SAVED")
+                    saved_history = detail.get_by_role("list", name="Job tracking history")
+                    expect(saved_history.get_by_role("listitem").filter(has_text="SAVED")).to_have_count(1)
+
                     page.get_by_label("Job note", exact=True).fill("Ask about the on-call rotation.")
                     page.get_by_role("button", name="Add note", exact=True).click()
                     expect(detail.get_by_role("list", name="Job tracking history").get_by_text(

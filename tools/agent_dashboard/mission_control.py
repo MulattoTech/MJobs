@@ -178,8 +178,9 @@ class MissionControl:
                 and dashboard.read_text(encoding="utf-8") == render_dashboard(self.root)
                 and card_current(self.root, state)
             )
+            observed_at = utc_now()
             return {
-                "available": True, "observed_at": utc_now(),
+                "available": True, "observed_at": observed_at,
                 "source": "LIVE LOCAL CANONICAL MATRICES",
                 "source_root": str(self.root.resolve()),
                 "original": original, "reference": reference,
@@ -188,6 +189,12 @@ class MissionControl:
                 "milestone": state["milestone"],
                 "release_readiness": state["release"],
                 "checkpoint_current": checkpoint_current,
+                "checkpoint": {
+                    "scope": "local_checkout",
+                    "current": checkpoint_current,
+                    "checkout_head_sha": checkout_head,
+                    "checked_at": observed_at,
+                },
                 "areas": sorted(areas, key=lambda x: (-x["accepted_percent"], x["name"])),
                 "priorities": sorted(priorities, key=lambda x: x["name"]),
                 "git": {
