@@ -229,6 +229,56 @@ def test_codex_diagnostics_are_safe_through_http_and_recover(tmp_path, result):
     assert failed.stdout.closed and healthy.stdout.closed
 
 
+@pytest.mark.parametrize("selected_provider", ["ollama", "fixture-provider", None])
+def test_opencode_model_totals_use_observed_provider_without_cross_provider_mixing(tmp_path, selected_provider):
+    db = tmp_path / ".local/share/opencode/opencode.db"
+    db.parent.mkdir(parents=True)
+    now = int(time.time() * 1000)
+    with sqlite3.connect(db) as con:
+        con.executescript("""
+            CREATE TABLE session (id TEXT, title TEXT, time_created INT, time_updated INT, directory TEXT);
+            CREATE TABLE message (session_id TEXT, time_created INT, data TEXT);
+            CREATE TABLE part (session_id TEXT, data TEXT);
+        """)
+        for sid, directory, updated in (
+            ("current", tmp_path.as_posix(), now),
+            ("history", (tmp_path / "other-fixture").as_posix(), now - 100),
+            ("old", (tmp_path / "older-fixture").as_posix(), now - 100_000_000),
+        ):
+            con.execute("INSERT INTO session VALUES (?, ?, ?, ?, ?)",
+                        (sid, "synthetic", updated - 2000, updated, directory))
+
+        def add(sid, provider, model, tokens, created):
+            payload = {"role": "assistant", "modelID": model,
+                       "tokens": {"input": tokens, "output": 1},
+                       "time": {"created": created, "completed": created + 1}}
+            if provider is not None:
+                payload["providerID"] = provider
+            con.execute("INSERT INTO message VALUES (?, ?, ?)",
+                        (sid, created, json.dumps(payload)))
+
+        add("current", selected_provider, "same-model", 12, now - 10)
+        add("history", "ollama", "same-model", 100, now - 100)
+        add("history", "fixture-provider", "same-model", 200, now - 100)
+        add("history", "fixture-provider", "different-model", 800, now - 100)
+        add("old", "fixture-provider", "same-model", 30, now - 100_000_000)
+
+    with patch("tools.agent_dashboard.observability.Path.home", return_value=tmp_path):
+        result = opencode_usage_snapshot(tmp_path)
+
+    assert result["available"] is True
+    assert result["current_session"]["input_tokens"] == 12
+    assert result["current_session"]["provider_id"] == selected_provider
+    assert result["worktree"]["input_tokens"] == 12
+    expected = {"ollama": (112, 112, 2, 2),
+                "fixture-provider": (242, 212, 3, 2),
+                None: (0, 0, 0, 0)}[selected_provider]
+    assert result["model_all_time"]["input_tokens"] == expected[0]
+    assert result["model_24h"]["input_tokens"] == expected[1]
+    assert result["model_all_time"]["session_count"] == expected[2]
+    assert result["model_24h"]["session_count"] == expected[3]
+
+
 def test_opencode_database_diagnostics_are_safe_and_recover(tmp_path):
     subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
     db = tmp_path / ".local/share/opencode/opencode.db"
