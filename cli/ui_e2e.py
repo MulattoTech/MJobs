@@ -1105,6 +1105,10 @@ def assert_onboarding_fact_revision(before, after, fact_id, **changes):
 
 def _onboarding_preflight(base_url):
     validate_onboarding_target(base_url)
+    # The seven-domain persistence proof requires an existing, readable
+    # configuration file, including the admitted recovery dotenv if selected.
+    # Fail before connected I/O; do not create or disclose configuration.
+    persistence.configuration_env_sha256(persistence.ROOT, os.environ)
     with httpx.Client(base_url=base_url, timeout=5, trust_env=False) as client:
         settings = client.get("/settings")
         settings.raise_for_status()

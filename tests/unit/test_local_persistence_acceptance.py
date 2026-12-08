@@ -325,3 +325,31 @@ def test_configuration_digest_binds_guard_recovery_dotenv(tmp_path, monkeypatch,
     with pytest.raises(ValueError, match="admitted recovery dotenv") as error:
         configuration_env_sha256(tmp_path, env)
     assert "synthetic marker" not in str(error.value) and token not in str(error.value)
+
+def test_missing_configuration_refuses_before_connected_browser_io(tmp_path, monkeypatch):
+    from cli import local_persistence_acceptance as persistence
+    from cli import ui_e2e
+    monkeypatch.setattr(persistence, "ROOT", tmp_path)
+    monkeypatch.setattr(ui_e2e.os, "environ", {})
+    def unexpected_client(**kwargs):
+        raise AssertionError("Preflight must not contact the API without local configuration")
+    monkeypatch.setattr(ui_e2e.httpx, "Client", unexpected_client)
+    with pytest.raises(FileNotFoundError):
+        ui_e2e._onboarding_preflight("http://127.0.0.1:19756")
+    assert list(tmp_path.iterdir()) == []
+    (tmp_path / ".env").write_bytes(b"SYNTHETIC_TEST_ONLY=1\\n")
+    assert persistence.configuration_env_sha256(tmp_path, {}) == hashlib.sha256(
+        b"SYNTHETIC_TEST_ONLY=1\\n").hexdigest()
+
+
+def test_malformed_recovery_configuration_refuses_before_connected_browser_io(tmp_path, monkeypatch):
+    from cli import local_persistence_acceptance as persistence
+    from cli import ui_e2e
+    monkeypatch.setattr(persistence, "ROOT", tmp_path)
+    monkeypatch.setattr(ui_e2e.os, "environ", {"COMPOSE_ENV_FILES": str(tmp_path / "foreign.env")})
+    def unexpected_client(**kwargs):
+        raise AssertionError("Preflight must not contact the API with invalid recovery admission")
+    monkeypatch.setattr(ui_e2e.httpx, "Client", unexpected_client)
+    with pytest.raises(ValueError, match="admitted recovery dotenv"):
+        ui_e2e._onboarding_preflight("http://127.0.0.1:19756")
+    assert list(tmp_path.iterdir()) == []
