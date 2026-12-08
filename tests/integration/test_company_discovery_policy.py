@@ -919,7 +919,7 @@ class CompanyDiscoveryPolicyPostgresTests(CompanyDiscoveryPolicyTests):
         with self.store.engine.connect() as connection:
             self.assertFalse(connection.execute(select(m.search_profiles.c.id).where(
                 m.search_profiles.c.id == "all-source-monitoring",
-                m.search_profiles.c.enabled.is_(True)).first()))
+                m.search_profiles.c.enabled.is_(True))).first())
 
     def test_profile_update_after_validation_waits_for_renewal_commit(self):
         self.collect()
