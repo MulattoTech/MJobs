@@ -205,6 +205,36 @@ class AnswerExportSensitiveBoundaryTests(unittest.TestCase):
              "Do you have 5+ years of Python experience and have you been treated for asthma?"),
             ("Which medical software do you use to track your migraine patients?",
              "Which medical software do you use to track your migraines during the day?"),
+            ("Which medical software do you use to manage patient care plans?",
+             "Which medical software do you use to manage your chronic pain?"),
+            ("Which medical software do you use to track your clinic registry?",
+             "Which medical software do you use to track your fatigue after work?"),
+            ("Which medical software do you use to monitor patient records?",
+             "Which medical software do you use to monitor patient records and your recovery?"),
+            ("Which medical software do you use to document patient outcomes?",
+             "Which medical software do you use to document patient outcomes alongside personal recovery?"),
+            ("Which medical software have you used in clinical practice?",
+             "Which medical software have you used to record symptoms you experience?"),
+            ("Have you used medical software in your role?",
+             "Have you used medical software to manage a condition you experience?"),
+            ("Which medical software do you use to monitor patient symptoms?",
+             "Which medical software do you use to monitor your clinical symptoms?"),
+            ("Which medical software do you use to manage clinical workflows?",
+             "Which medical software do you use to manage clinical symptoms?"),
+            ("Which medical software do you use to monitor clinic records?",
+             "Which medical software do you use to monitor your clinical records?"),
+            ("Which medical software do you use to monitor patient records?",
+             "Which medical software do you use to monitor your patient records?"),
+            ("Which medical software do you use to track patient outcomes?",
+             "Which medical software do you use to track your clinical depression?"),
+            ("Which medical software do you use to record clinical documentation?",
+             "Which medical software do you use to record your clinical history?"),
+            ("Which medical software do you use to document patient records?",
+             "Which medical software do you use to document your patient history?"),
+            ("Which medical software do you use to manage your clinic registry?",
+             "Which medical software do you use to manage your patient portal?"),
+            ("Which medical software do you use to manage patient care plans?",
+             "Which medical software do you use to manage patient portal access?"),
         )
         for index, (ordinary, personal) in enumerate(pairs):
             ordinary_id, personal_id = f"ordinary-{index}", f"personal-{index}"
@@ -220,6 +250,7 @@ class AnswerExportSensitiveBoundaryTests(unittest.TestCase):
                 self.assertEqual(blocked.status_code, 422, blocked.text)
                 self.assertEqual(blocked.json()["detail"]["code"], "ANSWER_MATCH_SENSITIVE_QUESTION")
                 self.assertNotIn("SYNTHETIC_SAVED_ANSWER", blocked.text)
+                self.assertEqual(self._snapshot(), before)
 
             for question, answer_id in ((personal, personal_id), (ordinary, personal_id), (personal, ordinary_id)):
                 with self.subTest(route="export", question=question, answer_id=answer_id):
@@ -227,8 +258,7 @@ class AnswerExportSensitiveBoundaryTests(unittest.TestCase):
                     self.assertEqual(exported.status_code, 422, exported.text)
                     self.assertIn("Sensitive or legal questions require", exported.json()["detail"])
                     self.assertNotIn("SYNTHETIC_SAVED_ANSWER", exported.text)
-            with self.subTest(question=personal, durable_state="unchanged"):
-                self.assertEqual(self._snapshot(), before)
+                    self.assertEqual(self._snapshot(), before)
             with self.subTest(route="approved export", question=ordinary):
                 allowed = self._export(ordinary, "SYNTHETIC_SAVED_ANSWER", ordinary_id)
                 self.assertEqual(allowed.status_code, 201, allowed.text)
