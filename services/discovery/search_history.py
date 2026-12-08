@@ -253,9 +253,17 @@ def record_search_history(store, value: dict, *, connection=None) -> dict:
 
     if existing is None:
         raise RuntimeError("SEARCH_HISTORY_WRITE_UNCONFIRMED")
-    if existing["action"] != action or existing["payload"] != run:
-        raise ValueError("SEARCH_HISTORY_RUN_CONFLICT")
-    return run
+    if existing["action"] == action:
+        if existing["payload"] == run:
+            return run
+        # Older receipts had no saved-search label. An otherwise identical replay
+        # returns that receipt unchanged; it must not backfill audit attribution.
+        if ("search_profile_id" in run and isinstance(existing["payload"], dict)
+                and "search_profile_id" not in existing["payload"]):
+            unlabeled = {key: item for key, item in run.items() if key != "search_profile_id"}
+            if existing["payload"] == unlabeled:
+                return dict(existing["payload"])
+    raise ValueError("SEARCH_HISTORY_RUN_CONFLICT")
 
 
 def _cursor_scope(profile_id: str, search_scope: str | None) -> str:
@@ -270,7 +278,9 @@ def _encode_cursor(profile_id: str, timestamp: str, event_id: str, search_scope:
     return base64.urlsafe_b64encode(value).decode("ascii").rstrip("=")
 
 
-def _decode_cursor(value: Any, profile_id: str, search_scope: str | None) -> tuple[str, str]:
+def _decode_cursor(
+    value: Any, profile_id: str, search_scope: str | None, *, search_profile_id: str | None = None,
+) -> tuple[str, str]:
     if not isinstance(value, str) or not 1 <= len(value) <= MAX_SEARCH_HISTORY_CURSOR_LENGTH:
         raise ValueError("SEARCH_HISTORY_CURSOR_INVALID")
     try:
@@ -283,8 +293,13 @@ def _decode_cursor(value: Any, profile_id: str, search_scope: str | None) -> tup
         legacy_binding = {"profile_id": profile_id}
         if search_scope is not None:
             legacy_binding["search_scope"] = search_scope
+        accepted_bindings = [{"scope": _cursor_scope(profile_id, search_scope)}, legacy_binding]
+        if search_profile_id is not None:
+            # Historical scoped cursors hashed the exact raw ID, before the
+            # current prehash. The same owner/action/search anchor is still required.
+            accepted_bindings.append({"scope": _cursor_scope(profile_id, search_profile_id)})
         binding = {key: item for key, item in cursor.items() if key not in fields}
-        if (binding not in ({"scope": _cursor_scope(profile_id, search_scope)}, legacy_binding)
+        if (binding not in accepted_bindings
                 or not isinstance(cursor["timestamp"], str)
                 or not isinstance(cursor["id"], str)
                 or not _CURSOR_ID_PATTERN.fullmatch(cursor["id"])):
@@ -326,7 +341,9 @@ def list_search_history(
         )
     anchor_statement = None
     if cursor is not None:
-        timestamp, event_id = _decode_cursor(cursor, profile_id, search_scope)
+        timestamp, event_id = _decode_cursor(
+            cursor, profile_id, search_scope, search_profile_id=search_profile_id,
+        )
         if search_profile_id is not None:
             # A scoped continuation must name a still-existing receipt in the
             # same owner, action and saved-search scope, not just a boundary.
