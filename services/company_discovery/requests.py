@@ -104,6 +104,111 @@ def _origin(connection, company_id):
     return website, [dict(domain_id=chosen['id'], domain=chosen['domain'], sha256=checksum)]
 
 
+def _lock_broad_search_profile_witness(connection, eligible_profiles, candidate_profile_ids):
+    for profile_row_id in candidate_profile_ids:
+        profile_query = select(m.search_profiles).where(
+            m.search_profiles.c.id == profile_row_id)
+        if connection.dialect.name == 'postgresql':
+            # Profile writers take the parent career-profile lock before this
+            # row. Never wait while holding source/monitor locks; a busy row is
+            # not safe authority for suppressing discovery.
+            profile_query = profile_query.with_for_update(read=True, skip_locked=True)
+        profile_row = connection.execute(profile_query).mappings().one_or_none()
+        if (profile_row is not None and profile_row['profile_id'] in eligible_profiles
+                and profile_row['enabled'] and not profile_row['source_ids']):
+            return True
+    return False
+
+
+def _has_healthy_direct_source(connection, company_id, website, *, exclude_source_id=None):
+    """Check this company's verified-origin source against current monitor authority."""
+    from services.company_discovery.monitoring import _profiles, _validate, supported_source
+
+    employer = urlsplit(website)
+    query = select(m.company_sources).where(
+        m.company_sources.c.company_id == company_id,
+        m.company_sources.c.enabled.is_(True),
+        m.company_sources.c.last_success.is_not(None),
+        m.company_sources.c.last_success != '',
+    ).order_by(m.company_sources.c.id)
+    candidates = []
+    for row in connection.execute(query).mappings():
+        source = dict(row)
+        if (source['id'] == exclude_source_id or not supported_source(source)):
+            continue
+        try:
+            source_origin = urlsplit(source['endpoint'])
+        except (TypeError, ValueError):
+            continue
+        if (source_origin.scheme, source_origin.netloc) == (employer.scheme, employer.netloc):
+            candidates.append(source)
+    if not candidates:
+        return False
+
+    # Source writers and monitoring writers both lock source rows before monitor
+    # rows. Skip busy PostgreSQL rows rather than suppressing intake from a stale
+    # pre-lock observation; SQLite keeps the caller's transaction snapshot.
+    if connection.dialect.name == 'postgresql':
+        source_ids = [source['id'] for source in candidates]
+        locked_query = select(m.company_sources).where(
+            m.company_sources.c.id.in_(source_ids)).order_by(m.company_sources.c.id).with_for_update(
+                skip_locked=True)
+        candidates = [dict(row) for row in connection.execute(locked_query).mappings()]
+    if not candidates:
+        return False
+
+    # _profiles is the shared authority predicate: profile IDs with at least
+    # one enabled, source-unscoped search. Its result is only a candidate scan;
+    # lock and revalidate a concrete row before relying on that authority.
+    eligible_profiles = set(_profiles(connection))
+    if not eligible_profiles:
+        return False
+    profile_rows = connection.execute(select(m.search_profiles).where(
+        m.search_profiles.c.profile_id.in_(sorted(eligible_profiles))
+    ).order_by(m.search_profiles.c.id)).mappings()
+    candidate_profile_ids = [row['id'] for row in profile_rows
+                             if row['enabled'] and not row['source_ids']]
+    if not candidate_profile_ids:
+        return False
+
+    eligible_states = {'IDLE', 'SCHEDULED', 'HEALTHY'}
+    for source in candidates:
+        if (source['company_id'] != company_id or source['id'] == exclude_source_id
+                or not source['enabled'] or not source['last_success']
+                or not supported_source(source)):
+            continue
+        try:
+            source_origin = urlsplit(source['endpoint'])
+        except (TypeError, ValueError):
+            continue
+        if (source_origin.scheme, source_origin.netloc) != (employer.scheme, employer.netloc):
+            continue
+        monitor_query = select(m.company_source_monitoring).where(
+            m.company_source_monitoring.c.source_id == source['id'])
+        if connection.dialect.name == 'postgresql':
+            monitor_query = monitor_query.with_for_update(skip_locked=True)
+        monitor_row = connection.execute(monitor_query).mappings().one_or_none()
+        if (monitor_row is None or not monitor_row['enabled']
+                or monitor_row['status'] not in eligible_states):
+            continue
+        # Domain ownership and monitoring authority may have changed since the
+        # initial candidate scan; re-read them while both rows remain locked.
+        current_website, _ = _origin(connection, company_id)
+        if current_website != website:
+            continue
+        try:
+            _validate(connection, source, dict(monitor_row))
+        except (ValueError, PublicFetchError):
+            continue
+        # Profile rows are the last authority in the source -> monitor ->
+        # search-profile order. Do not lock them unless this source and monitor
+        # already validate as current suppression authority.
+        if _lock_broad_search_profile_witness(
+                connection, eligible_profiles, candidate_profile_ids):
+            return True
+    return False
+
+
 def _source_snapshot_digest(request):
     return hashlib.sha256(json.dumps(request['source_snapshot'], sort_keys=True,
         ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
@@ -811,6 +916,7 @@ def record_discovery_request(connection, job_id, profile=None, *, is_new_company
         m.posting_value_candidates.c.id == selected)).mappings().one()
     source = connection.execute(select(m.company_sources).where(
         m.company_sources.c.id == candidate['company_source_id'])).mappings().one()
+    request_id = identity('company-discovery-request', job['company_id'], source['id'])
     website, _ = _origin(connection, job['company_id'])
     if website and source['enabled'] and source['last_success']:
         endpoint = urlsplit(source['endpoint'])
@@ -819,6 +925,14 @@ def record_discovery_request(connection, job_id, profile=None, *, is_new_company
             # This exact employer origin already supplies successful direct reads.
             # Shared ATS board origins deliberately do not satisfy this check.
             return None
+    existing_request = connection.execute(select(m.company_discovery_requests.c.id).where(
+        m.company_discovery_requests.c.id == request_id)).scalar_one_or_none()
+    if (not fixture and website and explicit_reason is None and existing_request is None
+            and _has_healthy_direct_source(connection, job['company_id'], website,
+                                           exclude_source_id=source['id'])):
+        # A distinct direct source satisfies automatic discovery. Existing
+        # intents and explicit preferences retain their review/recovery path.
+        return None
     score = None
     if profile:
         score = connection.execute(select(m.matches.c.score).where(m.matches.c.job_id == job_id,
@@ -859,7 +973,6 @@ def record_discovery_request(connection, job_id, profile=None, *, is_new_company
             profile_id=profile['id'] if profile else None,
             profile_version=profile['version'] if profile else None)):
         return None
-    request_id = identity('company-discovery-request', job['company_id'], source['id'])
     timestamp = now()
     if profile and connection.execute(select(m.company_discovery_requests.c.id).where(
             m.company_discovery_requests.c.id == request_id)).scalar_one_or_none() is None:

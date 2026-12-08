@@ -7,6 +7,7 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 from pydantic import ValidationError
@@ -93,6 +94,37 @@ class CompanyDiscoveryPolicyTests(unittest.TestCase):
             self.store, source or self.source, "fixture",
             transport=httpx.MockTransport(response),
         )
+
+    def monitored_direct_source(self, company_id, domain):
+        from services.company_discovery.domains import record_company_domain
+        from services.company_discovery.monitoring import configure_monitoring, source_version
+        from services.company_discovery.sources import upsert_company_job_source
+        from services.discovery.search_profiles import save_search_profile
+
+        save_search_profile(self.store, dict(
+            id="all-source-monitoring", profile_id="fixture", name="All sources", source_ids=[]))
+        record_company_domain(self.store, company_id, domain,
+            "VERIFIED_EXISTING_DOMAIN", ["Synthetic reviewed evidence"])
+        source = upsert_company_job_source(
+            self.store, company_id=company_id, provider="rss", tenant_identifier=company_id,
+            career_url=f"https://{domain}/careers", feed_url=f"https://{domain}/feed",
+            collection_strategy="RSS", enabled=True, discovered_automatically=True,
+            confidence=0.9, last_success="2026-11-24T12:00:00+00:00")
+        monitor = configure_monitoring(self.store, source["id"], source_version(source), 0, 3600)
+        return source, monitor
+
+    def assert_fresh_priority_request_admitted(self, job_id, company_source_id):
+        with self.store.engine.begin() as connection:
+            request_id = record_discovery_request(
+                connection, job_id, self.store.profile("fixture"), is_new_company=False,
+            )
+            self.assertIsNotNone(request_id)
+            request = dict(connection.execute(select(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == request_id)).mappings().one())
+            self.assertIn("HIGH_MATCH_JOB", request["reasons"])
+            self.assertEqual(request["company_source_id"], company_source_id)
+            connection.execute(delete(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == request_id))
 
     def test_parked_intent_rebinds_to_current_version_of_same_profile(self):
         self.collect()
@@ -338,6 +370,276 @@ class CompanyDiscoveryPolicyTests(unittest.TestCase):
         self.assertEqual(operation["params"]["dispatch_priority"], "HIGH")
         self.assertEqual(operation["params"]["fetch_mode"], "PUBLIC_HTTPS")
 
+    def test_priority_request_requires_missing_direct_employer_source(self):
+        self.save_profile(minimum_match_for_discovery=70, priority_match_for_discovery=90)
+        self.collect()
+        with self.store.engine.begin() as connection:
+            request = dict(connection.execute(select(m.company_discovery_requests)).mappings().one())
+            job_id = request["trigger_job_id"]
+            company_id = request["company_id"]
+            aggregator_source = dict(connection.execute(select(m.company_sources).where(
+                m.company_sources.c.id == request["company_source_id"])).mappings().one())
+            connection.execute(delete(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == request["id"]))
+            connection.execute(update(m.matches).where(
+                m.matches.c.job_id == job_id,
+                m.matches.c.profile_id == "fixture",
+            ).values(score=90))
+            queued_id = record_discovery_request(
+                connection, job_id, self.store.profile("fixture"), is_new_company=False,
+            )
+            queued = dict(connection.execute(select(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == queued_id)).mappings().one())
+        self.assertIn("HIGH_MATCH_JOB", queued["reasons"])
+
+        direct_source, monitor = self.monitored_direct_source(company_id, "employer.example")
+        self.assertEqual(monitor["status"], "IDLE")
+        self.assertTrue(monitor["enabled"])
+        self.assertEqual(direct_source["company_id"], company_id)
+        with self.store.engine.begin() as connection:
+            retained_aggregator = dict(connection.execute(select(m.company_sources).where(
+                m.company_sources.c.id == request["company_source_id"])).mappings().one())
+            self.assertEqual(retained_aggregator, aggregator_source)
+            connection.execute(update(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == queued_id).values(state="DISMISSED"))
+            retained_request = record_discovery_request(
+                connection, job_id, self.store.profile("fixture"), is_new_company=False,
+            )
+            self.assertEqual(retained_request, queued_id)
+            self.assertEqual(connection.execute(select(m.company_discovery_requests.c.state).where(
+                m.company_discovery_requests.c.id == queued_id)).scalar_one(), "DISMISSED")
+            connection.execute(delete(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == queued_id))
+            from services.company_discovery.requests import record_discovery_requests
+            record_discovery_requests(connection, [job_id], self.store.profile("fixture"))
+        self.assertEqual(self.store.count("company_discovery_requests"), 0)
+        for status in ("IDLE", "SCHEDULED", "HEALTHY"):
+            with self.subTest(monitor_status=status), self.store.engine.begin() as connection:
+                connection.execute(update(m.company_source_monitoring).where(
+                    m.company_source_monitoring.c.source_id == direct_source["id"])
+                    .values(status=status))
+                suppressed = record_discovery_request(
+                    connection, job_id, self.store.profile("fixture"), is_new_company=False,
+                )
+                self.assertIsNone(suppressed)
+        with self.store.engine.begin() as connection:
+            manual_request_id = record_discovery_request(
+                connection, job_id, self.store.profile("fixture"),
+                explicit_reason="USER_PREFERRED_COMPANY",
+            )
+            manual_request = dict(connection.execute(select(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == manual_request_id)).mappings().one())
+        self.assertIn("USER_PREFERRED_COMPANY", manual_request["reasons"])
+        self.assertEqual(manual_request["company_source_id"], request["company_source_id"])
+
+    def test_shared_ats_and_foreign_company_sources_do_not_suppress_priority_discovery(self):
+        self.save_profile(minimum_match_for_discovery=70, priority_match_for_discovery=90)
+        self.collect()
+        with self.store.engine.begin() as connection:
+            request = dict(connection.execute(select(m.company_discovery_requests)).mappings().one())
+            job_id = request["trigger_job_id"]
+            company_id = request["company_id"]
+            selected_source = dict(connection.execute(select(m.company_sources).where(
+                m.company_sources.c.id == request["company_source_id"])).mappings().one())
+            connection.execute(delete(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == request["id"]))
+            connection.execute(update(m.matches).where(
+                m.matches.c.job_id == job_id,
+                m.matches.c.profile_id == "fixture",
+            ).values(score=90))
+        self.assertIn(urlsplit(selected_source["endpoint"]).hostname, {
+            "boards-api.greenhouse.io", "boards.greenhouse.io", "job-boards.greenhouse.io",
+        })
+        from services.company_discovery.domains import record_company_domain
+        record_company_domain(self.store, company_id, "employer.example",
+            "VERIFIED_EXISTING_DOMAIN", ["Synthetic reviewed evidence"])
+        with self.store.engine.begin() as connection:
+            connection.execute(m.companies.insert().values(
+                id="policy-other-company", name="Other Synthetic Employer", domain=""))
+            connection.execute(m.company_sources.insert().values(
+                id="policy-other-company-direct-source", company_id="policy-other-company",
+                provider="rss", tenant="foreign-origin", endpoint="https://employer.example/feed",
+                career_url="https://employer.example/careers", discovered_automatically=True,
+                collection_strategy="RSS", confidence=0.9, enabled=True,
+                last_success="2026-11-24T12:00:00+00:00"))
+            connection.execute(m.company_sources.insert().values(
+                id="policy-subdomain-source", company_id=company_id,
+                provider="rss", tenant="subdomain-origin",
+                endpoint="https://jobs.employer.example/feed",
+                career_url="https://jobs.employer.example/careers",
+                discovered_automatically=True, collection_strategy="RSS", confidence=0.9,
+                enabled=True, last_success="2026-11-24T12:00:00+00:00"))
+            request_id = record_discovery_request(
+                connection, job_id, self.store.profile("fixture"), is_new_company=False,
+            )
+            created = dict(connection.execute(select(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == request_id)).mappings().one())
+        self.assertIsNotNone(request_id)
+        self.assertIn("HIGH_MATCH_JOB", created["reasons"])
+        self.assertEqual(created["company_source_id"], selected_source["id"])
+
+    def test_direct_source_needs_enabled_eligible_current_monitor_and_broad_profile(self):
+        self.save_profile(minimum_match_for_discovery=70, priority_match_for_discovery=90)
+        self.collect()
+        with self.store.engine.begin() as connection:
+            request = dict(connection.execute(select(m.company_discovery_requests)).mappings().one())
+            job_id = request["trigger_job_id"]
+            company_id = request["company_id"]
+            aggregator_source_id = request["company_source_id"]
+            connection.execute(delete(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == request["id"]))
+            connection.execute(update(m.matches).where(
+                m.matches.c.job_id == job_id,
+                m.matches.c.profile_id == "fixture",
+            ).values(score=90))
+        direct_source, monitor = self.monitored_direct_source(company_id, "monitor-employer.example")
+
+        # A source toggle uses source then monitor order and makes the monitor blocked.
+        from services.company_discovery.sources import set_company_source_enabled
+        set_company_source_enabled(self.store, direct_source["id"], enabled=False)
+        self.assert_fresh_priority_request_admitted(job_id, aggregator_source_id)
+        set_company_source_enabled(self.store, direct_source["id"], enabled=True)
+
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.company_sources).where(
+                m.company_sources.c.id == direct_source["id"]).values(last_success=None))
+        self.assert_fresh_priority_request_admitted(job_id, aggregator_source_id)
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.company_sources).where(
+                m.company_sources.c.id == direct_source["id"]).values(
+                    last_success="2026-11-24T12:00:00+00:00"))
+
+        # A legacy enabled/successful row without current monitoring authority is insufficient.
+        with self.store.engine.begin() as connection:
+            connection.execute(delete(m.company_source_monitoring).where(
+                m.company_source_monitoring.c.source_id == direct_source["id"]))
+        self.assert_fresh_priority_request_admitted(job_id, aggregator_source_id)
+        from services.company_discovery.monitoring import configure_monitoring, source_version
+        configure_monitoring(self.store, direct_source["id"], source_version(direct_source), 0, 3600)
+
+        # A stale monitoring snapshot cannot authorize suppression.
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.company_sources).where(
+                m.company_sources.c.id == direct_source["id"]).values(
+                    career_url="https://monitor-employer.example/careers/stale"))
+        self.assert_fresh_priority_request_admitted(job_id, aggregator_source_id)
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.company_sources).where(
+                m.company_sources.c.id == direct_source["id"]).values(
+                    career_url="https://monitor-employer.example/careers"))
+
+        # A non-eligible terminal monitor must not suppress fresh intake.
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.company_source_monitoring).where(
+                m.company_source_monitoring.c.source_id == direct_source["id"])
+                .values(status="REDISCOVERY_REQUIRED"))
+        self.assert_fresh_priority_request_admitted(job_id, aggregator_source_id)
+
+        # Disabled monitoring is not current authority, even if the source is enabled.
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.company_source_monitoring).where(
+                m.company_source_monitoring.c.source_id == direct_source["id"])
+                .values(enabled=False, status="IDLE"))
+        self.assert_fresh_priority_request_admitted(job_id, aggregator_source_id)
+
+        # Broad enabled-profile scope is required for recurring source coverage.
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.company_source_monitoring).where(
+                m.company_source_monitoring.c.source_id == direct_source["id"])
+                .values(enabled=True, status="IDLE"))
+            connection.execute(update(m.search_profiles).where(
+                m.search_profiles.c.profile_id == "fixture").values(enabled=False))
+        self.assert_fresh_priority_request_admitted(job_id, aggregator_source_id)
+
+        # A changed source snapshot cannot rely on the old monitor authorization.
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.search_profiles).where(
+                m.search_profiles.c.profile_id == "fixture").values(enabled=True))
+            connection.execute(update(m.company_sources).where(
+                m.company_sources.c.id == direct_source["id"]).values(
+                    career_url="https://monitor-employer.example/careers/changed"))
+        self.assert_fresh_priority_request_admitted(job_id, aggregator_source_id)
+
+    def test_profile_narrowed_after_authority_scan_does_not_suppress_intake(self):
+        from unittest.mock import patch
+        from services.company_discovery.monitoring import _profiles
+
+        self.save_profile(minimum_match_for_discovery=70, priority_match_for_discovery=90)
+        self.collect()
+        with self.store.engine.begin() as connection:
+            request = dict(connection.execute(select(m.company_discovery_requests)).mappings().one())
+            job_id = request["trigger_job_id"]
+            company_id = request["company_id"]
+            aggregator_source_id = request["company_source_id"]
+            connection.execute(delete(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == request["id"]))
+            connection.execute(update(m.matches).where(
+                m.matches.c.job_id == job_id,
+                m.matches.c.profile_id == "fixture",
+            ).values(score=90))
+        self.monitored_direct_source(company_id, "profile-race.example")
+
+        def stale_profile_scan(connection):
+            eligible = _profiles(connection)
+            connection.execute(update(m.search_profiles).where(
+                m.search_profiles.c.id == "all-source-monitoring").values(enabled=False))
+            return eligible
+
+        with patch("services.company_discovery.monitoring._profiles",
+                   side_effect=stale_profile_scan):
+            self.assert_fresh_priority_request_admitted(job_id, aggregator_source_id)
+        self.assertEqual(self.store.count("company_discovery_requests"), 0)
+
+    def test_invalid_monitor_authority_does_not_lock_search_profile(self):
+        from unittest.mock import patch
+
+        self.save_profile(minimum_match_for_discovery=70, priority_match_for_discovery=90)
+        self.collect()
+        with self.store.engine.begin() as connection:
+            request = dict(connection.execute(select(m.company_discovery_requests)).mappings().one())
+            job_id = request["trigger_job_id"]
+            company_id = request["company_id"]
+            aggregator_source_id = request["company_source_id"]
+            connection.execute(delete(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == request["id"]))
+            connection.execute(update(m.matches).where(
+                m.matches.c.job_id == job_id,
+                m.matches.c.profile_id == "fixture",
+            ).values(score=90))
+        direct_source, _ = self.monitored_direct_source(company_id, "invalid-monitor.example")
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.company_sources).where(
+                m.company_sources.c.id == direct_source["id"]).values(
+                    career_url="https://invalid-monitor.example/careers/stale"))
+
+        with patch("services.company_discovery.requests._lock_broad_search_profile_witness",
+                   side_effect=AssertionError("Invalid monitor authority must not lock profiles")) as witness:
+            self.assert_fresh_priority_request_admitted(job_id, aggregator_source_id)
+        witness.assert_not_called()
+
+    def test_fixture_intake_does_not_use_personal_monitor_suppression(self):
+        from unittest.mock import patch
+
+        self.save_profile(minimum_match_for_discovery=70, priority_match_for_discovery=90)
+        self.collect()
+        with self.store.engine.begin() as connection:
+            request = dict(connection.execute(select(m.company_discovery_requests)).mappings().one())
+            job_id = request["trigger_job_id"]
+            connection.execute(delete(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == request["id"]))
+            connection.execute(update(m.matches).where(
+                m.matches.c.job_id == job_id,
+                m.matches.c.profile_id == "fixture",
+            ).values(score=90))
+        with patch("services.company_discovery.requests._fixture", return_value=True), \
+             patch("services.company_discovery.requests._has_healthy_direct_source",
+                   side_effect=AssertionError("FIXTURE intake must retain its native path")) as gate:
+            with self.store.engine.begin() as connection:
+                record_discovery_request(
+                    connection, job_id, self.store.profile("fixture"), is_new_company=False,
+                )
+        gate.assert_not_called()
+
     def test_outbox_dispatches_high_priority_work_before_older_normal_work(self):
         with self.store.engine.begin() as connection:
             connection.execute(m.operations.insert(), [
@@ -574,6 +876,50 @@ class CompanyDiscoveryPolicyPostgresTests(CompanyDiscoveryPolicyTests):
     )
     _new_store = _Fixture._new_store
     _drop_schema = _Fixture._drop_schema
+
+    def test_locked_search_profile_does_not_suppress_priority_intake(self):
+        self.save_profile(minimum_match_for_discovery=70, priority_match_for_discovery=90)
+        self.collect()
+        with self.store.engine.begin() as connection:
+            request = dict(connection.execute(select(m.company_discovery_requests)).mappings().one())
+            job_id = request["trigger_job_id"]
+            company_id = request["company_id"]
+            aggregator_source_id = request["company_source_id"]
+            connection.execute(delete(m.company_discovery_requests).where(
+                m.company_discovery_requests.c.id == request["id"]))
+            connection.execute(update(m.matches).where(
+                m.matches.c.job_id == job_id,
+                m.matches.c.profile_id == "fixture",
+            ).values(score=90))
+        self.monitored_direct_source(company_id, "profile-lock.example")
+
+        # Hold an uncommitted profile narrowing on a separate connection. The
+        # intake scan sees the prior broad row, but its authority lock must
+        # skip this busy row and admit the automatic request without waiting.
+        blocker = self.store.engine.connect()
+        blocker_transaction = blocker.begin()
+        try:
+            blocker.execute(update(m.search_profiles).where(
+                m.search_profiles.c.id == "all-source-monitoring").values(enabled=False))
+            with self.store.engine.begin() as connection:
+                connection.exec_driver_sql("SET LOCAL lock_timeout = '1500ms'")
+                request_id = record_discovery_request(
+                    connection, job_id, self.store.profile("fixture"), is_new_company=False,
+                )
+                self.assertIsNotNone(request_id)
+                created = dict(connection.execute(select(m.company_discovery_requests).where(
+                    m.company_discovery_requests.c.id == request_id)).mappings().one())
+                self.assertIn("HIGH_MATCH_JOB", created["reasons"])
+                self.assertEqual(created["company_source_id"], aggregator_source_id)
+            blocker_transaction.commit()
+        finally:
+            if blocker_transaction.is_active:
+                blocker_transaction.rollback()
+            blocker.close()
+        with self.store.engine.connect() as connection:
+            self.assertFalse(connection.execute(select(m.search_profiles.c.id).where(
+                m.search_profiles.c.id == "all-source-monitoring",
+                m.search_profiles.c.enabled.is_(True))).first())
 
     def test_profile_update_after_validation_waits_for_renewal_commit(self):
         self.collect()
