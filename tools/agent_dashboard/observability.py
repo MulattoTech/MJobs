@@ -530,10 +530,10 @@ def opencode_usage_snapshot(workspace: str | Path) -> dict[str, Any]:
                 SELECT session_id, time_created, data
                 FROM message
                 WHERE json_extract(data, '$.role') = 'assistant'
-                  AND json_extract(data, '$.providerID') = 'ollama'
+                  AND json_extract(data, '$.providerID') = ?
                   AND json_extract(data, '$.modelID') = ?
                 """,
-                (latest_model,),
+                (latest_provider, latest_model),
             ):
                 try:
                     data = json.loads(data_text)
