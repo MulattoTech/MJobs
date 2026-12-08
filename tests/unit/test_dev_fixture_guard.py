@@ -615,11 +615,19 @@ class FixtureGuardTests(TestCase):
         output = Mock()
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        with patch.object(guard, "RECOVERY_ENV_ROOT", Path(temp.name)), \
-                patch("builtins.open", return_value=output), \
+        root = Path(temp.name)
+        with patch.object(guard, "RECOVERY_ENV_ROOT", root), \
+                patch.object(guard, "ROOT", root), \
+                patch("builtins.open", return_value=output) as open_log, \
                 patch.object(guard.subprocess, "Popen") as popen:
-            self.write_recovery_dotenv(Path(temp.name))
+            self.write_recovery_dotenv(root)
             guard.spawn_watchdog(self.PROJECT, self.TOKEN, 1234567890, recovery_mode=True)
+        popen.assert_called_once()
+        self.assertEqual(popen.call_args.kwargs["cwd"], root)
+        log_dir = root / "outputs" / "dev-fixture-guard"
+        self.assertTrue(log_dir.is_dir())
+        open_log.assert_called_once_with(log_dir / f"{self.PROJECT}.watchdog.log", "ab")
+        output.close.assert_called_once_with()
         self.assertEqual(popen.call_args.args[0][-1], "--recovery")
         self.assertEqual(popen.call_args.kwargs["stdin"], guard.subprocess.DEVNULL)
         self.assertNotIn("OPENAI_API_KEY", popen.call_args.kwargs["env"])
