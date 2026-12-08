@@ -18,6 +18,7 @@ from uuid import uuid4
 
 import httpx
 from docx import Document
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright, expect
 from reportlab.pdfgen import canvas
 
@@ -698,6 +699,25 @@ def validate_onboarding_target(base_url):
         pass
     if parsed.scheme != "http" or not loopback or parsed.username or parsed.password:
         raise RuntimeError("onboarding target must be an HTTP loopback Compose service")
+
+
+def request_local_json(request_context, method, base_url, path, *, sleep=time.sleep):
+    """Read JSON, retrying one exact socket reset only for the local Compose target."""
+    if method.upper() != "GET":
+        raise ValueError("local JSON resilience is restricted to idempotent GET requests")
+    validate_onboarding_target(base_url)
+    for attempt in range(2):
+        try:
+            response = request_context.get(base_url + path, timeout=10_000)
+        except PlaywrightError as error:
+            socket_reset = str(error) == "APIRequestContext.get: socket hang up"
+            if not socket_reset or attempt == 1:
+                raise
+            sleep(0.1)
+            continue
+        assert response.ok, (path, response.status)
+        return response.json()
+    raise AssertionError("unreachable local JSON retry state")
 
 
 def collect_onboarding_job_inventory(get_json, profile_id):
@@ -1468,9 +1488,7 @@ def run(base_url, evidence_path, onboarding=False, acceptance_run_id=None,
             navigate_to_tab(page, name)
 
         def request(path):
-            response = context.request.get(base_url + path)
-            assert response.ok, (path, response.status)
-            return response.json()
+            return request_local_json(context.request, "GET", base_url, path)
 
         def download_document(document_id, format):
             path = f"/profiles/{profile_id}/documents/{document_id}/{format}"
