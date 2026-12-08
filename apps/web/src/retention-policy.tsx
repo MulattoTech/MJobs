@@ -255,9 +255,10 @@ export function RetentionPolicyEditor({
 
 type RetentionPolicyControlsProps = {
   fetcher?: Fetcher;
+  onSaveStateChange?: (saving: boolean, savedRevision?: number) => void;
 };
 
-export function RetentionPolicyControls({ fetcher = globalThis.fetch }: RetentionPolicyControlsProps = {}) {
+export function RetentionPolicyControls({ fetcher = globalThis.fetch, onSaveStateChange }: RetentionPolicyControlsProps = {}) {
   const [policy, setPolicy] = useState<RetentionPolicy | null>(null);
   const [ages, setAges] = useState<Record<string, number>>({});
   const [enabled, setEnabled] = useState(false);
@@ -302,6 +303,8 @@ export function RetentionPolicyControls({ fetcher = globalThis.fetch }: Retentio
     setSaving(true);
     setErrorCode(null);
     setStatusMessage(null);
+    onSaveStateChange?.(true);
+    let savedRevision: number | undefined;
     try {
       const updated = await saveRetentionPolicy(fetcher, {
         expected_revision: policy.revision,
@@ -311,6 +314,7 @@ export function RetentionPolicyControls({ fetcher = globalThis.fetch }: Retentio
         confirmed: true,
       }, controller.signal);
       if (controller.signal.aborted || scope.current !== controller) return;
+      savedRevision = updated.revision;
       setPolicy(updated);
       setAges(Object.fromEntries(updated.rules.map(rule => [rule.id, rule.max_age_days])));
       setEnabled(updated.enabled);
@@ -322,7 +326,10 @@ export function RetentionPolicyControls({ fetcher = globalThis.fetch }: Retentio
       if (controller.signal.aborted || scope.current !== controller) return;
       setErrorCode(error instanceof RetentionPolicyRequestError ? error.code : 'RETENTION_POLICY_READ_FAILED');
     } finally {
-      if (!controller.signal.aborted && scope.current === controller) setSaving(false);
+      if (!controller.signal.aborted && scope.current === controller) {
+        setSaving(false);
+        onSaveStateChange?.(false, savedRevision);
+      }
     }
   };
 
