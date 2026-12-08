@@ -30,7 +30,7 @@ def call_bounded_browser_operation(page, locator, method: str, *args, check=None
     implementation = getattr(locator, "_impl_obj", None)
     async_operation = getattr(implementation, method, None)
     if not callable(sync) or not callable(async_operation):
-        raise OperationControlUnavailable("cancellable browser operation unavailable")
+        raise OperationControlUnavailable()
 
     import asyncio
 
