@@ -67,7 +67,11 @@ def execute_aggregator_bootstrap(store, operation, *, check, total_timeout,
     if authorization['authorization'] != AGGREGATOR_BOOTSTRAP_VERIFIED:
         raise PublicFetchError('DISCOVERY_AUTHORIZATION_CHANGED')
     receipt = authorization.get('aggregator_bootstrap_receipt')
-    if not receipt:
+    if (not isinstance(receipt, dict)
+            or not isinstance(receipt.get('native'), dict)
+            or receipt['native'].get('provider') != 'greenhouse'):
+        # This workflow, domain acquisition and enrollment are Greenhouse-only.
+        # A Lever candidate must never acquire authority by sharing this path.
         raise PublicFetchError('DISCOVERY_BOOTSTRAP_PROOF_CHANGED')
 
     if authorization.get('aggregator_bootstrap_domain') is None:

@@ -33,6 +33,9 @@ SOURCE_FIELDS = ('company_id', 'provider', 'tenant', 'endpoint', 'collector_sour
 AGGREGATORS = {'wwr': 'weworkremotely.com', 'remotive': 'remotive.com', 'yubhub': 'api.yubhub.co'}
 AGGREGATOR_HOSTS = set(AGGREGATORS.values()) | {'yubhub.co', 'www.yubhub.co', 'feeds.yubhub.co'}
 NATIVE_HOSTS = {'boards.greenhouse.io', 'job-boards.greenhouse.io'}
+NON_EMPLOYER_HOSTS = {*AGGREGATOR_HOSTS, *NATIVE_HOSTS,
+    'boards-api.greenhouse.io', 'jobs.lever.co', 'jobs.eu.lever.co',
+    'api.lever.co', 'api.eu.lever.co'}
 MAX_INPUT_BYTES = 512 * 1024
 MAX_LINKS = 256
 MAX_ELIGIBLE_ITEMS = 2  # Enforced by the collection caller before scheduling I/O.
@@ -226,7 +229,7 @@ def _links(html, base, *, native_only=False):
         native = _native(target)
         if native:
             natives[native] = target
-        elif looks_apply and url.hostname not in {*AGGREGATOR_HOSTS, 'jobs.lever.co'}:
+        elif looks_apply and url.hostname not in NON_EMPLOYER_HOSTS:
             employers.add(target)
     if len(natives) > 1 or (not natives and len(employers) > 1):
         raise _Rejected('BOOTSTRAP_LINK_AMBIGUOUS')
@@ -482,8 +485,7 @@ def corroborate_aggregator_job(raw, normalized, source_snapshot, profile_snapsho
                     canonical = canonical_origin(url)
                     source_origin = canonical_origin(source['endpoint'])
                     native_origin = 'https://boards-api.greenhouse.io'
-                    reserved_employer_origins = {'https://' + host for host in {
-                        *AGGREGATOR_HOSTS, *NATIVE_HOSTS, 'boards-api.greenhouse.io', 'jobs.lever.co'}}
+                    reserved_employer_origins = {'https://' + host for host in NON_EMPLOYER_HOSTS}
                     if (role not in {'SOURCE_LISTING', 'NATIVE_GREENHOUSE', 'EMPLOYER'}
                             or source_read and canonical != source_origin
                             or role == 'NATIVE_GREENHOUSE' and (canonical != native_origin or canonical == source_origin)
@@ -545,7 +547,7 @@ def corroborate_aggregator_job(raw, normalized, source_snapshot, profile_snapsho
                 return None, 'NATIVE_JOB_MISMATCH'
             website = native.get('absolute_url')
             host = _url(website).hostname
-            if host in {*AGGREGATOR_HOSTS, *NATIVE_HOSTS, 'boards-api.greenhouse.io', 'jobs.lever.co'}:
+            if host in NON_EMPLOYER_HOSTS:
                 return None, 'EMPLOYER_ORIGIN_INVALID'
             if employer_response is not None and website not in {candidate, str(employer_response.url)}:
                 return None, 'EMPLOYER_URL_MISMATCH'

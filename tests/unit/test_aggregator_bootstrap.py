@@ -10,6 +10,7 @@ import httpx
 import pytest
 
 from services.company_discovery import aggregator_bootstrap as subject
+from services.company_discovery import aggregator_workflow as workflow
 from services.company_discovery import public_client
 from services.company_discovery.public_client import PublicCompanyClient, PublicFetchError
 
@@ -110,6 +111,45 @@ def resolve_with_real_rate_gate(values, *, budget=None, check=None, clock=None, 
             client_factory=factory, budget=budget,
             verification_policy=verification_policy, pending_sha256=pending_sha256,
             diagnostic=diagnostic)
+
+
+@pytest.mark.parametrize('host', ['jobs.lever.co', 'jobs.eu.lever.co', 'api.lever.co', 'api.eu.lever.co'])
+def test_lever_host_is_not_independent_employer(host):
+    markup = f'<a href="https://{host}/example/00000000-0000-0000-0000-000000000001">Apply</a>'
+    assert subject._links(markup, LISTING) is None
+    raw, normalized, *_ = inputs(markup)
+    hint = subject.extract_bootstrap_hint(raw, normalized)
+    assert hint['candidate_kind'] == 'AGGREGATOR_LISTING'
+
+
+@pytest.mark.parametrize('host', ['jobs.lever.co', 'jobs.eu.lever.co',
+                                  'api.lever.co', 'api.eu.lever.co'])
+def test_native_greenhouse_cannot_name_lever_as_employer(host):
+    employer = f'https://{host}/example/jobs/123'
+    responses = pages()
+    responses[NATIVE] = httpx.Response(200, json={'id': 123, 'title': 'Engineer',
+        'absolute_url': employer}, request=httpx.Request('GET', NATIVE))
+    receipt, seen = resolve(responses=responses)
+    assert receipt is None
+    assert employer not in seen
+    assert host in subject.NON_EMPLOYER_HOSTS
+
+
+@pytest.mark.parametrize('native', [None, {}, {'provider': 'lever'},
+                                    {'provider': 'unknown'}])
+def test_verified_bootstrap_rechecks_greenhouse_provider_before_domain_mutation(native):
+    receipt = {'native': native} if native is not None else {'schema': 'LEVER_NATIVE_POSTING_CANDIDATE_V1'}
+    authorization = {'authorization': workflow.AGGREGATOR_BOOTSTRAP_VERIFIED,
+                     'aggregator_bootstrap_receipt': receipt,
+                     'aggregator_bootstrap_domain': None}
+    operation = {'kind': 'COMPANY_DISCOVER',
+                 'params': {'fetch_mode': 'PUBLIC_HTTPS', 'discovery_request_id': 'r1'}}
+    with patch.object(workflow, 'authorize_discovery_request', return_value=authorization), \
+         patch.object(workflow, 'acquire_official_domain_from_aggregator_bootstrap') as acquire:
+        with pytest.raises(PublicFetchError, match='DISCOVERY_BOOTSTRAP_PROOF_CHANGED'):
+            workflow.execute_aggregator_bootstrap(object(), operation,
+                                                  check=lambda: None, total_timeout=10)
+        acquire.assert_not_called()
 
 
 @pytest.mark.parametrize('rate,seconds', [(1, 30), (6, 30), (15, 12)])

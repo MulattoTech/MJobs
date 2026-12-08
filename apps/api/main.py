@@ -830,6 +830,8 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
         CREDENTIAL_PROBE_MAX_IN_FLIGHT)
     from apps.api.search_history import create_search_history_router
     app.include_router(create_search_history_router(store))
+    from apps.api.source_candidate_evaluation import create_source_candidate_evaluation_router
+    app.include_router(create_source_candidate_evaluation_router(store))
     from apps.api.campaign_analytics import create_campaign_analytics_router
     app.include_router(create_campaign_analytics_router(store))
     from apps.api.dashboard_metrics import create_dashboard_metrics_router
