@@ -296,3 +296,117 @@ describe('workspace stale readback ownership', () => {
     ).toEqual([['/retention/policy', 'PUT']]);
   });
 });
+
+const aiTasks = (model: string) => ({
+  tasks: Object.fromEntries(
+    [
+      'job_parsing',
+      'job_scoring',
+      'requirement_extraction',
+      'resume_tailoring',
+      'cover_letters',
+      'free_form_answers',
+      'company_summarization',
+    ].map((key) => [
+      key,
+      key === 'job_scoring' ? { provider: 'ollama', model } : { provider: 'disabled', model: null },
+    ]),
+  ),
+  fallback_capabilities: {},
+});
+async function mountAISettings() {
+  localStorage.setItem('mjobs-profile', 'profile-a');
+  await render(entrypoint.element!.props.children);
+  await click(
+    getByRole(getByRole(container, 'navigation', { name: 'Main navigation' }), 'button', {
+      name: 'Settings',
+    }),
+  );
+}
+const aiSave = () =>
+  getByRole(container, 'button', { name: 'Save AI task settings' }) as HTMLButtonElement;
+const scoringModel = () => getByLabelText(container, 'Job scoring model') as HTMLInputElement;
+async function changeProfileScope(profileId: string) {
+  // Exercise scope invalidation directly, including a completion while a write is pending.
+  await act(async () =>
+    fireEvent.change(getByLabelText(container, 'Active profile'), { target: { value: profileId } }),
+  );
+}
+
+describe('AI task settings readback ownership', () => {
+  it('does not enable a save of default values after the active profile settings read fails', async () => {
+    activeFetch = vi.fn<typeof fetch>(async (input) =>
+      String(input).endsWith('/ai-task-settings')
+        ? Response.json({ detail: 'Synthetic settings unavailable' }, { status: 503 })
+        : readResponse(input),
+    );
+    await mountAISettings();
+    expect(aiSave().disabled).toBe(true);
+    expect(scoringModel().disabled).toBe(true);
+    await click(aiSave());
+    expect(vi.mocked(activeFetch).mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(
+      false,
+    );
+  });
+
+  it('applies a successful save for the current loaded profile without inference', async () => {
+    activeFetch = vi.fn<typeof fetch>(async (input, init) =>
+      String(input).endsWith('/ai-task-settings')
+        ? Response.json(
+            aiTasks(init?.method === 'PUT' ? 'saved-current-model' : 'loaded-current-model'),
+          )
+        : readResponse(input),
+    );
+    await mountAISettings();
+    expect(aiSave().disabled).toBe(false);
+    await click(aiSave());
+    expect(scoringModel().value).toBe('saved-current-model');
+    expect(container.textContent).toContain('AI task settings saved for this profile.');
+    expect(
+      vi
+        .mocked(activeFetch)
+        .mock.calls.filter(([, init]) => init?.method && init.method !== 'GET')
+        .map(([input, init]) => [String(input), init?.method]),
+    ).toEqual([['/profiles/profile-a/ai-task-settings', 'PUT']]);
+  });
+
+  it.each([false, true])(
+    'ignores a late save after profile scope changes, including return to the same profile=%s',
+    async (returnToSame) => {
+      const saved = pending<Response>();
+      let firstReads = 0;
+      activeFetch = vi.fn<typeof fetch>(async (input, init) => {
+        const path = String(input);
+        if (path.endsWith('/ai-task-settings')) {
+          if (init?.method === 'PUT') return saved.promise;
+          return Response.json(
+            aiTasks(
+              path.includes('/profile-a/')
+                ? ++firstReads === 1
+                  ? 'first-profile-model'
+                  : 'fresh-profile-model'
+                : 'second-profile-model',
+            ),
+          );
+        }
+        return readResponse(input);
+      });
+      await mountAISettings();
+      expect(scoringModel().value).toBe('first-profile-model');
+      await click(aiSave());
+      await changeProfileScope('profile-b');
+      if (returnToSame) await changeProfileScope('profile-a');
+      const currentModel = returnToSame ? 'fresh-profile-model' : 'second-profile-model';
+      expect(scoringModel().value).toBe(currentModel);
+      await act(async () => saved.resolve(Response.json(aiTasks('obsolete-save-model'))));
+      expect(scoringModel().value).toBe(currentModel);
+      expect(container.textContent).not.toContain('AI task settings saved for this profile.');
+      expect(
+        vi
+          .mocked(activeFetch)
+          .mock.calls.filter(([, init]) => init?.method === 'PUT')
+          .map(([input]) => String(input)),
+      ).toEqual(['/profiles/profile-a/ai-task-settings']);
+    },
+  );
+});
