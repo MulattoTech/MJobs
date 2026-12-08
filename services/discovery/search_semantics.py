@@ -483,6 +483,11 @@ _STATE_EXCLUSIONS = (
 _RESIDENT_SCOPE_END = r"[!?;\r\n]|\.(?=\s|$)|$"
 _RESIDENT_SCOPE = rf"(?:(?!{_RESIDENT_SCOPE_END}).)+?"
 _RESIDENT_CLAUSE_BOUNDARIES = re.compile(r"[!?;\r\n]|\.(?=\s|$)")
+_EXCLUSIVITY_PREFIX_NEGATION = re.compile(
+    r"\b(?:not|never|no[ \t]+longer|isn['’]t|aren['’]t|wasn['’]t|weren['’]t)"
+    r"(?:[ \t]+(?:necessarily|strictly|always))?[ \t]*$",
+    re.I,
+)
 _OPEN_ONLY_PREFIX = re.compile(
     r"\b(?:open|available)[ \t]+(?:(?P<leading>only)[ \t]+to[ \t]+|to[ \t]+)",
     re.I,
@@ -644,7 +649,8 @@ def _only_residents_apply_scopes(text):
             suffix = _ONLY_RESIDENTS_APPLY_SUFFIX.search(clause, prefix.end() + 1)
             if suffix is None:
                 break
-            yield clause[prefix.end():suffix.start()]
+            if not _EXCLUSIVITY_PREFIX_NEGATION.search(clause[cursor:prefix.start()]):
+                yield clause[prefix.end():suffix.start()]
             cursor = suffix.end()
 
 
@@ -739,9 +745,20 @@ def _is_residence_restriction(scope):
                                           applicant_place["place"], re.I))
         return not qualification
     if re.search(r"\bresidents?\b", scope, re.I):
-        # Only a wholly professional scope is nongeographic; a later place
-        # qualifier must not inherit the broad location evidence.
-        return not re.fullmatch(r"(?:medical|surgical|dental|veterinary)\s+residents?", scope, re.I)
+        professional = re.fullmatch(
+            r"(?:medical|surgical|dental|veterinary)\s+residents?\b(?P<qualification>.*)",
+            scope, re.I,
+        )
+        if professional:
+            qualification = professional["qualification"].strip()
+            # Experience and specialties do not describe where a resident
+            # lives. An explicit place qualifier still restricts eligibility.
+            return bool(
+                re.match(r"(?:(?:currently|now)\s+)?(?:in|within|from|of)\b", qualification, re.I)
+                or re.search(r"\b(?:based|located|living|residing|reside|live)\s+"
+                             r"(?:in|within|from)\b", qualification, re.I)
+            )
+        return True
     return False
 
 
@@ -779,7 +796,8 @@ def _remote_residence_status(job, state, arrangement):
             return "UNKNOWN"
 
     for sentence_prefix, scope in _open_only_residence_scopes(text):
-        if _NON_POSITIONAL_ELIGIBILITY_SUBJECT.search(sentence_prefix):
+        if (_NON_POSITIONAL_ELIGIBILITY_SUBJECT.search(sentence_prefix)
+                or _EXCLUSIVITY_PREFIX_NEGATION.search(sentence_prefix)):
             continue
         scope = scope.strip()
         states = re.fullmatch(

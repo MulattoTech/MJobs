@@ -24,6 +24,34 @@ from services.discovery.sources.collect import collect_source, configure_source
 
 
 class SearchSemanticsTests(unittest.TestCase):
+    def test_exclusive_residence_rules_respect_negation_and_professional_qualifiers(self):
+        cases = (
+            ("This position is not open only to candidates in New Zealand.", "ELIGIBLE"),
+            ("Not only Japanese residents may apply.", "ELIGIBLE"),
+            ("This position is not available only to candidates from Sweden.", "ELIGIBLE"),
+            ("This position is not necessarily open only to candidates from Sweden.", "ELIGIBLE"),
+            ("Only medical residents with relevant research experience may apply.", "ELIGIBLE"),
+            ("Only dental residents with at least two years of experience may apply.", "ELIGIBLE"),
+            ("Only veterinary residents specializing in small animals may apply.", "ELIGIBLE"),
+            ("This position is open only to candidates in New Zealand.", "UNKNOWN"),
+            ("Only Japanese residents may apply.", "UNKNOWN"),
+            ("Only medical residents from Canada with relevant research experience may apply.", "UNKNOWN"),
+            ("Only medical residents with research experience who reside in New Zealand may apply.", "UNKNOWN"),
+            ("Only dental residents with research experience who are based in Sweden may apply.", "UNKNOWN"),
+            ("Not only Japanese residents may apply; only California residents may apply.", "EXCLUDED"),
+        )
+        for description, expected in cases:
+            with self.subTest(description=description):
+                location = "Remote, United States"
+                attrs = classify_location(location, description)
+                result = evaluate_search(
+                    {"remote": "REQUIRED", "remote_residence_state": "OK"},
+                    {"location": location, "description": description,
+                     "remote_type": attrs["remote_type"], "attributes": attrs},
+                )
+                self.assertEqual(result["remote_residence"], {"state": "OK", "status": expected})
+                self.assertEqual(result["matched"], expected == "ELIGIBLE", result)
+
     def test_unknown_exclusive_geography_does_not_inherit_broad_remote_scope(self):
         cases = (
             ("This position is open only to candidates in New Zealand.", "UNKNOWN"),
