@@ -2,10 +2,11 @@
 from concurrent.futures import ThreadPoolExecutor
 import socket
 import threading
+import time
 from types import SimpleNamespace
 import unittest
 
-from services.ai.providers.ollama import _shutdown_response_socket
+from services.ai.providers.transport import _RequestGuard, _shutdown_response_socket
 
 
 class ProviderSocketCancellationTests(unittest.TestCase):
@@ -16,10 +17,13 @@ class ProviderSocketCancellationTests(unittest.TestCase):
         client.settimeout(5)
         server.settimeout(1)
         ready = threading.Event()
-        class NetworkStream:
-            def get_extra_info(self, name):
-                return client if name == 'socket' else None
-        response = SimpleNamespace(extensions={'network_stream': NetworkStream()})
+        guard = _RequestGuard(SimpleNamespace(close=lambda: None), time.monotonic() + 3, None)
+        self.addCleanup(guard.close)
+        guard.register_connecting(client)
+        stream = guard.create_tcp_stream(client)
+        guard.trace('connection.connect_tcp.complete', {'return_value': stream})
+        response = SimpleNamespace(extensions={'network_stream': stream})
+        guard.bind_response(response)
         def read():
             ready.set()
             try:
@@ -29,7 +33,7 @@ class ProviderSocketCancellationTests(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=1) as pool:
             future = pool.submit(read)
             self.assertTrue(ready.wait(1))
-            _shutdown_response_socket(response)
+            _shutdown_response_socket(response, guard=guard)
             self.assertEqual(future.result(timeout=1), b'')
             client.close()
 

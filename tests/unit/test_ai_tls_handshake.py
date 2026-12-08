@@ -144,11 +144,6 @@ class TLSHandshakeTests(unittest.TestCase):
                     self.assertTrue(client.is_closed)
 
     def test_exception_releases_duplicate_without_shutting_down_original_socket(self):
-        class Stream:
-            def __init__(self, connection):
-                self.connection = connection
-            def get_extra_info(self, _name):
-                return self.connection
         class Client:
             def close(self):
                 pass
@@ -157,7 +152,9 @@ class TLSHandshakeTests(unittest.TestCase):
             with recorded_duplicates() as duplicates:
                 with self.assertRaisesRegex(ValueError, 'synthetic error'):
                     with request_guard(Client(), deadline=time.monotonic() + 2) as guard:
-                        guard.trace('connection.connect_tcp.complete', {'return_value': Stream(left)})
+                        guard.register_connecting(left)
+                        stream = guard.create_tcp_stream(left)
+                        guard.trace('connection.connect_tcp.complete', {'return_value': stream})
                         raise ValueError('synthetic error')
             self.assertEqual(len(duplicates), 1)
             self.assertEqual(duplicates[0].fileno(), -1)
