@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
+import { RetentionPolicyControls } from './retention-policy';
 import { MANAGED_RETENTION_CATEGORIES, TransientRetention, isRetentionCleanupControl, type RetentionCleanupControl, type RetentionSnapshot } from './transient-retention';
 
 const CATEGORY_MAP = {
@@ -85,7 +86,10 @@ export function retentionSnapshotFromPreview(value: RetentionPreviewPayload): Re
 
 type RetentionRequest = (path:string) => Promise<unknown>;
 const defaultRetentionRequest:RetentionRequest=path=>api<unknown>(path);
-export function RetentionConnected({request=defaultRetentionRequest}:{request?:RetentionRequest}) {
+export function RetentionConnected({request=defaultRetentionRequest, minimumPolicyRevision}: {
+  request?: RetentionRequest;
+  minimumPolicyRevision?: number;
+}) {
   const [generation,setGeneration]=useState(0);
   const [state,setState]=useState<{status:'loading'|'ready'|'error';snapshot?:RetentionSnapshot}>({status:'loading'});
   const refresh=useCallback(()=>setGeneration(value=>value+1),[]);
@@ -93,10 +97,40 @@ export function RetentionConnected({request=defaultRetentionRequest}:{request?:R
     let active=true;
     setState({status:'loading'});
     void request('/retention/preview').then(value=>{
+      if (!active) return;
       const snapshot=retentionSnapshotFromPreview(value as RetentionPreviewPayload);
-      if(active)setState({status:'ready',snapshot});
+      const control = snapshot.cleanupControl;
+      if (minimumPolicyRevision !== undefined &&
+          (control?.source !== 'PERSISTED_POLICY' || control.policyRevision < minimumPolicyRevision)) {
+        setState({status:'error'});
+        return;
+      }
+      setState({status:'ready',snapshot});
     }).catch(()=>{if(active)setState({status:'error'});});
     return ()=>{active=false;};
-  },[generation,request]);
+  },[generation,minimumPolicyRevision,request]);
   return <TransientRetention status={state.status} snapshot={state.snapshot} onRefresh={refresh}/>;
+}
+
+export function RetentionActivity({ request, policyFetcher }: {
+  request?: RetentionRequest;
+  policyFetcher?: typeof globalThis.fetch;
+} = {}) {
+  const [save, setSave] = useState<{pending: boolean; generation: number; minimumRevision?: number}>({
+    pending: false, generation: 0,
+  });
+  function handleSaveStateChange(pending: boolean, savedRevision?: number) {
+    setSave(previous => ({
+      pending,
+      generation: pending ? previous.generation : previous.generation + 1,
+      minimumRevision: savedRevision ?? previous.minimumRevision,
+    }));
+  }
+
+  return <>
+    {save.pending ? <TransientRetention status="loading" /> : (
+      <RetentionConnected key={save.generation} request={request} minimumPolicyRevision={save.minimumRevision} />
+    )}
+    <RetentionPolicyControls fetcher={policyFetcher} onSaveStateChange={handleSaveStateChange} />
+  </>;
 }

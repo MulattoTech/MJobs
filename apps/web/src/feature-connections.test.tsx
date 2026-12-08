@@ -5,7 +5,7 @@ import { fireEvent, getByRole } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TransientRetention } from './transient-retention';
-import { RetentionConnected, retentionSnapshotFromPreview, type RetentionPreviewPayload } from './feature-connections';
+import { RetentionActivity, RetentionConnected, retentionSnapshotFromPreview, type RetentionPreviewPayload } from './feature-connections';
 
 function configuredPreview(control?: unknown): RetentionPreviewPayload {
   return {
@@ -133,6 +133,98 @@ describe('mounted retention disclosure', () => {
     await act(async () => root.unmount());
     container.remove();
     vi.unstubAllGlobals();
+  });
+
+  function savedPreview(revision: number, enabled: boolean) {
+    return configuredPreview({source:'PERSISTED_POLICY',state:enabled ? 'ALLOWED' : 'DISABLED',policy_revision:revision});
+  }
+
+  function savedPolicy(revision: number, enabled: boolean) {
+    return new Response(JSON.stringify({
+      revision, enabled, pruning_allowed: true, requires_review: false,
+      config_fingerprint: 'a'.repeat(64),
+      rules: [{id:'screens',category:'DEBUG_SCREENSHOT',max_age_days:30}],
+    }));
+  }
+
+  function pending<T>() {
+    let resolve!: (value: T) => void;
+    const result = new Promise<T>(finish => { resolve = finish; });
+    return { result, resolve };
+  }
+
+  async function saveOppositePolicy() {
+    const settings = getByRole(container, 'region', {name:'Retention settings'});
+    await act(async () => {
+      fireEvent.click(getByRole(settings, 'checkbox', {name:'Enable scheduled cleanup'}));
+      fireEvent.click(getByRole(settings, 'checkbox', {name:/I understand cleanup/}));
+    });
+    await act(async () => fireEvent.click(getByRole(settings, 'button', {name:'Save retention settings'})));
+  }
+
+  it.each([false, true])('invalidates Activity permission while saving and refreshes after saving enabled=%s', async enabled => {
+    const put = pending<Response>();
+    const refreshed = pending<RetentionPreviewPayload>();
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(savedPolicy(1, !enabled))
+      .mockReturnValueOnce(put.result);
+    const request = vi.fn<(path:string)=>Promise<unknown>>()
+      .mockResolvedValueOnce(savedPreview(1, !enabled))
+      .mockReturnValueOnce(refreshed.result);
+    await act(async () => root.render(<RetentionActivity request={request} policyFetcher={fetcher} />));
+    const panel = () => getByRole(container, 'region', {name:'Transient data retention'});
+    expect(panel().textContent).toContain('Saved policy revision: 1');
+
+    await saveOppositePolicy();
+    expect(fetcher.mock.calls[1][1]?.method).toBe('PUT');
+    expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toMatchObject({enabled, expected_revision:1, confirmed:true});
+    expect(panel().textContent).not.toContain('Saved policy revision: 1');
+    expect(request).toHaveBeenCalledTimes(1);
+
+    await act(async () => put.resolve(savedPolicy(2, enabled)));
+    expect(request.mock.calls).toEqual([['/retention/preview'], ['/retention/preview']]);
+    expect(panel().textContent).toContain('Loading retention status and cleanup preview');
+    expect(panel().textContent).not.toContain('Allowed by saved settings');
+    await act(async () => refreshed.resolve(savedPreview(2, enabled)));
+    expect(panel().textContent).toContain(enabled ? 'Allowed by saved settings' : 'Disabled by saved settings');
+    expect(panel().textContent).toContain('Saved policy revision: 2');
+    expect(panel().textContent).not.toContain('Delete listed temporary data');
+  });
+
+  it('ignores a late pre-save preview after the saved revision is displayed', async () => {
+    const late = pending<RetentionPreviewPayload>();
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(savedPolicy(1, true))
+      .mockResolvedValueOnce(savedPolicy(2, false));
+    const request = vi.fn<(path:string)=>Promise<unknown>>()
+      .mockResolvedValueOnce(savedPreview(1, true))
+      .mockReturnValueOnce(late.result)
+      .mockResolvedValueOnce(savedPreview(2, false));
+    await act(async () => root.render(<RetentionActivity request={request} policyFetcher={fetcher} />));
+    const panel = () => getByRole(container, 'region', {name:'Transient data retention'});
+    await act(async () => fireEvent.click(getByRole(panel(), 'button', {name:'Refresh status and preview'})));
+    await saveOppositePolicy();
+    expect(panel().textContent).toContain('Disabled by saved settings');
+    expect(panel().textContent).toContain('Saved policy revision: 2');
+    await act(async () => late.resolve(savedPreview(1, true)));
+    expect(panel().textContent).toContain('Saved policy revision: 2');
+    expect(panel().textContent).not.toContain('Allowed by saved settings');
+    expect(request.mock.calls).toEqual([['/retention/preview'], ['/retention/preview'], ['/retention/preview']]);
+  });
+
+  it('withholds permission if the post-save preview is older than the saved revision', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(savedPolicy(1, true))
+      .mockResolvedValueOnce(savedPolicy(2, false));
+    const request = vi.fn<(path:string)=>Promise<unknown>>()
+      .mockResolvedValueOnce(savedPreview(1, true))
+      .mockResolvedValueOnce(savedPreview(1, true));
+    await act(async () => root.render(<RetentionActivity request={request} policyFetcher={fetcher} />));
+    await saveOppositePolicy();
+    const panel = getByRole(container, 'region', {name:'Transient data retention'});
+    expect(getByRole(panel, 'alert').textContent).toBe('Retention status and preview could not be loaded.');
+    expect(panel.textContent).not.toContain('Allowed by saved settings');
+    expect(panel.textContent).not.toContain('Saved policy revision: 1');
   });
 
   it('loads disabled control and refreshes the recorded permission without starting cleanup', async () => {
