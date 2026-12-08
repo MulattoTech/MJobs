@@ -4,7 +4,7 @@ from dataclasses import replace
 import json
 import socket
 import threading
-import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -283,17 +283,20 @@ def test_existing_providers_keep_their_output_and_new_event_behavior(tmp_path, p
     assert claimed.event_key == second.event_key
 
 
-@pytest.mark.parametrize("code", [AUTH, *PERMANENT])
-def test_offline_cli_reports_paused_destination_with_healthy_worker(tmp_path, context, monkeypatch, capsys, code):
+@pytest.mark.parametrize("code,retry_after", [(AUTH, 0), (AUTH, 5), *[(code, 0) for code in PERMANENT]])
+def test_offline_cli_reports_paused_destination_with_healthy_worker(tmp_path, context, monkeypatch, capsys, code, retry_after):
     config, clock, journal = context
-    clock.value = time.time()
     event = enqueue(journal, clock, "operation-01")
     _, token = journal.claim_next()
-    journal.finish(event.event_key, token, DeliveryResult("REJECTED", code))
+    journal.finish(event.event_key, token, DeliveryResult("REJECTED", code, retry_after=retry_after))
     journal.mark_tick()
     path = tmp_path / "config.json"
     path.write_text(json.dumps(discord_data(tmp_path)), encoding="utf-8")
     monkeypatch.setattr(cli, "create_provider", forbid)
+    # Reopen the real durable journal on the same controlled clock as its writer.
+    # Never depend on wall-clock elapsed time catching up to synthetic events.
+    monkeypatch.setattr(cli, "DeliveryJournal", lambda loaded: DeliveryJournal(loaded, clock=clock))
+    monkeypatch.setattr(cli, "time", SimpleNamespace(time=clock))
     args = ["--config", str(path)]
     assert cli.main([*args, "status"]) == 0
     output = capsys.readouterr().out
@@ -308,6 +311,11 @@ def test_offline_cli_reports_paused_destination_with_healthy_worker(tmp_path, co
         "healthy": False, "worker_healthy": True, "destination_paused": True, "pause_code": code,
     }
     if code == AUTH:
+        if retry_after:
+            assert cli.main([*args, "retry", event.event_key]) == 2
+            assert json.loads(capsys.readouterr().out)["code"] == "NOTIFICATION_RETRY_NOT_DUE"
+            assert DeliveryJournal(config, clock=clock).status()["pause_event_key"] == event.event_key
+            clock.advance(retry_after)
         assert cli.main([*args, "retry", event.event_key]) == 0
         assert json.loads(capsys.readouterr().out)["result"] == "RETRY_QUEUED"
         assert cli.main([*args, "health"]) == 0
