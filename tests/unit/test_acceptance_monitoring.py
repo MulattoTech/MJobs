@@ -444,5 +444,105 @@ class AcceptanceMonitoringTests(unittest.TestCase):
         self.assertEqual(prepared['stage_result'], 'PASS')
 
 
+    def completion_between_reads(self, previous_id=None, completed_update=None):
+        original = self.world.request
+        reads = []
+        identifier = None
+
+        def request(method, path, **kwargs):
+            nonlocal identifier
+            value = original(method, path, **kwargs)
+            if method == 'GET' and path.endswith('/fixture-monitoring'):
+                if identifier is None and value['operation_id'] not in (None, previous_id):
+                    identifier = value['operation_id']
+                    operation = next(row for row in self.world.operations if row['id'] == identifier)
+                    # Return the monitor snapshot captured before the worker's
+                    # completion, then expose its completed operation and monitor.
+                    value.update(status='SCHEDULED', completed_operation_id=previous_id,
+                        next_due=operation['params']['scheduled_for'])
+                    reads.append(('monitor_before_completion', copy.deepcopy(value)))
+                elif len(reads) == 2:
+                    value.update(completed_update or {})
+                    reads.append(('monitor_after_completion', copy.deepcopy(value)))
+            elif method == 'GET' and identifier and path == '/operations/' + identifier:
+                reads.append(('completed_operation', copy.deepcopy(value)))
+            return value
+
+        return request, reads
+
+    def assert_completion_read_order(self, reads, identifier, previous_id):
+        self.assertEqual([name for name, _ in reads],
+            ['monitor_before_completion', 'completed_operation', 'monitor_after_completion'])
+        self.assertEqual(reads[0][1]['operation_id'], identifier)
+        self.assertEqual(reads[0][1]['status'], 'SCHEDULED')
+        self.assertEqual(reads[0][1]['completed_operation_id'], previous_id)
+        self.assertEqual(reads[1][1]['id'], identifier)
+        self.assertEqual(reads[1][1]['state'], 'COMPLETED')
+        self.assertFalse(any(method == 'POST' for method, _, _ in self.world.calls))
+
+    def test_prepare_rereads_monitor_after_operation_completes_between_reads(self):
+        request, reads = self.completion_between_reads()
+        prepared = self.prepare(request=request)
+        self.assert_completion_read_order(reads, 'refresh1', None)
+        self.assertEqual(prepared['stage_result'], 'PASS')
+        self.assertEqual(prepared['monitoring_binding'], reads[2][1])
+        self.assertEqual(prepared['refresh_receipt']['operation_id'], 'refresh1')
+        self.assertEqual(prepared['monitoring_binding']['status'], 'HEALTHY')
+        self.assertEqual(prepared['monitoring_binding']['completed_operation_id'], 'refresh1')
+        self.assertEqual(prepared['observations'], [])
+        self.assertEqual([method for method, _, _ in self.world.calls if method != 'GET'], ['PUT'])
+
+    def test_restart_rereads_monitor_after_operation_completes_between_reads(self):
+        prepared = self.prepare()
+        request, reads = self.completion_between_reads(previous_id='refresh1')
+        after = self.restart(prepared, request=request)
+        self.assert_completion_read_order(reads, 'refresh2', 'refresh1')
+        self.assertEqual(after['stage_result'], 'PASS')
+        self.assertEqual(after['monitoring_binding'], reads[2][1])
+        self.assertEqual(after['refresh_receipt']['operation_id'], 'refresh2')
+        self.assertEqual(after['monitoring_binding']['status'], 'HEALTHY')
+        self.assertEqual(after['monitoring_binding']['completed_operation_id'], 'refresh2')
+        self.assertEqual([row['step'] for row in after['observations']], [59, 60])
+        self.assertTrue(all(row['status'] == 'PASS' for row in after['observations']))
+        self.assertEqual([method for method, _, _ in self.world.calls if method != 'GET'], ['PUT'])
+
+    def assert_changed_completion_refused(self, completed_update, code):
+        root = self.root
+        for stage in ('prepare', 'after_restart'):
+            with self.subTest(stage=stage):
+                self.root = root / stage
+                self.world = World()
+                prepared = self.prepare() if stage == 'after_restart' else None
+                previous_id = 'refresh1' if prepared else None
+                identifier = 'refresh2' if prepared else 'refresh1'
+                request, reads = self.completion_between_reads(previous_id, completed_update)
+                with self.assertRaisesRegex(acceptance.MonitoringAcceptanceError, code):
+                    if prepared:
+                        self.restart(prepared, request=request)
+                    else:
+                        self.prepare(request=request)
+                self.assert_completion_read_order(reads, identifier, previous_id)
+                evidence = json.loads((self.root / ('restarted.json' if prepared else 'prepared.json')).read_text())
+                self.assertEqual(evidence['stage_result'], 'FAIL')
+                self.assertEqual(evidence['observations'], [])
+                self.assertEqual(evidence['failure_code'], code)
+                self.assertEqual([method for method, _, _ in self.world.calls if method != 'GET'], ['PUT'])
+
+    def test_completed_refresh_with_wrong_receipt_pointer_is_rejected(self):
+        self.assert_changed_completion_refused({'completed_operation_id': 'unrelated'},
+            'MONITOR_RECEIPT_POINTER_MISMATCH')
+
+    def test_completed_refresh_with_changed_current_operation_is_rejected(self):
+        self.assert_changed_completion_refused({'operation_id': 'unrelated'},
+            'MONITOR_OPERATION_REPLACED')
+
+    def test_completed_refresh_with_changed_reviewed_configuration_is_rejected(self):
+        self.assert_changed_completion_refused({'revision': 2},
+            'MONITOR_REVIEWED_CONFIGURATION_CHANGED')
+
+    def test_completed_refresh_with_still_scheduled_monitor_is_rejected(self):
+        self.assert_changed_completion_refused({'status': 'SCHEDULED'},
+            'MONITOR_RECEIPT_POINTER_MISMATCH')
+
 if __name__ == '__main__':
     unittest.main()
