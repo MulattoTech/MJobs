@@ -21,6 +21,11 @@ def job(location, arrangement="HYBRID", **attributes):
     "Austin, TX | Seattle, WA", "Austin, TX, Seattle, WA",
     "Austin, TX, Canada", "Austin, Texas, Canada",
     "Austin, TX extra", "Austin, TX 78701 extra", "Austin, TX (Hiring)",
+    "Austin, Texas extra", "Austin, Texas (Hiring)",
+    "Austin, Texas | Seattle, Washington", "Durant, Oklahoma, Hiring",
+    "Austin, Texas; Toronto, Ontario", "Austin, Texas / Seattle, Washington",
+    "Austin, Texas, Seattle, Washington", "Raleigh, North Carolina extra",
+    "Austin, Texas 78701 extra", "Toronto, Ontario", "Paris, France",
 ])
 def test_explicit_ambiguous_or_foreign_locality_cannot_use_conflicting_metadata(location, arrangement):
     value = job(location, arrangement)
@@ -52,7 +57,10 @@ def test_supported_complete_us_localities_still_override_conflicting_metadata(lo
     assert value == before
 
 
-@pytest.mark.parametrize("location", ["", "Unknown", "Location unavailable", "Austin"])
+@pytest.mark.parametrize("location", [
+    "", "Unknown", "Location unavailable", "Austin",
+    "Hybrid, Unknown", "On-site, Location unavailable", "Unknown, USA",
+])
 def test_missing_explicit_locality_keeps_structured_fallback(location):
     assert evaluate_search({"states": ["TX"], "cities": ["Austin"]}, job(location))["matched"]
 
@@ -73,3 +81,13 @@ def test_a_complete_other_us_locality_does_not_fall_back_to_a_matching_state():
 def test_locality_guard_does_not_turn_remote_geography_into_local_matching_policy():
     value = job("Remote, United States", "REMOTE_US")
     assert evaluate_search({"remote": "REQUIRED", "states": ["TX"], "cities": ["Austin"]}, value)["matched"]
+
+
+@pytest.mark.parametrize("location", [
+    "Raleigh, North Carolina", "Raleigh, North Carolina 27601 (Hybrid)",
+    "Hybrid - Raleigh, North Carolina, United States",
+    "Raleigh, North Carolina (On-site), USA",
+])
+def test_supported_multiword_full_state_names_remain_complete_localities(location):
+    value = job(location)
+    assert evaluate_search({"states": ["NC"], "cities": ["Raleigh"]}, value)["matched"]

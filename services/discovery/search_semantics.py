@@ -451,7 +451,7 @@ def classify_location(location_text, description=""):
     }
 
 _LOCALITY_CITY = re.compile(r"[^\W\d_][\w. '’\-]*")
-_LOCALITY_PAIR_CUE = re.compile(r"(?<![\w])[^,;/|\r\n]+,\s*[A-Za-z]{2}(?![A-Za-z])", re.I)
+_LOCALITY_PAIR_CUE = re.compile(r"(?<![\w])[^,;/|\r\n]+,\s*[A-Za-z]{2,}(?![A-Za-z])", re.I)
 _US_COUNTRY_LOCATION = re.compile(r"United States(?: of America)?|USA|U\.S\.A\.?|U\.S\.?|US", re.I)
 
 
@@ -483,7 +483,9 @@ def _locality_evidence(location_text):
         ))
     if complete and reported["state"]:
         return reported, False
-    return {}, bool(_LOCALITY_PAIR_CUE.search(text))
+    # Supported arrangement/country wrappers alone are not locality evidence.
+    # A remaining city/region pair is explicit even when the region is a full name.
+    return {}, bool(_LOCALITY_PAIR_CUE.search(", ".join(parts)))
 
 
 _STATE_NAME = "|".join(sorted(map(re.escape, US_STATE_NAMES.values()), key=len, reverse=True))
