@@ -83,7 +83,7 @@ function scopeMismatch(): SearchHistoryClientError {
 }
 
 function requireProfileId(value: string): string {
-  if (!isHistoryId(value) || value === '.' || value === '..' || /[\\/]/.test(value)) {
+  if (!isHistoryProfileId(value) || value === '.' || value === '..' || /[\\/]/.test(value)) {
     throw invalidRequest('Invalid profile identifier.');
   }
   return value;
@@ -116,6 +116,13 @@ function nonemptyText(value: unknown, maxLength: number): value is string {
 function nonemptyCodePointText(value: unknown, maxCodePoints: number): value is string {
   // A Unicode code point uses at most two UTF-16 code units.
   return nonemptyText(value, maxCodePoints * 2) && Array.from(value).length <= maxCodePoints;
+}
+
+function isHistoryProfileId(value: unknown): value is string {
+  // Existing owner profiles may contain DEL; saved-search IDs stay stricter.
+  return typeof value === 'string' && value.length <= 256 &&
+    /[^\p{White_Space}]/u.test(value) && !/[\u0000-\u001f\ud800-\udfff]/u.test(value) &&
+    Array.from(value).length <= 128;
 }
 
 function isHistoryId(value: unknown): value is string {

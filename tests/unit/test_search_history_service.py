@@ -28,6 +28,75 @@ PROFILE = {
 
 
 class SearchHistoryServiceTests(unittest.TestCase):
+
+    def test_scoped_cursor_requires_an_exact_owned_search_anchor(self):
+        for run in (
+            self._run(run_id="alpha-old", search_profile_id="alpha"),
+            self._run(run_id="alpha-new", search_profile_id="alpha",
+                      finished_at="2026-10-09T10:03:00Z"),
+            self._run(run_id="beta-new", search_profile_id="beta",
+                      finished_at="2026-10-09T10:04:00Z"),
+            self._run(run_id="peer-new", profile_id="other", search_profile_id="alpha",
+                      finished_at="2026-10-09T10:05:00Z"),
+        ):
+            record_search_history(self.store, run)
+        rows = self._audit_rows()
+        by_run = {row["payload"]["run_id"]: row for row in rows}
+        with self.store.engine.begin() as connection:
+            connection.execute(m.audit.insert(), {
+                "id": "f" * 64, "entity_id": "fixture", "action": "NON_SEARCH_FIXTURE",
+                "payload": {"search_profile_id": "alpha"},
+                "timestamp": "2026-10-09T10:06:00.000000+00:00",
+            })
+        first = list_search_history(self.store, "fixture", limit=1, search_profile_id="alpha")
+        cursor = first["next_cursor"]
+        fields = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
+        invalid_anchors = (
+            {"id": "0" * 64},
+            {"timestamp": "2026-10-09T10:03:01Z"},
+            {field: by_run["beta-new"][field] for field in ("id", "timestamp")},
+            {field: by_run["peer-new"][field] for field in ("id", "timestamp")},
+            {"id": "f" * 64, "timestamp": "2026-10-09T10:06:00Z"},
+        )
+        before = self._audit_rows()
+        for replacement in invalid_anchors:
+            forged = base64.urlsafe_b64encode(json.dumps({**fields, **replacement}).encode()).decode().rstrip("=")
+            with self.subTest(replacement=replacement), self.assertRaisesRegex(ValueError, "SEARCH_HISTORY_CURSOR_INVALID"):
+                list_search_history(self.store, "fixture", cursor=forged, search_profile_id="alpha")
+        valid = list_search_history(self.store, "fixture", cursor=cursor, search_profile_id="alpha")
+        self.assertEqual([run["run_id"] for run in valid["runs"]], ["alpha-old"])
+        self.assertEqual(self._audit_rows(), before)
+
+    def test_legacy_profile_identity_keeps_strict_search_ids_and_profile_existence(self):
+        profile_id = "legacy\x7fowner"
+        self.store.save_profile({**PROFILE, "id": profile_id})
+        recorded = record_search_history(self.store, self._run(
+            profile_id=profile_id, search_profile_id="valid-search",
+        ))
+        self.assertEqual(list_search_history(
+            self.store, profile_id, search_profile_id="valid-search",
+        )["runs"], [recorded])
+        before = self._audit_rows()
+        for invalid in ("search\x7fid", "search\x00id", "search\ud800id", " "):
+            with self.subTest(search_id=invalid), self.assertRaisesRegex(
+                ValueError, "SEARCH_HISTORY_SEARCH_PROFILE_ID_INVALID",
+            ):
+                record_search_history(self.store, self._run(
+                    profile_id=profile_id, search_profile_id=invalid,
+                ))
+        with self.assertRaisesRegex(ValueError, "SEARCH_HISTORY_CAMPAIGN_ID_INVALID"):
+            record_search_history(self.store, self._run(
+                profile_id=profile_id, campaign_id="campaign\x7fid", campaign_snapshot={},
+            ))
+        for invalid in ("owner\x00id", "owner\ud800id", " "):
+            with self.subTest(profile_id=invalid), self.assertRaisesRegex(
+                ValueError, "SEARCH_HISTORY_PROFILE_ID_INVALID",
+            ):
+                record_search_history(self.store, self._run(profile_id=invalid))
+        with self.assertRaises(NoResultFound):
+            record_search_history(self.store, self._run(profile_id="missing\x7fowner"))
+        self.assertEqual(self._audit_rows(), before)
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix="mjobs-search-history-")
         database = Path(self.directory.name) / "history.db"

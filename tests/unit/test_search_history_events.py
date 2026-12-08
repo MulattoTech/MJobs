@@ -21,6 +21,24 @@ PROFILE = {
 
 
 class SearchHistoryEventTests(unittest.TestCase):
+
+    def test_legacy_profile_terminal_receipt_preserves_identity_and_rejects_invalid_owners(self):
+        profile_id = "legacy\x7fowner"
+        self.store.save_profile({**PROFILE, "id": profile_id})
+        record = build_search_history_record(
+            self._operation(entity_id=profile_id), self._metadata(),
+        )
+        self.assertIsNotNone(record)
+        self.assertEqual(record["profile_id"], profile_id)
+        stored = record_search_history(self.store, record)
+        self.assertEqual(list_search_history(self.store, profile_id)["runs"], [stored])
+        for invalid in ("owner\x00id", "owner\ud800id", " "):
+            with self.subTest(profile_id=invalid):
+                self.assertIsNone(build_search_history_record(
+                    self._operation(entity_id=invalid), self._metadata(),
+                ))
+        self.assertEqual(self._history_event_count(), 1)
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix="mjobs-search-history-events-")
         self.database = Path(self.directory.name) / "events.db"
