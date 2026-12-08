@@ -20,12 +20,20 @@ _RETRYABLE = {
     "NOTIFICATION_RATE_LIMITED", "NOTIFICATION_NOT_CONNECTED",
 }
 _MAX_ATTEMPTS = 3
+# Keep destination stops local to webhook providers and their existing bindings.
+_DESTINATION_PAUSE_PROVIDERS = {"discord", "slack"}
+_DESTINATION_PERMANENT_PAUSE_CODES = {
+    "NOTIFICATION_DESTINATION_REJECTED", "NOTIFICATION_DESTINATION_UNAVAILABLE",
+    "NOTIFICATION_RATE_LIMIT_UNSUPPORTED",
+}
+_DESTINATION_PAUSE_CODES = _DESTINATION_PERMANENT_PAUSE_CODES | {"NOTIFICATION_AUTH_REJECTED"}
 
 
 class DeliveryJournal:
     def __init__(self, config, *, clock=time.time):
         self.path = Path(config.state_path)
         self.binding = config.binding
+        self.provider = config.provider
         self.clock = clock
         if self.path.is_symlink():
             raise NotificationError("NOTIFICATION_STATE_UNSAFE")
@@ -53,7 +61,13 @@ class DeliveryJournal:
                     "activated_at": stamp, "scan_cursor": "",
                     "provider_not_before": "0", "last_tick": "0",
                 }
+                if self.provider in _DESTINATION_PAUSE_PROVIDERS:
+                    values.update({f"{self.provider}_pause_schema": "1",
+                                   f"{self.provider}_pause_code": "",
+                                   f"{self.provider}_pause_event_key": ""})
                 connection.executemany("INSERT INTO metadata(key,value) VALUES (?,?)", values.items())
+            self._ensure_destination_pause(connection, values)
+            self._destination_pause(values)
         if os.name != "nt":
             self.path.chmod(0o600)
 
@@ -82,6 +96,43 @@ class DeliveryJournal:
     def _metadata(connection):
         return {row["key"]: row["value"] for row in connection.execute("SELECT key,value FROM metadata")}
 
+    def _ensure_destination_pause(self, connection, values):
+        if self.provider not in _DESTINATION_PAUSE_PROVIDERS:
+            return
+        keys = tuple(f"{self.provider}_pause_{suffix}" for suffix in ("schema", "code", "event_key"))
+        if any(key in values for key in keys):
+            # A partial extension is corruption, not an older journal to reset.
+            if values.get(keys[0]) != "1":
+                raise NotificationError("NOTIFICATION_STATE_INVALID")
+            self._destination_pause(values)
+            return
+        # Pre-pause schema-1 journals keep their binding, rows, attempts and
+        # cooldowns. Recover unresolved rejections before any new reservation.
+        codes = tuple(sorted(_DESTINATION_PAUSE_CODES))
+        placeholders = ",".join("?" for _ in codes)
+        row = connection.execute(
+            f"""SELECT event_key,code FROM deliveries
+                WHERE status='REJECTED' AND code IN ({placeholders})
+                ORDER BY CASE WHEN code='NOTIFICATION_AUTH_REJECTED' THEN 1 ELSE 0 END,
+                         recorded_at,event_key LIMIT 1""", codes,
+        ).fetchone()
+        additions = {keys[0]: "1", keys[1]: row["code"] if row else "",
+                     keys[2]: row["event_key"] if row else ""}
+        values.update(additions)
+        self._destination_pause(values)
+        connection.executemany("INSERT INTO metadata(key,value) VALUES (?,?)", additions.items())
+
+    def _destination_pause(self, values):
+        if self.provider not in _DESTINATION_PAUSE_PROVIDERS:
+            return "", ""
+        code = values.get(f"{self.provider}_pause_code")
+        event_key = values.get(f"{self.provider}_pause_event_key")
+        if (values.get(f"{self.provider}_pause_schema") != "1"
+                or code not in _DESTINATION_PAUSE_CODES | {""} or not isinstance(event_key, str)
+                or (not code and event_key) or (code and not re.fullmatch(r"[0-9a-f]{64}", event_key))):
+            raise NotificationError("NOTIFICATION_STATE_INVALID")
+        return code, event_key
+
     def scan_position(self):
         with self._connection() as connection:
             values = self._metadata(connection)
@@ -107,7 +158,7 @@ class DeliveryJournal:
         with self._transaction() as connection:
             values = self._metadata(connection)
             current_time = self.clock()
-            if float(values["provider_not_before"]) > current_time:
+            if self._destination_pause(values)[0] or float(values["provider_not_before"]) > current_time:
                 return None
             row = connection.execute(
                 """SELECT * FROM deliveries WHERE status='PENDING' AND not_before<=?
@@ -146,6 +197,17 @@ class DeliveryJournal:
             ).rowcount
             if changed != 1:
                 raise NotificationError("NOTIFICATION_DELIVERY_OWNERSHIP_LOST")
+            if (self.provider in _DESTINATION_PAUSE_PROVIDERS and result.status == "REJECTED"
+                    and result.code in _DESTINATION_PAUSE_CODES):
+                prior_code, _ = self._destination_pause(self._metadata(connection))
+                # A concurrent later result cannot clear or replace a permanent stop.
+                # Preserve the first auth-blocked event; only its safe retry clears it.
+                if (not prior_code or (prior_code == "NOTIFICATION_AUTH_REJECTED"
+                                       and result.code in _DESTINATION_PERMANENT_PAUSE_CODES)):
+                    connection.executemany("UPDATE metadata SET value=? WHERE key=?", (
+                        (result.code, f"{self.provider}_pause_code"),
+                        (event_key, f"{self.provider}_pause_event_key"),
+                    ))
             if result.retry_after:
                 prior = float(self._metadata(connection)["provider_not_before"])
                 connection.execute("UPDATE metadata SET value=? WHERE key='provider_not_before'",
@@ -162,19 +224,34 @@ class DeliveryJournal:
             row = connection.execute("SELECT * FROM deliveries WHERE event_key=?", (event_key,)).fetchone()
             if row is None:
                 raise NotificationError("NOTIFICATION_EVENT_NOT_FOUND")
-            if row["status"] != "REJECTED" or row["code"] not in _RETRYABLE:
+            retryable = row["code"] in _RETRYABLE or (
+                self.provider == "email" and row["code"] == "NOTIFICATION_SMTP_REJECTED"
+            )
+            if row["status"] != "REJECTED" or not retryable:
                 raise NotificationError("NOTIFICATION_RETRY_UNSAFE")
             if row["attempts"] >= _MAX_ATTEMPTS:
                 raise NotificationError("NOTIFICATION_RETRY_EXHAUSTED")
             if row["not_before"] > self.clock():
                 raise NotificationError("NOTIFICATION_RETRY_NOT_DUE")
+            pause_code, pause_event = self._destination_pause(self._metadata(connection))
+            if pause_code and (pause_code != "NOTIFICATION_AUTH_REJECTED"
+                               or pause_event != event_key or row["code"] != pause_code):
+                raise NotificationError("NOTIFICATION_DESTINATION_PAUSED")
             connection.execute(
                 "UPDATE deliveries SET status='PENDING',code='NOTIFICATION_RETRY_QUEUED' WHERE event_key=?",
                 (event_key,),
             )
+            if pause_code:
+                connection.execute(
+                    "UPDATE metadata SET value='' WHERE key IN (?,?)",
+                    (f"{self.provider}_pause_code", f"{self.provider}_pause_event_key"),
+                )
 
     def status(self, *, limit=20, stale_after=60):
         with self._connection() as connection:
+            if self.provider in _DESTINATION_PAUSE_PROVIDERS:
+                # Row result and pause are reported from the same committed snapshot.
+                connection.execute("BEGIN")
             meta = self._metadata(connection)
             counts = dict(connection.execute(
                 """SELECT CASE WHEN status='SENDING' AND claimed_at<? THEN 'UNKNOWN'
@@ -193,9 +270,14 @@ class DeliveryJournal:
                 item["code"] = "NOTIFICATION_INTERRUPTED_UNCONFIRMED"
             item["retry_after_seconds"] = max(0, int(row["not_before"] - self.clock() + .999))
             items.append(item)
-        return {
-            "enabled": True, "provider": "ntfy", "counts": counts,
+        value = {
+            "enabled": True, "provider": self.provider, "counts": counts,
             "last_tick": float(meta["last_tick"]),
             "cooldown_seconds": max(0, int(float(meta["provider_not_before"]) - self.clock() + .999)),
             "deliveries": items,
         }
+        if self.provider in _DESTINATION_PAUSE_PROVIDERS:
+            pause_code, pause_event = self._destination_pause(meta)
+            value.update(destination_paused=bool(pause_code), pause_code=pause_code or None,
+                         pause_event_key=pause_event or None)
+        return value

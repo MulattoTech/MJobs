@@ -156,5 +156,26 @@ class DocumentFactTraceSustainTests(unittest.TestCase):
         self.assertEqual(tampered.exception.code, "COVER_LETTER_PREVIEW_EVIDENCE_INVALID")
 
 
+    def test_matching_detached_fact_identity_is_accepted(self):
+        facts = copy.deepcopy(self.profile["facts"])
+        result = self._build(facts=facts, facts_profile_id=self.profile["id"])
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(self._trace(result), self._trace(self._build()))
+
+    def test_missing_fact_identity_fails_closed(self):
+        facts = copy.deepcopy(self.profile["facts"])
+        facts[0].pop("fact_id")
+        with self.assertRaises(PreparationError) as error:
+            self._build(facts=facts, facts_profile_id=self.profile["id"])
+        self.assertEqual(error.exception.code, "COVER_LETTER_PREVIEW_EVIDENCE_INVALID")
+
+    def test_foreign_fact_identity_fails_closed(self):
+        facts = copy.deepcopy(self.profile["facts"])
+        facts[0]["fact_id"] = "foreign-profile-fact"
+        with self.assertRaises(PreparationError) as error:
+            self._build(facts=facts, facts_profile_id=self.profile["id"])
+        self.assertEqual(error.exception.code, "COVER_LETTER_PREVIEW_EVIDENCE_INVALID")
+
+
 if __name__ == "__main__":
     unittest.main()

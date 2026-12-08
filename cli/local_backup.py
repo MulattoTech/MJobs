@@ -21,7 +21,10 @@ from pathlib import Path, PurePosixPath
 from packages.persistence import models
 from packages.persistence.store import Store
 from services.applications.browser_profiles import validate_browser_profile_name
-from services.applications.configuration import configured_submission_policy
+from services.applications.configuration import (
+    MINIMUM_MATCH_SETTING_NAME,
+    configured_submission_policy,
+)
 from services.credentials.vault import CredentialCipher, CredentialConfigurationError
 
 PROJECT = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
@@ -68,10 +71,12 @@ RUNTIME_SETTING_NAMES_V2 = RUNTIME_SETTING_NAMES | SUBMISSION_SETTING_NAMES
 RUNTIME_SETTING_NAMES_V3 = RUNTIME_SETTING_NAMES_V2 | frozenset((
     "MJOBS_BROWSER_PROFILE", "MJOBS_NOTIFICATIONS_ENABLED", "MJOBS_WORKER_LOG_LEVEL",
 ))
+RUNTIME_SETTING_NAMES_V4 = RUNTIME_SETTING_NAMES_V3 | frozenset((MINIMUM_MATCH_SETTING_NAME,))
 RUNTIME_SETTING_NAMES_BY_VERSION = {
     1: RUNTIME_SETTING_NAMES,
     2: RUNTIME_SETTING_NAMES_V2,
     3: RUNTIME_SETTING_NAMES_V3,
+    4: RUNTIME_SETTING_NAMES_V4,
 }
 WORKER_LOG_LEVELS = frozenset(("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"))
 
@@ -169,7 +174,7 @@ def _validate_runtime_configuration(snapshot: object, operation_mode: str) -> No
             configured_submission_policy(settings)
         except ValueError:
             raise BackupError("Backup runtime configuration contains an invalid setting") from None
-    if snapshot["schema_version"] == 3:
+    if snapshot["schema_version"] >= 3:
         try:
             validate_browser_profile_name(settings["MJOBS_BROWSER_PROFILE"])
             if settings["MJOBS_NOTIFICATIONS_ENABLED"] not in ("0", "1"):
@@ -194,17 +199,17 @@ def _runtime_configuration_snapshot(container: str, operation_mode: str) -> dict
         environment: dict[str, str] = {}
         for item in entries:
             name, value = item.split("=", 1)
-            if name in RUNTIME_SETTING_NAMES_V3:
+            if name in RUNTIME_SETTING_NAMES_V4:
                 if name in environment:
                     raise ValueError("duplicate allowlisted setting")
                 environment[name] = value
     except (UnicodeError, json.JSONDecodeError, ValueError):
         raise BackupError("API runtime configuration could not be safely captured") from None
-    # Older API containers already have notification/logging variables but no
-    # browser selection. Keep their original v1/v2 projection so a guarded
-    # pre-upgrade backup remains possible. The new selector opts into v3, which
-    # must contain every setting; never invent missing configuration values.
-    version = (3 if "MJOBS_BROWSER_PROFILE" in environment
+    # Keep the original v1/v2/v3 projections for containers without the score
+    # setting. Its presence selects v4 even when invalid; selected versions
+    # require every setting, without invented defaults.
+    version = (4 if MINIMUM_MATCH_SETTING_NAME in environment
+               else 3 if "MJOBS_BROWSER_PROFILE" in environment
                else 2 if SUBMISSION_SETTING_NAMES.intersection(environment) else 1)
     snapshot = {
         "schema_version": version,

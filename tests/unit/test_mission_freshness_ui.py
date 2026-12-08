@@ -8,10 +8,20 @@ import pytest
 SCRIPT = r"""
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const elements=new Map(),requests=[];
-const get=key=>{if(!elements.has(key)) elements.set(key,{
- textContent:'',innerHTML:'',className:'',handlers:{},addEventListener(name,fn){this.handlers[name]=fn;},
- classList:{toggle(){}},querySelector:get
-});return elements.get(key);};
+const get=key=>{
+ if(!elements.has(key)){
+  let markup='',plain='';
+  elements.set(key,{
+   get textContent(){return plain;},
+   set textContent(value){plain=String(value);markup=plain.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');},
+   get innerHTML(){return markup;},
+   set innerHTML(value){markup=String(value);plain=markup.replace(/<[^>]*>/g,'');},
+   className:'',handlers:{},addEventListener(name,fn){this.handlers[name]=fn;},
+   classList:{toggle(){}},querySelector:get
+  });
+ }
+ return elements.get(key);
+};
 let unavailable=false,incomplete=false;
 const now=new Date().toISOString();
 const progress={available:true,observed_at:now,source_root:'C:/fixture/MJobs',
@@ -54,10 +64,14 @@ vm.createContext(context);vm.runInContext(fs.readFileSync(process.argv[1],'utf8'
  assert.match(get('#releaseRefreshTime').textContent,/Unavailable/i);
  assert.match(get('#externalSprintStatus').textContent,/unavailable/i);
  assert.doesNotMatch(get('#externalSprintContent').textContent,/137/);
+ assert.doesNotMatch(get('#externalSprintContent').innerHTML,/current-worker|unavailable-worker|137/);
+ assert.match(get('#externalSprintContent').textContent,/offline/i);
  unavailable=false;incomplete=true;
  await get('#refreshBtn').handlers.click();
  assert.match(get('#externalSprintStatus').textContent,/unavailable/i);
  assert.doesNotMatch(get('#externalSprintContent').textContent,/0 recent|0 workspaces/);
+ assert.doesNotMatch(get('#externalSprintContent').innerHTML,/current-worker|unavailable-worker|137/);
+ assert.match(get('#externalSprintContent').textContent,/unavailable/i);
 })().catch(error=>{console.error(error);process.exitCode=1;});
 """
 

@@ -27,6 +27,7 @@ from tests.integration.test_spine import PROFILE
 
 KEYS = ("MJOBS_SUBMISSION_HOURLY_LIMIT", "MJOBS_SUBMISSION_DAILY_LIMIT",
         "MJOBS_SUBMISSION_COMPANY_LIMIT")
+SCORE_KEY = "MJOBS_SUBMISSION_MINIMUM_MATCH_SCORE"
 
 
 class ConfiguredSubmissionLimitTests(unittest.TestCase):
@@ -36,6 +37,9 @@ class ConfiguredSubmissionLimitTests(unittest.TestCase):
         return store
 
     def setUp(self):
+        score_environment = patch.dict(os.environ, {SCORE_KEY: "80"})
+        score_environment.start()
+        self.addCleanup(score_environment.stop)
         self.temp = tempfile.TemporaryDirectory(prefix="mjobs-submission-caps-")
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
@@ -60,6 +64,83 @@ class ConfiguredSubmissionLimitTests(unittest.TestCase):
             self.store.transition(identifier, ["PREPARED"], "READY_TO_SUBMIT")
             self.applications.append(identifier)
         self.assertEqual(len(self.applications), 2)
+
+    def _set_match_score(self, identifier, score):
+        application = self.store.application(identifier)
+        with self.store.engine.begin() as connection:
+            changed = connection.execute(update(m.matches).where(
+                m.matches.c.job_id == application["job_id"],
+                m.matches.c.profile_id == application["profile_id"],
+                m.matches.c.profile_version == application["profile_version"],
+            ).values(score=score))
+            self.assertEqual(changed.rowcount, 1)
+
+    def _fresh_admission(self, identifier, confidence):
+        # Reopen the durable database instead of reusing an in-memory policy or
+        # supplying a caller-side match score. The argument is confidence only.
+        reopened = Store(self.store.url)
+        try:
+            decision = _authorize(reopened, identifier, confidence)
+            state = reopened.application(identifier)["state"]
+            with reopened.engine.connect() as connection:
+                audits = connection.execute(select(func.count()).select_from(m.audit).where(
+                    m.audit.c.entity_id == identifier, m.audit.c.action == "SUBMITTING")).scalar_one()
+            return decision, state, audits
+        finally:
+            reopened.engine.dispose()
+
+    def test_persisted_score_below_default_or_configured_minimum_never_claims(self):
+        identifier = self.applications[0]
+        for configured, score in ((None, 79), ("90", 89), ("100", 99)):
+            self._set_match_score(identifier, score)
+            environment = dict.fromkeys(KEYS, "10000")
+            if configured is not None:
+                environment[SCORE_KEY] = configured
+            with self.subTest(minimum=configured, durable_score=score), \
+                    patch.dict(os.environ, environment, clear=True):
+                decision, state, audits = self._fresh_admission(identifier, 100)
+                self.assertFalse(decision.allowed)
+                self.assertEqual(decision.reasons, ("MATCH_BELOW_THRESHOLD",))
+                self.assertEqual(state, "READY_TO_SUBMIT")
+                self.assertEqual(audits, 0)
+
+    def test_configured_minimum_equality_and_above_claim_distinct_mock_applications(self):
+        for identifier, score in zip(self.applications, (90, 91)):
+            self._set_match_score(identifier, score)
+            with self.subTest(durable_score=score), patch.dict(os.environ, {
+                    **dict.fromkeys(KEYS, "10000"), SCORE_KEY: "90"}, clear=True):
+                decision, state, audits = self._fresh_admission(identifier, 100)
+                self.assertTrue(decision.allowed)
+                self.assertEqual(decision.reasons, ())
+                self.assertEqual(state, "SUBMITTING")
+                self.assertEqual(audits, 1)
+
+    def test_zero_match_minimum_keeps_the_separate_confidence_threshold(self):
+        for identifier, confidence in zip(self.applications, (79, 80)):
+            self._set_match_score(identifier, 0)
+            with self.subTest(confidence=confidence), patch.dict(os.environ, {
+                    **dict.fromkeys(KEYS, "10000"), SCORE_KEY: "0"}, clear=True):
+                decision, state, audits = self._fresh_admission(identifier, confidence)
+                self.assertEqual(decision.allowed, confidence == 80)
+                self.assertEqual(decision.reasons, () if confidence == 80 else ("CONFIDENCE_BELOW_THRESHOLD",))
+                self.assertEqual(state, "SUBMITTING" if confidence == 80 else "READY_TO_SUBMIT")
+                self.assertEqual(audits, 1 if confidence == 80 else 0)
+
+    def test_zero_match_minimum_does_not_enable_real_submission_or_route_fetch(self):
+        identifier = self.applications[0]
+        self._set_match_score(identifier, 0)
+        with self.store.engine.begin() as connection:
+            connection.execute(update(m.applications).where(
+                m.applications.c.id == identifier).values(target="REAL"))
+        with patch.dict(os.environ, {**dict.fromkeys(KEYS, "10000"), SCORE_KEY: "0"}, clear=True), \
+                patch("services.applications.submission_admission.resolve_aggregator_redirect",
+                      side_effect=AssertionError("disabled submission fetched a route")):
+            decision, state, audits = self._fresh_admission(identifier, 100)
+        self.assertFalse(decision.allowed)
+        self.assertIn("EXTERNAL_SUBMISSION_DISABLED", decision.reasons)
+        self.assertNotIn("MATCH_BELOW_THRESHOLD", decision.reasons)
+        self.assertEqual(state, "READY_TO_SUBMIT")
+        self.assertEqual(audits, 0)
 
     def test_zero_each_cap_blocks_actual_mock_admission_without_claiming(self):
         for key, reason in zip(KEYS, ("HOURLY_LIMIT_REACHED", "DAILY_LIMIT_REACHED", "COMPANY_LIMIT_REACHED")):
@@ -168,7 +249,8 @@ class ConfiguredSubmissionLimitTests(unittest.TestCase):
                 self.assertEqual(self.store.application(second["id"])["state"], "READY_TO_SUBMIT")
 
     def test_explicit_internal_policy_retains_existing_override_semantics(self):
-        with patch.dict(os.environ, dict.fromkeys(KEYS, "0")):
+        self._set_match_score(self.applications[0], 80)
+        with patch.dict(os.environ, {**dict.fromkeys(KEYS, "0"), SCORE_KEY: "100"}):
             decision = authorize_submission(self.store, self.applications[0], 100, policy=Policy())
         self.assertTrue(decision.allowed)
 

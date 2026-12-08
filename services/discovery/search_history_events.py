@@ -4,7 +4,11 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from services.discovery.search_history import is_search_history_id, normalize_posting_activity
+from services.discovery.search_history import (
+    is_search_history_id,
+    is_search_history_profile_id,
+    normalize_posting_activity,
+)
 
 
 _TERMINAL_STATUS = {
@@ -70,7 +74,7 @@ def build_search_history_record(
     profile_id = operation.get("entity_id")
     attempt = operation.get("attempt_count")
     if (operation_id is None or len(operation_id) > 105
-            or not is_search_history_id(profile_id)
+            or not is_search_history_profile_id(profile_id)
             or type(attempt) is not int or attempt < 1):
         return None
     run_id = f"{operation_id}:{attempt}"

@@ -208,13 +208,14 @@ class RoleScoringProfileEditorBrowserTests(unittest.TestCase):
                     editor.get_by_label("Role family", exact=True).fill("Cloud Operations")
                     editor.get_by_label("Skills weight", exact=True).fill("88")
                     editor.get_by_label("Skills soft threshold", exact=True).fill("73")
-                    with page.expect_request(lambda request:
-                        request.method == "PUT"
-                        and urlsplit(request.url).path ==
+                    with page.expect_response(lambda response:
+                        response.request.method == "PUT"
+                        and urlsplit(response.url).path ==
                         "/profiles/fixture/search-profiles/selected-search/role-scoring-profile"
-                    ) as save_request:
+                    ) as save_response:
                         editor.get_by_role("button", name="Save profile", exact=True).click()
-                    posted = save_request.value.post_data_json
+                    self.assertEqual(save_response.value.status, 200)
+                    posted = save_response.value.request.post_data_json
                     self.assertEqual(posted["expected_version"], seeded["selected-search"]["version"])
                     self.assertEqual(posted["profile"]["role_family"], "Cloud Operations")
                     self.assertEqual(posted["profile"]["weights"]["skills"], 88)

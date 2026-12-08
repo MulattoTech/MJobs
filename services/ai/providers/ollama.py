@@ -133,7 +133,7 @@ class OllamaProvider:
                                    extensions={"trace": guard.trace}) as response:
                     guard.bind_response(response)
                     if cancellation_event is not None and cancellation_event.is_set():
-                        _shutdown_response_socket(response)
+                        _shutdown_response_socket(response, guard=guard)
                         raise AIProviderError("AI_PROVIDER_CANCELLED")
                     if not 200 <= response.status_code < 300:
                         raise AIProviderError("AI_PROVIDER_HTTP_ERROR")

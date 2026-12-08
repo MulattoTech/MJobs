@@ -31,6 +31,7 @@ _MAX_COUNTER = 1_000_000_000
 MAX_SEARCH_HISTORY_CURSOR_LENGTH = 512
 _CURSOR_ID_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 _INVALID_ID_CHAR = re.compile(r"[\x00-\x1f\x7f\ud800-\udfff]")
+_INVALID_PROFILE_ID_CHAR = re.compile(r"[\x00-\x1f\ud800-\udfff]")
 _SENSITIVE_FILTER_KEY = re.compile(r"authorization|cookie|password|secret|token|credential", re.I)
 _KNOWN_SAFE_FILTER_KEYS = {"excluded_work_authorization_flags"}
 
@@ -43,6 +44,14 @@ def _text(value: Any, field: str, *, maximum: int, allow_empty: bool = False) ->
             or any(ord(char) < 32 for char in value)):
         raise ValueError(f"SEARCH_HISTORY_{field.upper()}_INVALID")
     return value
+
+
+def is_search_history_profile_id(value: Any) -> bool:
+    """Keep legacy owner identities readable without widening saved-search IDs."""
+    return (
+        isinstance(value, str) and 1 <= len(value) <= 128
+        and bool(value.strip()) and not _INVALID_PROFILE_ID_CHAR.search(value)
+    )
 
 
 def is_search_history_id(value: Any) -> bool:
@@ -140,7 +149,7 @@ def _normalize_run(value: Any) -> dict:
         raise ValueError("SEARCH_HISTORY_ERRORS_INVALID")
 
     profile_id = value.get("profile_id")
-    if not is_search_history_id(profile_id):
+    if not is_search_history_profile_id(profile_id):
         raise ValueError("SEARCH_HISTORY_PROFILE_ID_INVALID")
     run = {
         "run_id": _text(value.get("run_id"), "run_id", maximum=128),
@@ -244,9 +253,17 @@ def record_search_history(store, value: dict, *, connection=None) -> dict:
 
     if existing is None:
         raise RuntimeError("SEARCH_HISTORY_WRITE_UNCONFIRMED")
-    if existing["action"] != action or existing["payload"] != run:
-        raise ValueError("SEARCH_HISTORY_RUN_CONFLICT")
-    return run
+    if existing["action"] == action:
+        if existing["payload"] == run:
+            return run
+        # Older receipts had no saved-search label. An otherwise identical replay
+        # returns that receipt unchanged; it must not backfill audit attribution.
+        if ("search_profile_id" in run and isinstance(existing["payload"], dict)
+                and "search_profile_id" not in existing["payload"]):
+            unlabeled = {key: item for key, item in run.items() if key != "search_profile_id"}
+            if existing["payload"] == unlabeled:
+                return dict(existing["payload"])
+    raise ValueError("SEARCH_HISTORY_RUN_CONFLICT")
 
 
 def _cursor_scope(profile_id: str, search_scope: str | None) -> str:
@@ -261,7 +278,9 @@ def _encode_cursor(profile_id: str, timestamp: str, event_id: str, search_scope:
     return base64.urlsafe_b64encode(value).decode("ascii").rstrip("=")
 
 
-def _decode_cursor(value: Any, profile_id: str, search_scope: str | None) -> tuple[str, str]:
+def _decode_cursor(
+    value: Any, profile_id: str, search_scope: str | None, *, search_profile_id: str | None = None,
+) -> tuple[str, str]:
     if not isinstance(value, str) or not 1 <= len(value) <= MAX_SEARCH_HISTORY_CURSOR_LENGTH:
         raise ValueError("SEARCH_HISTORY_CURSOR_INVALID")
     try:
@@ -274,8 +293,13 @@ def _decode_cursor(value: Any, profile_id: str, search_scope: str | None) -> tup
         legacy_binding = {"profile_id": profile_id}
         if search_scope is not None:
             legacy_binding["search_scope"] = search_scope
+        accepted_bindings = [{"scope": _cursor_scope(profile_id, search_scope)}, legacy_binding]
+        if search_profile_id is not None:
+            # Historical scoped cursors hashed the exact raw ID, before the
+            # current prehash. The same owner/action/search anchor is still required.
+            accepted_bindings.append({"scope": _cursor_scope(profile_id, search_profile_id)})
         binding = {key: item for key, item in cursor.items() if key not in fields}
-        if (binding not in ({"scope": _cursor_scope(profile_id, search_scope)}, legacy_binding)
+        if (binding not in accepted_bindings
                 or not isinstance(cursor["timestamp"], str)
                 or not isinstance(cursor["id"], str)
                 or not _CURSOR_ID_PATTERN.fullmatch(cursor["id"])):
@@ -296,7 +320,7 @@ def list_search_history(
     When an exact saved-search ID is supplied, apply it in the database before
     ordering and limiting so newer runs for other searches cannot mask it.
     """
-    if not is_search_history_id(profile_id):
+    if not is_search_history_profile_id(profile_id):
         raise ValueError("SEARCH_HISTORY_PROFILE_ID_INVALID")
     if type(limit) is not int or not 1 <= limit <= _MAX_PAGE_SIZE:
         raise ValueError("SEARCH_HISTORY_LIMIT_INVALID")
@@ -315,8 +339,17 @@ def list_search_history(
         statement = statement.where(
             m.audit.c.payload["search_profile_id"].as_string() == search_profile_id,
         )
+    anchor_statement = None
     if cursor is not None:
-        timestamp, event_id = _decode_cursor(cursor, profile_id, search_scope)
+        timestamp, event_id = _decode_cursor(
+            cursor, profile_id, search_scope, search_profile_id=search_profile_id,
+        )
+        if search_profile_id is not None:
+            # A scoped continuation must name a still-existing receipt in the
+            # same owner, action and saved-search scope, not just a boundary.
+            anchor_statement = statement.with_only_columns(m.audit.c.id).where(
+                m.audit.c.timestamp == timestamp, m.audit.c.id == event_id,
+            ).limit(1)
         statement = statement.where(or_(
             m.audit.c.timestamp < timestamp,
             and_(m.audit.c.timestamp == timestamp, m.audit.c.id < event_id),
@@ -326,6 +359,9 @@ def list_search_history(
     ).limit(limit + 1)
 
     with store.engine.connect() as connection:
+        if (anchor_statement is not None
+                and connection.execute(anchor_statement).first() is None):
+            raise ValueError("SEARCH_HISTORY_CURSOR_INVALID")
         rows = connection.execute(statement).mappings().all()
 
     has_more = len(rows) > limit

@@ -27,6 +27,37 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe('search history API client', () => {
+
+  it('preserves a legacy DEL profile in its encoded request and exact response scope', async () => {
+    const profileId = 'legacy\u007fowner';
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({
+        profile_id: profileId, items: [{ ...record, profile_id: profileId }], next_cursor: null,
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        profile_id: 'legacyowner', items: [], next_cursor: null,
+      }));
+    const client = createSearchHistoryClient({ fetchImpl });
+
+    await expect(client.loadHistory(profileId)).resolves.toMatchObject({
+      profile_id: profileId, items: [{ profile_id: profileId }],
+    });
+    expect(fetchImpl.mock.calls[0][0]).toBe('/profiles/legacy%7Fowner/search-history?limit=50');
+    await expect(client.loadHistory(profileId))
+      .rejects.toMatchObject({ kind: 'SCOPE_MISMATCH', retryable: false });
+  });
+
+  it.each(['', ' ', '.', '..', 'owner/path', 'owner\\path', 'owner\u0000id',
+    'owner\ud800id', 'x'.repeat(129), '\u{1f680}'.repeat(129)])(
+    'rejects invalid owner profile identities before requesting history: %s', async profileId => {
+      const fetchImpl = vi.fn();
+      const client = createSearchHistoryClient({ fetchImpl });
+      await expect(client.loadHistory(profileId))
+        .rejects.toMatchObject({ kind: 'INVALID_REQUEST', retryable: false });
+      expect(fetchImpl).not.toHaveBeenCalled();
+    },
+  );
+
   it('loads durable history with an encoded profile and maps API error strings to the panel shape', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({
       profile_id: 'profile 7', items: [{ ...record, profile_id: 'profile 7' }], next_cursor: 'older page',

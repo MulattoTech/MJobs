@@ -11,6 +11,52 @@ from services.dedupe.signals import (
 
 
 class DedupeSignalTests(unittest.TestCase):
+    def test_ats_requisition_signal_survives_title_and_salary_variants(self):
+        left = {
+            "title": "Systems Administrator",
+            "description": "Manage Windows infrastructure.",
+            "salary_min": 85000,
+            "salary_max": 105000,
+            "ats_tenant": "ACME",
+            "requisition": "SYS-123",
+            "company": {"name": "Acme", "domains": ["acme.example"]},
+        }
+        right = {
+            "title": "Senior Infrastructure Administrator",
+            "description": "Lead infrastructure operations.",
+            "salary_min": 115000,
+            "salary_max": 145000,
+            "ats_tenant": "acme",
+            "requisition": "sys-123",
+            "company": {"name": "Acme Corporation", "domains": ["ACME.EXAMPLE"]},
+        }
+
+        evidence = duplicate_candidate_evidence(left, right)
+
+        self.assertTrue(evidence["company"]["same_company"])
+        self.assertFalse(evidence["title"]["equal"])
+        self.assertEqual(evidence["strong_signals"], ["ATS_TENANT_REQUISITION"])
+        self.assertTrue(evidence["strong_match"])
+
+    def test_canonical_route_signal_matches_title_variant_without_requisition(self):
+        left = {
+            "title": "Systems Administrator",
+            "application_url": "https://ats.example/jobs/123?utm_source=board",
+            "company": {"name": "Acme", "domains": ["acme.example"]},
+        }
+        right = {
+            "title": "Cloud Infrastructure Engineer",
+            "application_url": "https://ATS.EXAMPLE/jobs/123/",
+            "company": {"name": "Acme, Inc.", "domains": ["ACME.EXAMPLE"]},
+        }
+
+        evidence = duplicate_candidate_evidence(left, right)
+
+        self.assertTrue(evidence["company"]["same_company"])
+        self.assertFalse(evidence["title"]["equal"])
+        self.assertEqual(evidence["strong_signals"], ["APPLICATION_URL"])
+        self.assertTrue(evidence["strong_match"])
+
     def test_application_url_canonicalization_removes_tracking_only(self):
         left = canonical_application_url(
             "HTTPS://ATS.EXAMPLE.COM/jobs/123/?utm_source=board&foo=bar#apply"

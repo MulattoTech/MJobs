@@ -1,7 +1,9 @@
 """Profile-scoped search-history API contract tests."""
 from __future__ import annotations
 
+import base64
 import http.client
+import json
 from pathlib import Path
 import socket
 import tempfile
@@ -15,12 +17,147 @@ from sqlalchemy import select
 
 from apps.api.search_history import create_search_history_router
 from packages.persistence import models as m
-from packages.persistence.store import Store
+from packages.persistence.store import Store, identity
 from services.discovery.search_history import record_search_history
+from services.discovery.search_history_events import build_search_history_record
+from services.discovery.search_profiles import save_search_profile
 from tests.integration.test_spine import PROFILE
 
 
 class SearchHistoryApiTests(unittest.TestCase):
+
+    def test_saved_search_pages_keep_exact_identity_and_legacy_history_is_unchanged(self):
+        from apps.api.main import create_app
+
+        alpha, beta = " infra ", "infra"
+        peer = "🚀" * 128
+        self.store.save_profile({**PROFILE, "id": peer, "email": "peer@example.test"})
+        for index, (search_id, owner) in enumerate(((alpha, "fixture"), (beta, "fixture"), ("peer-search", peer))):
+            save_search_profile(self.store, {"id": search_id, "profile_id": owner, "name": f"Infrastructure {index}"})
+        runs = [
+            {**self.newest, "run_id": "alpha-a", "search_profile_id": alpha, "results": 12},
+            {**self.newest, "run_id": "alpha-b", "search_profile_id": alpha, "results": 13},
+            {**self.older, "run_id": "alpha-failed", "search_profile_id": alpha,
+             "results": None, "new_jobs": None, "duplicates": None},
+            {**self.newest, "run_id": "beta", "search_profile_id": beta, "results": 41,
+             "started_at": "2026-10-08T12:05:00Z", "finished_at": "2026-10-08T12:10:00Z"},
+            {**self.newest, "run_id": "unscoped"},
+            {**self.newest, "run_id": "peer-a", "profile_id": peer, "search_profile_id": "peer-search"},
+            {**self.older, "run_id": "peer-b", "profile_id": peer, "search_profile_id": "peer-search"},
+        ]
+        recorded = [record_search_history(self.store, run) for run in runs]
+        expected = [run for run in recorded if run.get("search_profile_id") == alpha]
+        expected.sort(key=lambda run: (run["finished_at"], identity("search-history", "fixture", run["run_id"])),
+                      reverse=True)
+        before = self._snapshot()
+        app = create_app(self.store, "http://127.0.0.1:1", self.root, operation_mode="FIXTURE")
+        route = "/profiles/fixture/search-history"
+        peer_route = f"/profiles/{peer}/search-history"
+        with TestClient(app) as client:
+            def page(path=route, **params):
+                response = client.get(path, params=params)
+                self.assertEqual(response.status_code, 200, response.text)
+                return response.json()
+
+            first = page(search_profile_id=alpha, limit=1)
+            cursor = first["next_cursor"]
+            self.assertIsInstance(cursor, str)
+            self.assertEqual(first, page(search_profile_id=alpha, limit=1))
+            second = page(search_profile_id=alpha, limit=1, cursor=cursor)
+            third = page(search_profile_id=alpha, limit=1, cursor=second["next_cursor"])
+            actual = first["items"] + second["items"] + third["items"]
+            self.assertEqual(actual, [
+                {**{key: value for key, value in run.items() if key != "run_id"}, "id": run["run_id"]}
+                for run in expected
+            ])
+            self.assertIsNone(third["next_cursor"])
+            self.assertEqual([(run["id"], run["results"]) for run in page(search_profile_id=beta)["items"]],
+                             [("beta", 41)])
+            peer_first = page(peer_route, search_profile_id="peer-search", limit=1)
+            self.assertLessEqual(len(peer_first["next_cursor"]), 512)
+            self.assertEqual(page(peer_route, search_profile_id="peer-search",
+                                  cursor=peer_first["next_cursor"])["items"][0]["id"], "peer-b")
+
+            profile_page = page(limit=1)
+            self.assertEqual(profile_page["items"][0]["id"], "beta")
+            anchor = recorded[3]
+            legacy_cursor = base64.urlsafe_b64encode(json.dumps({
+                "profile_id": "fixture", "timestamp": anchor["finished_at"],
+                "id": identity("search-history", "fixture", anchor["run_id"]),
+            }).encode()).decode().rstrip("=")
+            bound_fields = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
+            foreign_anchor = base64.urlsafe_b64encode(json.dumps({
+                **bound_fields, "timestamp": anchor["finished_at"],
+                "id": identity("search-history", "fixture", anchor["run_id"]),
+            }).encode()).decode().rstrip("=")
+            self.assertEqual(page(cursor=profile_page["next_cursor"]), page(cursor=legacy_cursor))
+            self.assertEqual({run["id"] for run in page()["items"]},
+                             {"alpha-a", "alpha-b", "alpha-failed", "beta", "unscoped"})
+            self.assertNotIn("search_profile_id", next(run for run in page()["items"] if run["id"] == "unscoped"))
+            for path, params in (
+                (route, {"search_profile_id": beta, "cursor": cursor}),
+                (route, {"cursor": cursor}),
+                (peer_route, {"search_profile_id": "peer-search", "cursor": cursor}),
+                (route, {"search_profile_id": alpha, "cursor": legacy_cursor}),
+                (route, {"search_profile_id": alpha, "cursor": foreign_anchor}),
+                (route, {"search_profile_id": alpha, "cursor": cursor + "!"}),
+                (route, {"search_profile_id": alpha, "cursor": "x" * 513}),
+                (route, {"search_profile_id": alpha, "limit": 101}),
+            ):
+                self.assertEqual(client.get(path, params=params).status_code, 422)
+            for invalid in ("", " ", "x\x00", "x\x7f", "x" * 129):
+                self.assertEqual(client.get(route, params={"search_profile_id": invalid}).status_code, 422)
+            for unknown in ("missing", "peer-search"):
+                rejected = client.get(route, params={"search_profile_id": unknown})
+                self.assertEqual(rejected.status_code, 200, rejected.text)
+                self.assertEqual(rejected.json()["items"], [])
+        self.assertEqual(self._snapshot(), before)
+
+    def test_legacy_profile_id_with_delete_character_keeps_history_and_fresh_events(self):
+        from apps.api.main import create_app
+
+        profile_id = "legacy\x7fowner"
+        self.store.save_profile({**PROFILE, "id": profile_id, "email": "legacy@example.test"})
+        older = self._run("legacy-old", profile_id, "2026-10-07T12:00:00.000000+00:00")
+        newer = self._run("legacy-new", profile_id, "2026-10-08T12:00:00.000000+00:00")
+        with self.store.engine.begin() as connection:
+            connection.execute(m.audit.insert(), [{
+                "id": identity("search-history", profile_id, run["run_id"]),
+                "entity_id": profile_id, "action": "SEARCH_RUN_COMPLETED",
+                "payload": run, "timestamp": run["finished_at"],
+            } for run in (older, newer)])
+        legacy_cursor = base64.urlsafe_b64encode(json.dumps({
+            "profile_id": profile_id, "timestamp": newer["finished_at"],
+            "id": identity("search-history", profile_id, newer["run_id"]),
+        }).encode()).decode().rstrip("=")
+        app = create_app(self.store, "http://127.0.0.1:1", self.root, operation_mode="FIXTURE")
+        route = "/profiles/legacy%7Fowner/search-history"
+        with TestClient(app) as client:
+            with self.subTest(stage="read existing history"):
+                first = client.get(route, params={"limit": 1})
+                self.assertEqual(first.status_code, 200, first.text)
+                self.assertEqual(first.json()["profile_id"], profile_id)
+                self.assertEqual(first.json()["items"][0]["id"], "legacy-new")
+                for cursor in (legacy_cursor, first.json()["next_cursor"]):
+                    page = client.get(route, params={"cursor": cursor})
+                    self.assertEqual(page.status_code, 200, page.text)
+                    self.assertEqual([item["id"] for item in page.json()["items"]], ["legacy-old"])
+                rejected = client.get("/profiles/other/search-history", params={"cursor": legacy_cursor})
+                self.assertEqual(rejected.status_code, 422, rejected.text)
+            with self.subTest(stage="write and read a fresh receipt"):
+                fresh = build_search_history_record({
+                    "kind": "DISCOVER", "id": "legacy-fresh", "entity_id": profile_id,
+                    "state": "COMPLETED", "attempt_count": 1,
+                    "started_at": "2026-10-09T11:55:00Z", "updated_at": "2026-10-09T12:00:00Z",
+                }, {"results": 5})
+                self.assertIsNotNone(fresh)
+                self.assertEqual(record_search_history(self.store, fresh), fresh)
+                page = client.get(route, params={"limit": 1})
+                self.assertEqual(page.status_code, 200, page.text)
+                receipt, = page.json()["items"]
+                self.assertEqual((receipt["id"], receipt["profile_id"], receipt["results"]),
+                                 ("legacy-fresh:1", profile_id, 5))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="mjobs-search-history-api-")
         self.addCleanup(self.temp.cleanup)
