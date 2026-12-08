@@ -8,6 +8,7 @@ from sqlalchemy.exc import NoResultFound
 from services.discovery.search_history import (
     MAX_SEARCH_HISTORY_CURSOR_LENGTH,
     is_search_history_id,
+    is_search_history_profile_id,
     normalize_posting_activity,
 )
 
@@ -28,13 +29,22 @@ def _service_lister():
     return list_search_history
 
 
-def _project_run(run, profile_id: str):
+def _project_run(run, profile_id: str, *, omit_legacy_del_label: bool = False):
     if not isinstance(run, Mapping):
         _error(500, "SEARCH_HISTORY_RESPONSE_INVALID")
     if run.get("profile_id") != profile_id:
         _error(500, "SEARCH_HISTORY_SCOPE_MISMATCH")
     search_profile_id = run.get("search_profile_id")
-    if search_profile_id is not None and not is_search_history_id(search_profile_id):
+    # Older writers admitted DEL in normalized saved-search labels. Keep their
+    # receipts readable without exposing an invalid navigable ID or rewriting audit.
+    legacy_label_unavailable = (
+        omit_legacy_del_label and isinstance(search_profile_id, str)
+        and "\x7f" in search_profile_id
+        and search_profile_id == search_profile_id.strip()
+        and is_search_history_profile_id(search_profile_id)
+    )
+    if (search_profile_id is not None and not is_search_history_id(search_profile_id)
+            and not legacy_label_unavailable):
         _error(500, "SEARCH_HISTORY_RESPONSE_INVALID")
     if not isinstance(run.get("run_id"), str) or not run["run_id"].strip():
         _error(500, "SEARCH_HISTORY_RESPONSE_INVALID")
@@ -68,7 +78,7 @@ def _project_run(run, profile_id: str):
         "duplicates": run["duplicates"],
         "errors": list(errors),
     }
-    if "search_profile_id" in run:
+    if "search_profile_id" in run and not legacy_label_unavailable:
         item["search_profile_id"] = search_profile_id
     if "posting_activity" in run:
         try:
@@ -124,7 +134,10 @@ def create_search_history_router(store, *, history_lister=None) -> APIRouter:
                 (not isinstance(next_cursor, str) or not next_cursor
                  or len(next_cursor) > MAX_SEARCH_HISTORY_CURSOR_LENGTH)):
             _error(500, "SEARCH_HISTORY_RESPONSE_INVALID")
-        items = [_project_run(run, profile_id) for run in result["runs"]]
+        items = [
+            _project_run(run, profile_id, omit_legacy_del_label=search_profile_id is None)
+            for run in result["runs"]
+        ]
         if search_profile_id is not None and any(
                 item.get("search_profile_id") != search_profile_id for item in items):
             _error(500, "SEARCH_HISTORY_SCOPE_MISMATCH")
