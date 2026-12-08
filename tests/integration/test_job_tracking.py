@@ -38,6 +38,57 @@ class JobTrackingApiTests(unittest.TestCase):
         self.store.engine.dispose()
         self.directory.cleanup()
 
+    def test_strong_match_save_survives_public_list_readback_after_reopen(self):
+        listed = self.client.get("/jobs", params={"profile_id": "fixture"})
+        self.assertEqual(listed.status_code, 200, listed.text)
+        strong_matches = [row for row in listed.json()["jobs"]
+                          if row["match_score"] == 100]
+        self.assertTrue(strong_matches, "synthetic fixture should expose a strong match")
+        strong_match = strong_matches[0]
+        job_id = strong_match["id"]
+
+        tracking_url = f"/profiles/fixture/jobs/{job_id}/tracking"
+        saved = self.client.put(tracking_url + "/disposition", json={
+            "disposition": "SAVED", "request_id": "criterion-32-save"
+        })
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(saved.json()["disposition"], "SAVED")
+
+        saved_rows = self.client.get("/jobs", params={"profile_id": "fixture"})
+        self.assertEqual(saved_rows.status_code, 200, saved_rows.text)
+        saved_row = next(row for row in saved_rows.json()["jobs"] if row["id"] == job_id)
+        self.assertEqual(saved_row["match_score"], 100)
+        self.assertEqual(saved_row["tracking"], {"disposition": "SAVED"})
+
+        invalid = self.client.put(tracking_url + "/disposition", json={
+            "disposition": "SUBMITTED", "request_id": "criterion-32-no-submit"
+        })
+        self.assertEqual(invalid.status_code, 422, invalid.text)
+        self.assertEqual(self.client.get(tracking_url).json()["disposition"], "SAVED")
+        self.assertEqual(self.client.get("/applications", params={
+            "profile_id": "fixture"
+        }).json()["applications"], [])
+
+        self.client.close()
+        self.store.engine.dispose()
+        self.store = Store(f"sqlite:///{(self.root / 'trial.db').as_posix()}")
+        self.store.migrate()
+        self.store.bind_workspace_mode("FIXTURE")
+        self.client = TestClient(create_app(self.store, "http://127.0.0.1:1", self.root,
+                                            operation_mode="FIXTURE"))
+        reopened_tracking = self.client.get(tracking_url)
+        self.assertEqual(reopened_tracking.status_code, 200, reopened_tracking.text)
+        self.assertEqual(reopened_tracking.json()["disposition"], "SAVED")
+        reopened_rows = self.client.get("/jobs", params={"profile_id": "fixture"})
+        self.assertEqual(reopened_rows.status_code, 200, reopened_rows.text)
+        reopened_row = next(row for row in reopened_rows.json()["jobs"]
+                            if row["id"] == job_id)
+        self.assertEqual(reopened_row["match_score"], 100)
+        self.assertEqual(reopened_row["tracking"], {"disposition": "SAVED"})
+        self.assertEqual(self.client.get("/applications", params={
+            "profile_id": "fixture"
+        }).json()["applications"], [])
+
     def test_disposition_and_notes_are_profile_scoped_persistent_and_append_only(self):
         url = f"/profiles/fixture/jobs/{self.job_id}/tracking"
         other_url = f"/profiles/other/jobs/{self.job_id}/tracking"
