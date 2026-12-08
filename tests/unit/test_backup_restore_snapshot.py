@@ -219,6 +219,72 @@ def test_restore_uses_original_database_documents_and_manifest_after_source_chan
         assert (archive / "database.dump").read_bytes() == b"unverified dump"
 
 
+def _archive_with_runtime_review_settings(archive, settings):
+    manifest = fixtures.LocalBackupTests.archive_fixture(archive)
+    config = archive / "configuration"
+    config.mkdir()
+    (config / "compose.yml").write_bytes((local_backup.ROOT / "compose.yml").read_bytes())
+    (config / "runtime.json").write_text(json.dumps({
+        "schema_version": 1, "operation_mode": "PERSONAL", "settings": settings,
+    }), encoding="utf-8")
+    manifest["schema_version"] = 2
+    for name in ("configuration/compose.yml", "configuration/runtime.json"):
+        manifest["files"][name] = local_backup.checksum(archive / name)
+    (archive / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return manifest
+
+
+def test_restore_keeps_verified_runtime_snapshot_as_manual_review_only(tmp_path):
+    from tests.unit.test_backup_config_snapshot import SAFE_SETTINGS
+
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    archived = {**SAFE_SETTINGS, "MJOBS_SOURCE_COLLECTION_CONCURRENCY": "2"}
+    manifest = _archive_with_runtime_review_settings(archive, archived)
+    runtime_path = archive / "configuration" / "runtime.json"
+    original_runtime = runtime_path.read_bytes()
+    current = {"BASE": "preserved", "MJOBS_SOURCE_COLLECTION_CONCURRENCY": "1",
+               "MJOBS_TRANSIENT_RETENTION_INTERVAL_SECONDS": "3600"}
+    observed = []
+
+    def compose(_project, *arguments, environment=None, **_kwargs):
+        observed.append((arguments, dict(environment or {})))
+        return b""
+
+    with patch.object(local_backup, "_config", return_value=dict(current)) as config, \
+         patch.object(local_backup, "_compose", side_effect=compose), \
+         patch.object(local_backup, "_run", return_value=b""), \
+         patch.object(local_backup, "_sql", side_effect=("0", "synthetic-revision", "PERSONAL")), \
+         patch.object(local_backup, "_volumes", return_value=[]), \
+         patch.object(local_backup, "_container", return_value="synthetic-api"), \
+         patch.object(local_backup, "_wait_ready"):
+        result = local_backup.restore_backup(archive, "synthetic-restored", 18712)
+
+    config.assert_called_once_with("PERSONAL", 18712)
+    assert result == manifest
+    assert observed and all(environment == current for _, environment in observed)
+    assert runtime_path.read_bytes() == original_runtime
+    assert local_backup.verify_backup(archive) == manifest
+
+
+def test_restore_rejects_private_runtime_retention_text_before_target_operations(tmp_path):
+    from tests.unit.test_backup_config_snapshot import SAFE_SETTINGS
+
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    sentinel = "SYNTHETIC_PRIVATE_RETENTION_TEXT"
+    _archive_with_runtime_review_settings(archive, {
+        **SAFE_SETTINGS, "MJOBS_TRANSIENT_RETENTION_CONFIG": sentinel,
+    })
+    with patch.object(local_backup, "_config") as config, \
+         patch.object(local_backup, "_compose") as compose, \
+         patch.object(local_backup, "_run") as run:
+        with pytest.raises(local_backup.BackupError) as failure:
+            local_backup.restore_backup(archive, "synthetic-restored", 18712)
+    assert sentinel not in str(failure.value)
+    assert not config.called and not compose.called and not run.called
+
+
 def test_change_while_snapshot_is_copied_fails_before_any_target_operation():
     with tempfile.TemporaryDirectory() as directory:
         archive = Path(directory) / "archive"
