@@ -5,12 +5,13 @@ from decimal import Decimal, InvalidOperation, ROUND_CEILING
 import json
 import re
 import time
+from urllib.parse import quote
 
 import httpx
 
 from services.discovery.sources.http_transport import SourceTransport
 from services.discovery.sources.retry_after import retry_after_seconds
-from services.notifications.configuration import _discord_id, read_token
+from services.notifications.configuration import _valid_discord_token, read_token
 from services.notifications.contract import DeliveryResult, NotificationError, ProviderCapabilities
 from services.notifications.providers.private_http import private_webhook_http
 
@@ -116,8 +117,13 @@ def _rate_limit(response, deadline):
         return DeliveryResult("REJECTED", "NOTIFICATION_RATE_LIMIT_UNSUPPORTED")
 
 
+def _canonical_message_id(value):
+    return (isinstance(value, str) and re.fullmatch(r"[1-9][0-9]{0,19}", value)
+            is not None and int(value) <= 18446744073709551615)
+
+
 def _matching_ack(acknowledgement, webhook_id, message):
-    if (type(acknowledgement) is not dict or not _discord_id(acknowledgement.get("id"))
+    if (type(acknowledgement) is not dict or not _canonical_message_id(acknowledgement.get("id"))
             or acknowledgement.get("webhook_id") != webhook_id
             or acknowledgement.get("content") != message
             or acknowledgement.get("tts") is not False
@@ -163,13 +169,13 @@ class DiscordProvider:
             token = read_token(self.config, environ=self.environ)
         except NotificationError:
             return DeliveryResult("REJECTED", "NOTIFICATION_CREDENTIAL_UNAVAILABLE")
-        if not re.fullmatch(r"[A-Za-z0-9_-]{1,4096}", token):
+        if not _valid_discord_token(token):
             return DeliveryResult("REJECTED", "NOTIFICATION_CREDENTIAL_UNAVAILABLE")
 
         # Discord webhook tokens are URL path credentials. Keep the destination
         # host and route fixed, disable redirects/proxies, and never echo the URL.
         url = (f"https://discord.com/api/webhooks/{self.config.webhook_id}/"
-               f"{token}?wait=true")
+               f"{quote(token, safe='')}?wait=true")
         headers = {
             "Accept": "application/json",
             "Accept-Encoding": "identity",
@@ -192,7 +198,9 @@ class DiscordProvider:
                         "allowed_mentions": {"parse": []},
                     }) as response:
                         response_started = True
-                        if response.status_code in (401, 403, 404):
+                        if response.status_code in (401, 403):
+                            return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
+                        if response.status_code == 404:
                             return DeliveryResult("REJECTED", "NOTIFICATION_DESTINATION_REJECTED")
                         if response.status_code == 429:
                             rate_result = _rate_limit(response, deadline)

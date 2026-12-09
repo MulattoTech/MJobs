@@ -114,11 +114,6 @@ class SlackProvider:
                         acknowledgement = bytes(body)
                         if acknowledgement == b"ok":
                             return DeliveryResult("DELIVERED", "NOTIFICATION_SERVER_ACKNOWLEDGED")
-                        if acknowledgement in {
-                            b"invalid_token", b"no_active_hooks", b"no_service", b"no_service_id",
-                            b"no_team", b"team_disabled",
-                        }:
-                            return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
                         return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_INVALID")
             except Exception as exc:
                 if rate_result is not None:

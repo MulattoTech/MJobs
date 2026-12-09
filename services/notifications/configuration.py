@@ -79,7 +79,8 @@ def _integer(value, low, high):
 
 
 def _absolute_path(value):
-    if not isinstance(value, str) or not value or len(value) > 4096 or "\x00" in value:
+    if (not isinstance(value, str) or not value or len(value) > 4096
+            or any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in value)):
         _invalid()
     if not Path(value).is_absolute():
         _invalid()
@@ -109,7 +110,7 @@ def _smtp_host(value):
     if not isinstance(value, str) or not value or len(value) > 253 or not value.isascii():
         _invalid()
     if any(ord(char) <= 32 or ord(char) == 127 for char in value) or any(
-            char in value for char in "/\\@?#[]"):
+            char in value for char in "/\\@?#[]%"):
         _invalid()
     try:
         return str(ipaddress.ip_address(value))
@@ -322,6 +323,17 @@ def _read_private_token_file(filename):
         os.close(descriptor)
 
 
+def _valid_discord_token(value) -> bool:
+    # A webhook token is opaque UTF-8, but it must remain one bounded path segment.
+    if not isinstance(value, str) or not 1 <= len(value) <= 4096 or value in (".", ".."):
+        return False
+    try:
+        return (len(value.encode("utf-8")) <= 4096
+                and not any(ord(char) < 33 or ord(char) == 127 for char in value))
+    except UnicodeError:
+        return False
+
+
 def read_token(config: NotificationConfig, *, environ=None) -> str:
     environment = os.environ if environ is None else environ
     token = ""
@@ -329,18 +341,21 @@ def read_token(config: NotificationConfig, *, environ=None) -> str:
         if config.token_env:
             token = environment.get(config.token_env, "")
         elif config.token_file:
-            if config.provider == "slack":
-                raw = _read_private_token_file(config.token_file)
+            raw = _read_private_token_file(config.token_file)
+            if config.provider == "discord":
+                token = raw.decode("utf-8")
+                if token.endswith("\r\n"):
+                    token = token[:-2]
+                elif token.endswith("\n"):
+                    token = token[:-1]
             else:
-                with Path(config.token_file).open("rb") as handle:
-                    raw = handle.read(4097)
-            if len(raw) > 4096:
-                raise ValueError()
-            token = raw.decode("ascii").strip()
+                token = raw.decode("ascii").strip()
         if config.token_env or config.token_file:
-            if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,4096}", token):
+            valid = (_valid_discord_token(token) if config.provider == "discord" else
+                     isinstance(token, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,4096}", token))
+            if not valid:
                 raise ValueError()
-    except (OSError, UnicodeError, ValueError, TypeError):
+    except Exception:
         raise NotificationError("NOTIFICATION_CREDENTIAL_UNAVAILABLE") from None
     return token
 
@@ -351,10 +366,7 @@ def read_smtp_password(config: NotificationConfig, *, environ=None) -> str:
         if config.smtp_password_env:
             password = environment.get(config.smtp_password_env, "")
         elif config.smtp_password_file:
-            with Path(config.smtp_password_file).open("rb") as handle:
-                raw = handle.read(4097)
-            if len(raw) > 4096:
-                raise ValueError()
+            raw = _read_private_token_file(config.smtp_password_file)
             password = raw.decode("ascii")
             if password.endswith("\r\n"):
                 password = password[:-2]
@@ -367,5 +379,5 @@ def read_smtp_password(config: NotificationConfig, *, environ=None) -> str:
                 or any(ord(char) < 32 or ord(char) == 127 for char in password)):
             raise ValueError()
         return password
-    except (OSError, UnicodeError, ValueError, TypeError):
+    except Exception:
         raise NotificationError("NOTIFICATION_CREDENTIAL_UNAVAILABLE") from None

@@ -75,8 +75,8 @@ def test_create_provider_selects_discord_and_accepts_json_ack(tmp_path):
 
 
 @pytest.mark.parametrize("status,code", [
-    (401, "NOTIFICATION_DESTINATION_REJECTED"),
-    (403, "NOTIFICATION_DESTINATION_REJECTED"),
+    (401, "NOTIFICATION_AUTH_REJECTED"),
+    (403, "NOTIFICATION_AUTH_REJECTED"),
     (404, "NOTIFICATION_DESTINATION_REJECTED"),
     (429, "NOTIFICATION_RATE_LIMITED"),
 ])

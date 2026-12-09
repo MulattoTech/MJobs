@@ -88,6 +88,7 @@ def test_token_env_or_private_file_is_bounded_and_never_in_error(tmp_path):
             read_token(config, environ={"NTFY_TOKEN": token})
     token_file = tmp_path / "ntfy.token"
     token_file.write_text("tk_file_fixture\n", encoding="ascii")
+    token_file.chmod(0o600)
     file_config = parse_config(config_data(tmp_path, token_file=str(token_file)))
     assert read_token(file_config) == "tk_file_fixture"
     token_file.write_bytes(b"x" * 4097)
@@ -250,6 +251,7 @@ def test_smtp_password_environment_and_private_file_are_bounded(tmp_path):
             read_smtp_password(config, environ={"SMTP_PASSWORD": password})
     secret = tmp_path / "smtp.secret"
     secret.write_bytes(b"synthetic-file-password" + bytes([10]))
+    secret.chmod(0o600)
     file_config = parse_config(email_config_data(
         tmp_path, smtp_password_env="", smtp_password_file=str(secret),
     ))

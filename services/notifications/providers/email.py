@@ -1,14 +1,19 @@
 """Bounded generic email notifications over authenticated implicit TLS only."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from email import policy
 from email.message import EmailMessage
-import errno
+from email.utils import format_datetime
 import select
-import socket
 import smtplib
 import ssl
 import time
+import uuid
+
+import httpcore
+
+from services.discovery.sources.http_transport import _Backend
 
 from services.notifications.configuration import read_smtp_password
 from services.notifications.contract import DeliveryResult, NotificationError, ProviderCapabilities
@@ -49,66 +54,39 @@ class _DeadlineSMTP_SSL(smtplib.SMTP_SSL):
 
     def __init__(self, host, port, *, timeout, context, deadline):
         self._deadline = deadline
-        super().__init__(host, port, timeout=timeout, context=context)
+        super().__init__(host, port, local_hostname="mjobs.invalid",
+                         timeout=timeout, context=context)
+
+    def login(self, user, password, *, initial_response_ok=True):
+        try:
+            return super().login(user, password, initial_response_ok=initial_response_ok)
+        finally:
+            self.user = ""
+            self.password = ""
 
     def _connect_tcp_socket(self, host, port):
-        """Try resolved addresses under one deadline, with cancellable waits."""
-        addresses = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
-        in_progress = {
-            errno.EINPROGRESS, errno.EWOULDBLOCK, errno.EALREADY,
-            getattr(errno, "EINTR", errno.EINPROGRESS),
-            getattr(errno, "WSAEWOULDBLOCK", errno.EWOULDBLOCK),
-            getattr(errno, "WSAEINPROGRESS", errno.EINPROGRESS),
-            getattr(errno, "WSAEALREADY", errno.EALREADY),
-        }
-        connected = {0, errno.EISCONN}
-        first_error = None
-
-        for family, socktype, proto, _canonname, address in addresses:
+        """Resolve and race bounded addresses under the operation's control check."""
+        backend = _Backend(self._deadline.remaining_seconds)
+        stream = None
+        try:
+            stream = backend.connect_tcp(
+                host, port, timeout=self._deadline.remaining_seconds(),
+            )
+            # A connection can complete concurrently with cancellation. Ownership
+            # passes to SMTP only after that final control check succeeds.
             self._deadline.remaining_seconds()
-            raw_socket = None
-            try:
-                raw_socket = socket.socket(family, socktype, proto)
-                raw_socket.settimeout(self._deadline.remaining_seconds())
-                raw_socket.setblocking(False)
-                if self.source_address:
-                    raw_socket.bind(self.source_address)
-
-                result = raw_socket.connect_ex(address)
-                if result not in connected:
-                    if result not in in_progress:
-                        raise OSError(result, "SMTP connection attempt failed")
-                    self._wait_for_connection(raw_socket)
-                self._deadline.remaining_seconds()
-                return raw_socket
-            except (_Cancelled, _DeadlineExpired):
-                if raw_socket is not None:
-                    raw_socket.close()
-                raise
-            except OSError as exc:
-                if raw_socket is not None:
-                    raw_socket.close()
-                if first_error is None:
-                    first_error = exc
-
-        if first_error is not None:
-            raise first_error
-        raise OSError("SMTP hostname resolved to no stream addresses")
-
-    def _wait_for_connection(self, sock):
-        while True:
-            remaining = self._deadline.remaining_seconds()
-            timeout = remaining
-            if self._deadline.cancellation_event is not None:
-                timeout = min(remaining, self._CANCELLATION_POLL_SECONDS)
-            _readable, writable, exceptional = select.select([], [sock], [sock], timeout)
-            self._deadline.remaining_seconds()
-            if not writable and not exceptional:
-                continue
-            error = sock.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
-            if error:
-                raise OSError(error, "SMTP connection attempt failed")
-            return
+            return stream.get_extra_info("socket")
+        except BaseException:
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+            raise
+        finally:
+            # The shared backend owns resolver cleanup and every losing socket;
+            # a returned winning stream has already left its pending set.
+            backend.close()
 
     def _get_socket(self, host, port, timeout):
         raw_socket = self._connect_tcp_socket(host, port)
@@ -192,6 +170,13 @@ class _DeadlineSMTP_SSL(smtplib.SMTP_SSL):
         if self.sock is not None:
             try:
                 self.sock.settimeout(self._deadline.remaining_seconds())
+                # This client never pipelines. Already decrypted TLS plaintext
+                # cannot answer a command or message body not yet written.
+                if self.sock.pending():
+                    self.close()
+                    raise smtplib.SMTPResponseException(
+                        500, "Unsolicited buffered SMTP reply",
+                    )
             except (_Cancelled, _DeadlineExpired):
                 self.close()
                 raise
@@ -244,7 +229,8 @@ def _failure_result(error, *, submitting):
                           smtplib.SMTPDataError)):
         return DeliveryResult("REJECTED", "NOTIFICATION_SMTP_REJECTED")
     if (not submitting and isinstance(error, (TimeoutError, smtplib.SMTPServerDisconnected,
-                                              ssl.SSLError, OSError, smtplib.SMTPException))):
+                                              ssl.SSLError, OSError, smtplib.SMTPException,
+                                              httpcore.ConnectError, httpcore.ConnectTimeout))):
         return DeliveryResult("REJECTED", "NOTIFICATION_NOT_CONNECTED")
     return DeliveryResult("UNKNOWN", "NOTIFICATION_SMTP_UNCERTAIN")
 
@@ -287,6 +273,8 @@ class EmailProvider:
         outgoing["From"] = self.config.smtp_sender
         outgoing["To"] = self.config.smtp_recipient
         outgoing["Subject"] = "MJobs activity"
+        outgoing["Date"] = format_datetime(datetime.now(timezone.utc), usegmt=True)
+        outgoing["Message-ID"] = "<" + uuid.uuid4().hex + "@mjobs.invalid>"
         outgoing.set_content(message)
 
         deadline = _Deadline(self.config.request_timeout, self.cancellation_event)

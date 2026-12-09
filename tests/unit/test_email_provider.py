@@ -422,6 +422,9 @@ def test_multiple_address_connect_fallback_uses_only_remaining_deadline(monkeypa
         def setblocking(self, _blocking):
             pass
 
+        def setsockopt(self, *_args):
+            pass
+
         def do_handshake(self):
             pass
 
@@ -448,7 +451,7 @@ def test_multiple_address_connect_fallback_uses_only_remaining_deadline(monkeypa
     sockets = iter((first, second))
     waits = []
 
-    monkeypatch.setattr(socket, "getaddrinfo", lambda *_args: [
+    monkeypatch.setattr("services.discovery.sources.http_transport._resolve", lambda *_args: [
         (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("192.0.2.1", 465)),
         (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("192.0.2.2", 465)),
     ])
@@ -475,7 +478,7 @@ def test_multiple_address_connect_fallback_uses_only_remaining_deadline(monkeypa
     assert first.closed
     assert not second.closed
     assert second.timeout_history[0] == pytest.approx(.25)
-    assert any(sock is second and timeout == pytest.approx(.25) for sock, timeout in waits)
+    assert any(sock is second and 0 < timeout <= .25 for sock, timeout in waits)
 
 
 @pytest.mark.parametrize("stop_reason", ["deadline", "cancel"])
@@ -507,6 +510,9 @@ def test_address_iteration_stops_and_closes_socket_on_deadline_or_cancel(
         def setblocking(self, _blocking):
             pass
 
+        def setsockopt(self, *_args):
+            pass
+
         def connect(self, _address):
             if stop_reason == "cancel":
                 stopped.set()
@@ -535,7 +541,7 @@ def test_address_iteration_stops_and_closes_socket_on_deadline_or_cancel(
         created.append(sock)
         return sock
 
-    monkeypatch.setattr(socket, "getaddrinfo", lambda *_args: [
+    monkeypatch.setattr("services.discovery.sources.http_transport._resolve", lambda *_args: [
         (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("192.0.2.1", 465)),
         (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("192.0.2.2", 465)),
     ])
@@ -560,8 +566,8 @@ def test_address_iteration_stops_and_closes_socket_on_deadline_or_cancel(
     with pytest.raises(expected):
         smtp._get_socket("smtp.example.test", 465, 1.0)
 
-    assert len(created) == 1
-    assert created[0].closed
+    assert len(created) == 2
+    assert all(sock.closed for sock in created)
 
 
 def test_bounded_tcp_connect_succeeds_and_closes_on_loopback_only():
