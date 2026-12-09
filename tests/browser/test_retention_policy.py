@@ -101,6 +101,7 @@ class RetentionPolicyBrowserTests(unittest.TestCase):
                         self.assertTrue(initial_response.json()["pruning_allowed"])
 
                         panel = page.get_by_role("region", name="Retention settings")
+                        preview = page.get_by_role("region", name="Transient data retention")
                         expect(panel).to_contain_text("Maximum age")
                         enabled = panel.get_by_role("checkbox", name="Enable scheduled cleanup")
                         self.assertFalse(enabled.is_checked())
@@ -121,6 +122,8 @@ class RetentionPolicyBrowserTests(unittest.TestCase):
                         self.assertTrue(saved_policy["pruning_allowed"])
                         self.assertEqual(saved_policy["revision"], 1)
                         self.assertEqual(saved_policy["rules"][0]["max_age_days"], 12)
+                        expect(preview).to_contain_text("Cleanup permission: Allowed by saved settings")
+                        expect(preview).to_contain_text("Saved policy revision: 1")
                         self.assertTrue(stale.is_file(), "saving policy never invokes cleanup")
                         self.assertFalse(summary.exists(), "policy save must not write a sweep receipt")
 
@@ -138,10 +141,28 @@ class RetentionPolicyBrowserTests(unittest.TestCase):
                         expect(panel.get_by_role("checkbox", name="Enable scheduled cleanup")).to_be_checked()
                         expect(panel.get_by_role("spinbutton", name="Maximum age for Debug screenshots")).to_have_value("12")
                         self.assertTrue(stale.is_file(), "reload reads saved settings but does not clean files")
+
+                        panel.get_by_role("checkbox", name="Enable scheduled cleanup").uncheck()
+                        panel.get_by_role("checkbox", name=(
+                            "I understand cleanup applies only to configured transient data and never to application history."
+                        )).check()
+                        with page.expect_response(lambda response:
+                                response.request.method == "PUT"
+                                and urlsplit(response.url).path == "/retention/policy") as disabled:
+                            panel.get_by_role("button", name="Save retention settings").click()
+                        disabled_response = disabled.value
+                        self.assertEqual(disabled_response.status, 200, disabled_response.text())
+                        self.assertFalse(disabled_response.json()["enabled"])
+                        self.assertEqual(disabled_response.json()["revision"], 2)
+                        expect(preview).to_contain_text("Cleanup permission: Disabled by saved settings")
+                        expect(preview).to_contain_text("Saved policy revision: 2")
+                        expect(preview).not_to_contain_text("Allowed by saved settings")
+                        expect(preview).not_to_contain_text("Delete listed temporary data")
+                        self.assertTrue(stale.is_file(), "saving or previewing disabled policy never cleans files")
                         self.assertFalse(summary.exists())
                         self.assertGreaterEqual(policy_methods.count(("GET", "/retention/policy")), 2)
-                        self.assertEqual(policy_methods.count(("PUT", "/retention/policy")), 1)
-                        self.assertGreaterEqual(policy_methods.count(("GET", "/retention/preview")), 2)
+                        self.assertEqual(policy_methods.count(("PUT", "/retention/policy")), 2)
+                        self.assertGreaterEqual(policy_methods.count(("GET", "/retention/preview")), 4)
                         self.assertTrue(all(
                             (method == "GET" and path in {"/retention/policy", "/retention/preview"})
                             or (method == "PUT" and path == "/retention/policy")

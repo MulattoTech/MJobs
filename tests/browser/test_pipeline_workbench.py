@@ -116,6 +116,7 @@ class PipelineWorkbenchBrowserTests(unittest.TestCase):
                 target=server.run, kwargs={"sockets": [sock]}, daemon=True,
             )
             external_requests = []
+            forbidden_writes = []
             page_errors = []
 
             def stop_api():
@@ -127,6 +128,7 @@ class PipelineWorkbenchBrowserTests(unittest.TestCase):
                 stop_api, sock.close, store.engine.dispose,
                 lambda: self.assertEqual(page_errors, []),
                 lambda: self.assertEqual(external_requests, []),
+                lambda: self.assertEqual(forbidden_writes, []),
             ]):
                 thread.start()
                 deadline = time.monotonic() + 10
@@ -146,6 +148,15 @@ class PipelineWorkbenchBrowserTests(unittest.TestCase):
                     def local_only(route):
                         if urlsplit(route.request.url).netloc != urlsplit(origin).netloc:
                             external_requests.append(route.request.url)
+                            route.abort()
+                        elif route.request.method not in {"GET", "HEAD", "OPTIONS"} and not (
+                            route.request.method == "POST"
+                            and urlsplit(route.request.url).path
+                            == "/profiles/fixture/pipeline-workbench/" + "a" * 64 + "/prepare"
+                        ):
+                            forbidden_writes.append((
+                                route.request.method, urlsplit(route.request.url).path,
+                            ))
                             route.abort()
                         else:
                             route.continue_()

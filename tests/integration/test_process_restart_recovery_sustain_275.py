@@ -276,6 +276,169 @@ class ProcessRestartRecoverySustain275Tests(unittest.TestCase):
             finally:
                 environment.stop()
 
+import copy
+from datetime import datetime, timedelta, timezone
+import pytest
+from packages.persistence.store import identity, upsert
+from services.company_discovery.sources import upsert_company_job_source
+from services.documents.generate import prepare
+from workers.dispatch import enqueue_operation
+from workers.operations import OperationCancelled, check_cancelled, claim
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _operation(store, operation_id):
+    with store.engine.connect() as connection:
+        return dict(connection.execute(select(m.operations).where(
+            m.operations.c.id == operation_id)).mappings().one())
+
+
+def test_fresh_process_reclaims_once_and_preserves_ambiguous_durable_state(tmp_path):
+    root = tmp_path
+    database_url = f"sqlite:///{(root / 'restart.sqlite').as_posix()}"
+    store = Store(database_url)
+    store.migrate()
+    store.bind_workspace_mode("PERSONAL")
+    store.save_profile(copy.deepcopy(PROFILE))
+
+    company_id = identity("process-restart-company", "synthetic.example.test")
+    with store.engine.begin() as connection:
+        upsert(connection, m.companies, {
+            "id": company_id,
+            "name": "Synthetic Restart Employer",
+            "domain": "synthetic.example.test",
+        })
+        upsert(connection, m.jobs, {
+            "id": "restart-job",
+            "company_id": company_id,
+            "requisition": "restart-1",
+            "title": "Synthetic Recovery Engineer",
+            "description": (
+                "Responsibilities: Build and operate Python and SQL recovery services. "
+                "Maintain durable worker state across controlled restarts."
+            ),
+            "skills": ["Python", "SQL"],
+            "location": "Remote",
+            "remote_type": "REMOTE",
+        })
+        upsert(connection, m.routes, {
+            "id": "restart-route",
+            "job_id": "restart-job",
+            "company_id": company_id,
+            "provider": "fixture",
+            "tenant": "synthetic-restart",
+            "requisition": "restart-1",
+            "url": "https://synthetic.example.test/jobs/restart-1",
+        })
+    company_source = upsert_company_job_source(
+        store,
+        company_id=company_id,
+        provider="json_feed",
+        tenant_identifier="synthetic-restart",
+        career_url="https://synthetic.example.test/careers",
+        public_api_url="https://synthetic.example.test/jobs.json",
+        collection_strategy="PUBLIC_JSON",
+        enabled=True,
+        discovered_automatically=True,
+        confidence=0.99,
+    )
+    application_id = prepare(store, "restart-job", "fixture", root)
+    store.transition(application_id, ["PREPARED"], "SUBMISSION_UNCONFIRMED")
+
+    discovery_id = enqueue_operation(
+        store,
+        "DISCOVER",
+        "fixture",
+        {"profile_id": "fixture", "request_id": "restart-discovery"},
+    )
+    ambiguous_id = enqueue_operation(
+        store,
+        "APPLY_MOCK",
+        application_id,
+        {
+            "application_id": application_id,
+            "profile_id": "fixture",
+            "request_id": "restart-ambiguous",
+        },
+    )
+    assert claim(store, discovery_id)["attempt_count"] == 1
+    assert claim(store, ambiguous_id)["attempt_count"] == 1
+
+    expired = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+    with store.engine.begin() as connection:
+        connection.execute(update(m.operations).where(
+            m.operations.c.id.in_((discovery_id, ambiguous_id)),
+        ).values(lease_expires_at=expired))
+        source_before = dict(connection.execute(select(m.company_sources).where(
+            m.company_sources.c.id == company_source["id"])).mappings().one())
+        documents_before = [dict(row) for row in connection.execute(select(m.documents).where(
+            m.documents.c.application_id == application_id).order_by(
+                m.documents.c.kind, m.documents.c.version)).mappings()]
+    application_before = store.application(application_id)
+    application_attempts_before = store.count("application_attempts")
+    assert application_attempts_before == 0
+    store.engine.dispose()
+
+    child = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import json,sys; "
+                "from packages.persistence.store import Store; "
+                "from workers.operations import recover_expired; "
+                "store=Store(sys.argv[1]); "
+                "print(json.dumps([recover_expired(store), recover_expired(store)])); "
+                "store.engine.dispose()"
+            ),
+            database_url,
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert child.returncode == 0, child.stderr
+    assert json.loads(child.stdout) == [2, 0]
+
+    reopened = Store(database_url)
+    try:
+        discovery = _operation(reopened, discovery_id)
+        ambiguous = _operation(reopened, ambiguous_id)
+        assert discovery["state"] == "QUEUED"
+        assert discovery["attempt_count"] == 1
+        assert discovery["retry_count"] == 1
+        assert discovery["recovery_metadata"] == {"action": "RESUME"}
+        assert ambiguous["state"] == "QUEUED"
+        assert ambiguous["error"] == "RECONCILIATION_REQUIRED"
+        assert ambiguous["attempt_count"] == 1
+        assert ambiguous["retry_count"] == 1
+
+        assert reopened.application(application_id) == application_before
+        with reopened.engine.connect() as connection:
+            source_after = dict(connection.execute(select(m.company_sources).where(
+                m.company_sources.c.id == company_source["id"])).mappings().one())
+            documents_after = [dict(row) for row in connection.execute(select(m.documents).where(
+                m.documents.c.application_id == application_id).order_by(
+                    m.documents.c.kind, m.documents.c.version)).mappings()]
+        assert source_after == source_before
+        assert documents_after == documents_before
+        assert reopened.count("application_attempts") == application_attempts_before
+
+        resumed = claim(reopened, discovery_id)
+        assert resumed["attempt_count"] == 2
+        assert claim(reopened, discovery_id) is None
+        assert recover_expired(reopened) == 0
+        with pytest.raises(OperationCancelled, match="no longer authorized"):
+            check_cancelled(reopened, discovery_id, attempt_count=1)
+
+        assert _operation(reopened, ambiguous_id)["state"] == "QUEUED"
+        assert reopened.application(application_id)["state"] == "SUBMISSION_UNCONFIRMED"
+    finally:
+        reopened.engine.dispose()
+
 
 if __name__ == "__main__":
     unittest.main()

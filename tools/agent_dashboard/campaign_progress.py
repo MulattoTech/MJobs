@@ -217,10 +217,15 @@ def _configured_source(app_root: Path, configured_root: str | None) -> tuple[Pat
 
 
 def campaign_progress(repo: Path, *, configured_root: str | None = None,
+                      published_revision: str | None = None,
                       observed_at: datetime | None = None) -> dict[str, Any]:
     """Return one campaign checkpoint; never mutates the ledger or its history."""
     app_root = Path(repo).resolve()
-    source_root, configured, config_error = _configured_source(app_root, configured_root)
+    if published_revision is not None and not re.fullmatch(r"[0-9a-f]{40}", published_revision):
+        raise ValueError("Invalid published evidence revision")
+    source_root, configured, config_error = (
+        (app_root, False, None) if published_revision else _configured_source(app_root, configured_root)
+    )
     checkpoint = source_root / "planning" / "acceptance" / f"{REQUIREMENT_ID}.json"
     now = (observed_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
     result: dict[str, Any] = {
@@ -323,7 +328,7 @@ def campaign_progress(repo: Path, *, configured_root: str | None = None,
             if isinstance(candidate_hash, str) and re.fullmatch(r"[0-9a-f]{64}", candidate_hash):
                 handoff_ledger_hash = candidate_hash
                 ledger_hash_match = candidate_hash == hashlib.sha256(raw).hexdigest()
-        source_revision = _git_revision(source_root)
+        source_revision = published_revision or _git_revision(source_root)
         blockers_raw = ledger.get("blockers", [])
         if not isinstance(blockers_raw, list) or len(blockers_raw) > 40:
             raise CampaignDataError("invalid blockers")
@@ -354,7 +359,7 @@ def campaign_progress(repo: Path, *, configured_root: str | None = None,
             "issue_url": ISSUE_URL,
             "updated_at_utc": updated,
             "source_revision": source_revision,
-            "source_kind": "working_checkpoint" if configured else "checkout",
+            "source_kind": "published_main" if published_revision else ("working_checkpoint" if configured else "checkout"),
             "ledger_sha256": hashlib.sha256(raw).hexdigest(),
             "acceptance_claim_scope": ACCEPTANCE_CLAIM_SCOPE,
             "scoreboard": score,

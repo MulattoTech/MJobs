@@ -15,8 +15,11 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 import uvicorn
 from packages.persistence import models as m
+from packages.persistence import resume_outcomes  # noqa: F401 - register snapshot tables before fixture migration
 from packages.persistence.store import Store
 from services.discovery.search_profiles import save_search_profile
+from services.matching.company_preferences import set_company_preference
+from services.tracking.jobs import set_job_disposition
 from sqlalchemy import select
 
 from apps.api.main import create_app
@@ -140,16 +143,24 @@ class JobComparisonWorkspaceBrowserTests(unittest.TestCase):
                 ("specific-job", "Cloud Platform Engineer", "Linux Kubernetes operations", ["Linux", "Kubernetes"]),
                 ("stale-job", "Cloud Stale Engineer", "Linux legacy operations", ["Linux"]),
                 ("foreign-job", "Cloud Foreign Engineer", "Linux foreign operations", ["Linux"]),
+                ("hidden-job", "Cloud Hidden Engineer", "Linux hidden operations", ["Linux"]),
+                ("blacklisted-job", "Cloud Blacklisted Engineer", "Linux blacklisted operations", ["Linux"]),
             )
             with store.engine.begin() as connection:
                 connection.execute(m.companies.insert().values(
                     id="synthetic-comparison-company", name="Synthetic Comparison Co.",
                     domain="comparison.example.test",
                 ))
+                connection.execute(m.companies.insert().values(
+                    id="synthetic-blacklisted-company", name="Synthetic Blacklisted Co.",
+                    domain="comparison-blacklisted.example.test",
+                ))
                 for job_id, title, description, skills in jobs:
                     requisition = f"comparison-{job_id}"
+                    company_id = ("synthetic-blacklisted-company" if job_id == "blacklisted-job"
+                                  else "synthetic-comparison-company")
                     connection.execute(m.jobs.insert().values(
-                        id=job_id, company_id="synthetic-comparison-company",
+                        id=job_id, company_id=company_id,
                         requisition=requisition, title=title, description=description,
                         skills=skills, location="Remote", remote_type="REMOTE",
                         attributes={"fictional": True, "skill_evidence": "structured_requirements",
@@ -158,7 +169,7 @@ class JobComparisonWorkspaceBrowserTests(unittest.TestCase):
                     ))
                     connection.execute(m.routes.insert().values(
                         id=f"route-{job_id}", job_id=job_id,
-                        company_id="synthetic-comparison-company", provider="fixture",
+                        company_id=company_id, provider="fixture",
                         tenant="job-comparison-fixture", requisition=requisition,
                         url=f"https://jobs.example.test/apply/{job_id}",
                     ))
@@ -193,6 +204,18 @@ class JobComparisonWorkspaceBrowserTests(unittest.TestCase):
                     requirements=_requirements(("Linux", "foreign-job:linux")),
                     ref_prefix="foreign-job", scoring_version="foreign-score-v1",
                 )
+
+                for job_id in ("hidden-job", "blacklisted-job"):
+                    _insert_match(
+                        connection, job_id=job_id, profile_id="candidate",
+                        profile_version=candidate_version, score=70.0,
+                        requirements=_requirements(("Linux", f"{job_id}:linux")),
+                        ref_prefix=job_id, scoring_version="candidate-score-v1",
+                    )
+
+            set_job_disposition(store, "candidate", "hidden-job", "HIDDEN", "synthetic-visibility-hidden")
+            set_company_preference(store, "candidate", "synthetic-blacklisted-company",
+                                   "BLACKLISTED", "synthetic-visibility-blacklisted")
 
             with store.engine.connect() as connection:
                 before = {table.name: [dict(row) for row in connection.execute(select(table)).mappings()]
@@ -309,6 +332,43 @@ class JobComparisonWorkspaceBrowserTests(unittest.TestCase):
                         "checkbox", name="Compare Cloud Foreign Engineer at Synthetic Comparison Co.", exact=True,
                     )
                     expect(foreign_selection).to_have_count(0)
+
+                    # Temporary view opt-ins travel with the mounted comparison,
+                    # and every visibility change discards the previous selection.
+                    hidden = page.get_by_role("checkbox", name=(
+                        "Compare Cloud Hidden Engineer at Synthetic Comparison Co."), exact=True)
+                    blacklisted = page.get_by_role("checkbox", name=(
+                        "Compare Cloud Blacklisted Engineer at Synthetic Blacklisted Co."), exact=True)
+                    show_hidden = page.get_by_label("Show hidden and not interested", exact=True)
+                    show_blacklisted = page.get_by_label("Show blacklisted companies", exact=True)
+                    expect(hidden).to_have_count(0)
+                    expect(blacklisted).to_have_count(0)
+                    for hidden_on, blacklisted_on, choice, selected_ids in (
+                        (True, False, hidden, ["shared-job", "hidden-job"]),
+                        (True, True, blacklisted, ["shared-job", "blacklisted-job"]),
+                        (False, True, blacklisted, ["shared-job", "blacklisted-job"]),
+                        (False, False, second, ["shared-job", "specific-job"]),
+                    ):
+                        with self.subTest(include_dismissed=hidden_on, include_blacklisted=blacklisted_on):
+                            show_hidden.set_checked(hidden_on)
+                            show_blacklisted.set_checked(blacklisted_on)
+                            expect(compare).to_be_disabled()
+                            expect(hidden).to_have_count(1 if hidden_on else 0)
+                            expect(blacklisted).to_have_count(1 if blacklisted_on else 0)
+                            first.check()
+                            choice.check()
+                            with page.expect_response(lambda response:
+                                    response.url.endswith('/candidate-search/jobs/compare')
+                                    and response.request.method == 'POST') as visible_comparison:
+                                compare.click()
+                            response = visible_comparison.value
+                            self.assertEqual(response.status, 200, response.text())
+                            self.assertEqual(response.request.post_data_json, {
+                                "job_ids": selected_ids,
+                                "include_dismissed": hidden_on,
+                                "include_blacklisted": blacklisted_on,
+                            })
+                            self.assertEqual([job["job_id"] for job in response.json()["jobs"]], selected_ids)
 
                     self.assertEqual(blocked_writes, [])
                     self.assertEqual(external_requests, [])

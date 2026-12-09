@@ -66,13 +66,34 @@ jobs:
         run: |
           npm ci --prefix apps/web --no-audit --no-fund
           npm run build --prefix apps/web
+          test -s apps/web/dist/index.html
           python -m pytest -q \
             tests/browser/test_full_application_e2e_213.py \
             tests/browser/test_settings_transfer_recovery.py \
             tests/browser/test_theme.py \
             tests/browser/test_document_generation_failure.py \
             tests/browser/test_ui_e2e_onboarding_controls.py \
+            tests/browser/test_ai_task_settings.py \
+            tests/browser/test_ai_seven_task_settings_acceptance.py \
             --junitxml=outputs/ci-settings-browser.xml
+          python - <<'PY'
+          from xml.etree import ElementTree
+
+          required = (
+              ("tests.browser.test_ai_task_settings.AITaskSettingsBrowserTests",
+               "test_settings_save_reload_and_remain_isolated_between_profiles"),
+              ("tests.browser.test_ai_task_settings.AITaskSettingsBrowserTests",
+               "test_user_can_cancel_ai_evaluation_without_persisting_partial_batch"),
+              ("tests.browser.test_ai_seven_task_settings_acceptance.SevenTaskSettingsBrowserAcceptanceTests",
+               "test_all_seven_choices_save_reload_and_stay_isolated_between_profiles"),
+          )
+          report = ElementTree.parse("outputs/ci-settings-browser.xml")
+          for classname, name in required:
+              cases = report.findall(f".//testcase[@classname='{classname}'][@name='{name}']")
+              if len(cases) != 1 or any(cases[0].find(tag) is not None for tag in ("skipped", "failure", "error")):
+                  raise SystemExit(f"Expected one passing browser case: {classname}.{name}")
+          print("Verified all three AI settings browser cases executed and passed.")
+          PY
       - name: Restart and persistence recovery
         run: python -m cli.compose_recovery --baseline outputs/ci-ui-onboarding.json --evidence outputs/ci-recovery.json --project-name "$COMPOSE_PROJECT_NAME" --port "$MJOBS_PORT"
       - name: Fresh-project backup restore and independent receipt replay

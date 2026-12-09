@@ -69,6 +69,8 @@ def forbid_provider_requests():
 
 class SevenTaskSettingsAcceptanceTests(unittest.TestCase):
     def setUp(self):
+        for guard in self.enterContext(forbid_provider_requests()):
+            self.addCleanup(guard.assert_not_called)
         self.directory = tempfile.TemporaryDirectory(prefix="mjobs-seven-task-settings-")
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)

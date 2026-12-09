@@ -1000,6 +1000,40 @@ for description, expected in cases:
                 job = {"location": location, "remote_type": "ONSITE", "attributes": attributes}
                 self.assertEqual(evaluate_search(criteria, job)["matched"], expected)
 
+
+    def test_locality_evidence_never_crosses_explicit_country_or_city_state_tuples(self):
+        criteria = {"work_arrangements": ["ONSITE", "HYBRID"],
+                    "states": ["TX"], "cities": ["Denison"]}
+        rows = (
+            ("Denison, TX", True),
+            ("Denison, Texas 75020 (On-site)", True),
+            ("On-site: Denison, TX", True),
+            ("Denison TX", True),
+            ("Denison, TX, United States (On-site)", True),
+            ("Denison, TX, Canada", False),
+            ("Toronto, ON", False),
+            ("Toronto, Ontario", False),
+            ("Denison, IA / Austin, TX", False),
+            ("Denison, IA; Austin, TX", False),
+            ("Denison, TX (Hiring)", False),
+            ("Unknown", True),
+        )
+        for location, expected in rows:
+            with self.subTest(location=location):
+                job = {"location": location, "remote_type": "ONSITE",
+                       "attributes": {"state": "TX", "city": "Denison"}}
+                result = evaluate_search(criteria, job)
+                self.assertEqual(result["matched"], expected, result["reasons"])
+
+    def test_explicit_foreign_text_and_legacy_state_only_keep_supported_local_searches(self):
+        foreign = {"location": "Toronto, ON", "remote_type": "ONSITE",
+                   "attributes": {"state": "TX", "city": "Denison", "country": "CA"}}
+        self.assertFalse(evaluate_search({"states": ["TX"], "cities": ["Denison"]}, foreign)["matched"])
+        state_only = {"location": "TX", "remote_type": "ONSITE",
+                      "attributes": {"state": "IA", "city": "Denison"}}
+        self.assertTrue(evaluate_search({"states": ["TX"], "cities": ["Denison"]}, state_only)["matched"])
+
+
     def test_location_state_accepts_only_known_arrangement_suffixes(self):
         criteria = {"work_arrangements": ["HYBRID", "ONSITE"], "states": ["OK", "TX"],
                     "cities": ["Durant", "Denison", "Sherman"]}

@@ -30,14 +30,15 @@ class JobInventoryRestartCriterion55BrowserTests(unittest.TestCase):
     def _start_api(self, store, fixture_origin, output_root):
         sock = bound_browser_socket()
         origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        app = create_app(
+            store,
+            fixture_origin,
+            output_root,
+            "redis://127.0.0.1:1/0",
+            operation_mode="FIXTURE",
+        )
         server = uvicorn.Server(uvicorn.Config(
-            create_app(
-                store,
-                fixture_origin,
-                output_root,
-                "redis://127.0.0.1:1/0",
-                operation_mode="FIXTURE",
-            ),
+            app,
             log_level="error",
             access_log=False,
         ))
@@ -55,7 +56,7 @@ class JobInventoryRestartCriterion55BrowserTests(unittest.TestCase):
                 sock.close()
                 self.fail("Isolated criterion-55 API did not start")
             time.sleep(0.02)
-        return origin, sock, server, thread
+        return origin, app, sock, server, thread
 
     def _stop_api(self, store, sock, server, thread):
         server.should_exit = True
@@ -220,86 +221,107 @@ class JobInventoryRestartCriterion55BrowserTests(unittest.TestCase):
             self.assertEqual(store.count("job_postings"), 4)
 
             external, errors = [], []
-            first_origin, first_sock, first_server, first_thread = self._start_api(
+            first_origin, first_app, first_sock, first_server, first_thread = self._start_api(
                 store,
                 fixture_origin,
                 root,
             )
+            first_browser = first_context = None
             try:
-                with sync_playwright() as playwright:
-                    browser, context, page = self._browser(
-                        playwright,
-                        first_origin,
-                        "fixture",
-                        external,
-                        errors,
-                    )
-                    self._assert_jobs_ui(page)
-                    before, before_bytes = self._inventory(
-                        context.request,
-                        first_origin,
-                        "fixture",
-                    )
-                    self._assert_fixture_inventory(before)
-                    browser.close()
+                with sync_playwright() as first_playwright:
+                    try:
+                        first_browser, first_context, page = self._browser(
+                            first_playwright,
+                            first_origin,
+                            "fixture",
+                            external,
+                            errors,
+                        )
+                        self._assert_jobs_ui(page)
+                        before, before_bytes = self._inventory(
+                            first_context.request,
+                            first_origin,
+                            "fixture",
+                        )
+                        self._assert_fixture_inventory(before)
+                    finally:
+                        try:
+                            if first_context is not None:
+                                first_context.close()
+                        finally:
+                            if first_browser is not None:
+                                first_browser.close()
             finally:
-                self._stop_api(store, first_sock, first_server, first_thread)
+                self._stop_api(
+                    store, first_sock, first_server, first_thread)
 
             reopened = Store(database_url)
             reopened.bind_workspace_mode("FIXTURE")
-            second_origin, sock, server, thread = self._start_api(
+            second_origin, second_app, second_sock, second_server, second_thread = self._start_api(
                 reopened,
                 fixture_origin,
                 root,
             )
+            second_browser = second_context = None
             try:
-                # A released port may be reused; new instances prove the restart.
                 self.assertIsNot(reopened, store)
-                self.assertIsNot(sock, first_sock)
-                self.assertIsNot(server, first_server)
-                self.assertIsNot(thread, first_thread)
-                with sync_playwright() as playwright:
-                    browser, context, page = self._browser(
-                        playwright,
-                        second_origin,
-                        "fixture",
-                        external,
-                        errors,
-                    )
-                    self._assert_jobs_ui(page)
-                    after, after_bytes = self._inventory(
-                        context.request,
-                        second_origin,
-                        "fixture",
-                    )
-                    self._assert_fixture_inventory(after)
-                    self.assertEqual(after_bytes, before_bytes)
-                    self.assertEqual(reopened.count("canonical_jobs"), 2)
-                    self.assertEqual(reopened.count("job_postings"), 4)
-
-                    second_jobs = self._request_json(
-                        context.request,
-                        second_origin
-                        + "/jobs?profile_id=criterion55-second-profile&sort=score",
-                    )["jobs"]
-                    self.assertEqual(
-                        {row["requisition"] for row in second_jobs},
-                        {"A", "B"},
-                    )
-                    self.assertEqual(
-                        {row["match_score"] for row in second_jobs},
-                        {None},
-                    )
-                    for row in second_jobs:
-                        detail = self._request_json(
-                            context.request,
-                            second_origin
-                            + f"/jobs/{row['id']}?profile_id=criterion55-second-profile",
+                self.assertIsNot(second_app, first_app)
+                self.assertIsNot(second_sock, first_sock)
+                self.assertIsNot(second_server, first_server)
+                self.assertIsNot(second_thread, first_thread)
+                with sync_playwright() as second_playwright:
+                    try:
+                        self.assertIsNot(second_playwright, first_playwright)
+                        second_browser, second_context, page = self._browser(
+                            second_playwright,
+                            second_origin,
+                            "fixture",
+                            external,
+                            errors,
                         )
-                        self.assertIsNone(detail["match"])
-                    browser.close()
+                        self.assertIsNot(second_browser, first_browser)
+                        self.assertIsNot(second_context, first_context)
+                        self._assert_jobs_ui(page)
+                        after, after_bytes = self._inventory(
+                            second_context.request,
+                            second_origin,
+                            "fixture",
+                        )
+                        self._assert_fixture_inventory(after)
+                        self.assertEqual(after_bytes, before_bytes)
+                        self.assertEqual(reopened.count("canonical_jobs"), 2)
+                        self.assertEqual(reopened.count("job_postings"), 4)
+
+                        second_jobs = self._request_json(
+                            second_context.request,
+                            second_origin
+                            + "/jobs?profile_id=criterion55-second-profile&sort=score",
+                        )["jobs"]
+                        self.assertEqual(
+                            {row["requisition"] for row in second_jobs},
+                            {"A", "B"},
+                        )
+                        self.assertEqual(
+                            {row["match_score"] for row in second_jobs},
+                            {None},
+                        )
+                        for row in second_jobs:
+                            detail = self._request_json(
+                                second_context.request,
+                                second_origin
+                                + f"/jobs/{row['id']}?profile_id=criterion55-second-profile",
+                            )
+                            self.assertIsNone(detail["match"])
+                    finally:
+                        try:
+                            if second_context is not None:
+                                second_context.close()
+                        finally:
+                            if second_browser is not None:
+                                second_browser.close()
             finally:
-                self._stop_api(reopened, sock, server, thread)
+                self._stop_api(
+                    reopened, second_sock, second_server, second_thread)
 
             self.assertEqual(external, [], external)
             self.assertEqual(errors, [], errors)

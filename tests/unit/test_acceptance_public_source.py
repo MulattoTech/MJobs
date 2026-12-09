@@ -326,6 +326,7 @@ class PublicSourceObservationTests(unittest.TestCase):
                 self.assertEqual(result['containment_failure'], dict(schema_version=1,
                     stage='preflight', error_class='SourceSetupError', code=code))
                 self.assertIsNone(self.api.source)
+                self.assertEqual(result['failure_stage'], 'CONTAINMENT_PREFLIGHT')
                 self.assertEqual(stages, ['preflight'])
                 self.assertFalse(any(method != 'GET' for method, _, _ in self.api.calls))
         for error in (SourceSetupError('Bearer synthetic-secret-never-serialize'),

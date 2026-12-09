@@ -2812,3 +2812,23 @@ def test_step36_prepared_pair_requires_hashed_profile_version(version):
 
     with pytest.raises(ValueError, match="Criterion 36"):
         application_receipt_rows(artifact)
+
+
+@pytest.mark.parametrize("change", ["missing-receipt", "empty-receipt", "non-digest-profile-version", "uppercase-profile-version", "short-profile-version", "nonhex-profile-version", "non-string-profile-version"])
+def test_step36_rejects_missing_or_malformed_historical_receipt(change):
+    artifact = application_receipt_artifact(36)
+    if change == "missing-receipt":
+        artifact.pop("prepared_document_pair")
+    elif change == "empty-receipt":
+        artifact["prepared_document_pair"].clear()
+    else:
+        invalid_versions = {
+            "non-digest-profile-version": "not-a-digest",
+            "uppercase-profile-version": "C" * 64,
+            "short-profile-version": "c" * 63,
+            "nonhex-profile-version": "g" * 64,
+            "non-string-profile-version": 7,
+        }
+        artifact["prepared_document_pair"]["profile_version"] = invalid_versions[change]
+    with pytest.raises(ValueError, match="Criterion 36|continuity"):
+        application_receipt_rows(artifact)
