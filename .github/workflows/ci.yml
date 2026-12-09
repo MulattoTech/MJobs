@@ -136,6 +136,13 @@ jobs:
       - run: python -m tools.site.build
       - name: Whitespace check
         run: git diff --check HEAD^ HEAD
+      - name: Check unresolved conflict markers
+        if: always()
+        run: |
+          if git grep -n -E '^(<<<<<<< |=======|>>>>>>> )' -- ':!docs/evidence/*'; then
+            echo 'Unresolved merge-conflict marker found.'
+            exit 1
+          fi
   required:
     name: CI / required
     needs: [python, web, repository]

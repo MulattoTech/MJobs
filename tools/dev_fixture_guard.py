@@ -372,6 +372,120 @@ def compose_args(project, recovery_mode=False):
             "--project-name", project, "--profile", "fixture")
 
 
+DIAGNOSTIC_INSPECT_FORMAT = (
+    '{{index .Config.Labels "com.docker.compose.project"}}|'
+    '{{index .Config.Labels "com.mjobs.dev.guard"}}|'
+    '{{index .Config.Labels "com.mjobs.dev.guard.mode"}}|'
+    '{{index .Config.Labels "com.docker.compose.service"}}|'
+    '{{index .Config.Labels "com.mjobs.dev.expires"}}|'
+    "{{.State.Pid}}|{{.State.Status}}|{{.Image}}|{{.State.ExitCode}}|"
+    "{{if .State.Health}}{{.State.Health.Status}}{{end}}|"
+    "{{if .State.Health}}{{.State.Health.FailingStreak}}{{end}}|"
+    "{{if .State.Health}}{{range .State.Health.Log}}{{.ExitCode}},{{end}}{{end}}"
+)
+
+
+def startup_health_diagnostics(project, token, env, *, recovery_mode=False):
+    """Read bounded, allowlisted startup state for this token/lease-owned fixture."""
+    def rejected():
+        raise RuntimeError("Startup diagnostics rejected unowned or malformed fixture state")
+
+    if (not isinstance(project, str) or not PATTERN.fullmatch(project)
+            or not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{32}", token)
+            or type(env) is not dict or type(recovery_mode) is not bool
+            or env.get("COMPOSE_PROJECT_NAME") != project
+            or env.get("MJOBS_DEV_GUARD_TOKEN") != token):
+        rejected()
+    expiry = env.get("MJOBS_DEV_GUARD_EXPIRES")
+    if not isinstance(expiry, str) or not re.fullmatch(r"[0-9]{1,12}", expiry):
+        rejected()
+    if recovery_mode:
+        endpoint = env.get("MJOBS_RECOVERY_DOCKER_ENDPOINT")
+        try:
+            if (env.get("DOCKER_HOST") != endpoint or env.get("DOCKER_CONTEXT")
+                    or normalize_local_docker_endpoint(endpoint) != endpoint
+                    or env.get("COMPOSE_FILE") != os.pathsep.join(compose_files(True))
+                    or env.get("COMPOSE_ENV_FILES") != str(recovery_env_path(project))):
+                rejected()
+        except (TypeError, ValueError):
+            rejected()
+
+    raw_ids = docker("ps", "-aq", "--filter", f"label={PROJECT_LABEL}={project}",
+                     env=env, timeout=5)
+    if not isinstance(raw_ids, str) or len(raw_ids) > 4096:
+        rejected()
+    ids = raw_ids.split()
+    if (len(ids) > len(SERVICES) or len(set(ids)) != len(ids)
+            or any(re.fullmatch(r"[0-9a-f]{12,64}", value) is None for value in ids)):
+        rejected()
+
+    def integer(value, maximum):
+        if not re.fullmatch(r"0|[1-9][0-9]{0,9}", value):
+            rejected()
+        number = int(value)
+        if number > maximum:
+            rejected()
+        return number
+
+    diagnostics = []
+    seen_services = set()
+    for container_id in ids:
+        raw = docker("inspect", "--format", DIAGNOSTIC_INSPECT_FORMAT,
+                     container_id, env=env, timeout=5)
+        if not isinstance(raw, str) or len(raw) > 8192:
+            rejected()
+        fields = raw.split("|")
+        if len(fields) != 12:
+            rejected()
+        owner_project, owner_token, mode, service, expires = fields[:5]
+        expected_mode = RECOVERY_MODE if recovery_mode else ""
+        if (owner_project != project or owner_token != token or mode != expected_mode
+                or service not in SERVICES or expires != expiry or service in seen_services):
+            rejected()
+        seen_services.add(service)
+        pid_text, state, image_id, exit_text, health, streak_text, exits_text = fields[5:]
+        if (state not in {"created", "running", "paused", "restarting", "exited", "dead"}
+                or not IMAGE_ID_PATTERN.fullmatch(image_id)
+                or health not in {"", "starting", "healthy", "unhealthy"}):
+            rejected()
+        pid = integer(pid_text, 2**31 - 1)
+        exit_code = integer(exit_text, 255)
+        if ((state == "running" and pid == 0)
+                or (state in {"created", "exited", "dead"} and pid != 0)):
+            rejected()
+        if (not health and (streak_text or exits_text)) or (health and not streak_text):
+            rejected()
+        streak = integer(streak_text, 2**31 - 1) if streak_text else None
+        exit_values = exits_text.removesuffix(",").split(",") if exits_text else []
+        if len(exit_values) > 16:
+            rejected()
+        health_exits = [integer(value, 255) for value in exit_values]
+        affected = (
+            state == "running" and health in {"starting", "unhealthy"}
+            or state != "running"
+            and not (service == "migrate" and state == "exited" and exit_code == 0)
+        )
+        if affected:
+            diagnostics.append({
+                "service": service, "state": state, "image_id": image_id,
+                "exit_code": exit_code, "health_status": health or None,
+                "health_exit_code": health_exits[-1] if health_exits else None,
+                "health_failing_streak": streak,
+            })
+    return sorted(diagnostics, key=lambda row: row["service"])
+
+
+def emit_startup_health_diagnostics(project, token, env, *, recovery_mode=False):
+    try:
+        rows = startup_health_diagnostics(project, token, env, recovery_mode=recovery_mode)
+        if rows:
+            print(json.dumps({"startup_health": rows}, sort_keys=True),
+                  file=sys.stderr, flush=True)
+    except Exception:
+        # Diagnostics never replace the original startup error or scoped cleanup.
+        return
+
+
 def cleanup(project, token, env=None, recovery_mode=False, *, expected_expiry=None):
     env_file = None
     if recovery_mode:
@@ -674,8 +788,15 @@ def run(args):
         build_flag = "--build" if args.build and not recovery_mode else "--no-build"
         if recovery_mode:
             validate_local_campaign_image(image_ref, image_id, env)
-        docker(*compose_args(project, recovery_mode), "up", "--detach", "--wait",
-               "--wait-timeout", "180", build_flag, env=env, timeout=600)
+        try:
+            docker(*compose_args(project, recovery_mode), "up", "--detach", "--wait",
+                   "--wait-timeout", "180", build_flag, env=env, timeout=600)
+        except RuntimeError:
+            try:
+                emit_startup_health_diagnostics(project, token, env, recovery_mode=recovery_mode)
+            except Exception:
+                pass  # Preserve startup failure and scoped cleanup even if diagnostics fail.
+            raise
         # Keep the bounded verification command attached. This process's exit
         # status is preserved, including a timeout or interrupted session.
         result = subprocess.run(command, cwd=ROOT, env=env,

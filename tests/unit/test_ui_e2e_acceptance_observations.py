@@ -685,6 +685,7 @@ def test_application_helper_records_through_real_evidence_journal(tmp_path):
 
     assert result["status"] == "PASS"
     assert journal.payload()["stage_lineage"] == [lineage]
+    assert journal.payload()["prepared_document_pair"] == journal.binding["prepared_document_pair"]
     assert journal.payload()["acceptance_observations"][0]["continuity"] == {
         "profile_id": "profile-B", "application_id": "app-B", "job_id": "job-B",
         "document_ids": ["resume-B", "letter-B"],
