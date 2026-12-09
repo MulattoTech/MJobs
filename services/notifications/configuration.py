@@ -89,10 +89,10 @@ def _absolute_path(value):
 def _credential_path(value):
     _absolute_path(value)
     if (any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in value)
-            or value.startswith(("\\\\", "//"))):
+            or value.replace("\\", "/").startswith("//")):
         _invalid()
     # Private credentials support local ordinary files, not UNC/device paths
-    # or Windows alternate data streams and reserved device names.
+    # (including mixed separators), alternate streams or reserved device names.
     if os.name == "nt":
         _, tail = os.path.splitdrive(value)
         if ":" in tail or Path(value).is_reserved():
@@ -307,7 +307,11 @@ def _read_private_token_file(filename):
     descriptor = os.open(filename, flags)
     try:
         opened = _private_file_info(os.fstat(descriptor))
-        if opened != before:
+        # Windows path and handle APIs can expose birth versus change time as
+        # ctime. Compare identity/size/mtime across open, then all fields from
+        # the same handle before/after read. POSIX keeps its cross-open ctime.
+        if (opened[:4] != before[:4]
+                or (os.name != "nt" and opened[4] != before[4])):
             raise ValueError()
         data = os.read(descriptor, 4097)
         after = _private_file_info(os.fstat(descriptor))

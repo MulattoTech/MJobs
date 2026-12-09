@@ -8,6 +8,7 @@ import json
 import os
 import smtplib
 import threading
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -64,13 +65,21 @@ def discord_ack(**changes):
 
 
 @pytest.mark.parametrize("provider", ["discord", "slack", "email"])
-@pytest.mark.parametrize("kind", ["control", "unc", "device", "alternate-stream", "reserved"])
+@pytest.mark.parametrize("kind", ["control", "unc", "mixed-backslash-slash", "mixed-slash-backslash",
+                                  "device", "mixed-device-backslash-slash", "mixed-device-slash-backslash",
+                                  "drive-relative", "drive-missing", "alternate-stream", "reserved"])
 def test_credential_selectors_reject_unsupported_paths_without_opening(tmp_path, monkeypatch,
                                                                     provider, kind):
     values = {
         "control": str(tmp_path / "private") + "\x01secret",
         "unc": "//fixture-server/private/secret",
+        "mixed-backslash-slash": chr(92) + "/fixture-server/private/secret",
+        "mixed-slash-backslash": "/" + chr(92) + "fixture-server/private/secret",
         "device": r"\\?\C:\private\secret",
+        "mixed-device-backslash-slash": chr(92) + "/?/C:/private/secret",
+        "mixed-device-slash-backslash": "/" + chr(92) + "./C:/private/secret",
+        "drive-relative": "C:secret",
+        "drive-missing": chr(92) + "private" + chr(92) + "secret",
         "alternate-stream": r"C:\private\secret:stream",
         "reserved": r"C:\private\CON",
     }
@@ -82,6 +91,20 @@ def test_credential_selectors_reject_unsupported_paths_without_opening(tmp_path,
     monkeypatch.setattr(configuration.os, "open", lambda *_a, **_kw: calls.append(True))
     with pytest.raises(NotificationError, match="NOTIFICATION_CONFIG_INVALID"):
         parse_config(raw)
+    assert calls == []
+
+
+@pytest.mark.parametrize("provider", ["discord", "slack", "email"])
+def test_local_absolute_credential_selector_remains_pure_and_supported(tmp_path, monkeypatch, provider):
+    raw = config_data(tmp_path, provider)
+    prefix = "smtp_password" if provider == "email" else "token"
+    raw.pop(prefix + "_env")
+    selected = str(tmp_path / "private" / "synthetic-credential")
+    raw[prefix + "_file"] = selected
+    calls = []
+    monkeypatch.setattr(configuration.os, "open", lambda *_a, **_kw: calls.append(True))
+    config = parse_config(raw)
+    assert getattr(config, prefix + "_file") == selected
     assert calls == []
 
 
@@ -138,6 +161,44 @@ def test_slack_private_file_rejects_changes_during_read(tmp_path, monkeypatch):
     monkeypatch.setattr(configuration.os, "read", changed_read)
     with pytest.raises(NotificationError, match="NOTIFICATION_CREDENTIAL_UNAVAILABLE"):
         read_token(config)
+
+
+def stat_with_ctime(info, value):
+    fields = ("st_dev", "st_ino", "st_size", "st_mode", "st_nlink", "st_mtime_ns", "st_uid")
+    return SimpleNamespace(**{name: getattr(info, name, None) for name in fields},
+                           st_file_attributes=getattr(info, "st_file_attributes", 0),
+                           st_ctime_ns=value)
+
+
+def test_private_file_cross_api_clock_comparison_matches_platform_semantics(tmp_path, monkeypatch):
+    path = private_file(tmp_path / "credential")
+    config = parse_config(config_data(tmp_path, "slack", token_env="", token_file=str(path)))
+    before = os.lstat(path)
+    monkeypatch.setattr(configuration.os, "lstat", lambda _name: stat_with_ctime(before, 1))
+    if os.name == "nt":
+        # Windows path and handle APIs can report birth versus change time as
+        # ctime. Identity/size/mtime still agree; handle snapshots stay stable.
+        assert read_token(config) == "synthetic_token"
+    else:
+        with pytest.raises(NotificationError, match="NOTIFICATION_CREDENTIAL_UNAVAILABLE"):
+            read_token(config)
+
+
+def test_private_file_rejects_same_handle_ctime_change_even_when_content_is_unchanged(tmp_path, monkeypatch):
+    path = private_file(tmp_path / "credential")
+    config = parse_config(config_data(tmp_path, "slack", token_env="", token_file=str(path)))
+    before = os.lstat(path)
+    real_fstat = os.fstat
+    calls = []
+
+    def fstat_with_change(descriptor):
+        calls.append(True)
+        return stat_with_ctime(real_fstat(descriptor), before.st_ctime_ns + len(calls) - 1)
+
+    monkeypatch.setattr(configuration.os, "fstat", fstat_with_change)
+    with pytest.raises(NotificationError, match="NOTIFICATION_CREDENTIAL_UNAVAILABLE"):
+        read_token(config)
+    assert len(calls) == 2
 
 
 @pytest.mark.parametrize("explicit_factory", [False, True])
