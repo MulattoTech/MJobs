@@ -71,7 +71,7 @@ def raw_log():
                                      extra={"private_header": PRIVATE})
 
 
-@pytest.mark.parametrize("module,ack", [(discord, lambda: httpx.Response(204)),
+@pytest.mark.parametrize("module,ack", [(discord, lambda: httpx.Response(200, json=discord.acknowledgement())),
                                       (slack, lambda: httpx.Response(200, text="ok"))])
 @pytest.mark.parametrize("fault", [False, True])
 def test_private_scope_drops_raw_records_before_all_handlers(tmp_path, module, ack, fault):
@@ -112,7 +112,7 @@ def test_overlapping_webhook_deliveries_leave_other_thread_logs_intact(tmp_path)
         barrier.wait()
     with capture() as (direct, ancestor, queued):
         with ThreadPoolExecutor(max_workers=3) as pool:
-            futures = [pool.submit(send, discord, lambda: httpx.Response(204)),
+            futures = [pool.submit(send, discord, lambda: httpx.Response(200, json=discord.acknowledgement())),
                        pool.submit(send, slack, lambda: httpx.Response(200, text="ok")),
                        pool.submit(unrelated)]
             results = [f.result(timeout=10) for f in futures]

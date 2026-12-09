@@ -61,11 +61,20 @@ The provider sends only fixed generic text, disables all mentions, uses the
 fixed `discord.com` HTTPS endpoint, disables proxies and redirects, and limits
 request time. HTTPX request logs redact the webhook token. A 429 preserves its
 retry delay for explicit operator retry; uncertain delivery is never replayed
-automatically. `DELIVERED` means Discord returned an accepted response, not that
-a person saw the message. Attachments, embeds, mention delivery, thread routing,
+automatically. `DELIVERED` requires a complete HTTP 200 Message acknowledgement
+matching the configured webhook and exact generic content, with a canonical
+nonzero 64-bit message ID and no mentions, attachments or embeds. An empty 204,
+partial or mismatched response remains `UNKNOWN`. Server acceptance does not
+prove a person saw the message. Attachments, embeds, mention delivery, thread routing,
 device receipts, exactly-once delivery, email, and direct application submission
 are unsupported. Contract tests use synthetic tokens and a mock transport; they
 do not contact Discord.
+
+For a 429 response, the provider keeps the longest supported `Retry-After`,
+`X-RateLimit-Reset-After` or JSON `retry_after` delay and rounds fractional seconds
+up. Malformed, duplicate, unreadable or out-of-policy hints stop the subscription
+through the durable journal instead of substituting a shorter retry. A confirmed
+cooldown remains in force if later connection cleanup fails.
 
 Discord's API also exposes a read-only [Get Webhook with Token](https://docs.discord.com/developers/resources/webhook)
 metadata operation, separately from Execute Webhook, which publishes a message.
@@ -104,13 +113,24 @@ setup, and this provider does not override that destination.
 Only fixed generic text is sent. The request sets `mrkdwn` to false and omits
 `link_names`, disabling formatting and automatic mention parsing. HTTPX request
 logs redact the URL token. A valid HTTP 200 `ok` response means Slack accepted
-the message; it does not prove a person read it. A 429 preserves `Retry-After`
+the message; the acknowledgement bytes must be exactly `ok`, without extra
+whitespace. It does not prove a person read it. A 429 preserves `Retry-After`
 for explicit retry; uncertain sends are never automatically replayed. Slack
 documents a general one-message-per-second-per-channel recommendation, but
 separate journals/webhooks do not establish a global channel limiter. Blocks,
 attachments, threading, channel overrides, message readback/edit/delete, and
 exactly-once delivery are unsupported. See Slack's [incoming-webhook
 guide](https://api.slack.com/messaging/webhooks) and [rate-limit documentation](https://api.slack.com/docs/rate-limits).
+
+A missing, duplicate or unsupported Slack rate-limit hint stops the subscription
+rather than choosing a resumable fallback. Only a connect-phase failure from the
+owned default HTTP transport proves that no request bytes were sent. Errors from
+an injected transport or after a response begins remain `UNKNOWN`; explicit
+retry cannot replay them. Private Slack token files must be bounded ordinary
+single-link files, with unchanged identity and metadata across the read. Links
+and reparse points are rejected; POSIX files must belong to the current account
+and grant no group or other access. Windows account restrictions remain the
+operator's responsibility.
 
 The issue's bounded live-validation criterion is **not applicable** to this
 outbound-only provider under a no-external-send scope: the webhook method is a
@@ -167,6 +187,11 @@ automatically. A successful SMTP response means the server accepted the message,
 not that it reached an inbox or was read. SMTP has no read-only receipt query in
 this integration, and no live message was sent for validation.
 
+SMTP replies are bounded to 512 bytes per line, 64 lines and 32,768 bytes total.
+The parser requires CRLF framing, valid reply separators and one consistent code
+through a multiline reply; malformed replies close the connection. These bounds
+share the existing deadline and cancellation checks.
+
 Supported capabilities are implicit TLS on port 465, verified server
 certificates/hostnames, SMTP AUTH username/password, one exact recipient, and
 generic plain-text activity messages. Other ports, plaintext, STARTTLS,
@@ -212,6 +237,10 @@ supports an operator-controlled topic that requires no authentication. Tokens ar
 read only when sending and are never written to the delivery journal or output.
 A private topic name is not equivalent to authenticated access: configure ntfy
 access controls for your destination. There is no default public ntfy topic.
+
+Credential file selectors support local absolute paths. Control characters,
+UNC/device paths and Windows alternate streams or reserved names are rejected
+before a credential read. Configuration parsing does not open a credential file.
 
 The server URL must be an HTTPS origin with optional port, without credentials,
 query, fragment or path. Certificate validation is mandatory. Environment proxies
@@ -263,7 +292,7 @@ to defeat deduplication.
 | --- | --- |
 | PENDING | Queued, not sent yet |
 | SENDING | A reserved request may be active |
-| DELIVERED | ntfy matching acknowledgement, Discord accepted HTTP response, or Slack `200 ok` acknowledgement observed |
+| DELIVERED | Matching ntfy or Discord acknowledgement, exact Slack `200 ok`, or confirmed SMTP acceptance observed |
 | REJECTED | Credential/destination problem, explicit provider rejection or rate limit, or failed connection before HTTP request bytes |
 | UNKNOWN | Timeout, uncertain transport, invalid/missing acknowledgement, uncertain HTTP result, or interrupted attempt |
 | FAILED | Invalid local event; no send |
@@ -286,6 +315,13 @@ server while reusing it fails closed; rotating a credential is permitted.
 Do not delete or alter the journal to force another send. Back it up while the
 worker is stopped, alongside its private configuration, and restore both together.
 The existing application database backup does not include this separate volume.
+
+For embedded use and synthetic testing, Email transport injection is explicit:
+pass `smtp_factory` and, when needed, `cancellation_event`. Passing the HTTP
+`transport` argument for Email is rejected before selecting a default SMTP
+constructor. An explicitly supplied factory is preserved even if it evaluates
+as false. Constructing a provider does not send; disabled configuration creates
+no provider.
 
 ## Optional Compose service
 

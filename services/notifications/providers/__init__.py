@@ -17,6 +17,10 @@ def create_provider(config, *, transport=None, environ=None, smtp_factory=None,
         from services.notifications.providers.slack import SlackProvider
         return SlackProvider(config, transport=transport, environ=environ)
     if config.provider == "email":
+        if transport is not None:
+            # A retained HTTP transport keyword must never silently select a
+            # live SMTP default. Email injections use smtp_factory explicitly.
+            raise NotificationError("NOTIFICATION_TRANSPORT_UNSUPPORTED")
         from services.notifications.providers.email import EmailProvider
         return EmailProvider(config, smtp_factory=smtp_factory, environ=environ,
                              cancellation_event=cancellation_event)

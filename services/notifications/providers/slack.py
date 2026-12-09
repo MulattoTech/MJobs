@@ -7,7 +7,6 @@ import time
 import httpx
 
 from services.discovery.sources.http_transport import SourceTransport
-from services.discovery.sources.retry_after import retry_after_seconds
 from services.notifications.configuration import read_token
 from services.notifications.contract import DeliveryResult, NotificationError, ProviderCapabilities
 from services.notifications.providers.private_http import private_webhook_http
@@ -74,20 +73,26 @@ class SlackProvider:
         }
         with private_webhook_http():
             deadline = _Deadline(self.config.request_timeout)
-            transport = self.transport if self.transport is not None else SourceTransport(deadline)
+            response_started = False
+            rate_result = None
             try:
+                transport = self.transport if self.transport is not None else SourceTransport(deadline)
                 with httpx.Client(
                     transport=transport, timeout=self.config.request_timeout,
                     follow_redirects=False, trust_env=False, headers=headers,
                 ) as client:
                     deadline()
                     with client.stream("POST", url, json={"text": message, "mrkdwn": False}) as response:
+                        response_started = True
                         if response.status_code == 429:
-                            wait = retry_after_seconds(
-                                response.headers.get("retry-after"), default=60, minimum=1,
-                            )
-                            return DeliveryResult("REJECTED", "NOTIFICATION_RATE_LIMITED",
-                                                  retry_after=wait)
+                            values = response.headers.get_list("retry-after")
+                            if (len(values) != 1 or not re.fullmatch(r"[0-9]{1,128}", values[0])
+                                    or int(values[0]) > 31_536_000):
+                                rate_result = DeliveryResult("REJECTED", "NOTIFICATION_RATE_LIMIT_UNSUPPORTED")
+                            else:
+                                rate_result = DeliveryResult("REJECTED", "NOTIFICATION_RATE_LIMITED",
+                                                             retry_after=max(1, int(values[0])))
+                            return rate_result
                         if response.status_code == 401:
                             return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
                         if response.status_code in (400, 403, 404):
@@ -106,7 +111,7 @@ class SlackProvider:
                             if len(body) > 8192:
                                 return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_TOO_LARGE")
                         deadline()
-                        acknowledgement = bytes(body).strip(b" \t\r\n")
+                        acknowledgement = bytes(body)
                         if acknowledgement == b"ok":
                             return DeliveryResult("DELIVERED", "NOTIFICATION_SERVER_ACKNOWLEDGED")
                         if acknowledgement in {
@@ -115,10 +120,17 @@ class SlackProvider:
                         }:
                             return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
                         return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_INVALID")
-            except (httpx.ConnectError, httpx.ConnectTimeout):
-                return DeliveryResult("REJECTED", "NOTIFICATION_NOT_CONNECTED")
-            except (_DeadlineExpired, httpx.TimeoutException):
-                # The webhook may have stored the message before timeout/cancellation.
-                return DeliveryResult("UNKNOWN", "NOTIFICATION_DELIVERY_TIMEOUT")
-            except httpx.HTTPError:
+            except Exception as exc:
+                if rate_result is not None:
+                    # Cleanup cannot erase a confirmed rejection/cooldown and
+                    # thereby let the journal reserve the next event early.
+                    return rate_result
+                # Only the owned default transport's connect-phase exception
+                # establishes that request bytes were not sent. Response body
+                # failures and arbitrary injected transports cannot prove this.
+                if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
+                    if self.transport is None and not response_started:
+                        return DeliveryResult("REJECTED", "NOTIFICATION_NOT_CONNECTED")
+                elif isinstance(exc, (_DeadlineExpired, httpx.TimeoutException)):
+                    return DeliveryResult("UNKNOWN", "NOTIFICATION_DELIVERY_TIMEOUT")
                 return DeliveryResult("UNKNOWN", "NOTIFICATION_TRANSPORT_UNCERTAIN")

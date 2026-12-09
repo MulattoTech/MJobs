@@ -15,6 +15,9 @@ from services.notifications.contract import DeliveryResult, NotificationError, P
 
 
 SMTP_SSL_PORT = 465
+_MAX_REPLY_LINE = 512
+_MAX_REPLY_LINES = 64
+_MAX_REPLY_BYTES = 32768
 
 
 class _DeadlineExpired(RuntimeError):
@@ -162,16 +165,13 @@ class _DeadlineSMTP_SSL(smtplib.SMTP_SSL):
     def _read_reply_line(self):
         line = bytearray()
         try:
-            while len(line) <= smtplib._MAXLINE:
+            while len(line) < _MAX_REPLY_LINE:
                 byte = self._receive_byte()
                 if not byte:
                     self.close()
                     raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
                 line.extend(byte)
                 if byte == b"\n":
-                    if len(line) > smtplib._MAXLINE:
-                        self.close()
-                        raise smtplib.SMTPResponseException(500, "Line too long.")
                     return bytes(line)
         except (_Cancelled, _DeadlineExpired):
             self.close()
@@ -183,6 +183,10 @@ class _DeadlineSMTP_SSL(smtplib.SMTP_SSL):
             ) from None
         self.close()
         raise smtplib.SMTPResponseException(500, "Line too long.")
+
+    def _invalid_reply(self):
+        self.close()
+        raise smtplib.SMTPResponseException(500, "Invalid SMTP reply.")
 
     def send(self, data):
         if self.sock is not None:
@@ -197,23 +201,30 @@ class _DeadlineSMTP_SSL(smtplib.SMTP_SSL):
         if self.sock is None:
             raise smtplib.SMTPServerDisconnected("please run connect() first")
         response = []
-        while True:
+        expected_code = None
+        total = 0
+        for _ in range(_MAX_REPLY_LINES):
             line = self._read_reply_line()
+            total += len(line)
+            if total > _MAX_REPLY_BYTES or not line.endswith(b"\r\n"):
+                self._invalid_reply()
+            value = line[:-2]
+            if (any(char != 9 and not 32 <= char <= 126 for char in value)
+                    or len(value) < 3 or not value[:3].isdigit()
+                    or not 100 <= int(value[:3]) <= 599):
+                self._invalid_reply()
+            error_code = int(value[:3])
+            separator = value[3:4] if len(value) > 3 else b" "
+            if (separator not in (b" ", b"-")
+                    or expected_code is not None and expected_code != error_code):
+                self._invalid_reply()
+            expected_code = error_code
             if self.debuglevel > 0:
                 self._print_debug("reply:", repr(line))
-            response.append(line[4:].strip(b" \t\r\n"))
-            code = line[:3]
-            try:
-                error_code = int(code)
-            except ValueError:
-                error_code = -1
-                break
-            if line[3:4] != b"-":
-                break
-        message = b"\n".join(response)
-        if self.debuglevel > 0:
-            self._print_debug("reply: retcode (%s); Msg: %a" % (error_code, message))
-        return error_code, message
+            response.append(value[4:])
+            if separator == b" ":
+                return error_code, b"\n".join(response)
+        self._invalid_reply()
 
 
 class EmailProvider:
@@ -221,7 +232,7 @@ class EmailProvider:
         if not config.enabled or config.provider != "email":
             raise NotificationError("NOTIFICATION_PROVIDER_DISABLED")
         self.config = config
-        self.smtp_factory = smtp_factory or _DeadlineSMTP_SSL
+        self.smtp_factory = _DeadlineSMTP_SSL if smtp_factory is None else smtp_factory
         self.environ = environ
         self.cancellation_event = cancellation_event
 

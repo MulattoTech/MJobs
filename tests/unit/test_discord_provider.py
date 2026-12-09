@@ -26,6 +26,15 @@ def event():
     })
 
 
+def acknowledgement(**changes):
+    return {
+        "id": "123456789012345678", "webhook_id": "12345678901234567",
+        "content": event().message, "tts": False, "mention_everyone": False,
+        "mentions": [], "mention_roles": [], "attachments": [], "embeds": [],
+        **changes,
+    }
+
+
 def provider(tmp_path, handler, **config):
     parsed = parse_config(config_data(tmp_path, **config))
     return create_provider(parsed, transport=httpx.MockTransport(handler),
@@ -49,7 +58,7 @@ def test_webhook_sends_only_generic_content_with_mentions_disabled(tmp_path, mon
         }
         assert b"private-operation-id" not in request.content
         assert b"PRIVATE" not in request.content
-        return httpx.Response(204)
+        return httpx.Response(200, json=acknowledgement())
 
     result = provider(tmp_path, handler).send(event())
     assert result.status == "DELIVERED" and result.code == "NOTIFICATION_SERVER_ACCEPTED"
@@ -58,7 +67,7 @@ def test_webhook_sends_only_generic_content_with_mentions_disabled(tmp_path, mon
 
 def test_create_provider_selects_discord_and_accepts_json_ack(tmp_path):
     def handler(request):
-        return httpx.Response(200, json={"id": "123456789012345678"})
+        return httpx.Response(200, json=acknowledgement())
 
     result = provider(tmp_path, handler).send(event())
     assert result.status == "DELIVERED"
@@ -73,7 +82,8 @@ def test_create_provider_selects_discord_and_accepts_json_ack(tmp_path):
 ])
 def test_definite_http_rejections_are_sanitized_and_rate_limit_is_preserved(tmp_path, status, code):
     result = provider(tmp_path, lambda _request: httpx.Response(
-        status, headers={"Retry-After": "17"}, content=b"SECRET_DO_NOT_ECHO")).send(event())
+        status, headers={"Retry-After": "17"},
+        json={"message": "SECRET_DO_NOT_ECHO", "retry_after": 17})).send(event())
     assert result.status == "REJECTED" and result.code == code
     assert result.retry_after == (17 if status == 429 else 0)
     assert "SECRET_DO_NOT_ECHO" not in repr(result)
@@ -119,8 +129,8 @@ def test_invalid_success_acknowledgement_is_unknown(tmp_path, body):
 
 
 @pytest.mark.parametrize("error,status,code", [
-    (httpx.ConnectError, "REJECTED", "NOTIFICATION_NOT_CONNECTED"),
-    (httpx.ConnectTimeout, "REJECTED", "NOTIFICATION_NOT_CONNECTED"),
+    (httpx.ConnectError, "UNKNOWN", "NOTIFICATION_TRANSPORT_UNCERTAIN"),
+    (httpx.ConnectTimeout, "UNKNOWN", "NOTIFICATION_TRANSPORT_UNCERTAIN"),
     (httpx.ReadTimeout, "UNKNOWN", "NOTIFICATION_DELIVERY_TIMEOUT"),
     (httpx.WriteTimeout, "UNKNOWN", "NOTIFICATION_DELIVERY_TIMEOUT"),
     (httpx.ReadError, "UNKNOWN", "NOTIFICATION_TRANSPORT_UNCERTAIN"),
@@ -153,7 +163,7 @@ def test_production_client_disables_redirects_proxies_and_keeps_tls_verification
         return real_client(**kwargs)
 
     monkeypatch.setattr("services.notifications.providers.discord.httpx.Client", client)
-    result = provider(tmp_path, lambda _request: httpx.Response(204)).send(event())
+    result = provider(tmp_path, lambda _request: httpx.Response(200, json=acknowledgement())).send(event())
     assert result.status == "DELIVERED"
     assert seen["follow_redirects"] is False and seen["trust_env"] is False
     assert seen.get("verify", True) is True
@@ -161,6 +171,6 @@ def test_production_client_disables_redirects_proxies_and_keeps_tls_verification
 
 def test_httpx_info_logging_does_not_expose_webhook_token(tmp_path, caplog):
     with caplog.at_level(logging.INFO, logger="httpx"):
-        result = provider(tmp_path, lambda _request: httpx.Response(204)).send(event())
+        result = provider(tmp_path, lambda _request: httpx.Response(200, json=acknowledgement())).send(event())
     assert result.status == "DELIVERED"
     assert "synthetic_webhook_token" not in caplog.text

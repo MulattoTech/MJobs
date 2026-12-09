@@ -127,8 +127,8 @@ def test_compressed_ack_is_rejected_without_decoding(tmp_path):
 
 
 @pytest.mark.parametrize("error,status,code", [
-    (httpx.ConnectError, "REJECTED", "NOTIFICATION_NOT_CONNECTED"),
-    (httpx.ConnectTimeout, "REJECTED", "NOTIFICATION_NOT_CONNECTED"),
+    (httpx.ConnectError, "UNKNOWN", "NOTIFICATION_TRANSPORT_UNCERTAIN"),
+    (httpx.ConnectTimeout, "UNKNOWN", "NOTIFICATION_TRANSPORT_UNCERTAIN"),
     (httpx.ReadTimeout, "UNKNOWN", "NOTIFICATION_DELIVERY_TIMEOUT"),
     (httpx.WriteTimeout, "UNKNOWN", "NOTIFICATION_DELIVERY_TIMEOUT"),
     (httpx.ReadError, "UNKNOWN", "NOTIFICATION_TRANSPORT_UNCERTAIN"),

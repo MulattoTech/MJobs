@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 from urllib.parse import urlsplit
 
 from services.notifications.contract import NotificationError
@@ -83,6 +84,25 @@ def _absolute_path(value):
     if not Path(value).is_absolute():
         _invalid()
     return value
+
+
+def _credential_path(value):
+    _absolute_path(value)
+    if (any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in value)
+            or value.startswith(("\\\\", "//"))):
+        _invalid()
+    # Private credentials support local ordinary files, not UNC/device paths
+    # or Windows alternate data streams and reserved device names.
+    if os.name == "nt":
+        _, tail = os.path.splitdrive(value)
+        if ":" in tail or Path(value).is_reserved():
+            _invalid()
+    return value
+
+
+def _discord_id(value):
+    return (isinstance(value, str) and bool(re.fullmatch(r"[1-9][0-9]{16,19}", value))
+            and int(value) <= 2**64 - 1)
 
 
 def _smtp_host(value):
@@ -183,7 +203,7 @@ def parse_config(raw) -> NotificationConfig:
                     "smtp_recipient", "smtp_username", "smtp_password_env", "smtp_password_file")):
                 _invalid()
             webhook_id = raw.get("webhook_id")
-            if not isinstance(webhook_id, str) or not re.fullmatch(r"[0-9]{17,20}", webhook_id):
+            if not _discord_id(webhook_id):
                 _invalid()
         elif provider == "slack":
             if any(key in raw for key in (
@@ -215,7 +235,7 @@ def parse_config(raw) -> NotificationConfig:
             if smtp_password_env and not _ENV.fullmatch(smtp_password_env):
                 _invalid()
             if smtp_password_file:
-                smtp_password_file = _absolute_path(smtp_password_file)
+                smtp_password_file = _credential_path(smtp_password_file)
     token_env = raw.get("token_env", "") if provider != "email" else ""
     token_file = raw.get("token_file", "") if provider != "email" else ""
     if not isinstance(token_env, str) or not isinstance(token_file, str) or (token_env and token_file):
@@ -225,7 +245,7 @@ def parse_config(raw) -> NotificationConfig:
     if token_env and not _ENV.fullmatch(token_env):
         _invalid()
     if token_file:
-        token_file = _absolute_path(token_file)
+        token_file = _credential_path(token_file)
     return NotificationConfig(
         enabled=True, provider=provider, profile_id=profile, server_url=url, topic=topic,
         webhook_id=webhook_id, slack_team_id=slack_team_id, slack_service_id=slack_service_id,
@@ -266,6 +286,38 @@ def load_config(path=None, *, environ=None) -> NotificationConfig:
     return parse_config(raw)
 
 
+def _private_file_info(info):
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or getattr(info, "st_file_attributes", 0)
+            & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+            or not 1 <= info.st_size <= 4096):
+        raise ValueError()
+    if os.name != "nt" and (info.st_mode & 0o077 or info.st_uid != os.geteuid()):
+        raise ValueError()
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _read_private_token_file(filename):
+    """Read a bounded regular private file; reject links and identity changes."""
+    _credential_path(filename)
+    before = _private_file_info(os.lstat(filename))
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    flags |= getattr(os, "O_NOINHERIT", 0)
+    descriptor = os.open(filename, flags)
+    try:
+        opened = _private_file_info(os.fstat(descriptor))
+        if opened != before:
+            raise ValueError()
+        data = os.read(descriptor, 4097)
+        after = _private_file_info(os.fstat(descriptor))
+        if opened != after or len(data) != opened[2]:
+            raise ValueError()
+        return data
+    finally:
+        os.close(descriptor)
+
+
 def read_token(config: NotificationConfig, *, environ=None) -> str:
     environment = os.environ if environ is None else environ
     token = ""
@@ -273,8 +325,11 @@ def read_token(config: NotificationConfig, *, environ=None) -> str:
         if config.token_env:
             token = environment.get(config.token_env, "")
         elif config.token_file:
-            with Path(config.token_file).open("rb") as handle:
-                raw = handle.read(4097)
+            if config.provider == "slack":
+                raw = _read_private_token_file(config.token_file)
+            else:
+                with Path(config.token_file).open("rb") as handle:
+                    raw = handle.read(4097)
             if len(raw) > 4096:
                 raise ValueError()
             token = raw.decode("ascii").strip()
