@@ -46,14 +46,28 @@ export function validCollectionId(value: unknown): value is string {
     && value.trim() === value && !/[\u0000-\u001f\u007f]/.test(value);
 }
 
+// Match accepted history scope identities: 128 Unicode code points without rewriting them.
+// Existing owner profiles retain DEL compatibility; saved-search identifiers stay stricter.
+function validCollectionProfileId(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 256
+    && /[^\p{White_Space}]/u.test(value) && !/[\u0000-\u001f\ud800-\udfff]/u.test(value)
+    && Array.from(value).length <= 128;
+}
+
+function validCollectionSearchId(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 256
+    && /[^\p{White_Space}]/u.test(value) && !/[\u0000-\u001f\u007f\ud800-\udfff]/u.test(value)
+    && Array.from(value).length <= 128;
+}
+
 function parseIntent(raw: string | null): CollectionIntent | null {
   if (raw === null) return null;
   let value: CollectionIntent;
   try { value = JSON.parse(raw) as CollectionIntent; }
   catch { throw new Error(COLLECTION_STORAGE_ERROR); }
   if (!value || typeof value !== 'object'
-    || ![value.profile_id, value.search_profile_id, value.source_id, value.request_id]
-      .every(validCollectionId)
+    || !validCollectionProfileId(value.profile_id) || !validCollectionSearchId(value.search_profile_id)
+    || ![value.source_id, value.request_id].every(validCollectionId)
     || typeof value.source_name !== 'string' || value.source_name.length > 500
     || !(value.operation_id === null || validCollectionId(value.operation_id))
     || !['SUBMITTING', 'UNCERTAIN', 'TRACKING'].includes(value.phase)

@@ -32,6 +32,7 @@ const otherSearch = { ...savedSearch, id: 'search-b', profile_id: otherProfile.i
 const otherSource = { ...source, id: 'source-b', name: 'Second source' };
 type Posted = { profile_id: string; search_profile_id: string; request_id: string };
 let posts: Posted[];
+let seededOperationRequest: Posted | null;
 let reads: string[];
 let unexpectedWrites: string[];
 let mode: 'success' | 'lost-response' | 'foreign-operation' | 'disabled-search' |
@@ -58,15 +59,17 @@ function fixtureResponse(input: RequestInfo | URL): Response {
     '/jobs': { jobs: [] }, '/search-profiles': { search_profiles: url.searchParams.get('profile_id') === otherProfile.id ? [otherSearch] : [savedSearch] },
     '/source-candidates': { candidates: [] }, '/readiness': { status: 'ready', checks: { api: true } },
     '/profiles/profile-b': otherProfile, '/profiles/profile-b/resumes': { resumes: [] },
-    '/profiles/profile-a': profile, '/profiles/profile-a/resumes': { resumes: [] },
-    '/profiles/profile-a/ai-task-settings': { tasks: {}, fallback_capabilities: {} },
-    '/profiles/profile-a/ai-cost-plan/evaluations': { runs: [] },
+    ['/profiles/' + encodeURIComponent(profile.id)]: profile,
+    ['/profiles/' + encodeURIComponent(profile.id) + '/resumes']: { resumes: [] },
+    ['/profiles/' + encodeURIComponent(profile.id) + '/ai-task-settings']: { tasks: {}, fallback_capabilities: {} },
+    ['/profiles/' + encodeURIComponent(profile.id) + '/ai-cost-plan/evaluations']: { runs: [] },
   };
   return Object.hasOwn(bodies, url.pathname) ? Response.json(bodies[url.pathname])
     : Response.json({ detail: 'Synthetic optional data unavailable.' }, { status: 404 });
 }
 function operation() {
-  const posted = posts.at(-1)!;
+  const posted = posts.at(-1) ?? seededOperationRequest;
+  if (!posted) throw new Error('Synthetic operation has no original request');
   return { id: 'operation-a', kind: 'DISCOVER',
     entity_id: mode === 'foreign-operation' ? 'profile-b' : posted.profile_id,
     state: mode === 'queued' ? 'QUEUED' : mode === 'failed' ? 'FAILED' : 'COMPLETED', error: null, updated_at: '2026-12-08T21:00:00Z',
@@ -83,7 +86,8 @@ beforeEach(async () => {
   vi.useFakeTimers();
   // jsdom has no layout scrolling; collection guards and real application state remain active.
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
-  posts = []; reads = []; unexpectedWrites = [];
+  profile.id = 'profile-a'; savedSearch.id = 'search-a'; savedSearch.profile_id = profile.id;
+  posts = []; seededOperationRequest = null; reads = []; unexpectedWrites = [];
   mode = 'success'; listed = 'empty'; readbackOverride = null; resolvePost = undefined;
   collectionSignal = undefined; cancelRequests = []; pendingWasDurableAtPost = false;
   source.backoff_until = null; savedSearch.enabled = true;
@@ -115,7 +119,7 @@ beforeEach(async () => {
     }
     reads.push(url.pathname + url.search);
     if (url.pathname === '/operations/operation-a') return Response.json({ ...operation(), ...readbackOverride });
-    if (url.pathname === '/operations' && listed !== 'empty' && posts.length) {
+    if (url.pathname === '/operations' && listed !== 'empty' && (posts.length || seededOperationRequest)) {
       const original = operation();
       return Response.json({ operations: listed === 'duplicate'
         ? [original, { ...original, id: 'operation-duplicate' }]
@@ -525,4 +529,55 @@ describe('shared collection controller across workspace surfaces', () => {
       .toContain('operation-a');
     expect(unexpectedWrites).toEqual([]);
   });
+});
+
+
+describe('accepted collection scope identifiers in the real application', () => {
+  const variants = [
+    { name: '65 supplementary search characters', owner: 'profile-a', search: '\u{1f680}'.repeat(65) },
+    { name: '128 supplementary search characters', owner: 'profile-a', search: '\u{1f680}'.repeat(128) },
+    { name: '65 supplementary owner characters', owner: '\u{1f680}'.repeat(65), search: 'search-a' },
+    { name: 'legacy owner DEL', owner: 'profile-\u007f-owner', search: 'search-a' },
+  ];
+  for (const surface of ['Jobs', 'Sources'] as const) {
+    it.each(variants)('admits exact $name from ' + surface, async variant => {
+      profile.id = variant.owner; savedSearch.profile_id = variant.owner; savedSearch.id = variant.search;
+      localStorage.setItem('mjobs-profile', profile.id);
+      await openCollection(); await collectionSurface(surface);
+      await click(collectionButton());
+      expect(posts).toHaveLength(1);
+      expect(pendingWasDurableAtPost).toBe(true);
+      expect(posts[0]).toMatchObject({ profile_id: variant.owner, search_profile_id: variant.search });
+      expect(reads).toContain('/operations/operation-a');
+      expect(loadCollectionIntents(localStorage)).toEqual([]);
+      expect(container.textContent).toContain('Collection completed successfully.');
+      expect(unexpectedWrites).toEqual([]);
+    });
+
+    it.each(variants)('recovers seeded $name from ' + surface + ' without a POST', async variant => {
+      profile.id = variant.owner; savedSearch.profile_id = variant.owner; savedSearch.id = variant.search;
+      localStorage.setItem('mjobs-profile', profile.id);
+      const pending = otherIntent({ request_id: 'seeded-scope-request' });
+      const original = JSON.stringify(pending);
+      localStorage.setItem(collectionStorageKey(pending), original);
+      seededOperationRequest = { profile_id: variant.owner, search_profile_id: variant.search,
+        request_id: pending.request_id };
+      listed = 'original';
+      await openCollection(); await collectionSurface(surface);
+      expect(container.textContent).not.toContain('Saved collection status is unavailable.');
+      expect(collectionButton().disabled).toBe(true);
+      expect(localStorage.getItem(collectionStorageKey(pending))).toBe(original);
+      expect(posts).toEqual([]);
+      await click(getByRole(container, 'button', { name: 'Reconcile collection' }));
+      expect(posts).toEqual([]);
+      expect(reads.some(path => {
+        const url = new URL(path, 'http://localhost');
+        return url.pathname === '/operations' && url.searchParams.get('profile_id') === variant.owner;
+      })).toBe(true);
+      expect(reads).toContain('/operations/operation-a');
+      expect(loadCollectionIntents(localStorage)).toEqual([]);
+      expect(container.textContent).toContain('Collection completed successfully.');
+      expect(unexpectedWrites).toEqual([]);
+    });
+  }
 });

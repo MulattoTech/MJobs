@@ -212,3 +212,57 @@ describe('durable saved-search collection identities', () => {
     expect(() => waitForCollectionReadback(controller.signal)).toThrow(reason);
   });
 });
+
+describe('accepted collection scope identifiers', () => {
+  it.each([
+    ['65 supplementary search characters', { search_profile_id: '\u{1f680}'.repeat(65) }],
+    ['128 supplementary search characters', { search_profile_id: '\u{1f680}'.repeat(128) }],
+    ['65 supplementary owner characters', { profile_id: '\u{1f680}'.repeat(65) }],
+    ['128 supplementary owner characters', { profile_id: '\u{1f680}'.repeat(128) }],
+    ['legacy owner DEL', { profile_id: 'profile-\u007f-owner' }],
+    ['unmodified surrounding scope whitespace', { profile_id: ' owner ', search_profile_id: ' search ' }],
+  ])('preserves %s through admission, storage, identity readback and legacy recovery', (_name, scope) => {
+    const exact = { ...intent, ...scope };
+    const shared = storage();
+    expect(storeCollectionIntent(shared, exact)).toBe(true);
+    expect(loadCollectionIntents(shared)).toEqual([exact]);
+    expect(shared.getItem(collectionStorageKey(exact))).toBe(JSON.stringify(exact));
+    const receipt = { ...operation, entity_id: exact.profile_id,
+      params: { ...operation.params, search_profile_id: exact.search_profile_id } };
+    expect(collectionOperationMatches(exact, receipt)).toBe(true);
+    expect(collectionOperationMatches(exact, { ...receipt, entity_id: exact.profile_id + 'x' })).toBe(false);
+    expect(collectionOperationMatches(exact, { ...receipt,
+      params: { ...receipt.params, search_profile_id: exact.search_profile_id + 'x' } })).toBe(false);
+    const legacy = storage();
+    legacy.setItem(legacyKey, JSON.stringify(exact));
+    expect(loadCollectionIntents(legacy)).toEqual([exact]);
+    expect(removeCollectionIntent(legacy, exact)).toBe(true);
+    expect(legacy.getItem(legacyKey)).toBe(JSON.stringify(exact));
+    expect(loadCollectionIntents(legacy)).toEqual([]);
+  });
+
+  it.each([
+    { profile_id: '\u{1f680}'.repeat(129) }, { search_profile_id: '\u{1f680}'.repeat(129) },
+    { profile_id: ' \t ' }, { search_profile_id: ' \t ' },
+    { profile_id: 'owner\ud800' }, { search_profile_id: 'search\ud800' },
+    { profile_id: 'owner\u001f' }, { search_profile_id: 'search\u001f' },
+    { profile_id: 1 }, { search_profile_id: null }, { search_profile_id: 'search\u007f' },
+  ])('rejects scope outside the accepted history contract: %j', scope => {
+    const exact = { ...intent, ...scope } as CollectionIntent;
+    const shared = storage();
+    expect(() => storeCollectionIntent(shared, exact)).toThrow(COLLECTION_STORAGE_ERROR);
+    expect(shared.length).toBe(0);
+    shared.setItem(legacyKey, JSON.stringify(exact));
+    expect(() => loadCollectionIntents(shared)).toThrow(COLLECTION_STORAGE_ERROR);
+    expect(shared.getItem(legacyKey)).toBe(JSON.stringify(exact));
+  });
+
+  it('does not broaden request, source or operation identifier guards', () => {
+    for (const field of ['request_id', 'source_id', 'operation_id'] as const) {
+      for (const value of ['\u{1f680}'.repeat(65), 'with\u007fcontrol', ' padded ']) {
+        const exact = { ...intent, [field]: value };
+        expect(() => storeCollectionIntent(storage(), exact)).toThrow(COLLECTION_STORAGE_ERROR);
+      }
+    }
+  });
+});
