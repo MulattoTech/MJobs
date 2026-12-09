@@ -876,7 +876,8 @@ function App() {
           if(!latest)throw new Error('The saved collection changed. Reload its status before reconciling.');
           intent=latest;
           if(!intent.operation_id) {
-            const response=await api<{operations:Operation[]}>('/operations?profile_id='+encodeURIComponent(intent.profile_id),{signal});
+            const response=await api<{operations:Operation[]}>('/operations?profile_id='+encodeURIComponent(intent.profile_id)
+              +'&request_id='+encodeURIComponent(intent.request_id),{signal});
             const operation=uniqueCollectionOperation(intent,response.operations);
             if(!operation)throw new Error('The original collection request is not yet visible. It remains unresolved; no request was resent.');
             const tracking:CollectionIntent={...intent,operation_id:operation.id,phase:'TRACKING'};

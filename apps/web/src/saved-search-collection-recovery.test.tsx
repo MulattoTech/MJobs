@@ -37,7 +37,7 @@ let reads: string[];
 let unexpectedWrites: string[];
 let mode: 'success' | 'lost-response' | 'foreign-operation' | 'disabled-search' |
   'other-conflict' | 'invalid-receipt' | 'queued' | 'failed' | 'deferred';
-let listed: 'empty' | 'original' | 'duplicate' | 'foreign';
+let listed: 'empty' | 'original' | 'duplicate' | 'foreign' | 'buried' | 'invalid-body';
 let readbackOverride: Record<string, unknown> | null;
 let resolvePost: ((response: Response) => void) | undefined;
 let collectionSignal: AbortSignal | null | undefined;
@@ -121,6 +121,13 @@ beforeEach(async () => {
     if (url.pathname === '/operations/operation-a') return Response.json({ ...operation(), ...readbackOverride });
     if (url.pathname === '/operations' && listed !== 'empty' && (posts.length || seededOperationRequest)) {
       const original = operation();
+      if (listed === 'invalid-body') return Response.json({ operations: null });
+      if (listed === 'buried' && url.searchParams.get('request_id') !== original.params.request_id) {
+        return Response.json({ operations: Array.from({ length: 100 }, (_, index) => ({
+          ...original, id: 'newer-operation-' + index,
+          params: { ...original.params, request_id: 'newer-request-' + index },
+        })) });
+      }
       return Response.json({ operations: listed === 'duplicate'
         ? [original, { ...original, id: 'operation-duplicate' }]
         : [{ ...original, ...(listed === 'foreign' ? { entity_id: 'profile-b' } : {}) }] });
@@ -228,10 +235,42 @@ describe('saved-search durable recovery boundaries in the real application', () 
     listed = 'original'; mode = 'success';
     await click(getByRole(container, 'button', { name: 'Reconcile collection' }));
     expect(posts).toEqual([original]);
-    expect(reads).toContain('/operations?profile_id=profile-a');
+    expect(reads).toContain('/operations?profile_id=profile-a&request_id=' + encodeURIComponent(original.request_id));
     expect(reads).toContain('/operations/operation-a');
     expect(loadCollectionIntents(localStorage)).toEqual([]);
     expect(container.textContent).toContain('Collection completed successfully.');
+    expect(unexpectedWrites).toEqual([]);
+  });
+
+  it('finds the original admission beyond the latest hundred rows by its exact request without resending', async () => {
+    mode = 'lost-response';
+    await openCollection(); await click(collectionButton());
+    const original = { ...posts[0] };
+    listed = 'buried'; mode = 'success'; reads = [];
+    await click(getByRole(container, 'button', { name: 'Reconcile collection' }));
+    const query = '/operations?profile_id=' + encodeURIComponent(original.profile_id)
+      + '&request_id=' + encodeURIComponent(original.request_id);
+    expect(reads.filter(path => path.startsWith('/operations?'))[0]).toBe(query);
+    expect(reads).toContain('/operations/operation-a');
+    expect(posts).toEqual([original]);
+    expect(loadCollectionIntents(localStorage)).toEqual([]);
+    expect(container.textContent).toContain('Collection completed successfully.');
+    expect(unexpectedWrites).toEqual([]);
+  });
+
+  it('keeps unknown exact-lookup responses unresolved without another admission', async () => {
+    mode = 'lost-response';
+    await openCollection(); await click(collectionButton());
+    const original = { ...posts[0] };
+    const pending = loadCollectionIntents(localStorage);
+    listed = 'invalid-body'; reads = [];
+    await click(getByRole(container, 'button', { name: 'Reconcile collection' }));
+    expect(reads).toContain('/operations?profile_id=profile-a&request_id=' + encodeURIComponent(original.request_id));
+    expect(reads).not.toContain('/operations/operation-a');
+    expect(posts).toEqual([original]);
+    expect(loadCollectionIntents(localStorage)).toEqual(pending);
+    expect(collectionButton().disabled).toBe(true);
+    expect(container.textContent).not.toContain('Collection completed successfully.');
     expect(unexpectedWrites).toEqual([]);
   });
 
@@ -438,7 +477,7 @@ describe('shared collection controller across workspace surfaces', () => {
     listed = 'original'; mode = 'success';
     await click(getByRole(container, 'button', { name: 'Reconcile collection' }));
     expect(posts).toEqual([original]);
-    expect(reads).toContain('/operations?profile_id=profile-a');
+    expect(reads).toContain('/operations?profile_id=profile-a&request_id=' + encodeURIComponent(original.request_id));
     expect(reads).toContain('/operations/operation-a');
     expect(loadCollectionIntents(localStorage)).toEqual([]);
     expect(getByRole(container, 'status', { name: 'Saved-search collection operation' }).textContent)

@@ -45,7 +45,8 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
             source = "fixture-receipt-board"
             source_id = configure_source(store, source)
             for search_id, profile_id, name in (
-                ("receipt-search", "fixture", "Receipt search"),
+                (" receipt-search ", "fixture", "Receipt search"),
+                ("receipt-search", "fixture", "Unpadded receipt search"),
                 ("other-search", "other", "Other receipt search"),
             ):
                 save_search_profile(store, {
@@ -63,7 +64,7 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
                         m.operations.c.id == operation_id)).mappings().one()
                     self.assertEqual(operation["state"], "QUEUED")
                     self.assertEqual(operation["entity_id"], "fixture")
-                    self.assertEqual(operation["params"]["search_profile_id"], "receipt-search")
+                    self.assertEqual(operation["params"]["search_profile_id"], " receipt-search ")
                     receipt = build_search_history_record(
                         {**operation, **outcome},
                         {"source": source, "results": 0} if state == "COMPLETED" else {"source": source},
@@ -105,7 +106,7 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
                     page.goto(origin, wait_until="domcontentloaded")
                     page.evaluate("""() => {
                         localStorage.setItem('mjobs-profile', 'fixture');
-                        localStorage.setItem('mjobs-search-profile:fixture', 'receipt-search');
+                        localStorage.setItem('mjobs-search-profile:fixture', ' receipt-search ');
                         localStorage.setItem('mjobs-search-profile:other', 'other-search');
                     }""")
                     page.reload(wait_until="domcontentloaded")
@@ -130,7 +131,10 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
                         with self.subTest(state=state):
                             finish_collection(collect(), state, error)
                             if error:
-                                expect(page.get_by_text(f"{state}: {error}", exact=True)).to_be_visible()
+                                expect(page.get_by_text(
+                                    f"Collection {state.lower()}. Review Activity for details.",
+                                    exact=True)).to_be_visible()
+                                expect(page.get_by_text(f"{state}: {error}", exact=True)).to_have_count(0)
                                 page.get_by_role("button", name="Jobs 0", exact=True).click()
                             expect(empty).to_contain_text(message)
 
@@ -138,8 +142,10 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
                     active_profile = page.get_by_label("Active profile", exact=True)
                     expect(active_profile).to_be_disabled()
                     finish_collection(operation_id, "FAILED", "Fixture collection failed before switch")
-                    expect(page.get_by_text("FAILED: Fixture collection failed before switch",
+                    expect(page.get_by_text("Collection failed. Review Activity for details.",
                                             exact=True)).to_be_visible()
+                    expect(page.get_by_text("FAILED: Fixture collection failed before switch",
+                                            exact=True)).to_have_count(0)
                     active_profile.select_option("other")
                     page.get_by_role("button", name="Jobs 0", exact=True).click()
                     other_empty = page.get_by_role("region", name="Empty jobs for Other receipt search")
