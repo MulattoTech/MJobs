@@ -1,15 +1,17 @@
 """Bounded Discord webhook delivery of generic MJobs activity summaries."""
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation, ROUND_CEILING
 import json
 import re
 import time
+from urllib.parse import quote
 
 import httpx
 
 from services.discovery.sources.http_transport import SourceTransport
 from services.discovery.sources.retry_after import retry_after_seconds
-from services.notifications.configuration import read_token
+from services.notifications.configuration import _valid_discord_token, read_token
 from services.notifications.contract import DeliveryResult, NotificationError, ProviderCapabilities
 from services.notifications.providers.private_http import private_webhook_http
 
@@ -25,6 +27,114 @@ class _Deadline:
     def __call__(self):
         if time.monotonic() >= self.ends:
             raise _DeadlineExpired()
+
+
+class _InvalidAcknowledgement(ValueError):
+    pass
+
+
+class _AcknowledgementTooLarge(ValueError):
+    pass
+
+
+def _invalid_constant(_value):
+    raise ValueError()
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError()
+        result[key] = value
+    return result
+
+
+def _response_json(response, deadline):
+    if (response.headers.get("content-encoding", "").strip().lower() not in ("", "identity")
+            or response.headers.get("content-type", "").partition(";")[0].strip().lower()
+            != "application/json"):
+        raise _InvalidAcknowledgement()
+    length = response.headers.get("content-length", "")
+    if length.isascii() and length.isdigit() and (len(length) > 10 or int(length) > 65536):
+        raise _AcknowledgementTooLarge()
+    body = bytearray()
+    for chunk in response.iter_bytes(chunk_size=4096):
+        deadline()
+        if len(body) + len(chunk) > 65536:
+            raise _AcknowledgementTooLarge()
+        body.extend(chunk)
+    deadline()
+    try:
+        value = json.loads(body.decode("utf-8"), parse_constant=_invalid_constant,
+                           parse_float=Decimal, object_pairs_hook=_unique_object)
+    except (ValueError, UnicodeError, RecursionError, InvalidOperation):
+        raise _InvalidAcknowledgement() from None
+    deadline()
+    return value
+
+
+def _delay(value):
+    if type(value) is int:
+        if not 0 <= value <= 31_536_000:
+            raise ValueError()
+        return max(1, value)
+    if (not isinstance(value, Decimal) or not value.is_finite()
+            or not 0 <= value <= 31_536_000):
+        raise ValueError()
+    return max(1, int(value.to_integral_value(rounding=ROUND_CEILING)))
+
+
+def _header_delay(value):
+    if not isinstance(value, str) or not value or len(value) > 128:
+        raise ValueError()
+    value = value.strip(" \t")
+    if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", value):
+        return _delay(Decimal(value))
+    return _delay(retry_after_seconds(value, default=-1, invalid_default=-1, minimum=-1))
+
+
+def _rate_limit(response, deadline):
+    try:
+        deadline()
+        delays = []
+        for name in ("retry-after", "x-ratelimit-reset-after"):
+            values = response.headers.get_list(name)
+            if len(values) > 1:
+                raise ValueError()
+            if values:
+                delays.append(_header_delay(values[0]))
+        body = _response_json(response, deadline)
+        if type(body) is not dict:
+            raise ValueError()
+        if "retry_after" in body:
+            delays.append(_delay(body["retry_after"]))
+        return DeliveryResult("REJECTED", "NOTIFICATION_RATE_LIMITED",
+                              retry_after=max(delays, default=60))
+    except Exception:
+        # A confirmed 429 cannot be retried earlier merely because a longer
+        # hint is unreadable. The journal persists this destination stop.
+        return DeliveryResult("REJECTED", "NOTIFICATION_RATE_LIMIT_UNSUPPORTED")
+
+
+def _canonical_message_id(value):
+    return (isinstance(value, str) and re.fullmatch(r"[1-9][0-9]{0,19}", value)
+            is not None and int(value) <= 18446744073709551615)
+
+
+def _matching_ack(acknowledgement, webhook_id, message):
+    if (type(acknowledgement) is not dict or not _canonical_message_id(acknowledgement.get("id"))
+            or acknowledgement.get("webhook_id") != webhook_id
+            or acknowledgement.get("content") != message
+            or acknowledgement.get("tts") is not False
+            or acknowledgement.get("mention_everyone") is not False):
+        return False
+    if any(type(acknowledgement.get(name)) is not list or acknowledgement[name]
+           for name in ("mentions", "mention_roles", "attachments", "embeds")):
+        return False
+    return all(name not in acknowledgement or (type(acknowledgement[name]) is list
+                                               and not acknowledgement[name])
+               for name in ("mention_channels", "components"))
 
 
 class DiscordProvider:
@@ -59,13 +169,13 @@ class DiscordProvider:
             token = read_token(self.config, environ=self.environ)
         except NotificationError:
             return DeliveryResult("REJECTED", "NOTIFICATION_CREDENTIAL_UNAVAILABLE")
-        if not re.fullmatch(r"[A-Za-z0-9_-]{1,4096}", token):
+        if not _valid_discord_token(token):
             return DeliveryResult("REJECTED", "NOTIFICATION_CREDENTIAL_UNAVAILABLE")
 
         # Discord webhook tokens are URL path credentials. Keep the destination
         # host and route fixed, disable redirects/proxies, and never echo the URL.
         url = (f"https://discord.com/api/webhooks/{self.config.webhook_id}/"
-               f"{token}?wait=true")
+               f"{quote(token, safe='')}?wait=true")
         headers = {
             "Accept": "application/json",
             "Accept-Encoding": "identity",
@@ -74,8 +184,10 @@ class DiscordProvider:
         }
         with private_webhook_http():
             deadline = _Deadline(self.config.request_timeout)
-            transport = self.transport if self.transport is not None else SourceTransport(deadline)
+            response_started = False
+            rate_result = None
             try:
+                transport = self.transport if self.transport is not None else SourceTransport(deadline)
                 with httpx.Client(
                     transport=transport, timeout=self.config.request_timeout,
                     follow_redirects=False, trust_env=False, headers=headers,
@@ -85,45 +197,34 @@ class DiscordProvider:
                         "content": message,
                         "allowed_mentions": {"parse": []},
                     }) as response:
-                        if response.status_code in (401, 403, 404):
+                        response_started = True
+                        if response.status_code in (401, 403):
+                            return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
+                        if response.status_code == 404:
                             return DeliveryResult("REJECTED", "NOTIFICATION_DESTINATION_REJECTED")
                         if response.status_code == 429:
-                            wait = retry_after_seconds(
-                                response.headers.get("retry-after"), default=60, minimum=1,
-                            )
-                            return DeliveryResult("REJECTED", "NOTIFICATION_RATE_LIMITED",
-                                                  retry_after=wait)
-                        if response.status_code not in (200, 204):
+                            rate_result = _rate_limit(response, deadline)
+                            return rate_result
+                        if response.status_code != 200:
                             return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_UNCONFIRMED")
-                        if response.status_code == 204:
-                            deadline()
-                            return DeliveryResult("DELIVERED", "NOTIFICATION_SERVER_ACCEPTED")
                         if response.headers.get("content-encoding", "").strip().lower() not in ("", "identity"):
                             return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_ENCODING_UNSUPPORTED")
-                        content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-                        if content_type != "application/json":
-                            return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_INVALID")
-                        body = bytearray()
-                        for chunk in response.iter_bytes(chunk_size=4096):
-                            deadline()
-                            body.extend(chunk)
-                            if len(body) > 65536:
-                                return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_TOO_LARGE")
-                        deadline()
                         try:
-                            acknowledgement = json.loads(body)
-                        except (ValueError, UnicodeError):
+                            acknowledgement = _response_json(response, deadline)
+                        except _AcknowledgementTooLarge:
+                            return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_TOO_LARGE")
+                        except _InvalidAcknowledgement:
                             return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_INVALID")
-                        if (type(acknowledgement) is not dict
-                                or not isinstance(acknowledgement.get("id"), str)
-                                or not re.fullmatch(r"[0-9]{17,20}", acknowledgement["id"])):
+                        if not _matching_ack(acknowledgement, self.config.webhook_id, message):
                             return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_INVALID")
                         return DeliveryResult(
                             "DELIVERED", "NOTIFICATION_SERVER_ACCEPTED", acknowledgement["id"])
-            except (httpx.ConnectError, httpx.ConnectTimeout):
-                return DeliveryResult("REJECTED", "NOTIFICATION_NOT_CONNECTED")
-            except (_DeadlineExpired, httpx.TimeoutException):
-                # The request may have been accepted before cancellation or timeout.
-                return DeliveryResult("UNKNOWN", "NOTIFICATION_DELIVERY_TIMEOUT")
-            except httpx.HTTPError:
+            except Exception as exc:
+                if rate_result is not None:
+                    return rate_result
+                if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
+                    if self.transport is None and not response_started:
+                        return DeliveryResult("REJECTED", "NOTIFICATION_NOT_CONNECTED")
+                elif isinstance(exc, (_DeadlineExpired, httpx.TimeoutException)):
+                    return DeliveryResult("UNKNOWN", "NOTIFICATION_DELIVERY_TIMEOUT")
                 return DeliveryResult("UNKNOWN", "NOTIFICATION_TRANSPORT_UNCERTAIN")

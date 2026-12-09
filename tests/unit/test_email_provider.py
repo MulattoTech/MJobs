@@ -168,11 +168,11 @@ def test_uncertain_failure_during_message_submission_is_not_retryable(tmp_path, 
     assert result.code in {"NOTIFICATION_DELIVERY_TIMEOUT", "NOTIFICATION_SMTP_UNCERTAIN"}
 
 
-def test_failure_after_acceptance_acknowledgement_is_conservatively_unknown(tmp_path):
+def test_cleanup_failure_preserves_validated_acceptance_acknowledgement(tmp_path):
     provider = make_provider(tmp_path)
     FakeSMTP.exit_error = smtplib.SMTPServerDisconnected("close failed")
     result = provider.send(event())
-    assert result == DeliveryResult("UNKNOWN", "NOTIFICATION_SMTP_UNCERTAIN")
+    assert result == DeliveryResult("DELIVERED", "NOTIFICATION_SMTP_ACCEPTED")
 
 
 def test_cancellation_before_connection_and_during_submit_have_distinct_outcomes(tmp_path):
@@ -422,6 +422,9 @@ def test_multiple_address_connect_fallback_uses_only_remaining_deadline(monkeypa
         def setblocking(self, _blocking):
             pass
 
+        def setsockopt(self, *_args):
+            pass
+
         def do_handshake(self):
             pass
 
@@ -448,7 +451,7 @@ def test_multiple_address_connect_fallback_uses_only_remaining_deadline(monkeypa
     sockets = iter((first, second))
     waits = []
 
-    monkeypatch.setattr(socket, "getaddrinfo", lambda *_args: [
+    monkeypatch.setattr("services.discovery.sources.http_transport._resolve", lambda *_args: [
         (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("192.0.2.1", 465)),
         (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("192.0.2.2", 465)),
     ])
@@ -475,7 +478,7 @@ def test_multiple_address_connect_fallback_uses_only_remaining_deadline(monkeypa
     assert first.closed
     assert not second.closed
     assert second.timeout_history[0] == pytest.approx(.25)
-    assert any(sock is second and timeout == pytest.approx(.25) for sock, timeout in waits)
+    assert any(sock is second and 0 < timeout <= .25 for sock, timeout in waits)
 
 
 @pytest.mark.parametrize("stop_reason", ["deadline", "cancel"])
@@ -507,6 +510,9 @@ def test_address_iteration_stops_and_closes_socket_on_deadline_or_cancel(
         def setblocking(self, _blocking):
             pass
 
+        def setsockopt(self, *_args):
+            pass
+
         def connect(self, _address):
             if stop_reason == "cancel":
                 stopped.set()
@@ -535,7 +541,7 @@ def test_address_iteration_stops_and_closes_socket_on_deadline_or_cancel(
         created.append(sock)
         return sock
 
-    monkeypatch.setattr(socket, "getaddrinfo", lambda *_args: [
+    monkeypatch.setattr("services.discovery.sources.http_transport._resolve", lambda *_args: [
         (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("192.0.2.1", 465)),
         (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("192.0.2.2", 465)),
     ])
@@ -560,8 +566,8 @@ def test_address_iteration_stops_and_closes_socket_on_deadline_or_cancel(
     with pytest.raises(expected):
         smtp._get_socket("smtp.example.test", 465, 1.0)
 
-    assert len(created) == 1
-    assert created[0].closed
+    assert len(created) == 2
+    assert all(sock.closed for sock in created)
 
 
 def test_bounded_tcp_connect_succeeds_and_closes_on_loopback_only():

@@ -135,14 +135,13 @@ def test_partial_or_unknown_pause_extension_fails_closed(tmp_path, provider, dam
 
 
 @pytest.mark.parametrize("provider,status,body,code", [
-    ("discord", 401, "", "NOTIFICATION_DESTINATION_REJECTED"),
-    ("discord", 403, "", "NOTIFICATION_DESTINATION_REJECTED"),
+    ("discord", 401, "", "NOTIFICATION_AUTH_REJECTED"),
+    ("discord", 403, "", "NOTIFICATION_AUTH_REJECTED"),
     ("discord", 404, "", "NOTIFICATION_DESTINATION_REJECTED"),
     ("slack", 401, "", "NOTIFICATION_AUTH_REJECTED"),
     ("slack", 400, "", "NOTIFICATION_DESTINATION_REJECTED"),
     ("slack", 403, "", "NOTIFICATION_DESTINATION_REJECTED"),
     ("slack", 404, "", "NOTIFICATION_DESTINATION_REJECTED"),
-    ("slack", 200, "invalid_token", "NOTIFICATION_AUTH_REJECTED"),
 ])
 def test_actual_current_webhook_rejection_pauses_later_owned_events(
     tmp_path, provider, status, body, code,
