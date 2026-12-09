@@ -378,7 +378,8 @@ class WeWorkRemotelyTests(unittest.TestCase):
         self.assertEqual(self.store.count('job_postings'), 2)
 
     def test_mixed_feed_discovery_records_quarantined_id_as_partial(self):
-        base = {"title": "Acme: Engineer", "link": "https://weworkremotely.com/remote-jobs/acme"}
+        base = {"title": "Acme: Engineer", "link": "https://weworkremotely.com/remote-jobs/acme",
+                "description": "Synthetic engineering responsibilities."}
         ambiguous = {"title": "Example: Engineer", "link": "https://weworkremotely.com/remote-jobs/ambiguous"}
         payload = self.duplicate_fixture([base, ambiguous, base, {**ambiguous, "description": "Different"}])
         transport = httpx.MockTransport(lambda request: httpx.Response(200, content=payload))
