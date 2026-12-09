@@ -14,6 +14,7 @@ from tools.agent_dashboard.server import create_app
 from tools.agent_dashboard.mission_control import MissionControl, LaunchRequest
 from tools.agent_dashboard.model_catalog import ModelCatalog, _choice
 from tools.coordination.lane_coordination import claim_key
+from tests.unit.test_agent_dashboard import _owned_dashboard_telemetry
 
 
 def run(root: Path, *args: str) -> str:
@@ -24,7 +25,9 @@ def run(root: Path, *args: str) -> str:
 
 class MissionControlTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(_owned_dashboard_telemetry())
         self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name) / "repo"
         self.root.mkdir()
         subprocess.run(["git", "init", str(self.root)], check=True, capture_output=True)
@@ -73,17 +76,13 @@ class MissionControlTests(unittest.TestCase):
                 "claude": [_choice("sonnet","Sonnet",["high"],"high")],
             }
             return choices[lane], "fixture_cli_catalog"
-        self.discovery_patch = patch.object(
+        self.enterContext(patch.object(
             ModelCatalog,"_discover",autospec=True,side_effect=fake_discovery
-        )
-        self.discovery_patch.start()
+        ))
         self.app = create_app(self.root)
         self.client = TestClient(self.app)
+        self.addCleanup(self.client.close)
         self.manager: MissionControl = self.app.state.mission_control
-
-    def tearDown(self):
-        self.discovery_patch.stop()
-        self.temporary.cleanup()
 
     def test_progress_is_derived_from_canonical_matrix_without_mutations(self):
         response = self.client.get("/api/progress")

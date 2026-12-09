@@ -9,20 +9,21 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from tools.agent_dashboard.server import create_app
+from tests.unit.test_agent_dashboard import _owned_dashboard_telemetry
 
 
 class AgentDashboardApiTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(_owned_dashboard_telemetry())
         self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         subprocess.run(["git", "init"], cwd=self.root, check=True, capture_output=True)
         (self.root / "prompts").mkdir()
         for name in ("PARALLEL_CODEX_LANE.md", "PARALLEL_ANTIGRAVITY_LANE.md", "PARALLEL_OLLAMA_LANE.md"):
             (self.root / "prompts" / name).write_text("PROMPT\n", encoding="utf-8")
         self.client = TestClient(create_app(self.root))
-
-    def tearDown(self):
-        self.temp.cleanup()
+        self.addCleanup(self.client.close)
 
     def test_state_is_available_and_loopback_dashboard_has_four_lanes(self):
         response = self.client.get("/api/state")

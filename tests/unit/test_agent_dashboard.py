@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import json
 import os
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
+from copy import deepcopy
 import subprocess
 from unittest.mock import patch
 import tempfile
@@ -31,6 +32,35 @@ def directory_link(link, target):
         yield
     finally:
         link.rmdir() if os.name == "nt" else link.unlink()
+
+
+@contextmanager
+def _owned_dashboard_telemetry():
+    """Supply local fixture observations for every host/provider telemetry edge."""
+    unavailable = {"available": False}
+    observations = {
+        "windows_process_snapshot": [],
+        "windows_gpu_snapshot": {"available": False, "by_pid": {}},
+        "read_codex_rate_limits": unavailable,
+        "codex_usage_snapshot": unavailable,
+        "antigravity_usage_snapshot": unavailable,
+        "opencode_usage_snapshot": unavailable,
+        "ollama_ps": {"available": False, "models": []},
+    }
+    with ExitStack() as owned:
+        for name, value in observations.items():
+            owned.enter_context(patch(
+                "tools.agent_dashboard.supervisor." + name,
+                side_effect=lambda *args, value=value, **kwargs: deepcopy(value),
+            ))
+        # Launch admission and quota routes import these readers directly.
+        for name in ("windows_process_snapshot", "read_codex_rate_limits"):
+            value = observations[name]
+            owned.enter_context(patch(
+                "tools.agent_dashboard.server." + name,
+                side_effect=lambda *args, value=value, **kwargs: deepcopy(value),
+            ))
+        yield
 
 
 class AgentDashboardSupervisorTests(unittest.TestCase):
@@ -407,7 +437,11 @@ class AgentDashboardSupervisorTests(unittest.TestCase):
             }),
             encoding="utf-8",
         )
-        prompt = supervisor._prompt("ollama")
+        with patch.object(supervisor, "_issue_brief", return_value="Synthetic issue acceptance") as brief:
+            prompt = supervisor._prompt("ollama")
+        brief.assert_called_once()
+        self.assertEqual(brief.call_args.args[0]["issue"], 318)
+        self.assertIn("Synthetic issue acceptance", prompt)
         self.assertIn("ACTIVE CLAIM: issue #318 / MJ-REQ-063.D01", prompt[:500])
         self.assertIn("Do NOT switch to the repository's global active issue", prompt[:700])
 
@@ -430,7 +464,10 @@ class AgentDashboardSupervisorTests(unittest.TestCase):
             }),
             encoding="utf-8",
         )
-        command = supervisor.command_preview("codex")
+        with patch.object(supervisor, "_issue_brief", return_value="Synthetic issue acceptance") as brief:
+            command = supervisor.command_preview("codex")
+        brief.assert_called_once()
+        self.assertEqual(brief.call_args.args[0]["issue"], 111)
         self.assertIn(claimed, command)
 
     def test_writable_lane_requires_complete_claim(self):
