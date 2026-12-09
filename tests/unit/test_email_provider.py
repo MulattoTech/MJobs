@@ -168,11 +168,11 @@ def test_uncertain_failure_during_message_submission_is_not_retryable(tmp_path, 
     assert result.code in {"NOTIFICATION_DELIVERY_TIMEOUT", "NOTIFICATION_SMTP_UNCERTAIN"}
 
 
-def test_failure_after_acceptance_acknowledgement_is_conservatively_unknown(tmp_path):
+def test_cleanup_failure_preserves_validated_acceptance_acknowledgement(tmp_path):
     provider = make_provider(tmp_path)
     FakeSMTP.exit_error = smtplib.SMTPServerDisconnected("close failed")
     result = provider.send(event())
-    assert result == DeliveryResult("UNKNOWN", "NOTIFICATION_SMTP_UNCERTAIN")
+    assert result == DeliveryResult("DELIVERED", "NOTIFICATION_SMTP_ACCEPTED")
 
 
 def test_cancellation_before_connection_and_during_submit_have_distinct_outcomes(tmp_path):

@@ -421,7 +421,8 @@ def test_discord_selection_runs_through_the_durable_notification_runner(tmp_path
             requests.append(request)
             assert request.url.host == "discord.com"
             assert b"PRIVATE_ERROR_DO_NOT_EXPORT" not in request.content
-            return httpx.Response(204)
+            from tests.unit.test_discord_provider import acknowledgement as discord_ack
+            return httpx.Response(200, json=discord_ack(content=json.loads(request.content)["content"]))
 
         provider = create_provider(
             config, transport=httpx.MockTransport(handler),
