@@ -227,6 +227,28 @@ class _DeadlineSMTP_SSL(smtplib.SMTP_SSL):
         self._invalid_reply()
 
 
+def _failure_result(error, *, submitting):
+    if isinstance(error, _Cancelled):
+        if submitting:
+            return DeliveryResult("UNKNOWN", "NOTIFICATION_CANCELLED_UNCERTAIN")
+        return DeliveryResult("REJECTED", "NOTIFICATION_CANCELLED")
+    if isinstance(error, _DeadlineExpired):
+        if submitting:
+            return DeliveryResult("UNKNOWN", "NOTIFICATION_DELIVERY_TIMEOUT")
+        return DeliveryResult("REJECTED", "NOTIFICATION_NOT_CONNECTED")
+    if isinstance(error, smtplib.SMTPAuthenticationError):
+        return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
+    if isinstance(error, smtplib.SMTPNotSupportedError):
+        return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_UNSUPPORTED")
+    if isinstance(error, (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused,
+                          smtplib.SMTPDataError)):
+        return DeliveryResult("REJECTED", "NOTIFICATION_SMTP_REJECTED")
+    if (not submitting and isinstance(error, (TimeoutError, smtplib.SMTPServerDisconnected,
+                                              ssl.SSLError, OSError, smtplib.SMTPException))):
+        return DeliveryResult("REJECTED", "NOTIFICATION_NOT_CONNECTED")
+    return DeliveryResult("UNKNOWN", "NOTIFICATION_SMTP_UNCERTAIN")
+
+
 class EmailProvider:
     def __init__(self, config, *, smtp_factory=None, environ=None, cancellation_event=None):
         if not config.enabled or config.provider != "email":
@@ -269,6 +291,7 @@ class EmailProvider:
 
         deadline = _Deadline(self.config.request_timeout, self.cancellation_event)
         submitting = False
+        result = None
         try:
             deadline.remaining_seconds()
             context = ssl.create_default_context()
@@ -276,35 +299,32 @@ class EmailProvider:
                 self.config.smtp_host, SMTP_SSL_PORT,
                 timeout=deadline.remaining_seconds(), context=context, deadline=deadline,
             ) as smtp:
-                deadline.remaining_seconds()
-                smtp.login(self.config.smtp_username, password)
-                deadline.remaining_seconds()
-                submitting = True
-                refused = smtp.send_message(
-                    outgoing, from_addr=self.config.smtp_sender,
-                    to_addrs=[self.config.smtp_recipient],
-                )
-                deadline.remaining_seconds()
-                if not isinstance(refused, dict):
-                    return DeliveryResult("UNKNOWN", "NOTIFICATION_SMTP_ACK_UNCONFIRMED")
-                if refused:
-                    return DeliveryResult("REJECTED", "NOTIFICATION_RECIPIENT_REJECTED")
-            return DeliveryResult("DELIVERED", "NOTIFICATION_SMTP_ACCEPTED")
-        except _Cancelled:
-            if submitting:
-                return DeliveryResult("UNKNOWN", "NOTIFICATION_CANCELLED_UNCERTAIN")
-            return DeliveryResult("REJECTED", "NOTIFICATION_CANCELLED")
-        except _DeadlineExpired:
-            if submitting:
-                return DeliveryResult("UNKNOWN", "NOTIFICATION_DELIVERY_TIMEOUT")
-            return DeliveryResult("REJECTED", "NOTIFICATION_NOT_CONNECTED")
-        except smtplib.SMTPAuthenticationError:
-            return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
-        except smtplib.SMTPNotSupportedError:
-            return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_UNSUPPORTED")
-        except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError):
-            return DeliveryResult("REJECTED", "NOTIFICATION_SMTP_REJECTED")
-        except (TimeoutError, smtplib.SMTPServerDisconnected, ssl.SSLError, OSError, smtplib.SMTPException):
-            if submitting:
-                return DeliveryResult("UNKNOWN", "NOTIFICATION_SMTP_UNCERTAIN")
-            return DeliveryResult("REJECTED", "NOTIFICATION_NOT_CONNECTED")
+                try:
+                    deadline.remaining_seconds()
+                    smtp.login(self.config.smtp_username, password)
+                    deadline.remaining_seconds()
+                    submitting = True
+                    refused = smtp.send_message(
+                        outgoing, from_addr=self.config.smtp_sender,
+                        to_addrs=[self.config.smtp_recipient],
+                    )
+                    # Cancellation/deadline during submission still makes the
+                    # result uncertain, before acceptance is validated here.
+                    deadline.remaining_seconds()
+                    if not isinstance(refused, dict):
+                        result = DeliveryResult("UNKNOWN", "NOTIFICATION_SMTP_ACK_UNCONFIRMED")
+                    elif refused:
+                        result = DeliveryResult("REJECTED", "NOTIFICATION_RECIPIENT_REJECTED")
+                    else:
+                        result = DeliveryResult("DELIVERED", "NOTIFICATION_SMTP_ACCEPTED")
+                except Exception as error:
+                    # Capture the protocol outcome before __exit__ can replace
+                    # or suppress it. Unknown delivery must not become retryable.
+                    result = _failure_result(error, submitting=submitting)
+        except Exception as error:
+            if result is None:
+                result = _failure_result(error, submitting=submitting)
+            # A validated protocol result survives later connection cleanup.
+            # Cleanup neither establishes acceptance nor changes its meaning.
+        return (result if result is not None else
+                DeliveryResult("UNKNOWN", "NOTIFICATION_SMTP_ACK_UNCONFIRMED"))

@@ -181,9 +181,13 @@ exchange, including each byte in a multiline reply. TCP connect and TLS
 handshake waits poll the remaining budget and cancellation; SMTP writes use
 only the remaining budget. Name resolution is delegated to the operating
 system and is not independently cancellable by this provider. Cancellation
-before message submission is safe;
-interruption during or after submission is `UNKNOWN` and is not replayed
-automatically. A successful SMTP response means the server accepted the message,
+before message submission is safe; interruption during submission or before
+acceptance validation is `UNKNOWN` and is not replayed automatically. The
+post-send deadline and cancellation checks still apply before accepting a
+successful result. Once the protocol outcome is validated, later connection
+cleanup cannot erase acceptance or turn uncertain delivery into a retryable
+rejection. Suppressing a send exception cannot establish acceptance. A
+successful SMTP response means the server accepted the message,
 not that it reached an inbox or was read. SMTP has no read-only receipt query in
 this integration, and no live message was sent for validation.
 
