@@ -1499,6 +1499,17 @@ class Store:
             row = connection.execute(select(m.applications).where(m.applications.c.id == application_id).with_for_update()).mappings().one()
             if row["state"] not in expected:
                 raise ValueError(f"Unsafe application transition from {row['state']}")
+            # Replaying the exact last state/step is idempotent; a new step
+            # within FILLING still extends the durable trace.
+            same_receipt = confirmation is None or confirmation == row["confirmation"]
+            same_step = not step or bool(row["trace"] and row["trace"][-1] == step)
+            exact_replay = row["state"] == state and same_receipt and same_step
+            if row["state"] == "CONFIRMED":
+                if exact_replay:
+                    return
+                raise ValueError("Unsafe application transition from CONFIRMED")
+            if row["state"] == "READY_TO_SUBMIT" and state == "FILLING":
+                raise ValueError("Unsafe application transition from READY_TO_SUBMIT")
             if row["state"] == "SUBMISSION_UNCONFIRMED":
                 if state != "CONFIRMED":
                     raise ValueError("Unsafe application transition from SUBMISSION_UNCONFIRMED; reconcile before retry")
@@ -1506,6 +1517,13 @@ class Store:
                         or not isinstance(confirmation.get("receipt"), str)
                         or not confirmation["receipt"].strip()):
                     raise ValueError("SUBMISSION_UNCONFIRMED requires receipt-bearing confirmation")
+            if state == "CONFIRMED" and (
+                    not isinstance(confirmation, dict)
+                    or not isinstance(confirmation.get("receipt"), str)
+                    or not confirmation["receipt"].strip()):
+                raise ValueError(f"{row['state']} requires receipt-bearing confirmation")
+            if exact_replay:
+                return
             trace = [*row["trace"], *([step] if step else [])]
             values = {"state": state, "trace": trace}
             if confirmation is not None:

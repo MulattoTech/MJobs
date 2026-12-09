@@ -368,6 +368,61 @@ class RelocatedBaselineTests(PrivateHomeFixture):
                     for effect in (verify, main, digest, command, compose):
                         effect.assert_not_called()
 
+    def test_old_release_reparse_is_rejected_before_following_stat_in_both_modes(self):
+        old, _new = self.baseline()
+        actual_lstat, actual_stat = Path.lstat, Path.stat
+        for explicit_home in (True, False):
+            with self.subTest(explicit_home=explicit_home):
+                probes = []
+                reparse_checks = []
+
+                def lstat(path, *args, **kwargs):
+                    if path == old:
+                        reparse_checks.append(path)
+                        return SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0x400)
+                    return actual_lstat(path, *args, **kwargs)
+
+                def observed_stat(path, *args, **kwargs):
+                    if path == old and kwargs.get("follow_symlinks", True):
+                        probes.append(path)
+                    return actual_stat(path, *args, **kwargs)
+
+                with patch.object(Path, "lstat", lstat), \
+                        patch.object(Path, "stat", observed_stat), \
+                        patch.object(cd, "main_sha", return_value=OLD_SHA) as main, \
+                        patch.object(cd, "migration_digest") as digest, \
+                        patch.object(cd, "command") as command, \
+                        patch.object(cd, "compose") as compose:
+                    with self.assertRaisesRegex(
+                            RuntimeError, "^Redirected deployment path; requires reconciliation$"):
+                        cd.run_update(explicit_home=explicit_home)
+                    self.assertEqual(reparse_checks, [old])
+                    self.assertEqual(probes, [])
+                    for effect in (main, digest, command, compose):
+                        effect.assert_not_called()
+
+    def test_plain_path_rejects_redirected_ancestor_before_descendant_lstat(self):
+        old, _new = self.baseline()
+        actual_lstat = Path.lstat
+        for mode, attributes in ((stat.S_IFDIR, 0x400), (stat.S_IFLNK, 0)):
+            with self.subTest(mode=mode, attributes=attributes):
+                inspected = []
+
+                def lstat(path, *args, **kwargs):
+                    inspected.append(path)
+                    if path == self.home:
+                        return SimpleNamespace(st_mode=mode, st_file_attributes=attributes)
+                    if self.home in path.parents:
+                        raise AssertionError("Descendant inspected before its redirected ancestor")
+                    return actual_lstat(path, *args, **kwargs)
+
+                with patch.object(Path, "lstat", lstat):
+                    with self.assertRaisesRegex(
+                            RuntimeError, "^Redirected deployment path; requires reconciliation$"):
+                        cd.require_plain_path(old)
+                self.assertEqual(inspected[-1], self.home)
+                self.assertNotIn(old, inspected)
+
     def test_old_clone_validation_precedes_even_an_unchanged_main_check(self):
         old, _new = self.baseline()
         with patch.object(cd, "verify_candidate", side_effect=RuntimeError("INVALID_OLD_CLONE")) as verify, \

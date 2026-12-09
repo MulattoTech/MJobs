@@ -604,7 +604,8 @@
     const parent = $("#releaseContent");
     if (!data.available) {
       $("#releaseRefreshTime").textContent = "Unavailable · refresh failed";
-      parent.textContent = "Cannot validate acceptance matrices: " + (data.error || "unknown error");
+      if (parent.querySelector(".release-summary")) $("#releaseRefreshTime").textContent += " · showing last validated evidence";
+      else parent.textContent = "Cannot validate acceptance matrices: " + (data.error || "unknown error");
       return;
     }
     const a = data.original, b = data.reference;
@@ -615,14 +616,14 @@
     const synced = data.git?.published_matches_local_main;
     const syncText = synced === true ? "GitHub main synced" : synced === false
       ? "GitHub differs from local main" : "GitHub verification unavailable";
+    const publication = data.publication;
     const checkpoint = data.checkpoint;
     const checkpointText = !checkpoint ? "Local card checkpoint status unavailable" :
       `Local card checkpoint ${checkpoint.current ? "CURRENT" : "STALE / REFRESH REQUIRED"} ` +
-      `for checkout ${(checkpoint.checkout_head_sha || "?").slice(0,10)} ` +
-      `(checked ${fmtTime(checkpoint.checked_at)}).`;
+      `for checkout ${(checkpoint.checkout_head_sha || "?").slice(0,10)}.`;
     const priorityHtml = (data.priorities||[]).map(areaRow).join("");
     const areaHtml = (data.areas||[]).map(areaRow).join("");
-    parent.innerHTML = `
+    const markup = `
       <div class="release-summary">
         <div class="release-main-metric">
           <div class="kicker">Original requirements accepted</div>
@@ -644,7 +645,6 @@
       </div>
       <div class="release-meta">Original evidence as of ${safe(fmtTime(data.original_as_of))};
          supplemental evidence as of ${safe(fmtTime(data.reference_as_of))}.
-         Latest local check ${safe(fmtTime(data.observed_at))}.
       </div>
       <div class="release-meta">Acceptance source: <code>${safe(data.source_root || "Unknown")}</code>.
         Counts cover the original requirements and additional reference gaps separately.
@@ -653,6 +653,7 @@
         <span class="sync-pill ${synced ? "" : "warn"}">${syncText}</span>
         Local main <code>${safe(sha)}</code> · GitHub main <code>${safe(remote)}</code> ·
         Checkout <code>${safe(checkoutBranch)}</code> at <code>${safe(checkout)}</code>.
+        ${publication ? `<span class="sync-pill ${publication.status === "current" ? "" : "warn"}">${publication.status === "current" ? "Published main verified" : "Showing last validated evidence"}</span> Evidence revision <code>${safe(publication.revision?.slice(0,10) || "?")}</code>.` : ""}
         ${safe(checkpointText)}
         ${safe(data.git?.note || "")}
       </div>
@@ -662,8 +663,14 @@
       </div>
       <div class="progress-disclaimer">${safe(data.caveat)} The page reads original canonical requirements and
       reference gaps on every refresh. It never marks an unfinished requirement PASS or overwrites acceptance records.</div>`;
-    $("#releaseRefreshTime").textContent = "Read " + fmtTime(data.observed_at);
-    if (window.MJobsProgressHistory) window.MJobsProgressHistory.onProgress(data);
+    // Timestamps change on every observation, without changing the evidence DOM.
+    const localCheckTime = fmtTime(checkpoint?.checked_at || data.observed_at);
+    $("#releaseRefreshTime").textContent = publication
+      ? (publication.status === "current" ? "Published source verified " + fmtTime(publication.confirmed_at) : "Published refresh unavailable · showing last validated evidence") + "; local card checked " + localCheckTime
+      : "Latest local check " + localCheckTime;
+    if (window.MJobsProgressHistory) window.MJobsProgressHistory.onProgress(data, markup);
+    else window.MJobsMissionView.render(parent, markup);
+    window.MJobsAcceptanceTimeline?.onProgress(data);
   }
 
   async function refreshProgress() {
@@ -672,7 +679,9 @@
     try { renderProgress(await fetchJson("/api/progress", {signal: AbortSignal.timeout(8000)})); }
     catch (error) {
       $("#releaseRefreshTime").textContent = "Unavailable · refresh failed";
-      $("#releaseContent").textContent = "Release tracker unavailable: " + error.message;
+      const parent = $("#releaseContent");
+      if (parent.querySelector(".release-summary")) $("#releaseRefreshTime").textContent += " · showing last validated evidence";
+      else parent.textContent = "Release tracker unavailable: " + error.message;
     }
     finally { progressInflight = false; }
   }
@@ -680,8 +689,8 @@
     const holder = $("#externalSprintContent");
     const status = $("#externalSprintStatus");
     if (!result.available || !Array.isArray(result.workspaces) || !Array.isArray(result.sessions)) {
-      status.textContent = "Observer unavailable";
-      holder.textContent = result.reason || "Current workspace observations are unavailable.";
+      status.textContent = holder.querySelector("table") ? "Observer unavailable · showing last observation" : "Observer unavailable";
+      if (!holder.querySelector("table")) holder.textContent = result.reason || "Current workspace observations are unavailable.";
       return;
     }
     const labels = {RUNNING: "Codex process observed", RECENT_ACTIVITY: "Recent session activity",
@@ -690,7 +699,7 @@
     const n = value => value == null ? "Unknown" : Number(value).toLocaleString();
     const workspaces = result.workspaces || [];
     const sessions = result.sessions || [];
-    const workspaceRows = workspaces.map(w => `<tr>
+    const workspaceRows = workspaces.map(w => `<tr data-view-key="${safe(w.workspace)}">
       <td><code>${safe(w.workspace)}</code><br/>${safe(w.branch || "Detached / unavailable")}
         · <code>${safe((w.head || "").slice(0, 12) || "Unknown")}</code></td>
       <td>${w.changed_count == null ? "Unavailable" : n(w.changed_count)}
@@ -707,27 +716,29 @@
     const quotaText = quota.available && quota.used_percent != null
       ? `${n(quota.used_percent)}% used / ${n(quota.remaining_percent)}% remaining`
       : "Unavailable";
-    holder.innerHTML = `
-      <p class="release-meta">Observed ${safe(fmtTime(result.observed_at))}.
-        Latest session log update: ${safe(fmtTime(result.latest_activity_utc))}.</p>
+    window.MJobsMissionView.render(holder, `
+      <p class="release-meta" id="workspaceObservationTime"></p>
+      <p class="release-meta">Latest session log update: ${safe(fmtTime(result.latest_activity_utc))}.</p>
       <p>${n(sessions.length)} recent session records · ${n(workspaces.length)} workspaces inspected.
         Uncommitted changes are listed per workspace; committed work is in delivery history below.</p>
-      <div style="max-height:22rem;overflow:auto"><table><thead><tr><th>Workspace / branch / commit</th>
+      <div data-view-scroll style="max-height:22rem;overflow:auto"><table><thead><tr><th>Workspace / branch / commit</th>
         <th>Uncommitted files now</th></tr></thead><tbody>${workspaceRows}</tbody></table></div>
-      <details><summary>Recent session records (${n(sessions.length)})</summary>
-        <div style="overflow-x:auto"><table><thead><tr><th>Session / workspace</th>
+      <details data-view-key="recent-sessions"><summary>Recent session records (${n(sessions.length)})</summary>
+        <div data-view-scroll style="overflow-x:auto"><table><thead><tr><th>Session / workspace</th>
         <th>Model / last log update</th><th>Recorded tokens</th></tr></thead><tbody>${sessionRows}</tbody></table></div></details>
       <p class="release-meta">Codex account usage: ${safe(quotaText)}. Account quota is separate from session counters.</p>
       <p class="progress-disclaimer">${result.coverage?.partial ? "Partial observation. " : ""}
         ${safe((result.coverage?.notes || []).join(" "))}
         Recent records cover the last 24 hours and may include completed sessions.
-        Unknown counters are not zero. Mission Control observes these sessions and does not own or stop them.</p>`;
+        Unknown counters are not zero. Mission Control observes these sessions and does not own or stop them.</p>`);
+    $("#workspaceObservationTime").textContent = "Observed " + fmtTime(result.observed_at);
   }
   async function refreshExternalSprint() {
     try { renderExternalSprint(await fetchJson("/api/sprints/active", {signal: AbortSignal.timeout(15000)})); }
     catch (error) {
-      $("#externalSprintStatus").textContent = "Observer unavailable";
-      $("#externalSprintContent").textContent = error.message;
+      const holder = $("#externalSprintContent");
+      $("#externalSprintStatus").textContent = holder.querySelector("table") ? "Observer unavailable · showing last observation" : "Observer unavailable";
+      if (!holder.querySelector("table")) holder.textContent = error.message;
     }
   }
 
@@ -739,22 +750,22 @@
     try {
       const data = await fetchJson("/api/development-activity", {signal: AbortSignal.timeout(6500)});
       if (data.available !== true) {
-        status.textContent = "GitHub delivery unavailable";
-        holder.textContent = data.reason ||
+        status.textContent = holder.querySelector(".ledger-summary") ? "GitHub delivery unavailable · showing last observation" : "GitHub delivery unavailable";
+        if (!holder.querySelector(".ledger-summary")) holder.textContent = data.reason ||
           "The Fleet Hub delivery source cannot be verified right now. This does not mean zero work.";
         return;
       }
       const n = value => safe(Number(value).toLocaleString());
-      holder.innerHTML = `<div class="ledger-summary">
+      window.MJobsMissionView.render(holder, `<div class="ledger-summary">
         <div><small>Open MJobs pull requests</small><strong>${n(data.openTotal)}</strong></div>
         <div><small>Drafts included in open</small><strong>${n(data.openDrafts)}</strong></div>
         <div><small>Merged since ${safe(data.sinceUTC)} UTC</small><strong>${n(data.mergedSince)}</strong></div>
       </div><p class="progress-disclaimer">GitHub delivery is not verified requirement acceptance
-      or proof of active AI agents. Acceptance below remains evidence-backed.</p>`;
+      or proof of active AI agents. Acceptance below remains evidence-backed.</p>`);
       status.textContent = "GitHub checked " + fmtTime(data.observedAt);
     } catch (_) {
-      status.textContent = "GitHub delivery unavailable";
-      holder.textContent = "The Fleet Hub delivery source did not respond; no zero counts were assumed.";
+      status.textContent = holder.querySelector(".ledger-summary") ? "GitHub delivery unavailable · showing last observation" : "GitHub delivery unavailable";
+      if (!holder.querySelector(".ledger-summary")) holder.textContent = "The Fleet Hub delivery source did not respond; no zero counts were assumed.";
     } finally {
       developmentInflight = false;
     }

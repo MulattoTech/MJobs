@@ -9,16 +9,15 @@ const stamp = at => at ? new Date(at).toLocaleString() : "Unknown";
 let timeline = [], chosenId = null, live = null, historical = null;
 let manualRefresh = 0, openState = new Map(), busy = false, rawMarkup = "";
 let knownLatest = null, generation = 0;
-let campaignData = null, campaignBusy = false, campaignGeneration = 0, requirementCatalog = [];
+let campaignData = null, campaignBusy = false, campaignRevision, campaignSignature, requirementCatalog = [];
 const pct = metric => metric?.total ? (100 * metric.pass/metric.total).toFixed(1) : "0.0";
 const sign = n => n > 0 ? "+"+n : String(n);
-function panel() {
-  let el = $("progressTimeTravel");
+function panel(release = $("releaseContent")) {
+  let el = release.querySelector("#progressTimeTravel");
   if (el) return el;
   el = document.createElement("section");
   el.id="progressTimeTravel";
   el.className="progress-time-machine";
-  const release = $("releaseContent");
   const summary = release.querySelector(".release-summary");
   if (summary) summary.after(el);
   else release.appendChild(el);
@@ -77,11 +76,11 @@ function groupDetails(kind,name,now,old,detail) {
     const title=catalogTitle || item.title || campaign?.title || item.id;
     const disclosure=campaign ? campaignDisclosure(campaign) : item.id==="MJ-REQ-292" ? campaignUnavailable() : "";
     const score=campaign ? `<span class="campaign-row-score">${Number(campaign.scoreboard?.verified_pass||0)} verified · ${Number(campaign.scoreboard?.PARTIAL||0)} partial · ${Number(campaign.scoreboard?.NOT_RUN||0)} not run</span>` : "";
-    return `<div class="progress-item"><span class="progress-item-identity"><strong>${escape(title)}</strong><code>${escape(item.id)}</code>${score}</span><span>${escape(item.status)}${change}</span>${disclosure}</div>`;
+    return `<div class="progress-item" data-view-key="${escape(item.id)}"><span class="progress-item-identity"><strong>${escape(title)}</strong><code>${escape(item.id)}</code>${score}</span><span>${escape(item.status)}${change}</span>${disclosure}</div>`;
   }).join("");
   const diff=old ? `<strong>Δ accepted ${sign(now.pass-old.pass)}</strong> since ${escape(stamp(selectedPoint()?.at))}` : "No comparison snapshot selected";
   return `<div class="progress-drilldown"><div>${diff}. ${now.partial} PARTIAL · ${now.not_run} NOT_RUN · ${now.total} total.</div>
-    <div class="progress-item-list">${entries||"No items in this group."}</div></div>`;
+    <div class="progress-item-list" data-view-scroll>${entries||"No items in this group."}</div></div>`;
 }
 function campaignFor(requirementId) {
   if (!campaignData?.available || !Array.isArray(campaignData.campaigns)) return null;
@@ -282,10 +281,11 @@ function campaignDisclosure(campaign) {
   return details.outerHTML;
 }
 function decorateSections() {
-  const container=$("releaseContent");
-  if(!container || !live)return;
-  if(rawMarkup) container.innerHTML=rawMarkup;
-  controls();
+  const current=$("releaseContent");
+  if(!current || !live || !rawMarkup || live.publication?.revision!==campaignRevision)return;
+  const container=document.createElement("div");
+  container.innerHTML=rawMarkup;
+  controls(container);
   const compare=selectedPoint();
   const metrics=[
     [".release-main-metric","original","Original requirements"],
@@ -317,7 +317,7 @@ function decorateSections() {
       if(kind==="reference"){
         const refs=Object.values(liveDetail?.data?.references||{}).sort((a,b)=>a.id.localeCompare(b.id));
         const old=historical?.data?.references||{};
-        content.innerHTML+=`<div class="progress-item-list">${refs.map(x=>
+        content.innerHTML+=`<div class="progress-item-list" data-view-scroll>${refs.map(x=>
           `<div class="progress-item"><code>${escape(x.id)}</code><span>${escape(x.status)}
           ${old[x.id]&&old[x.id].status!==x.status?`<b class="progress-transition">${escape(old[x.id].status)} → ${escape(x.status)}</b>`:""}</span></div>`
         ).join("")}</div>`;
@@ -378,13 +378,17 @@ function decorateSections() {
     outer.addEventListener("toggle",()=>rememberOpen(colKey,outer.open));
     column.replaceChildren(outer);
   }
+  const rendered=document.createDocumentFragment();
+  rendered.append(...container.childNodes);
+  window.MJobsMissionView.replace(current,rendered);
 }
 let liveDetail=null;
 function rememberOpen(key,isOpen) {
   openState.set(key,isOpen);
 }
-function controls() {
-  const el=panel();
+function controls(container) {
+  const el=panel(container);
+  const find=id=>el.querySelector("#"+id);
   const current=selectedPoint();
   const compare=current;
   const first=timeline[0];
@@ -399,36 +403,38 @@ function controls() {
      <div class="progress-time-status" id="progressHistoryStatus">${timeline.length} capture(s) since ${escape(stamp(first?.at))}. ${current?"Comparing with "+escape(stamp(current.at)):"No history yet"}.</div>
      <div class="progress-history-delta" id="progressHistoryDelta"></div>
      <div class="progress-history-tooltip" id="progressHoverLegend" aria-live="polite">Hover a current bar to see its historical value. Expand any card or row for item changes.</div>`;
-  $("progressHistorySelect")?.addEventListener("change",evt=>choose(Number(evt.target.value)));
-  $("progressHistoryRange")?.addEventListener("input",evt=>choose(timeline[Number(evt.target.value)].id));
-  $("progressCaptureNow")?.addEventListener("click",async()=>{
+  find("progressHistorySelect")?.addEventListener("change",evt=>choose(Number(evt.target.value)));
+  find("progressHistoryRange")?.addEventListener("input",evt=>choose(timeline[Number(evt.target.value)].id));
+  find("progressCaptureNow")?.addEventListener("click",async()=>{
     try {
       const opts=await request("/api/launcher/options");
       await request("/api/progress/history/capture",{method:"POST",headers:{"X-MJobs-Launch-Token":opts.token}});
       await refresh(true);
     }catch(e){$("progressHistoryStatus").textContent="Capture failed: "+e.message}
   });
-  $("progressExpandAll")?.addEventListener("click",()=>{
+  find("progressExpandAll")?.addEventListener("click",()=>{
     document.querySelectorAll("#releaseContent details.progress-expandable").forEach(x=>x.open=true);
   });
-  $("progressCollapseAll")?.addEventListener("click",()=>{
+  find("progressCollapseAll")?.addEventListener("click",()=>{
     document.querySelectorAll("#releaseContent details.progress-expandable").forEach(x=>x.open=false);
   });
   const diffs=compare && live ? [
     ["Original requirements since selected checkpoint",live.original.pass,compare.original.pass],
     ["Additional references since selected checkpoint",live.reference.pass,compare.reference.pass],
   ]:[];
-  const delta=$("progressHistoryDelta");
+  const delta=find("progressHistoryDelta");
   delta.innerHTML=diffs.map(([name,now,old])=>`<span>${escape(name)}: <strong class="${now-old<0?"down":"up"}">${sign(now-old)} accepted</strong> (${old} → ${now})</span>`).join("");
 }
 async function choose(id) {
   chosenId=id;
   const seq=++generation;
   try{
-    historical=(await request("/api/progress/history/"+id));
+    const next=await request("/api/progress/history/"+id);
     if(seq!==generation)return;
+    historical=next;
     decorateSections();
   }catch(e){
+    if(seq!==generation)return;
     const status=$("progressHistoryStatus");
     if(status)status.textContent="Historical checkpoint unavailable: "+e.message;
   }
@@ -436,57 +442,76 @@ async function choose(id) {
 async function refreshCampaigns() {
   if(campaignBusy)return;
   campaignBusy=true;
-  const seq=++campaignGeneration;
+  const revision=live?.publication?.revision;
   try {
     const result=await request("/api/progress/campaigns",{signal:AbortSignal.timeout(6000)});
-    if(seq!==campaignGeneration)return;
-    if(Array.isArray(result?.requirements)) requirementCatalog=result.requirements;
+    if(result?.publication?.revision!==live?.publication?.revision)return;
     const valid=result?.schema_version===1 && result.available===true && Array.isArray(result.campaigns) &&
       result.campaigns.every(item=>item && typeof item.requirement_id==="string" && item.scoreboard && Array.isArray(item.phases));
-    campaignData=valid ? result : {available:false,error:result?.error||"Campaign response is missing or malformed."};
+    const next=valid ? result : {available:false,error:result?.error||"Campaign response is missing or malformed."};
+    const catalog=Array.isArray(result?.requirements)?result.requirements:[];
+    const signature=JSON.stringify([next.available,next.error,next.campaigns,catalog]);
+    if(signature!==campaignSignature || campaignRevision!==result?.publication?.revision) {
+      campaignSignature=signature;
+      campaignRevision=result?.publication?.revision;
+      campaignData=next;
+      requirementCatalog=catalog;
+      decorateSections();
+    }
   } catch(error) {
-    if(seq!==campaignGeneration)return;
+    if(revision!==live?.publication?.revision || (campaignData && revision===campaignRevision))return;
+    campaignRevision=revision;
+    campaignSignature=undefined;
     campaignData={available:false,error:error.message||"Campaign endpoint unavailable."};
+    requirementCatalog=[];
+    decorateSections();
   } finally {
     campaignBusy=false;
-    if(live)decorateSections();
   }
 }
 async function refresh(force=false) {
   if(busy)return;
   busy=true;
+  const seq=generation;
   try {
     const result=await request("/api/progress/history?limit=250");
+    if(seq!==generation)return;
     timeline=result.points||[];
     const id=chosenId && timeline.some(p=>p.id===chosenId)?chosenId:timeline[0]?.id;
-    if(!id){controls();return;}
+    if(!id){decorateSections();return;}
     chosenId=id;
-    historical=await request("/api/progress/history/"+id);
+    const nextHistorical=await request("/api/progress/history/"+id);
+    if(seq!==generation || chosenId!==id)return;
+    historical=nextHistorical;
     const latest=timeline[timeline.length-1];
     if(live && (!liveDetail || knownLatest!==latest?.id)) {
-      liveDetail=await request("/api/progress/history/"+latest.id);
+      const nextDetail=await request("/api/progress/history/"+latest.id);
+      if(seq!==generation)return;
+      liveDetail=nextDetail;
     }
     knownLatest=latest?.id;
     decorateSections();
   }catch(e){
-    panel().textContent="Historical acceptance is unavailable: "+e.message;
+    if(seq!==generation)return;
+    const status=$("progressHistoryStatus");
+    if(status)status.textContent="Historical acceptance is unavailable: "+e.message;
   } finally{busy=false;}
 }
 document.addEventListener("toggle",event=>{
   const target=event.target;
   if(target instanceof HTMLDetailsElement && target.dataset.key?.startsWith("campaign:")) rememberOpen(target.dataset.key,target.open);
 },true);
-function onProgress(data) {
+function onProgress(data,markup) {
   if(!data?.available)return;
   live=data;
-  rawMarkup=$("releaseContent")?.innerHTML || "";
-  void refreshCampaigns();
+  const changed=rawMarkup!==markup;
+  rawMarkup=markup;
+  if(!data.publication || !campaignData?.available || campaignRevision!==data.publication.revision) void refreshCampaigns();
   const id=data.history_capture?.snapshot_id;
   if(!timeline.length || (id && !timeline.some(p=>p.id===id))) {
     void refresh();
-  } else {
-    decorateSections();
   }
+  if(changed)decorateSections();
 }
 window.MJobsProgressHistory={onProgress,refresh};
 })();

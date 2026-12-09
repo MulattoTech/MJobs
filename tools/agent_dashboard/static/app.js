@@ -4,6 +4,7 @@ const template = $("#laneTemplate");
 const cards = {};
 const editing = new Set();
 const terminals = {};
+let refreshInProgress = false;
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({
@@ -334,11 +335,16 @@ function terminalState(lane,node) {
   };
   return state;
 }
+function trimTerminalText(text) {
+  return text.length > 240000
+    ? "… earlier output trimmed; full log remains on disk …\n" + text.slice(-180000)
+    : text;
+}
 function appendTerminal(state,text) {
   if(!text) return;
-  if(state.paused){ state.pending+=text; return; }
+  if(state.paused){ state.pending=trimTerminalText(state.pending+text); return; }
   const terminal=$(".terminal",state.node);
-  terminal.textContent+=text;
+  terminal.textContent=trimTerminalText(terminal.textContent+text);
   if($(".terminal-follow",state.node).checked) terminal.scrollTop=terminal.scrollHeight;
 }
 function connectTerminal(lane,node) {
@@ -496,11 +502,14 @@ function renderRepo(state) {
   $("#alerts").innerHTML=alerts.map(x=>"<div>"+esc(x)+"</div>").join("");
 }
 async function refresh() {
+  if(refreshInProgress) return;
+  refreshInProgress = true;
   try {
     const state=await api("/api/state");
     renderRepo(state);
     for(const [lane,data] of Object.entries(state.lanes||{})) updateCard(lane,data,state.coordination);
   } catch(e) { $("#alerts").innerHTML="<div>Dashboard refresh failed: "+esc(e.message)+"</div>"; }
+  finally { refreshInProgress = false; }
 }
 $("#refreshBtn").onclick=refresh;
 $("#stopAllBtn").onclick=async()=>{

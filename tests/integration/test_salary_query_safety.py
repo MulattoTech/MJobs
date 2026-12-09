@@ -89,6 +89,42 @@ class _SalaryQueryContract:
             current = dict(connection.execute(select(m.jobs.c.id, m.jobs.c.attributes)).all())
         self.assertEqual(current, self.expected)
 
+    def test_saved_salary_bounds_stay_in_their_pay_period(self):
+        saved_query = {"profile_id": "fixture", "search_profile_id": "hourly-view"}
+        with TestClient(self.app) as client:
+            saved = client.put("/search-profiles", json={
+                "id": "hourly-view", "profile_id": "fixture", "name": "Hourly view",
+                "enabled": False, "job_filters": {
+                    "q": "", "remote_type": "", "provider": "", "sort": "title",
+                    "salary_period": "HOUR", "salary_max": "45",
+                },
+            })
+            self.assertEqual(saved.status_code, 200, saved.text)
+            for bounds in ({"salary_min": 80000}, {"salary_max": 110000},
+                           {"salary_min": 80000, "salary_max": 110000}):
+                with self.subTest(bounds=bounds):
+                    annual = {"salary_period": "YEAR", **bounds}
+                    direct = self.ids_for(profile_id="fixture", **annual)
+                    self.assertIn("salary-safety-YEAR-range", direct)
+                    self.assertEqual(self.ids_for(**saved_query, **annual), direct)
+
+            for period in ({}, {"salary_period": "HOUR"}):
+                with self.subTest(period=period):
+                    hourly = self.ids_for(profile_id="fixture", salary_period="HOUR", salary_max=45)
+                    self.assertIn("salary-safety-HOUR-range", hourly)
+                    self.assertEqual(self.ids_for(**saved_query, **period), hourly)
+                    bad_range = client.get("/jobs", params={**saved_query, **period, "salary_min": 46})
+                    self.assertEqual(bad_range.status_code, 422, bad_range.text)
+
+            inverted = client.get("/jobs", params={
+                **saved_query, "salary_period": "YEAR", "salary_min": 120000, "salary_max": 80000,
+            })
+            self.assertEqual(inverted.status_code, 422, inverted.text)
+            foreign = client.get("/jobs", params={**saved_query, "profile_id": "other", "salary_period": "YEAR"})
+            self.assertEqual(foreign.status_code, 409, foreign.text)
+        self.assert_source_unchanged()
+
+
     def test_malformed_endpoints_never_break_hourly_or_annual_bounds(self):
         for period, minimum, maximum in (("YEAR", 90000, 110000), ("HOUR", 30, 40)):
             with self.subTest(period=period):
