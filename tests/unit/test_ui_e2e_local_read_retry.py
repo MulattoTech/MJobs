@@ -55,8 +55,8 @@ def test_exact_reset_retries_once_with_same_get_and_explicit_timeout(origin):
         requests, "GET", origin, "/applications?profile_id=profile-a", sleep=sleeps.append,
     ) == payload
     assert requests.calls == [
-        (origin + "/applications?profile_id=profile-a", {"timeout": 10_000}),
-        (origin + "/applications?profile_id=profile-a", {"timeout": 10_000}),
+        (origin + "/applications?profile_id=profile-a", {"timeout": 10_000, "max_redirects": 0}),
+        (origin + "/applications?profile_id=profile-a", {"timeout": 10_000, "max_redirects": 0}),
     ]
     assert sleeps == [0.1]
     assert requests.writes == []
@@ -68,7 +68,7 @@ def test_successful_first_get_is_not_replayed():
     assert ui_e2e.request_local_json(
         requests, "get", "http://127.0.0.1:18700", "/health", sleep=sleeps.append,
     ) == {"result": "ok"}
-    assert requests.calls == [("http://127.0.0.1:18700/health", {"timeout": 10_000})]
+    assert requests.calls == [("http://127.0.0.1:18700/health", {"timeout": 10_000, "max_redirects": 0})]
     assert sleeps == []
 
 
@@ -82,7 +82,7 @@ def test_second_exact_reset_propagates_without_a_third_get():
         )
     assert caught.value is second
     assert len(requests.calls) == 2
-    assert all(options == {"timeout": 10_000} for _, options in requests.calls)
+    assert all(options == {"timeout": 10_000, "max_redirects": 0} for _, options in requests.calls)
     assert sleeps == [0.1]
     assert requests.writes == []
 
@@ -145,7 +145,7 @@ def test_non_get_methods_are_rejected_before_any_request(method):
 ])
 def test_existing_loopback_target_guard_precedes_any_request(origin):
     requests = Requests([Response()])
-    with pytest.raises(RuntimeError, match="HTTP loopback Compose service"):
+    with pytest.raises(ValueError, match="bare HTTP loopback origin"):
         ui_e2e.request_local_json(requests, "GET", origin, "/health")
     assert requests.calls == [] and requests.writes == []
 
@@ -227,8 +227,8 @@ def test_onboarding_read_uses_retry_after_preflight_without_browser_or_writes(
         )
     assert caught.value is stop
     assert requests.calls == [
-        ("http://127.0.0.1:18700/profiles/profile-a", {"timeout": 10_000}),
-        ("http://127.0.0.1:18700/profiles/profile-a", {"timeout": 10_000}),
+        ("http://127.0.0.1:18700/profiles/profile-a", {"timeout": 10_000, "max_redirects": 0}),
+        ("http://127.0.0.1:18700/profiles/profile-a", {"timeout": 10_000, "max_redirects": 0}),
     ]
     assert requests.writes == []
     assert events[-2:] == ["context_closed", "browser_closed"]
