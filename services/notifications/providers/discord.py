@@ -185,7 +185,7 @@ class DiscordProvider:
         with private_webhook_http():
             deadline = _Deadline(self.config.request_timeout)
             response_started = False
-            rate_result = None
+            confirmed_rejection = None
             try:
                 transport = self.transport if self.transport is not None else SourceTransport(deadline)
                 with httpx.Client(
@@ -199,12 +199,14 @@ class DiscordProvider:
                     }) as response:
                         response_started = True
                         if response.status_code in (401, 403):
-                            return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
+                            confirmed_rejection = DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
+                            return confirmed_rejection
                         if response.status_code == 404:
-                            return DeliveryResult("REJECTED", "NOTIFICATION_DESTINATION_REJECTED")
+                            confirmed_rejection = DeliveryResult("REJECTED", "NOTIFICATION_DESTINATION_REJECTED")
+                            return confirmed_rejection
                         if response.status_code == 429:
-                            rate_result = _rate_limit(response, deadline)
-                            return rate_result
+                            confirmed_rejection = _rate_limit(response, deadline)
+                            return confirmed_rejection
                         if response.status_code != 200:
                             return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_UNCONFIRMED")
                         if response.headers.get("content-encoding", "").strip().lower() not in ("", "identity"):
@@ -220,8 +222,10 @@ class DiscordProvider:
                         return DeliveryResult(
                             "DELIVERED", "NOTIFICATION_SERVER_ACCEPTED", acknowledgement["id"])
             except Exception as exc:
-                if rate_result is not None:
-                    return rate_result
+                if confirmed_rejection is not None:
+                    # Cleanup cannot erase an observed rejection and release
+                    # the destination pause or cooldown for a later event.
+                    return confirmed_rejection
                 if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
                     if self.transport is None and not response_started:
                         return DeliveryResult("REJECTED", "NOTIFICATION_NOT_CONNECTED")

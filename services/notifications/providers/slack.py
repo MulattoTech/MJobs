@@ -74,7 +74,7 @@ class SlackProvider:
         with private_webhook_http():
             deadline = _Deadline(self.config.request_timeout)
             response_started = False
-            rate_result = None
+            confirmed_rejection = None
             try:
                 transport = self.transport if self.transport is not None else SourceTransport(deadline)
                 with httpx.Client(
@@ -88,15 +88,17 @@ class SlackProvider:
                             values = response.headers.get_list("retry-after")
                             if (len(values) != 1 or not re.fullmatch(r"[0-9]{1,128}", values[0])
                                     or int(values[0]) > 31_536_000):
-                                rate_result = DeliveryResult("REJECTED", "NOTIFICATION_RATE_LIMIT_UNSUPPORTED")
+                                confirmed_rejection = DeliveryResult("REJECTED", "NOTIFICATION_RATE_LIMIT_UNSUPPORTED")
                             else:
-                                rate_result = DeliveryResult("REJECTED", "NOTIFICATION_RATE_LIMITED",
+                                confirmed_rejection = DeliveryResult("REJECTED", "NOTIFICATION_RATE_LIMITED",
                                                              retry_after=max(1, int(values[0])))
-                            return rate_result
+                            return confirmed_rejection
                         if response.status_code == 401:
-                            return DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
+                            confirmed_rejection = DeliveryResult("REJECTED", "NOTIFICATION_AUTH_REJECTED")
+                            return confirmed_rejection
                         if response.status_code in (400, 403, 404):
-                            return DeliveryResult("REJECTED", "NOTIFICATION_DESTINATION_REJECTED")
+                            confirmed_rejection = DeliveryResult("REJECTED", "NOTIFICATION_DESTINATION_REJECTED")
+                            return confirmed_rejection
                         if response.status_code != 200:
                             return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_UNCONFIRMED")
                         if response.headers.get("content-encoding", "").strip().lower() not in ("", "identity"):
@@ -116,10 +118,10 @@ class SlackProvider:
                             return DeliveryResult("DELIVERED", "NOTIFICATION_SERVER_ACKNOWLEDGED")
                         return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_INVALID")
             except Exception as exc:
-                if rate_result is not None:
-                    # Cleanup cannot erase a confirmed rejection/cooldown and
-                    # thereby let the journal reserve the next event early.
-                    return rate_result
+                if confirmed_rejection is not None:
+                    # Cleanup cannot erase an observed rejection and release
+                    # the destination pause or cooldown for a later event.
+                    return confirmed_rejection
                 # Only the owned default transport's connect-phase exception
                 # establishes that request bytes were not sent. Response body
                 # failures and arbitrary injected transports cannot prove this.
