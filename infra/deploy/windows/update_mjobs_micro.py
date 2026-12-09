@@ -300,7 +300,9 @@ def migration_digest(source):
 def require_plain_path(path):
     """Reject redirected existing components, including Windows junctions."""
     path = Path(path).absolute()
-    for item in (path, *path.parents):
+    # lstat avoids following only its final component. Check ancestors
+    # first so a descendant probe cannot traverse an unchecked redirect.
+    for item in reversed((path, *path.parents)):
         try:
             info = item.lstat()
         except FileNotFoundError:
@@ -533,6 +535,7 @@ def run_update(*, explicit_home=False):
     if not isinstance(source_value, str) or not source_value:
         raise RuntimeError('Invalid protected deployment state')
     old_source = Path(source_value)
+    require_plain_path(old_source)
     if not old_source.is_dir():
         raise RuntimeError('Invalid protected deployment state')
     if explicit_home:

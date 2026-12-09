@@ -461,14 +461,15 @@ def opencode_usage_snapshot(workspace: str | Path) -> dict[str, Any]:
         worktree = _token_accumulator()
         latest_context = 0
         latest_finish = None
-        latest_model = None
-        latest_provider = None
+        latest_identity = None
+        latest_identity_time = None
         first_assistant_ms = None
         last_completed_ms = None
 
         session_ids = {row[0] for row in sessions}
-        for sid, data_text in con.execute(
-            "SELECT session_id, data FROM message WHERE session_id IN (%s)"
+        for sid, message_created_ms, data_text in con.execute(
+            "SELECT session_id, time_created, data FROM message WHERE session_id IN (%s) "
+            "ORDER BY time_created"
             % ",".join("?" for _ in session_ids),
             tuple(session_ids),
         ):
@@ -486,10 +487,15 @@ def opencode_usage_snapshot(workspace: str | Path) -> dict[str, Any]:
                 timing = data.get("time") or {}
                 created = timing.get("created")
                 completed = timing.get("completed")
-                if data.get("modelID"):
-                    latest_model = data.get("modelID")
-                if data.get("providerID"):
-                    latest_provider = data.get("providerID")
+                # Keep both identity fields from one observation, including
+                # missing fields. Conflicting observations at the newest
+                # timestamp have no uniquely observed provider/model pair.
+                identity = (data.get("providerID") or None, data.get("modelID") or None)
+                if latest_identity is None or message_created_ms != latest_identity_time:
+                    latest_identity = identity
+                elif latest_identity != identity:
+                    latest_identity = (None, None)
+                latest_identity_time = message_created_ms
                 if first_assistant_ms is None or (created and created < first_assistant_ms):
                     first_assistant_ms = created
                 if completed and (last_completed_ms is None or completed >= last_completed_ms):
@@ -519,11 +525,12 @@ def opencode_usage_snapshot(workspace: str | Path) -> dict[str, Any]:
         current_final = _finalize_token_accumulator(current)
         worktree_final = _finalize_token_accumulator(worktree)
 
+        latest_provider, latest_model = latest_identity or (None, None)
         model_all = _token_accumulator()
         model_24h = _token_accumulator()
         model_sessions: set[str] = set()
         model_sessions_24h: set[str] = set()
-        if latest_model:
+        if latest_provider and latest_model:
             cutoff_ms = int(time.time() * 1000) - 86_400_000
             for sid, created_ms, data_text in con.execute(
                 """
