@@ -14,8 +14,11 @@ creates a fresh Compose project and never overwrites existing volumes.
 only source ID, name, provider, enabled flag, and health status. Override the
 default API port with `--base-url http://127.0.0.1:4321` **before** the command.
 
-Only literal numeric IPv4 loopback origins (`127.0.0.1`) are allowed, matching
-the API host allowlist. The CLI never follows redirects or proxies, sends
+Only canonical literal numeric HTTP loopback origins (`127.0.0.1` or `[::1]`)
+with an explicit port are allowed. The connection retains that numeric address.
+For `[::1]`, the CLI sends `Host: localhost:<port>` to satisfy the existing API
+host allowlist; this does not resolve a hostname or expand API host admission.
+The default remains IPv4. The CLI never follows redirects or proxies, sends
 writes, executes source adapters, submits applications, or prints API source URLs, credentials,
 or arbitrary response fields. A single three-second deadline covers connecting,
 receiving headers, and streaming the response body. Response and source-count

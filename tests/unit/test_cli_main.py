@@ -89,7 +89,7 @@ def test_refuses_noncanonical_or_nonloopback_origins(origin, capsys):
     assert "password" not in out.err
 
 
-def test_refuses_ipv6_loopback_until_api_host_policy_supports_it(capsys):
+def test_refuses_noncanonical_ipv6_loopback(capsys):
     observed = []
 
     def handler(request):
@@ -97,7 +97,7 @@ def test_refuses_ipv6_loopback_until_api_host_policy_supports_it(capsys):
         return httpx.Response(200, json={"status": "ok", "check": "liveness",
             "external_submission_enabled": False, "mode": "LOCAL_FIRST",
             "operation_mode": "PERSONAL"})
-    assert maintenance.main(["--base-url", "http://[::1]:4321", "health"],
+    assert maintenance.main(["--base-url", "http://[0:0:0:0:0:0:0:1]:4321", "health"],
                             transport=_transport(handler)) == 2
     out = capsys.readouterr()
     assert observed == []
