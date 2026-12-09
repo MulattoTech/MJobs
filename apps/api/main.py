@@ -2707,8 +2707,32 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
             raise HTTPException(409, {"code": error.code}) from None
 
     @app.get("/operations")
-    def operations(profile_id: str | None = None):
+    def operations(request: Request, profile_id: str | None = None, request_id: str | None = None):
+        from services.discovery.search_history import is_search_history_profile_id
         from services.operations.progress import operation_public_record
+        if request_id is not None:
+            # A lost collection response must be recoverable beyond the latest
+            # history page. Preserve opaque profile identity and reject ambiguous
+            # query selectors instead of silently choosing their last value.
+            if (len(request.query_params.getlist("profile_id")) != 1
+                    or len(request.query_params.getlist("request_id")) != 1
+                    or not is_search_history_profile_id(profile_id)
+                    or not request_id or len(request_id) > 64 or request_id != request_id.strip()
+                    or re.search(r"[\x00-\x1f\x7f]", request_id)):
+                raise HTTPException(422, "COLLECTION_REQUEST_SELECTOR_INVALID")
+            request_is_string = (
+                func.json_type(m.operations.c.params, "$.request_id") == "text"
+                if store.engine.dialect.name == "sqlite"
+                else func.json_typeof(m.operations.c.params["request_id"]) == "string"
+            )
+            with store.engine.connect() as connection:
+                matches = connection.execute(select(m.operations).where(
+                    m.operations.c.kind == "DISCOVER", m.operations.c.entity_id == profile_id,
+                    request_is_string, m.operations.c.params["request_id"].as_string() == request_id,
+                ).order_by(m.operations.c.updated_at.desc(), m.operations.c.id).limit(2)).mappings()
+                # Return two matches so the caller retains ambiguity. Never pick
+                # one admission or append unrelated held rows to this exact lookup.
+                return {"operations": [operation_public_record(row) for row in matches]}
         operation_filters = ([operation_profile_scope(
             profile_id, dialect_name=store.engine.dialect.name)] if profile_id else [])
         with store.engine.connect() as connection:
