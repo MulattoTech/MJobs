@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 import threading
@@ -144,12 +145,21 @@ class ProgressHistory:
         if not record:return None
         return {"id":record[0],"captured_at":record[1],"fingerprint":record[2],"data":json.loads(record[3]),"reason":record[4]}
 
-    def observe(self,*,force:bool=False,reason:str="changed")->dict[str,Any]:
-        data=current_capture(self.root)
+    def observe(self,*,force:bool=False,reason:str="changed",
+                evidence_root:Path|None=None,published_revision:str|None=None)->dict[str,Any]:
+        if (evidence_root is None) != (published_revision is None):
+            raise ValueError("Published capture requires its source root and exact revision")
+        if published_revision is not None and not re.fullmatch(r"[0-9a-f]{40}",published_revision):
+            raise ValueError("Invalid published capture revision")
+        data=current_capture(evidence_root if evidence_root is not None else self.root)
+        if published_revision is not None:
+            data.update(source="PUBLISHED_CANONICAL_MATRICES",source_revision=published_revision)
         digest=state_fingerprint(data)
         with self._lock,self._db() as db:
             previous=self._latest(db)
-            if previous and previous["fingerprint"]==digest and not force:
+            if (previous and previous["fingerprint"]==digest and not force
+                    and previous["data"].get("source")==data.get("source")
+                    and previous["data"].get("source_revision")==data.get("source_revision")):
                 return {"created":False,"snapshot_id":previous["id"],"captured_at":previous["captured_at"],
                         "fingerprint":digest}
             why=("manual" if force else "changed" if previous else "baseline")

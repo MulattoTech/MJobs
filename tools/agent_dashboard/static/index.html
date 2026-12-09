@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>MJobs Mission Control — Launch & Release Tracker</title>
-  <link rel="stylesheet" href="/static/mission.css?v=6">
+  <link rel="stylesheet" href="/static/mission.css?v=7">
   <link rel="stylesheet" href="/static/progress_history.css?v=2">
   <link rel="stylesheet" href="/static/delivery_ledger.css?v=1">
   <link rel="stylesheet" href="/static/styles.css">
@@ -33,6 +33,15 @@
     <div class="mission-heading"><div><h2>Feature Development Studio</h2><p>Guided intake, evidence-aware specifications, and safe draft export.</p></div><a href="/static/feature-studio.html">Open Feature Studio →</a></div>
     <p>Local pilot only: no autonomous agent execution or GitHub mutations from the form.</p>
   </section>
+  <section class="panel" id="orchestratorProfilePanel" aria-label="MJobs Orchestrator status" hidden>
+    <div class="mission-heading">
+      <h2>MJobs · Orchestrator status</h2>
+      <span id="orchestratorProfileStatus" class="sync-pill" role="status">Checking profile…</span>
+    </div>
+    <div id="orchestratorProfileCounts"></div>
+    <p class="release-meta" id="orchestratorProfileCheck"></p>
+  </section>
+
   <section class="panel" id="externalCodexSprint" aria-label="Recent Codex activity and workspace changes">
     <div class="mission-heading">
       <div><h2>Recent Codex activity and workspace changes</h2>
@@ -57,6 +66,15 @@
       <span id="releaseRefreshTime" class="sync-pill">Loading…</span>
     </div>
     <div id="releaseContent" aria-live="polite">Reading canonical matrices…</div>
+    <section id="acceptanceTimeline" class="acceptance-timeline" aria-label="Historical acceptance comparison">
+      <div class="acceptance-timeline-header"><div><h3>Evidence trend and historical baselines</h3><p>Compare validated canonical captures and separately attributed historical aggregates. Imported screenshots are not proof of acceptance.</p></div><div class="acceptance-timeline-actions"><button type="button" id="acceptanceCaptureNow" title="Save a real canonical checkpoint, even if accepted totals have not changed">Save checkpoint now</button><button type="button" id="acceptanceExpandAll">Expand all</button><button type="button" id="acceptanceCollapseAll">Collapse all</button></div></div>
+      <div class="acceptance-timeline-controls"><label for="acceptanceMetric">Trend <select id="acceptanceMetric"><option value="original">Original requirements</option></select></label><label for="acceptanceBaseline">Compare today against <select id="acceptanceBaseline"><option value="">Loading snapshots…</option></select></label></div>
+      <div class="acceptance-trend"><svg id="acceptanceSparkline" viewBox="0 0 880 150" role="img" aria-label="Interactive acceptance history. Hover a point for a capture; click to select it."></svg><input type="range" id="acceptanceRange" min="0" max="0" step="1" value="0" aria-label="Historical capture selection"><div id="acceptanceTimelineLabel" class="acceptance-timeline-label">Collecting the first checkpoint…</div></div>
+      <div id="acceptanceComparison" class="acceptance-comparison" aria-live="polite">Waiting for historical checkpoints.</div>
+      <details id="acceptanceTransitions" class="acceptance-transitions" data-disclosure-key="history:transitions"><summary>Requirement-level changes between captures <span id="acceptanceTransitionsCount"></span></summary><div id="acceptanceTransitionsList">Select two canonical captures to inspect exact status transitions.</div></details>
+      <div id="acceptanceHoverTooltip" class="acceptance-hover-tooltip" role="tooltip" hidden></div>
+      <p class="progress-history-caveat">Snapshots come from canonical acceptance files. Screenshot imports are clearly labeled; they contain aggregate counts, not requirement-level proof. Commits alone do not increase acceptance.</p>
+    </section>
   </section>
 
   <section class="panel ledger-panel" id="deliveryLedgerPanel" aria-label="Unified MJobs delivery history">
@@ -361,9 +379,12 @@
 
 <script src="/static/fleet-runtime.js?v=2"></script>
 <script src="/static/app.js?v=2"></script>
-<script src="/static/progress_history_ui.js?v=3"></script>
-<script src="/static/mission.js?v=10"></script>
+<script src="/static/mission_view.js?v=1"></script>
+<script src="/static/orchestrator_profile_ui.js?v=1"></script>
+<script src="/static/progress_history_ui.js?v=4"></script>
+<script src="/static/acceptance_timeline.js?v=2"></script>
+<script src="/static/mission.js?v=13"></script>
 <script src="/static/history.js?v=1"></script>
-<script src="/static/delivery_ledger.js?v=1"></script>
+<script src="/static/delivery_ledger.js?v=2"></script>
 </body>
 </html>

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MJobs read-only observer</title>
+<link rel="stylesheet" href="/static/monitor.css">
+<script defer src="/static/monitor.js"></script>
+</head>
+<body>
+<main>
+<header><div><p class="eyebrow">MJobs · Checkout observation</p><h1>Read-only observer</h1>
+<p>Local Git and recorded session metadata. Recent activity does not prove a running process.</p></div>
+<button id="refresh" type="button">Refresh observations</button></header>
+<p id="status" role="status">Loading observations…</p>
+<section aria-label="Checkout"><h2>Checkout</h2><dl id="checkout"></dl></section>
+<section aria-label="Recorded activity"><h2>Recorded activity</h2><dl id="activity"></dl>
+<p id="activity-note">No agents are started, stopped or controlled by this view.</p></section>
+<section aria-label="Recent commits"><h2>Recent commits</h2><p id="categories"></p><div id="commits"></div></section>
+<details><summary>Existing coordination metadata</summary><pre id="coordination"></pre></details>
+<p id="checked"></p>
+</main>
+</body>
+</html>

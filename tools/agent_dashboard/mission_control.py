@@ -147,9 +147,15 @@ class MissionControl:
         self._remote_cache = (now, sha, note)
         return sha, note
 
-    def progress(self) -> dict[str, Any]:
+    def progress(self, *, evidence_root: Path | None = None,
+                 published_revision: str | None = None) -> dict[str, Any]:
         try:
-            state = snapshot(self.root)
+            if (evidence_root is None) != (published_revision is None):
+                raise ValueError("Published evidence requires its exact source revision")
+            if published_revision is not None and not re.fullmatch(r"[0-9a-f]{40}", published_revision):
+                raise ValueError("Invalid published revision")
+            evidence = evidence_root if evidence_root is not None else self.root
+            state = snapshot(evidence)
             def counts(items, total):
                 return {
                     "pass": int(items.get("PASS", 0)),
@@ -170,25 +176,37 @@ class MissionControl:
                 local_main = git_text(self.root, "rev-parse", "refs/heads/main")
             except RuntimeError:
                 local_main = None
-            remote_sha, remote_note = self._remote_sha()
+            remote_sha, remote_note = ((published_revision, "") if published_revision is not None
+                                       else self._remote_sha())
             from tools.verification.progress_dashboard import DASHBOARD, render_dashboard
-            dashboard = self.root / DASHBOARD
-            checkpoint_current = (
-                dashboard.is_file()
-                and dashboard.read_text(encoding="utf-8") == render_dashboard(self.root)
-                and card_current(self.root, state)
-            )
+            def checkpoint_at(root, captured):
+                dashboard = root / DASHBOARD
+                return (dashboard.is_file()
+                        and dashboard.read_text(encoding="utf-8") == render_dashboard(root)
+                        and card_current(root, captured))
+            evidence_checkpoint_current = checkpoint_at(evidence, state)
+            checkpoint_current = evidence_checkpoint_current
+            if published_revision is not None:
+                try:
+                    checkpoint_current = checkpoint_at(self.root, snapshot(self.root))
+                except (ValueError, KeyError, OSError, RuntimeError):
+                    checkpoint_current = False
             observed_at = utc_now()
             return {
                 "available": True, "observed_at": observed_at,
-                "source": "LIVE LOCAL CANONICAL MATRICES",
-                "source_root": str(self.root.resolve()),
+                "source": "PUBLISHED CANONICAL MATRICES" if published_revision else "LIVE LOCAL CANONICAL MATRICES",
+                "source_root": "MulattoTech/MJobs main" if published_revision else str(self.root.resolve()),
                 "original": original, "reference": reference,
                 "original_as_of": state["original_as_of"],
                 "reference_as_of": state["reference_as_of"],
                 "milestone": state["milestone"],
                 "release_readiness": state["release"],
                 "checkpoint_current": checkpoint_current,
+                "evidence_checkpoint": {
+                    "scope": "published_main" if published_revision else "local_checkout",
+                    "current": evidence_checkpoint_current,
+                    "revision": published_revision or checkout_head,
+                },
                 "checkpoint": {
                     "scope": "local_checkout",
                     "current": checkpoint_current,

@@ -273,6 +273,26 @@ describe('search history API client', () => {
       .rejects.toMatchObject({ kind: 'SCOPE_MISMATCH', retryable: false });
   });
 
+  it('preserves exact search identity across cursor requests and rejects a different receipt', async () => {
+    const search = ' infra ';
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({
+        profile_id: 'profile-1', items: [{ ...record, search_profile_id: search }], next_cursor: 'next',
+      }))
+      .mockResolvedValueOnce(Response.json({
+        profile_id: 'profile-1', items: [{ ...record, search_profile_id: search.trim() }], next_cursor: null,
+      }));
+    const client = createSearchHistoryClient({ fetchImpl });
+
+    const first = await client.loadHistory('profile-1', { search_profile_id: search, limit: 1 });
+    expect(first.items[0].search_profile_id).toBe(search);
+    await expect(client.loadHistory('profile-1', { search_profile_id: search, cursor: first.next_cursor }))
+      .rejects.toMatchObject({ kind: 'SCOPE_MISMATCH' });
+    const request = new URL(String(fetchImpl.mock.calls[1][0]), 'http://localhost');
+    expect(request.searchParams.get('search_profile_id')).toBe(search);
+    expect(request.searchParams.get('cursor')).toBe('next');
+  });
+
   it('rejects foreign-profile, invalid-pagination, and malformed record responses', async () => {
     const invalidBodies = [
       { profile_id: 'profile-2', items: [{ ...record, profile_id: 'profile-2' }], next_cursor: null },
