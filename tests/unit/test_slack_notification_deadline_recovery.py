@@ -71,3 +71,85 @@ def test_deadline_expiring_during_client_setup_sends_no_request_and_closes_owned
     assert result.status == "UNKNOWN" and result.code == "NOTIFICATION_DELIVERY_TIMEOUT"
     assert transport.requests == [] and transport.closed == 1 and stream.closed == 0
     assert_private(result, caplog)
+
+
+@pytest.mark.parametrize("owned_default", [False, True])
+@pytest.mark.parametrize("lookup_elapsed", [9.0, 10.0, 11.0])
+def test_credential_lookup_shares_deadline_and_expiry_prevents_client_creation(
+        tmp_path, monkeypatch, caplog, owned_default, lookup_elapsed):
+    from types import SimpleNamespace
+
+    clock = [100.0]
+    monkeypatch.setattr(slack, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    lookups, clients, defaults = [], [], []
+
+    class SlowEnvironment:
+        def get(self, key, default=None):
+            lookups.append(key)
+            clock[0] += lookup_elapsed
+            return TOKEN
+
+    stream = ReplyStream()
+    transport = RecordingTransport(stream)
+    real_client = slack.httpx.Client
+
+    def recording_client(*args, **kwargs):
+        clients.append(kwargs["transport"])
+        return real_client(*args, **kwargs)
+
+    def owned_transport(deadline):
+        defaults.append(deadline)
+        return transport
+
+    monkeypatch.setattr(slack.httpx, "Client", recording_client)
+    monkeypatch.setattr(slack, "SourceTransport", owned_transport)
+    provider = sender(tmp_path, None if owned_default else transport)
+    provider.environ = SlowEnvironment()
+    result = provider.send(event())
+
+    assert lookups == ["SLACK_SYNTHETIC_TOKEN"]
+    if lookup_elapsed >= provider.config.request_timeout:
+        assert (result.status, result.code, len(transport.requests), len(clients), len(defaults)) == (
+            "REJECTED", "NOTIFICATION_NOT_CONNECTED", 0, 0, 0,
+        )
+        assert stream.closed == transport.closed == 0
+    else:
+        assert result.status == "DELIVERED" and result.code == "NOTIFICATION_SERVER_ACKNOWLEDGED"
+        assert clients == [transport] and len(transport.requests) == 1
+        assert len(defaults) == int(owned_default)
+        assert stream.closed == transport.closed == 1
+    assert_private(result, caplog)
+
+
+@pytest.mark.parametrize("body_elapsed,expected", [
+    (3.9, "DELIVERED"), (4.0, "UNKNOWN"), (5.0, "UNKNOWN"),
+])
+def test_credential_lookup_leaves_only_remaining_budget_for_acknowledgement(
+        tmp_path, monkeypatch, caplog, body_elapsed, expected):
+    from types import SimpleNamespace
+
+    clock = [100.0]
+    monkeypatch.setattr(slack, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+
+    class SlowEnvironment:
+        def get(self, key, default=None):
+            assert key == "SLACK_SYNTHETIC_TOKEN"
+            clock[0] += 6.0
+            return TOKEN
+
+    class TimedReply(ReplyStream):
+        def __iter__(self):
+            clock[0] += body_elapsed
+            yield b"ok"
+
+    stream = TimedReply()
+    transport = RecordingTransport(stream)
+    provider = sender(tmp_path, transport)
+    provider.environ = SlowEnvironment()
+    result = provider.send(event())
+    assert result.status == expected
+    assert result.code == ("NOTIFICATION_SERVER_ACKNOWLEDGED" if expected == "DELIVERED"
+                           else "NOTIFICATION_DELIVERY_TIMEOUT")
+    assert len(transport.requests) == 1
+    assert stream.closed == transport.closed == 1
+    assert_private(result, caplog)

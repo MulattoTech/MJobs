@@ -6,6 +6,11 @@ const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({
   "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
 }[c]));
 const stamp = at => at ? new Date(at).toLocaleString() : "Unknown";
+const utcStamp = at => {
+  if(!at)return "Unknown";
+  const value=new Date(at);
+  return Number.isNaN(value.getTime()) ? "Unknown" : value.toISOString();
+};
 let timeline = [], chosenId = null, live = null, historical = null;
 let manualRefresh = 0, openState = new Map(), busy = false, rawMarkup = "";
 let knownLatest = null, generation = 0;
@@ -75,7 +80,7 @@ function groupDetails(kind,name,now,old,detail) {
     const catalogTitle=requirementTitle(item.id);
     const title=catalogTitle || item.title || campaign?.title || item.id;
     const disclosure=campaign ? campaignDisclosure(campaign) : item.id==="MJ-REQ-292" ? campaignUnavailable() : "";
-    const score=campaign ? `<span class="campaign-row-score">${Number(campaign.scoreboard?.verified_pass||0)} verified · ${Number(campaign.scoreboard?.PARTIAL||0)} partial · ${Number(campaign.scoreboard?.NOT_RUN||0)} not run</span>` : "";
+    const score=campaign ? `<span class="campaign-row-score">${escape(campaignCountText(campaign.scoreboard,campaign.scoreboard?.total))}</span>` : "";
     return `<div class="progress-item" data-view-key="${escape(item.id)}"><span class="progress-item-identity"><strong>${escape(title)}</strong><code>${escape(item.id)}</code>${score}</span><span>${escape(item.status)}${change}</span>${disclosure}</div>`;
   }).join("");
   const diff=old ? `<strong>Δ accepted ${sign(now.pass-old.pass)}</strong> since ${escape(stamp(selectedPoint()?.at))}` : "No comparison snapshot selected";
@@ -143,9 +148,15 @@ function phaseCounts(phase) {
   return counts;
 }
 function campaignCountText(counts,total=null) {
-  const values=[`${Number(counts.verified_pass||0)} verified`,`${Number(counts.PARTIAL||0)} partial`,`${Number(counts.NOT_RUN||0)} not run`];
-  if(Number(counts.FAIL||0)>0) values.push(`${Number(counts.FAIL)} fail`);
-  if(Number(counts.BLOCKED||0)>0) values.push(`${Number(counts.BLOCKED)} blocked`);
+  const hasTotal=Number.isFinite(Number(total)) && Number(total)>0;
+  const share=count=>hasTotal ? ` (${(100*Number(count||0)/Number(total)).toFixed(1)}%)` : "";
+  const values=[
+    `${Number(counts.verified_pass||0)} VERIFIED PASS${share(counts.verified_pass)}`,
+    `${Number(counts.PARTIAL||0)} PARTIAL${share(counts.PARTIAL)}`,
+    `${Number(counts.NOT_RUN||0)} NOT_RUN${share(counts.NOT_RUN)}`,
+  ];
+  if(Number(counts.FAIL||0)>0) values.push(`${Number(counts.FAIL)} FAIL${share(counts.FAIL)}`);
+  if(Number(counts.BLOCKED||0)>0) values.push(`${Number(counts.BLOCKED)} BLOCKED${share(counts.BLOCKED)}`);
   if(total!==null) values.push(`${Number(total)||0} total`);
   return values.join(" · ");
 }
@@ -204,7 +215,7 @@ function campaignDisclosure(campaign) {
   body.append(countline);
   const meta=document.createElement("p");
   meta.className="campaign-checkpoint";
-  meta.textContent=`Recorded checkpoint · updated ${stamp(campaign.updated_at_utc)} · per-step merge state is shown below.`;
+  meta.textContent=`Recorded checkpoint · updated ${utcStamp(campaign.updated_at_utc)} UTC · evidence revision ${campaign.evidence_revision||"not recorded in ledger"} · per-step merge state is shown below.`;
   body.append(meta);
   const sourceKey=`${key}:source`;
   const source=document.createElement("details"); source.className="campaign-source";
@@ -212,7 +223,8 @@ function campaignDisclosure(campaign) {
   const sourceSummary=document.createElement("summary"); sourceSummary.textContent="Evidence and source"; source.append(sourceSummary);
   const sourceBody=document.createElement("div"); sourceBody.className="campaign-source-details";
   const sourceFields=[
-    ["Working checkpoint revision",campaign.source_revision],
+    ["Ledger evidence revision",campaign.evidence_revision],
+    [campaign.source_kind==="published_main" ? "Published source revision" : "Current checkout revision",campaign.source_revision],
     ["Handoff revision",campaign.handoff_revision],
     ["Source kind",campaign.source_kind],
     ["Dashboard observed",campaignData?.observed_at?stamp(campaignData.observed_at):""],
@@ -251,7 +263,7 @@ function campaignDisclosure(campaign) {
     const bar=document.createElement("span"); bar.innerHTML=statusBar(counts,total,label.textContent);
     phaseSummary.append(bar.firstElementChild);
     const countText=document.createElement("span"); countText.className="campaign-phase-counts";
-    countText.textContent=campaignCountText(counts);
+    countText.textContent=campaignCountText(counts,total);
     phaseSummary.append(countText); phaseDetails.append(phaseSummary);
     const steps=document.createElement("div"); steps.className="campaign-steps";
     for(const step of (Array.isArray(phase?.steps)?phase.steps:[])) steps.append(stepDetails(step,id));

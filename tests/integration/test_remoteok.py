@@ -190,17 +190,17 @@ class RemoteOKTests(unittest.TestCase):
             {"id": "structured-states", "position": "Structured States", "company": "States Co",
              "location": "TX, OK, AR, KS", "description": "Applicants must reside in Canada."},
             {"id": "world-except-us", "position": "Worldwide Except US", "company": "Except Co",
-             "location": "Worldwide except USA", "description": ""},
+             "location": "Worldwide except USA", "description": "Synthetic engineering responsibilities."},
             {"id": "conditional", "position": "Conditional US", "company": "Conditional Co",
-             "location": "USA Only if applicants reside in Canada", "description": ""},
+             "location": "USA Only if applicants reside in Canada", "description": "Synthetic engineering responsibilities."},
             {"id": "mixed", "position": "Mixed Regions", "company": "Mixed Co",
-             "location": "USA and Canada", "description": ""},
+             "location": "USA and Canada", "description": "Synthetic engineering responsibilities."},
             {"id": "bad-states", "position": "Invalid State List", "company": "Invalid State Co",
-             "location": "TX, ZZ, OK", "description": ""},
+             "location": "TX, ZZ, OK", "description": "Synthetic engineering responsibilities."},
             {"id": "display-cutoff", "position": "Display Cutoff", "company": "Display Cutoff Co",
-             "location": display_cutoff_exclusion, "description": ""},
+             "location": display_cutoff_exclusion, "description": "Synthetic engineering responsibilities."},
             {"id": "raw-cutoff", "position": "Raw Cutoff", "company": "Raw Cutoff Co",
-             "location": raw_cutoff_exclusion, "description": ""},
+             "location": raw_cutoff_exclusion, "description": "Synthetic engineering responsibilities."},
             {"id": "generic-description", "position": "Description Geography", "company": "Description Co",
              "location": "Remote", "description": "Applicants must reside in Canada."},
             {"id": "malformed-description", "position": "Malformed Location", "company": "Malformed Co",
@@ -258,9 +258,9 @@ class RemoteOKTests(unittest.TestCase):
     def test_multistate_residency_uses_remote_regions_in_saved_searches(self):
         payload = [
             {"id": "ca-tx", "position": "State Restricted", "company": "States Co",
-             "location": "CA, TX"},
+             "location": "CA, TX", "description": "Synthetic engineering responsibilities."},
             {"id": "canada", "position": "Canada Restricted", "company": "Canada Co",
-             "location": "Canada Only"},
+             "location": "Canada Only", "description": "Synthetic engineering responsibilities."},
         ]
         source_id = configure_source(self.store, "default", provider="remoteok")
         transport = httpx.MockTransport(lambda _: httpx.Response(200, json=payload))

@@ -124,12 +124,12 @@ def test_p0_campaign_hierarchy_is_readable_compact_and_survives_refresh(tmp_path
         requirement = row.locator(".progress-drilldown .progress-item").filter(has_text="MJ-REQ-292")
         assert row.locator(".progress-drilldown .progress-item").first.locator("code").inner_text() == "MJ-REQ-292"
         assert requirement.locator(".progress-item-identity strong").inner_text() == "Catalog title for reliable application workflow"
-        assert requirement.locator(".campaign-row-score").inner_text() == "0 verified · 39 partial · 21 not run"
+        assert requirement.locator(".campaign-row-score").inner_text() == "0 VERIFIED PASS (0.0%) · 39 PARTIAL (65.0%) · 21 NOT_RUN (35.0%) · 60 total"
         assert _visible_in_scrollport(requirement, ".progress-item-list")
         campaign = requirement.locator("details.campaign-details")
         campaign.wait_for(state="attached")
         campaign.locator(":scope > summary").click()
-        assert campaign.inner_text().find("0 verified · 39 partial · 21 not run") >= 0
+        assert campaign.inner_text().find("0 VERIFIED PASS (0.0%) · 39 PARTIAL (65.0%) · 21 NOT_RUN (35.0%) · 60 total") >= 0
         assert campaign.inner_text().find("Recorded checkpoint · updated") >= 0
         assert campaign.inner_text().find("abc123def456") == -1
         assert campaign.inner_text().find("70595258e4cac188d641629298a5ee4e8131a45c") == -1
@@ -154,8 +154,8 @@ def test_p0_campaign_hierarchy_is_readable_compact_and_survives_refresh(tmp_path
             "Setup and résumé (1–8)", "Job sources and matching (9–22)", "Employer discovery (23–31)",
             "Tailored documents (32–35)", "Applications and tracking (36–53)", "Restart and recovery (54–60)",
         ]
-        assert "0 fail" not in phases.first.locator(":scope > summary").inner_text()
-        assert "0 blocked" not in phases.first.locator(":scope > summary").inner_text()
+        assert "0 FAIL" not in phases.first.locator(":scope > summary").inner_text()
+        assert "0 BLOCKED" not in phases.first.locator(":scope > summary").inner_text()
         assert sum(phases.nth(i).locator("details.campaign-step").count() for i in range(6)) == 60
         assert phases.first.locator("details.campaign-step > summary").first.is_visible() is False
         phase = phases.first
@@ -190,7 +190,7 @@ def test_campaign_unavailable_does_not_render_zero_totals(tmp_path):
         row.locator(":scope > summary").click()
         body = row.locator(".progress-drilldown .progress-item").filter(has_text="MJ-REQ-292")
         assert body.get_by_text("Campaign details unavailable", exact=False).count() == 1
-        assert body.get_by_text("0 verified", exact=False).count() == 0
+        assert body.get_by_text("0 VERIFIED PASS", exact=False).count() == 0
 
     _run_browser(tmp_path, {"schema_version": 1, "available": False, "campaigns": []}, exercise)
 
@@ -211,12 +211,12 @@ def test_campaign_success_then_failure_clears_snapshot_but_keeps_catalog_title(t
         requirement = row.locator(".progress-drilldown .progress-item").first
         campaign = requirement.locator("details.campaign-details")
         campaign.locator(":scope > summary").click()
-        assert campaign.get_by_text("39 partial", exact=False).count() == 1
+        assert campaign.get_by_text("39 PARTIAL", exact=False).count() == 1
         page.wait_for_function("() => performance.getEntriesByType('resource').filter(x => x.name.includes('/api/progress/campaigns')).length >= 2", timeout=16000)
         page.wait_for_function("() => document.querySelector('.campaign-unavailable')?.textContent.includes('unavailable or inconsistent')")
         assert requirement.locator(".progress-item-identity strong").inner_text() == "Catalog title for reliable application workflow"
         assert requirement.locator(".campaign-row-score").count() == 0
-        assert campaign.get_by_text("39 partial", exact=False).count() == 0
+        assert campaign.get_by_text("39 PARTIAL", exact=False).count() == 0
         assert campaign.locator(".campaign-phase").count() == 0
 
     _run_browser(tmp_path, response, exercise)

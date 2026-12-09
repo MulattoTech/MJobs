@@ -54,12 +54,20 @@ class SlackProvider:
         message = message_for(event.operation_kind, event.state)
         if message is None or message != event.message or len(message) > 1900:
             return DeliveryResult("FAILED", "NOTIFICATION_EVENT_INVALID")
+        deadline = _Deadline(self.config.request_timeout)
         try:
             secret = read_token(self.config, environ=self.environ)
         except NotificationError:
             return DeliveryResult("REJECTED", "NOTIFICATION_CREDENTIAL_UNAVAILABLE")
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,4096}", secret):
             return DeliveryResult("REJECTED", "NOTIFICATION_CREDENTIAL_UNAVAILABLE")
+
+        # Credential lookup consumes the request budget before any client exists.
+        # Expiry here proves that no request has been sent.
+        try:
+            deadline()
+        except _DeadlineExpired:
+            return DeliveryResult("REJECTED", "NOTIFICATION_NOT_CONNECTED")
 
         # Incoming webhook secrets are URL path credentials. Construct only the
         # standard Slack host/path; never accept a caller-controlled destination.
@@ -72,7 +80,6 @@ class SlackProvider:
             "User-Agent": "MJobs-Notifications/1.0",
         }
         with private_webhook_http():
-            deadline = _Deadline(self.config.request_timeout)
             response_started = False
             confirmed_rejection = None
             try:
@@ -110,7 +117,7 @@ class SlackProvider:
                         for chunk in response.iter_bytes(chunk_size=4096):
                             deadline()
                             body.extend(chunk)
-                            if len(body) > 8192:
+                            if len(body) > 4096:
                                 return DeliveryResult("UNKNOWN", "NOTIFICATION_ACK_TOO_LARGE")
                         deadline()
                         acknowledgement = bytes(body)

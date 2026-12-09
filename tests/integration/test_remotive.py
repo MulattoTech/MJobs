@@ -175,10 +175,10 @@ class RemotiveTests(unittest.TestCase):
             ("generic", "Remote", "Join our remote worldwide team.", []),
             ("description-only", "Remote", "Applicants must reside in Canada.", []),
             ("except", "Worldwide except USA", "Remote worldwide team.", []),
-            ("conditional", "USA Only if applicants reside in Canada", "", []),
-            ("mixed", "USA and Canada", "", []),
-            ("display-cutoff", display_cutoff, "", []),
-            ("raw-cutoff", raw_cutoff, "", []),
+            ("conditional", "USA Only if applicants reside in Canada", "Synthetic engineering responsibilities.", []),
+            ("mixed", "USA and Canada", "Synthetic engineering responsibilities.", []),
+            ("display-cutoff", display_cutoff, "Synthetic engineering responsibilities.", []),
+            ("raw-cutoff", raw_cutoff, "Synthetic engineering responsibilities.", []),
             ("malformed", ["Worldwide"], "Join our worldwide team.", []),
         ]
         jobs = [{

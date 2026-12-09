@@ -2,13 +2,16 @@
 
 This emits a non-authoritative review packet. It never rewrites journey evidence,
 changes an acceptance status, or promotes an employer domain.
+
+Employer domains remain in the hash-bound source receipt. This packet never
+copies them and marks their omission explicitly.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 
@@ -30,14 +33,16 @@ def review(journey: dict, preflight: dict, receipt_sha256: str) -> dict:
     return {
         "schema_version": 1,
         "kind": "NON_AUTHORITATIVE_STEP25_REVIEW_PACKET",
-        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "generated_at_utc": datetime.now(UTC).isoformat(),
         "journey_run_id": journey["run_id"],
         "journey_result_unchanged": journey["result"],
         "step_number": 25,
         "step_status_unchanged": observation["status"],
         "step_evidence_kind": observation["evidence_kind"],
         "external_receipt_sha256": receipt_sha256,
-        "external_employer_domain": chain.get("employer_domain"),
+        # Keep employer identity in the source receipt bound by the digest above.
+        "external_employer_domain": None,
+        "external_employer_domain_omitted": True,
         "external_job_id": external_job_id,
         "checks": {
             "bounded_candidate_receipt": evidence_valid,
