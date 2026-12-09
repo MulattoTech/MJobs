@@ -179,8 +179,15 @@ set headers or recipients. One deadline covers TCP connection attempts across
 all resolved addresses, the TLS handshake, and the complete SMTP protocol
 exchange, including each byte in a multiline reply. TCP connect and TLS
 handshake waits poll the remaining budget and cancellation; SMTP writes use
-only the remaining budget. Name resolution is delegated to the operating
-system and is not independently cancellable by this provider. Cancellation
+only the remaining budget. Name resolution runs in an owned resolver process
+under the same deadline and cancellation checks; numeric addresses bypass DNS.
+The shared transport permits up to four resolver children per worker process
+and considers at most eight addresses per connection. Candidate addresses share
+one connect budget, so a stalled address cannot consume it before alternatives
+are tried. On timeout or cancellation, cleanup terminates the owned resolver,
+waits up to 0.2 seconds, then escalates to a kill with up to 1 second for reaping
+if needed. These cleanup waits can outlast the request deadline. The fixed
+local SMTP identity is `mjobs.invalid`, avoiding a local hostname lookup. Cancellation
 before message submission is safe; interruption during submission or before
 acceptance validation is `UNKNOWN` and is not replayed automatically. The
 post-send deadline and cancellation checks still apply before accepting a
