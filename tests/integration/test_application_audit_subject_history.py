@@ -28,7 +28,8 @@ class ApplicationAuditSubjectHistoryTests(unittest.TestCase):
 
     def record_events(self):
         record_mock_application_submitted(self.store, self.application_id)
-        self.store.transition(self.application_id, ['PREPARED'], 'CONFIRMED')
+        self.store.transition(self.application_id, ['PREPARED'], 'CONFIRMED',
+                              confirmation={'receipt': 'synthetic-mock-confirmation'})
         set_application_pipeline_status(self.store, 'fixture', self.application_id, 'APPLIED', 'status-1')
         add_application_note(self.store, 'fixture', self.application_id, 'Synthetic private note', 'note-1')
 
@@ -103,7 +104,19 @@ class ApplicationAuditSubjectHistoryTests(unittest.TestCase):
     def test_real_confirmation_state_does_not_invent_employer_receipt(self):
         with self.store.engine.begin() as c:
             c.execute(update(m.applications).where(m.applications.c.id == self.application_id).values(target='REAL'))
-        self.store.transition(self.application_id, ['PREPARED'], 'CONFIRMED')
+        before = self.history()
+        with self.store.engine.connect() as c:
+            before_state = c.execute(select(m.applications.c.state, m.applications.c.confirmation).where(
+                m.applications.c.id == self.application_id)).one()
+        with self.assertRaisesRegex(ValueError, 'PREPARED requires receipt-bearing confirmation'):
+            self.store.transition(self.application_id, ['PREPARED'], 'CONFIRMED')
+        with self.store.engine.connect() as c:
+            after_state = c.execute(select(m.applications.c.state, m.applications.c.confirmation).where(
+                m.applications.c.id == self.application_id)).one()
+        self.assertEqual(tuple(after_state), tuple(before_state))
+        self.assertEqual(self.history(), before)
+        self.store.transition(self.application_id, ['PREPARED'], 'CONFIRMED',
+                              confirmation={'receipt': 'synthetic-local-state-confirmation'})
         self.assertFalse(any(e['type'] == 'APPLICATION_CONFIRMED' for e in self.history()))
         with self.store.engine.begin() as c:
             c.execute(update(m.applications).where(m.applications.c.id == self.application_id).values(target='MOCK'))
