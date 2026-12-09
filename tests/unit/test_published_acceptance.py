@@ -147,6 +147,10 @@ def test_published_campaign_keeps_revision_and_digest_binding(tmp_path):
     campaign = result["campaigns"][0]
     assert campaign["source_kind"] == "published_main"
     assert campaign["source_revision"] == "2" * 40
+    assert campaign["evidence_revision"] == "1" * 40
+    assert campaign["scoreboard_percentages"] == {
+        "verified_pass": 0.0, "PARTIAL": 0.0, "NOT_RUN": 100.0, "FAIL": 0.0, "BLOCKED": 0.0,
+    }
     assert campaign["ledger_hash_match"] is True
     assert len([b for b in campaign["blockers"] if "revision differs" in b]) == 2
     data["acceptance_ledger_sha256"] = "0" * 64
