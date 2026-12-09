@@ -536,15 +536,15 @@ describe('shared collection controller across workspace surfaces', () => {
   it('preserves an uncertain request across profile switches and ignores its late admission receipt', async () => {
     mode = 'deferred';
     await openCollection(); await click(collectionButton());
-    expect((getByLabelText(container, 'Active profile') as HTMLSelectElement).disabled).toBe(true);
+    expect((getByRole(container, 'combobox', { name: 'Active profile' }) as HTMLSelectElement).disabled).toBe(true);
     await act(async () => { await vi.advanceTimersByTimeAsync(30_001); });
     expect(collectionSignal?.aborted).toBe(true);
     const pending = loadCollectionIntents(localStorage);
     const original = { ...posts[0] };
     expect(pending).toMatchObject([{ request_id: original.request_id, phase: 'UNCERTAIN', operation_id: null }]);
-    expect((getByLabelText(container, 'Active profile') as HTMLSelectElement).disabled).toBe(false);
-    await act(async () => { fireEvent.change(getByLabelText(container, 'Active profile'), { target: { value: otherProfile.id } }); });
-    await act(async () => { fireEvent.change(getByLabelText(container, 'Saved search profile'), { target: { value: otherSearch.id } }); });
+    expect((getByRole(container, 'combobox', { name: 'Active profile' }) as HTMLSelectElement).disabled).toBe(false);
+    await act(async () => { fireEvent.change(getByRole(container, 'combobox', { name: 'Active profile' }), { target: { value: otherProfile.id } }); });
+    await act(async () => { fireEvent.change(getByRole(container, 'combobox', { name: 'Saved search profile' }), { target: { value: otherSearch.id } }); });
     const panel = getByRole(container, 'region', { name: 'Collect jobs for saved search' });
     expect((getByRole(panel, 'button', { name: 'Collect Second source for Second search' }) as HTMLButtonElement).disabled).toBe(true);
     expect(panel.textContent).toContain('Another profile has an unresolved collection.');
@@ -557,8 +557,8 @@ describe('shared collection controller across workspace surfaces', () => {
     expect(reads).not.toContain('/operations/operation-a');
     expect(queryByRole(container, 'button', { name: 'Cancel operation' })).toBeNull();
     expect(container.textContent).not.toContain('Collection completed successfully.');
-    await act(async () => { fireEvent.change(getByLabelText(container, 'Active profile'), { target: { value: profile.id } }); });
-    await act(async () => { fireEvent.change(getByLabelText(container, 'Saved search profile'), { target: { value: savedSearch.id } }); });
+    await act(async () => { fireEvent.change(getByRole(container, 'combobox', { name: 'Active profile' }), { target: { value: profile.id } }); });
+    await act(async () => { fireEvent.change(getByRole(container, 'combobox', { name: 'Saved search profile' }), { target: { value: savedSearch.id } }); });
     expect(collectionButton().disabled).toBe(true);
     listed = 'original'; mode = 'success';
     await click(getByRole(container, 'button', { name: 'Reconcile collection' }));
