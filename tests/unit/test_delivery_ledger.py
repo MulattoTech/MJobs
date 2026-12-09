@@ -32,6 +32,55 @@ def repo(tmp_path):
     return project
 
 
+@pytest.fixture
+def ledger_api_app(monkeypatch, repo, tmp_path):
+    """Keep real ledger routes within owned storage and a bounded monitor."""
+    from tools.agent_dashboard import server
+
+    expected_root = repo.resolve()
+    history_db = tmp_path / "history.sqlite3"
+    studio_db = tmp_path / "feature-studio.sqlite3"
+    studio_type = server.StudioStore
+    stopped_roots = []
+    supervisors = []
+
+    def finish_fixture_monitor(supervisor):
+        # Native monitoring is outside these read-only route/privacy checks.
+        assert supervisor.root == expected_root
+        stopped_roots.append(supervisor.root)
+
+    def owned_studio_store():
+        # Pass db explicitly: StudioStore's default is bound at import time.
+        return studio_type(db=studio_db)
+
+    monkeypatch.setattr(
+        server.AgentSupervisor, "_monitor_loop", finish_fixture_monitor)
+    monkeypatch.setattr(server, "StudioStore", owned_studio_store)
+
+    def create():
+        app = server.create_app(repo, progress_history_db=history_db)
+        supervisor = app.state.supervisor
+        supervisors.append(supervisor)
+        supervisor._monitor.join(timeout=2)
+        assert not supervisor._monitor.is_alive()
+        assert supervisor.root == expected_root
+        assert supervisor.common.resolve().is_relative_to(expected_root)
+        assert supervisor.log_dir.resolve().is_relative_to(expected_root)
+        assert supervisor._children == {} and supervisor._viewers == {}
+        assert isinstance(app.state.feature_studio, studio_type)
+        assert app.state.feature_studio.db.resolve() == studio_db.resolve()
+        assert app.state.progress_history.db_path.resolve() == history_db.resolve()
+        assert studio_db.is_file() and history_db.is_file()
+        return app
+
+    yield create
+
+    assert len(supervisors) == 1
+    assert stopped_roots == [expected_root]
+    assert not supervisors[0]._monitor.is_alive()
+    assert supervisors[0]._children == {} and supervisors[0]._viewers == {}
+
+
 def commit(project, message):
     run("git", "-C", project, "add", "-A")
     run("git", "-C", project, "commit", "-q", "-m", message)
@@ -225,8 +274,7 @@ def test_invalid_query_fails_before_read(monkeypatch, repo, tmp_path, kwargs):
         store.query(**kwargs)
 
 
-def test_api_route_is_readonly_and_enforces_bounds(monkeypatch, repo, tmp_path):
-    from tools.agent_dashboard import server
+def test_api_route_is_readonly_and_enforces_bounds(monkeypatch, ledger_api_app):
     monkeypatch.setattr(
         ledger.DeliveryLedger, "_read",
         lambda self: {"events": [ledger._event(
@@ -234,7 +282,7 @@ def test_api_route_is_readonly_and_enforces_bounds(monkeypatch, repo, tmp_path):
             "task", "Git history")], "inventory": [], "coverage": {},
             "observed_at": "2026-10-14T13:00:00Z", "note": "fixture"},
     )
-    app = server.create_app(repo, progress_history_db=tmp_path / "history.sqlite3")
+    app = ledger_api_app()
     with TestClient(app) as client:
         response = client.get("/api/delivery-ledger?limit=1")
         assert response.status_code == 200
@@ -243,8 +291,7 @@ def test_api_route_is_readonly_and_enforces_bounds(monkeypatch, repo, tmp_path):
         assert client.get("/api/delivery-ledger?limit=151").status_code == 422
 
 
-def test_capture_failure_does_not_expose_exception_text_in_ledger_api(monkeypatch, repo, tmp_path):
-    from tools.agent_dashboard import server
+def test_capture_failure_does_not_expose_exception_text_in_ledger_api(monkeypatch, ledger_api_app):
 
     secret_marker = "synthetic-private-diagnostic-marker"
     monkeypatch.setattr(ledger, "_issue_seeds", lambda _root: {})
@@ -258,7 +305,7 @@ def test_capture_failure_does_not_expose_exception_text_in_ledger_api(monkeypatc
         raise OSError(secret_marker)
 
     monkeypatch.setattr(ledger, "_captured_transitions", failed_capture)
-    app = server.create_app(repo, progress_history_db=tmp_path / "history.sqlite3")
+    app = ledger_api_app()
     with TestClient(app) as client:
         response = client.get("/api/delivery-ledger?refresh=true")
     assert response.status_code == 200
