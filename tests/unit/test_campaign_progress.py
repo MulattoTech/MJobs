@@ -88,6 +88,54 @@ class CampaignProgressTests(unittest.TestCase):
         self.assertEqual(campaign_requirement["issue"], 293)
         self.assertEqual(campaign_requirement["priority"], "P0")
 
+
+    def test_campaign_status_percentages_keep_the_60_step_denominator(self):
+        cases = [
+            (["PARTIAL"] * 53 + ["NOT_RUN"] * 7,
+             {"verified_pass": 0.0, "PARTIAL": 88.3, "NOT_RUN": 11.7,
+              "FAIL": 0.0, "BLOCKED": 0.0}),
+            (["PASS", "PARTIAL"] + ["NOT_RUN"] * 56 + ["FAIL", "BLOCKED"],
+             {"verified_pass": 1.7, "PARTIAL": 1.7, "NOT_RUN": 93.3,
+              "FAIL": 1.7, "BLOCKED": 1.7}),
+        ]
+        path = self.campaign_root / "planning" / "acceptance" / "MJ-REQ-292.json"
+        for statuses, expected in cases:
+            with self.subTest(statuses=statuses):
+                value = ledger(statuses=statuses)
+                path.write_text(json.dumps(value), encoding="utf-8")
+                response = campaign_progress(ROOT, configured_root=str(self.campaign_root))
+                self.assertTrue(response["available"])
+                campaign = response["campaigns"][0]
+                self.assertEqual(campaign["scoreboard"], value["scoreboard"])
+                self.assertEqual(campaign["scoreboard"]["total"], 60)
+                self.assertEqual(campaign["scoreboard_percentages"], expected)
+                self.assertEqual(sum(len(phase["steps"]) for phase in campaign["phases"]), 60)
+
+    def test_ledger_revision_is_optional_validated_and_separate_from_source(self):
+        path = self.campaign_root / "planning" / "acceptance" / "MJ-REQ-292.json"
+        for revision in (None, "", "not-a-revision", "abc1234", "1" * 40, "a" * 64, 12, True):
+            with self.subTest(revision=revision):
+                value = ledger()
+                if revision is not None:
+                    value["source_revision"] = revision
+                path.write_text(json.dumps(value), encoding="utf-8")
+                with patch("tools.agent_dashboard.campaign_progress._git_revision", return_value="2" * 40):
+                    response = campaign_progress(ROOT, configured_root=str(self.campaign_root))
+                self.assertTrue(response["available"])
+                campaign = response["campaigns"][0]
+                self.assertEqual(campaign["source_revision"], "2" * 40)
+                expected = revision if revision in ("abc1234", "1" * 40, "a" * 64) else None
+                self.assertEqual(campaign["evidence_revision"], expected)
+
+    def test_campaign_timestamp_is_normalized_to_utc(self):
+        path = self.campaign_root / "planning" / "acceptance" / "MJ-REQ-292.json"
+        value = ledger()
+        value["updated_at_utc"] = "2026-11-06T10:00:00-06:00"
+        path.write_text(json.dumps(value), encoding="utf-8")
+        response = campaign_progress(ROOT, configured_root=str(self.campaign_root))
+        self.assertTrue(response["available"])
+        self.assertEqual(response["campaigns"][0]["updated_at_utc"], "2026-11-06T16:00:00Z")
+
     def test_malformed_missing_and_scoreboard_mismatch_are_unavailable_not_zero(self):
         path = self.campaign_root / "planning" / "acceptance" / "MJ-REQ-292.json"
         malformed = (path.read_bytes())
@@ -109,10 +157,17 @@ class CampaignProgressTests(unittest.TestCase):
 
     def test_duplicate_and_missing_step_numbers_are_unavailable(self):
         path = self.campaign_root / "planning" / "acceptance" / "MJ-REQ-292.json"
-        value = ledger()
-        value["steps"][1]["number"] = 1
-        path.write_text(json.dumps(value), encoding="utf-8")
-        self.assertFalse(campaign_progress(ROOT, configured_root=str(self.campaign_root))["available"])
+        duplicate = ledger()
+        duplicate["steps"][1]["number"] = 1
+        missing = ledger()
+        missing["steps"].pop()
+        for value in (duplicate, missing):
+            with self.subTest(step_count=len(value["steps"])):
+                path.write_text(json.dumps(value), encoding="utf-8")
+                response = campaign_progress(ROOT, configured_root=str(self.campaign_root))
+                self.assertFalse(response["available"])
+                self.assertEqual(response["campaigns"], [])
+                self.assertNotIn("scoreboard_percentages", response)
 
     def test_stale_revisions_are_separate_and_reported_as_a_blocker(self):
         path = self.campaign_root / "planning" / "acceptance" / "MJ-REQ-292.json"
@@ -126,6 +181,7 @@ class CampaignProgressTests(unittest.TestCase):
             response = campaign_progress(ROOT, configured_root=str(self.campaign_root))
         campaign = response["campaigns"][0]
         self.assertEqual(campaign["source_revision"], "2" * 40)
+        self.assertEqual(campaign["evidence_revision"], "1" * 40)
         self.assertEqual(campaign["handoff_revision"], "f" * 40)
         self.assertEqual(campaign["phases"][0]["steps"][0]["status"], "NOT_RUN")
         self.assertEqual(len(campaign["blockers"]), 2)
