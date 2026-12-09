@@ -1,7 +1,7 @@
 """Synthetic contract checks for the six historical source selectors.
 
 The registry-wide modern contract remains in test_source_adapter_contract_223.py.
-Sparse descriptions are retained as unavailable metadata, never invented text.
+Direct normalizers preserve sparse fields; Greenhouse retains metadata-only jobs.
 """
 
 from __future__ import annotations
@@ -219,15 +219,15 @@ class SourceAdapterContractTests(unittest.TestCase):
                 raw[fixture["description_key"]] = ""
                 self.assertEqual(adapter.normalize(raw)["description"], "")
 
-    def test_collection_preserves_sparse_descriptions_without_fabricating_text(self):
-        """Current metadata-only ingestion retains known identity and unknown text."""
+    def test_collection_rejects_jobs_without_nonblank_descriptions(self):
+        """Retain the historical boundary for providers without metadata-only policy."""
         with tempfile.TemporaryDirectory() as temporary_directory:
             store = Store(f"sqlite:///{(Path(temporary_directory) / 'contract.db').as_posix()}")
             store.migrate()
             store.bind_workspace_mode("FIXTURE")
             store.save_profile(PROFILE)
             try:
-                for provider in ("greenhouse", "lever", "remotive", "remoteok", "wwr"):
+                for provider in ("lever", "remotive", "remoteok", "wwr"):
                     fixture = FIXTURES[provider]
                     source_id = configure_source(
                         store,
@@ -245,28 +245,50 @@ class SourceAdapterContractTests(unittest.TestCase):
                     def respond(request, selected=provider, raw=empty_description):
                         return _fixture_response(selected, request, raw_override=raw)
 
-                    with self.subTest(provider=provider):
-                        result = collect_source(
+                    with self.subTest(provider=provider), self.assertRaisesRegex(
+                        ValueError, "SOURCE_NO_VALID_JOBS"
+                    ):
+                        collect_source(
                             store,
                             source_id,
                             "fixture",
                             transport=httpx.MockTransport(respond),
                             refresh_matches=False,
                         )
-                        self.assertEqual(result["jobs_seen"], 1)
-                        self.assertEqual(result["rejected"], 0)
-                        with store.engine.connect() as connection:
-                            candidates = list(connection.execute(
-                                select(m.posting_value_candidates.c.normalized)
-                                .join(m.company_sources, m.company_sources.c.id ==
-                                      m.posting_value_candidates.c.company_source_id)
-                                .where(m.company_sources.c.collector_source_id == source_id)
-                            ).scalars())
-                        self.assertEqual(len(candidates), 1)
-                        self.assertEqual(candidates[0]["description"], "")
-                        if provider == "greenhouse":
-                            self.assertEqual(candidates[0]["attributes"]["description_status"], "UNAVAILABLE")
-                        self.assertTrue(candidates[0]["requisition"])
+            finally:
+                store.engine.dispose()
+
+    def test_greenhouse_collection_preserves_sparse_descriptions_without_fabricating_text(self):
+        """Greenhouse metadata-only collection preserves identity and unknown text."""
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            store = Store(f"sqlite:///{(Path(temporary_directory) / 'contract.db').as_posix()}")
+            store.migrate()
+            store.bind_workspace_mode("FIXTURE")
+            store.save_profile(PROFILE)
+            try:
+                fixture = FIXTURES["greenhouse"]
+                source_id = configure_source(store, fixture["source"]["tenant"], provider="greenhouse")
+                raw = deepcopy(fixture["raw"])
+                raw[fixture["description_key"]] = ""
+                result = collect_source(
+                    store, source_id, "fixture",
+                    transport=httpx.MockTransport(
+                        lambda request: _fixture_response("greenhouse", request, raw_override=raw)),
+                    refresh_matches=False,
+                )
+                self.assertEqual(result["jobs_seen"], 1)
+                self.assertEqual(result["rejected"], 0)
+                with store.engine.connect() as connection:
+                    candidates = list(connection.execute(
+                        select(m.posting_value_candidates.c.normalized)
+                        .join(m.company_sources, m.company_sources.c.id ==
+                              m.posting_value_candidates.c.company_source_id)
+                        .where(m.company_sources.c.collector_source_id == source_id)
+                    ).scalars())
+                self.assertEqual(len(candidates), 1)
+                self.assertEqual(candidates[0]["description"], "")
+                self.assertEqual(candidates[0]["attributes"]["description_status"], "UNAVAILABLE")
+                self.assertTrue(candidates[0]["requisition"])
             finally:
                 store.engine.dispose()
 
