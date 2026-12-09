@@ -1,6 +1,6 @@
 {
   "repository": "MulattoTech/Fleet-Control-Hub",
-  "revision": "ecda2a6a665adfb4b2f64acec69d6103fb1e53af",
+  "revision": "b266c4bb8644d2c3c24742d0850203fbfd19c868",
   "package": "packages/mjobs-controller",
   "runtimeState": "external; preserve existing installed state directory"
 }

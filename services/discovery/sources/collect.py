@@ -733,6 +733,12 @@ def collect_source(store, source_id, profile_id, profile_version=None, check=Non
             try:
                 provenance = capture_parser(adapter)
                 parsed = adapter.normalize(item.raw)
+                # Greenhouse retains its explicit metadata-only inventory contract.
+                # Direct normalizers retain their sparse-description behavior.
+                if source["provider"] in {"lever", "remotive", "remoteok", "wwr"}:
+                    description = parsed.get("description")
+                    if not isinstance(description, str) or not description.strip():
+                        raise SourceError("SOURCE_INVALID_JOB")
                 parsed['attributes']['prompt_provenance'] = provenance
                 normalized.append((item, parsed))
             except SourceError:

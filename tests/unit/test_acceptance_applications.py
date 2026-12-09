@@ -278,3 +278,104 @@ def test_step36_requires_bound_durable_preparation_receipt(change):
     assert result["status"] == "PARTIAL"
     assert not any(check["passed"] for check in result["checks"])
     assert "document_ids" not in result["continuity"]
+
+
+def prepared_journal():
+    journal = Journal()
+    journal.binding["prepared_document_pair"] = prepared_pair_receipt()
+    return journal
+
+
+@pytest.mark.parametrize("mutation", [
+    "missing", "empty", "wrong-application", "wrong-profile", "wrong-job",
+    "missing-cover", "duplicate", "swapped", "other-known-document", "extra",
+    "zero-revision", "boolean-revision", "non-digest", "uppercase-digest",
+    "short-digest", "nonhex-digest", "non-string-digest",
+])
+def test_step36_rejects_invalid_prepared_pair_before_producer_pass(mutation):
+    journal = prepared_journal()
+    pair = journal.binding["prepared_document_pair"]
+    if mutation == "missing":
+        journal.binding.pop("prepared_document_pair")
+    elif mutation == "empty":
+        pair.clear()
+    elif mutation in {"wrong-application", "wrong-profile", "wrong-job"}:
+        pair[mutation.removeprefix("wrong-") + "_id"] = "other-entity"
+    elif mutation == "missing-cover":
+        pair["documents"].pop("cover-letter")
+    elif mutation == "duplicate":
+        pair["documents"]["cover-letter"] = "resume-B"
+    elif mutation == "swapped":
+        pair["documents"] = {"resume": "letter-B", "cover-letter": "resume-B"}
+    elif mutation == "other-known-document":
+        journal.application_document_ids.append("other-letter")
+        pair["documents"]["cover-letter"] = "other-letter"
+    elif mutation == "extra":
+        pair["unexpected"] = True
+    elif mutation == "zero-revision":
+        pair["document_version"] = 0
+    elif mutation == "boolean-revision":
+        pair["document_version"] = True
+    elif mutation in {"non-digest", "uppercase-digest", "short-digest",
+                       "nonhex-digest", "non-string-digest"}:
+        pair["profile_version"] = {
+            "non-digest": "not-a-digest", "uppercase-digest": "F" * 64,
+            "short-digest": "f" * 63, "nonhex-digest": "g" * 64,
+            "non-string-digest": 7,
+        }[mutation]
+    result = record(journal, 36, document_ids=["resume-B", "letter-B"])
+    assert result["status"] == "PARTIAL"
+    assert not any(check["passed"] for check in result["checks"])
+    assert "document_ids" not in result["continuity"]
+
+
+def test_step36_valid_prepared_pair_and_ordered_document_ids_pass():
+    journal = prepared_journal()
+    result = record(journal, 36, document_ids=["resume-B", "letter-B"])
+    assert result["status"] == "PASS"
+    assert all(check["passed"] for check in result["checks"])
+    assert result["continuity"]["document_ids"] == ["resume-B", "letter-B"]
+
+
+@pytest.mark.parametrize("document_ids", [
+    None, ["resume-B"], ["resume-B", "resume-B"], ["resume-B", "other-letter"],
+    ["letter-B", "resume-B"],
+])
+def test_prepare_step_requires_both_distinct_selected_documents_with_prepared_pair(document_ids):
+    result = record(prepared_journal(), 36, document_ids=document_ids)
+    assert result["status"] == "PARTIAL"
+    assert "document_ids" not in result["continuity"]
+
+
+def test_missing_source_or_run_binding_leaves_step_unobserved_with_prepared_pair():
+    for journal in (Journal(run_id=None), Journal(source_commit="")):
+        journal.binding["prepared_document_pair"] = prepared_pair_receipt()
+        assert record(journal, 36, document_ids=["resume-B", "letter-B"]) is None
+        assert journal.observations == []
+        assert journal.stage_lineage == []
+
+
+@pytest.mark.parametrize("step", [36, 37])
+def test_prepare_steps_reject_apply_mock_operation_kind_with_prepared_pair(step):
+    journal = prepared_journal() if step == 36 else Journal()
+    kwargs = {"document_ids": ["resume-B", "letter-B"]} if step == 36 else {}
+
+    result = record(journal, step, stage_lineage=lineage(step, kind="APPLY_MOCK"), **kwargs)
+
+    assert result["status"] == "PARTIAL"
+    assert journal.stage_lineage == []
+
+
+@pytest.mark.parametrize("runtime", [
+    None,
+    {"source_manifest_sha256": "b" * 64, "images": {"web": "sha256:" + "d" * 64}},
+    {"source_manifest_sha256": "b" * 64, "images": {"api": ""}},
+])
+def test_missing_runtime_binding_fields_force_partial_with_prepared_pair(runtime):
+    journal = prepared_journal()
+
+    result = record(journal, 36, runtime_identity=runtime,
+                    document_ids=["resume-B", "letter-B"])
+
+    assert result["status"] == "PARTIAL"
+    assert not any(check["passed"] for check in result["checks"])

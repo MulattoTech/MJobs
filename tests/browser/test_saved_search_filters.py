@@ -45,7 +45,8 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
             source = "fixture-receipt-board"
             source_id = configure_source(store, source)
             for search_id, profile_id, name in (
-                ("receipt-search", "fixture", "Receipt search"),
+                (" receipt-search ", "fixture", "Receipt search"),
+                ("receipt-search", "fixture", "Unpadded receipt search"),
                 ("other-search", "other", "Other receipt search"),
             ):
                 save_search_profile(store, {
@@ -63,7 +64,7 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
                         m.operations.c.id == operation_id)).mappings().one()
                     self.assertEqual(operation["state"], "QUEUED")
                     self.assertEqual(operation["entity_id"], "fixture")
-                    self.assertEqual(operation["params"]["search_profile_id"], "receipt-search")
+                    self.assertEqual(operation["params"]["search_profile_id"], " receipt-search ")
                     receipt = build_search_history_record(
                         {**operation, **outcome},
                         {"source": source, "results": 0} if state == "COMPLETED" else {"source": source},
@@ -105,7 +106,7 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
                     page.goto(origin, wait_until="domcontentloaded")
                     page.evaluate("""() => {
                         localStorage.setItem('mjobs-profile', 'fixture');
-                        localStorage.setItem('mjobs-search-profile:fixture', 'receipt-search');
+                        localStorage.setItem('mjobs-search-profile:fixture', ' receipt-search ');
                         localStorage.setItem('mjobs-search-profile:other', 'other-search');
                     }""")
                     page.reload(wait_until="domcontentloaded")
@@ -130,7 +131,10 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
                         with self.subTest(state=state):
                             finish_collection(collect(), state, error)
                             if error:
-                                expect(page.get_by_text(f"{state}: {error}", exact=True)).to_be_visible()
+                                expect(page.get_by_text(
+                                    f"Collection {state.lower()}. Review Activity for details.",
+                                    exact=True)).to_be_visible()
+                                expect(page.get_by_text(f"{state}: {error}", exact=True)).to_have_count(0)
                                 page.get_by_role("button", name="Jobs 0", exact=True).click()
                             expect(empty).to_contain_text(message)
 
@@ -138,8 +142,10 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
                     active_profile = page.get_by_label("Active profile", exact=True)
                     expect(active_profile).to_be_disabled()
                     finish_collection(operation_id, "FAILED", "Fixture collection failed before switch")
-                    expect(page.get_by_text("FAILED: Fixture collection failed before switch",
+                    expect(page.get_by_text("Collection failed. Review Activity for details.",
                                             exact=True)).to_be_visible()
+                    expect(page.get_by_text("FAILED: Fixture collection failed before switch",
+                                            exact=True)).to_have_count(0)
                     active_profile.select_option("other")
                     page.get_by_role("button", name="Jobs 0", exact=True).click()
                     other_empty = page.get_by_role("region", name="Empty jobs for Other receipt search")
@@ -446,7 +452,9 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
                                        "education_requirement": "BACHELORS_REQUIRED",
                                        "clearance": {"level": "PUBLIC_TRUST"},
                                        "source_id": source_a,
-                                       "reported_posted_at": (fixture_now - timedelta(days=1)).isoformat()}))
+                                       "reported_posted_at": (fixture_now - timedelta(days=1)).isoformat(),
+                                       "first_seen_at": (fixture_now - timedelta(days=2)).isoformat(),
+                                       "last_seen_at": fixture_now.isoformat()}))
                 connection.execute(update(m.jobs).where(m.jobs.c.title == "Data Engineer")
                                    .values(location="Berlin", attributes={
                                        "salary_min": 150000, "salary_max": 180000,
@@ -456,7 +464,9 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
                                        "education_requirement": "ASSOCIATE_REQUIRED",
                                        "clearance": {"level": "SECRET"},
                                        "source_id": source_b,
-                                       "reported_posted_at": (fixture_now - timedelta(days=60)).isoformat()}))
+                                       "reported_posted_at": (fixture_now - timedelta(days=60)).isoformat(),
+                                       "first_seen_at": (fixture_now - timedelta(days=61)).isoformat(),
+                                       "last_seen_at": fixture_now.isoformat()}))
                 connection.execute(update(m.jobs).where(m.jobs.c.title == "Python Developer")
                                    .values(skills=["Python"]))
                 connection.execute(update(m.jobs).where(m.jobs.c.title == "Data Engineer")
@@ -464,6 +474,37 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
             operations_before = store.count("worker_operations")
             store.engine.dispose()
             store = Store(database_url)
+            with store.engine.connect() as connection:
+                durable_dates = {
+                    row["title"]: {
+                        key: row["attributes"].get(key)
+                        for key in ("reported_posted_at", "first_seen_at", "last_seen_at")
+                    }
+                    for row in connection.execute(select(m.jobs).where(
+                        m.jobs.c.title.in_(("Python Developer", "Data Engineer")))).mappings()
+                }
+            self.assertEqual(durable_dates, {
+                "Python Developer": {
+                    "reported_posted_at": (fixture_now - timedelta(days=1)).isoformat(),
+                    "first_seen_at": (fixture_now - timedelta(days=2)).isoformat(),
+                    "last_seen_at": fixture_now.isoformat(),
+                },
+                "Data Engineer": {
+                    "reported_posted_at": (fixture_now - timedelta(days=60)).isoformat(),
+                    "first_seen_at": (fixture_now - timedelta(days=61)).isoformat(),
+                    "last_seen_at": fixture_now.isoformat(),
+                },
+            })
+
+            def set_reported_dates(python_date, data_date):
+                with store.engine.begin() as connection:
+                    for title, value in (("Python Developer", python_date),
+                                         ("Data Engineer", data_date)):
+                        row = connection.execute(select(m.jobs).where(
+                            m.jobs.c.title == title)).mappings().one()
+                        connection.execute(update(m.jobs).where(m.jobs.c.id == row["id"]).values(
+                            attributes={**row["attributes"], "reported_posted_at": value}))
+
 
             sock = bound_browser_socket()
             origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
@@ -552,22 +593,32 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
                         page.get_by_label("Job source", exact=True).select_option("")
                     self.assertEqual(len(source_cleared.value.json()["jobs"]), 2)
 
-                    # Canonical date-only changes fetch immediately; custom bounds remain explicit UTC.
-                    with page.expect_response(lambda response:
-                            response.url.startswith(origin + "/jobs?")
-                            and "date_window=LAST_HOUR" in response.url) as last_hour:
-                        page.get_by_label("Posted within", exact=True).select_option("LAST_HOUR")
-                    self.assertEqual(last_hour.value.status, 200)
-                    with page.expect_response(lambda response:
-                            response.url.startswith(origin + "/jobs?")
-                            and "date_window=TODAY" in response.url) as today:
-                        page.get_by_label("Posted within", exact=True).select_option("TODAY")
-                    self.assertEqual(today.value.status, 200)
-                    page.get_by_label("Posted within", exact=True).select_option("CUSTOM")
+                    # Every canonical option is user-visible and fetches its literal API window.
+                    posted_within = page.get_by_label("Posted within", exact=True)
+                    required_windows = {
+                        "LAST_HOUR": "Last hour",
+                        "TODAY": "Today (UTC)",
+                        "LAST_24_HOURS": "24 hours",
+                        "LAST_3_DAYS": "3 days",
+                        "LAST_7_DAYS": "7 days",
+                        "LAST_30_DAYS": "30 days",
+                        "CUSTOM": "Custom UTC range",
+                    }
+                    for value, label in required_windows.items():
+                        expect(posted_within.locator(f'option[value="{value}"]')).to_have_text(label)
+                    for value in tuple(required_windows)[:-1]:
+                        with page.expect_response(lambda response, window=value:
+                                response.url.startswith(origin + "/jobs?")
+                                and f"date_window={window}" in response.url) as relative:
+                            posted_within.select_option(value)
+                        self.assertEqual(relative.value.status, 200, relative.value.text())
+
+                    boundary_start = datetime(2026, 10, 1, tzinfo=timezone.utc)
+                    boundary_end = datetime(2026, 10, 2, tzinfo=timezone.utc)
+                    set_reported_dates(boundary_start.isoformat(), boundary_end.isoformat())
+                    posted_within.select_option("CUSTOM")
                     expect(page.get_by_label("Posted after (UTC)", exact=True)).to_be_visible()
                     expect(page.get_by_label("Posted before (UTC)", exact=True)).to_be_visible()
-                    # Native datetime-local values omit a zero seconds component;
-                    # utcDateBound restores it for the unchanged UTC API bounds.
                     page.get_by_label("Posted after (UTC)", exact=True).fill("2026-10-01T00:00")
                     with page.expect_response(lambda response:
                             response.url.startswith(origin + "/jobs?")
@@ -576,6 +627,34 @@ class SavedSearchFiltersBrowserTests(unittest.TestCase):
                             and "date_end=2026-10-02T00%3A00%3A00Z" in response.url) as custom:
                         page.get_by_label("Posted before (UTC)", exact=True).fill("2026-10-02T00:00")
                     self.assertEqual(custom.value.status, 200)
+                    self.assertEqual(
+                        {job["title"] for job in custom.value.json()["jobs"]},
+                        {"Python Developer", "Data Engineer"},
+                    )
+
+                    # Exact endpoints are inclusive; just-before, unknown, and future dates are excluded.
+                    set_reported_dates(
+                        (boundary_start - timedelta(microseconds=1)).isoformat(),
+                        (fixture_now + timedelta(days=1)).isoformat(),
+                    )
+                    outside = context.request.get(origin + "/jobs", params={
+                        "profile_id": "fixture",
+                        "date_window": "CUSTOM",
+                        "date_start": boundary_start.isoformat().replace("+00:00", "Z"),
+                        "date_end": boundary_end.isoformat().replace("+00:00", "Z"),
+                    })
+                    self.assertEqual(outside.status, 200, outside.text())
+                    self.assertEqual(outside.json()["jobs"], [])
+                    set_reported_dates(None, (fixture_now + timedelta(days=1)).isoformat())
+                    unknown_and_future = context.request.get(origin + "/jobs", params={
+                        "profile_id": "fixture", "date_window": "LAST_30_DAYS",
+                    })
+                    self.assertEqual(unknown_and_future.status, 200, unknown_and_future.text())
+                    self.assertEqual(unknown_and_future.json()["jobs"], [])
+                    set_reported_dates(
+                        (fixture_now - timedelta(days=1)).isoformat(),
+                        (fixture_now - timedelta(days=60)).isoformat(),
+                    )
                     with page.expect_response(lambda response:
                             response.url.startswith(origin + "/jobs?")
                             and "date_window" not in response.url

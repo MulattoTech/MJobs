@@ -457,5 +457,62 @@ class DedupeReviewTests(unittest.TestCase):
         self.assertEqual(list_duplicate_reviews(self.store, "NEVER_MERGE")[0]["id"], review["id"])
 
 
+
+def without_strong_job_ids(**overrides):
+    values = {
+        "application_url": "",
+        "ats_tenant": "",
+        "requisition": "",
+        "employer_requisition": "",
+        "source_relationships": [],
+    }
+    values.update(overrides)
+    return job(**values)
+
+class RecoveredDedupePolicyCases(unittest.TestCase):
+    def test_canonical_application_route_with_title_variant_scores_point_ninety_seven(self):
+        left = without_strong_job_ids(
+            title="Systems Administrator",
+            application_url="https://ats.example/jobs/123?utm_source=board",
+        )
+        right = without_strong_job_ids(
+            title="Cloud Infrastructure Engineer",
+            application_url="https://ATS.EXAMPLE/jobs/123/",
+        )
+
+        result = duplicate_confidence(left, right)
+
+        self.assertTrue(result["signals"]["company"]["same_company"])
+        self.assertFalse(result["signals"]["title"]["equal"])
+        self.assertEqual(result["signals"]["strong_signals"], ["APPLICATION_URL"])
+        self.assertEqual(result["confidence"], 0.97)
+        self.assertEqual(result["reason"], "SAME_APPLICATION_ROUTE")
+        self.assertEqual(result["disposition"], "AUTO_MERGE_ELIGIBLE")
+
+    def test_boilerplate_heavy_matching_substance_without_ids_requires_review(self):
+        substantive = "Design Python data pipelines and operate PostgreSQL services."
+        left = without_strong_job_ids(
+            title="Data Platform Engineer",
+            description=(
+                f"{substantive} Equal opportunity employer. "
+                "We offer a competitive benefits package. Reasonable accommodation is available."
+            ),
+        )
+        right = without_strong_job_ids(
+            title="Data Platform Engineer",
+            description=(
+                f"{substantive} EEO employer. Benefits include medical and dental. "
+                "Without regard to race, qualified applicants are considered."
+            ),
+        )
+
+        result = duplicate_confidence(left, right)
+
+        self.assertFalse(result["signals"]["strong_signals"])
+        self.assertEqual(result["confidence"], 0.94)
+        self.assertEqual(result["disposition"], "DUPLICATE_REVIEW_REQUIRED")
+        self.assertEqual(result["boilerplate"]["left_removed"], 3)
+        self.assertEqual(result["boilerplate"]["right_removed"], 3)
+
 if __name__ == "__main__":
     unittest.main()

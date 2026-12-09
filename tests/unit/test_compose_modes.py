@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @unittest.skipUnless(shutil.which("docker"), "Docker Compose CLI is unavailable")
 class ComposeModeTests(unittest.TestCase):
-    def render(self, *arguments, fixture=False, mock_scenario=None):
+    def render(self, *arguments, fixture=False, mock_scenario=None, notifications=None):
         environment = os.environ.copy()
         environment["POSTGRES_PASSWORD"] = "synthetic-compose-test-value"
         environment["MJOBS_CREDENTIAL_ENCRYPTION_KEY"] = "synthetic-base64-test-key"
@@ -21,8 +21,11 @@ class ComposeModeTests(unittest.TestCase):
         environment.pop("MJOBS_BROWSER_DEBUG_CAPTURE", None)
         environment.pop("COMPOSE_PROFILES", None)
         environment.pop("MJOBS_MOCK_SCENARIO", None)
+        environment.pop("MJOBS_NOTIFICATIONS_ENABLED", None)
         if mock_scenario is not None:
             environment["MJOBS_MOCK_SCENARIO"] = mock_scenario
+        if notifications is not None:
+            environment["MJOBS_NOTIFICATIONS_ENABLED"] = notifications
         command = ["docker", "compose"]
         if fixture:
             command.extend(["--profile", "fixture"])
@@ -174,6 +177,26 @@ class ComposeModeTests(unittest.TestCase):
                 self.assertEqual(logging["driver"], "json-file")
                 self.assertEqual(logging["options"]["max-size"], "10m")
                 self.assertEqual(logging["options"]["max-file"], "5")
+
+    def test_notification_toggle_is_rendered_only_for_api(self):
+        worker_services = (
+            "scheduler", "worker", "source-worker", "document-worker",
+            "company-discovery-worker", "ai-worker",
+        )
+        for configured, expected in ((None, "0"), ("1", "1")):
+            with self.subTest(configured=configured):
+                services = json.loads(self.render(
+                    "--format", "json", notifications=configured,
+                ))["services"]
+                self.assertEqual(
+                    services["api"]["environment"]["MJOBS_NOTIFICATIONS_ENABLED"],
+                    expected,
+                )
+                for service_name in worker_services:
+                    self.assertNotIn(
+                        "MJOBS_NOTIFICATIONS_ENABLED",
+                        services[service_name]["environment"],
+                    )
 
 
 if __name__ == "__main__":

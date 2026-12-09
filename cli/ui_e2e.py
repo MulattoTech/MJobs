@@ -701,17 +701,33 @@ def validate_onboarding_target(base_url):
         raise RuntimeError("onboarding target must be an HTTP loopback Compose service")
 
 
+def _local_json_read_origin(base_url):
+    """Select local resilience without changing remote demo read behavior."""
+    try:
+        validate_onboarding_target(base_url)
+        target = urlsplit(base_url)
+        target.port  # Reject malformed or out-of-range ports before selecting I/O.
+        return (target.username is None and target.password is None
+                and target.path in ("", "/") and not target.query and not target.fragment)
+    except (RuntimeError, ValueError, TypeError):
+        return False
+
+
 def request_local_json(request_context, method, base_url, path, *, sleep=time.sleep):
-    """Read JSON, retrying one exact socket reset only for the local Compose target."""
-    if method.upper() != "GET":
+    """Retry one exact socket reset for a validated local, read-only JSON read."""
+    if not isinstance(method, str) or method.upper() != "GET":
         raise ValueError("local JSON resilience is restricted to idempotent GET requests")
-    validate_onboarding_target(base_url)
+    if not _local_json_read_origin(base_url):
+        raise ValueError("local JSON resilience requires a bare HTTP loopback origin")
+    if (not isinstance(path, str) or not path.startswith("/") or path.startswith("//")
+            or any(ord(character) < 32 or ord(character) == 127 for character in path)):
+        raise ValueError("local JSON resilience requires an origin-relative path")
     for attempt in range(2):
         try:
-            response = request_context.get(base_url + path, timeout=10_000)
+            response = request_context.get(
+                base_url.rstrip("/") + path, timeout=10000, max_redirects=0)
         except PlaywrightError as error:
-            socket_reset = str(error) == "APIRequestContext.get: socket hang up"
-            if not socket_reset or attempt == 1:
+            if str(error) != "APIRequestContext.get: socket hang up" or attempt == 1:
                 raise
             sleep(0.1)
             continue
@@ -1488,7 +1504,11 @@ def run(base_url, evidence_path, onboarding=False, acceptance_run_id=None,
             navigate_to_tab(page, name)
 
         def request(path):
-            return request_local_json(context.request, "GET", base_url, path)
+            if onboarding or _local_json_read_origin(base_url):
+                return request_local_json(context.request, "GET", base_url, path)
+            response = context.request.get(base_url + path)
+            assert response.ok, (path, response.status)
+            return response.json()
 
         def download_document(document_id, format):
             path = f"/profiles/{profile_id}/documents/{document_id}/{format}"

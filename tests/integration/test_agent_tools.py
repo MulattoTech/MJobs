@@ -11,6 +11,7 @@ from packages.persistence.store import Store
 from services.agents.defaults import build_default_registry
 from services.agents.registry import AgentTool, AgentToolContext, AgentToolError, ToolClass, ToolRegistry
 from services.agents.runtime import AgentRuntime, ReviewDecision, read_agent_trace
+from services.agents.traces import MAX_AGENT_STEPS
 from services.tracking.jobs import read_job_tracking
 from tests.integration.test_spine import PROFILE
 
@@ -204,6 +205,102 @@ class AgentToolBoundaryTests(unittest.TestCase):
         self.assertEqual(len(result["steps"]), 20)
         trace = read_agent_trace(self.store, result["run_id"])
         self.assertEqual(trace["terminal"]["state"], "LIMIT_REACHED")
+        self.assertEqual(trace["terminal"]["stop_reason"], "STEP_BUDGET_EXHAUSTED")
+
+    def test_terminal_outcomes_survive_unused_over_budget_calls(self):
+        class Value(BaseModel):
+            model_config = ConfigDict(strict=True, extra="forbid")
+            value: str
+
+        for failure, state, code in (
+                ("unknown_value", "REJECTED", "UNKNOWN_TOOL"),
+                ("failed_value", "FAILED", "TOOL_FAILED"),
+                ("cancelled_value", "CANCELLED", "CANCELLED")):
+            with self.subTest(code=code):
+                dispatched = []
+
+                def read_value(arguments, _context):
+                    dispatched.append(arguments.value)
+                    return {"value": arguments.value}
+
+                def fail_value(_arguments, _context):
+                    if state == "CANCELLED":
+                        raise AgentToolError("CANCELLED")
+                    raise RuntimeError("synthetic private failure")
+
+                registry = ToolRegistry()
+                registry.register(AgentTool("read_value", "Synthetic read", ToolClass.READ, Value, Value, read_value))
+                if state != "REJECTED":
+                    registry.register(AgentTool(failure, "Synthetic terminal result", ToolClass.READ,
+                                                Value, Value, fail_value))
+                runtime = AgentRuntime(self.store, registry, profile_id="fixture", task="resume_tailor")
+                prefix = {"name": "read_value", "arguments": {"value": "prefix"}}
+                terminal = {"name": failure, "arguments": {"value": "synthetic private argument"}}
+                tail = {"name": "read_value", "arguments": {"value": "must not run"}}
+                result = runtime.run([prefix] * (MAX_AGENT_STEPS - 1) + [terminal, tail])
+                reopened = Store(self.url)
+                try:
+                    trace = read_agent_trace(reopened, result["run_id"])
+                finally:
+                    reopened.engine.dispose()
+
+                self.assertEqual(dispatched, ["prefix"] * (MAX_AGENT_STEPS - 1))
+                self.assertEqual(result["steps"][-1]["result_code"], code)
+                self.assertEqual(trace["steps"][-1]["result_code"], code)
+                self.assertEqual((result["state"], result["stop_reason"]), (state, state))
+                self.assertEqual((trace["terminal"]["state"], trace["terminal"]["stop_reason"]),
+                                 (state, state))
+                self.assertNotIn("synthetic private", json.dumps(trace))
+
+
+    def test_escape_outcomes_stop_after_positive_control_and_preserve_trace(self):
+        class Request(BaseModel):
+            model_config = ConfigDict(strict=True, extra="forbid")
+            value: str
+        class Response(BaseModel):
+            model_config = ConfigDict(strict=True, extra="forbid")
+            value: str
+        for outcome in (
+            "AUTH_REQUIRED", "NOT_AVAILABLE", "SOURCE_CHANGED", "REVIEW_REQUIRED", "CANCELLED",
+        ):
+            with self.subTest(outcome=outcome):
+                dispatched = []
+
+                def read_value(arguments, _context):
+                    dispatched.append(arguments.value)
+                    if arguments.value == "terminal":
+                        raise AgentToolError(outcome)
+                    return {"value": arguments.value}
+
+                registry = ToolRegistry()
+                registry.register(AgentTool("read_value", "Read value", ToolClass.READ,
+                                            Request, Response, read_value))
+                runtime = AgentRuntime(self.store, registry, profile_id="fixture",
+                                       task="resume_tailor")
+
+                sentinel = {"name": "read_value", "arguments": {"value": "sentinel"}}
+                control = runtime.run([
+                    {"name": "read_value", "arguments": {"value": "ordinary"}}, sentinel,
+                ])
+                self.assertEqual(control["state"], "COMPLETED")
+                self.assertEqual(dispatched, ["ordinary", "sentinel"])
+                dispatched.clear()
+
+                result = runtime.run([
+                    {"name": "read_value", "arguments": {"value": "terminal"}}, sentinel,
+                ])
+
+                self.assertEqual(result["state"], outcome)
+                self.assertEqual(result["stop_reason"], outcome)
+                self.assertEqual(dispatched, ["terminal"])
+                self.assertEqual(len(result["steps"]), 1)
+                self.assertEqual(result["steps"][0]["result_code"], outcome)
+                trace = read_agent_trace(self.store, result["run_id"])
+                self.assertEqual(trace["terminal"]["state"], outcome)
+                self.assertEqual(trace["terminal"]["stop_reason"], outcome)
+                self.assertEqual(len(trace["steps"]), 1)
+                self.assertEqual(trace["steps"][0]["result_code"], outcome)
+
 
     def test_wall_clock_budget_stops_before_next_tool_and_persists_consumption(self):
         from services.agents import runtime as runtime_module

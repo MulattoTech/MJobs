@@ -334,6 +334,73 @@ async function changeProfileScope(profileId: string) {
 }
 
 describe('AI task settings readback ownership', () => {
+
+  it.each(['empty selection', 'another profile'])(
+    'keeps the failed settings read visible after later search hydration from %s',
+    async (startingScope) => {
+      const searches = pending<Response>();
+      activeFetch = vi.fn<typeof fetch>(async (input) => {
+        const url = new URL(String(input), 'http://localhost');
+        if (url.pathname === '/search-profiles' && url.searchParams.get('profile_id') === 'profile-a')
+          return searches.promise;
+        if (url.pathname === '/profiles/profile-a/ai-task-settings')
+          return Response.json(
+            { detail: { code: 'SYNTHETIC_SETTINGS_UNAVAILABLE' } },
+            { status: 503 },
+          );
+        if (url.pathname.endsWith('/ai-task-settings')) return Response.json(aiTasks('other-profile-model'));
+        return readResponse(input);
+      });
+      if (startingScope === 'another profile') localStorage.setItem('mjobs-profile', 'profile-b');
+      await render(entrypoint.element!.props.children);
+      await changeProfileScope('profile-a');
+      await click(
+        getByRole(getByRole(container, 'navigation', { name: 'Main navigation' }), 'button', {
+          name: 'Settings',
+        }),
+      );
+      expect(container.textContent).toContain('Request rejected (503)');
+      expect(aiSave().disabled).toBe(true);
+      expect(scoringModel().disabled).toBe(true);
+      await act(async () => searches.resolve(Response.json({ search_profiles: [] })));
+      expect(container.textContent).toContain('Request rejected (503)');
+      expect(aiSave().disabled).toBe(true);
+      expect(scoringModel().disabled).toBe(true);
+      await click(aiSave());
+      expect(vi.mocked(activeFetch).mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+    },
+  );
+
+  it.each([false, true])(
+    'ignores a late failed settings read after profile changes, including return to the same profile=%s',
+    async (returnToSame) => {
+      const obsolete = pending<Response>();
+      let firstReads = 0;
+      activeFetch = vi.fn<typeof fetch>(async (input) => {
+        const path = new URL(String(input), 'http://localhost').pathname;
+        if (path === '/profiles/profile-a/ai-task-settings') {
+          firstReads += 1;
+          return firstReads === 1 ? obsolete.promise : Response.json(aiTasks('fresh-profile-model'));
+        }
+        if (path.endsWith('/ai-task-settings')) return Response.json(aiTasks('second-profile-model'));
+        return readResponse(input);
+      });
+      await mountAISettings();
+      expect(aiSave().disabled).toBe(true);
+      await changeProfileScope('profile-b');
+      if (returnToSame) await changeProfileScope('profile-a');
+      const model = returnToSame ? 'fresh-profile-model' : 'second-profile-model';
+      expect(scoringModel().value).toBe(model);
+      expect(aiSave().disabled).toBe(false);
+      await act(async () => obsolete.resolve(Response.json(
+        { detail: 'Synthetic obsolete settings failure' }, { status: 503 },
+      )));
+      expect(container.textContent).not.toContain('Synthetic obsolete settings failure');
+      expect(scoringModel().value).toBe(model);
+      expect(aiSave().disabled).toBe(false);
+      expect(vi.mocked(activeFetch).mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+    },
+  );
   it('does not enable a save of default values after the active profile settings read fails', async () => {
     activeFetch = vi.fn<typeof fetch>(async (input) =>
       String(input).endsWith('/ai-task-settings')

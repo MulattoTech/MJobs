@@ -279,6 +279,108 @@ def test_opencode_model_totals_use_observed_provider_without_cross_provider_mixi
     assert result["model_24h"]["session_count"] == expected[3]
 
 
+@pytest.mark.parametrize("reverse_insert", [False, True])
+@pytest.mark.parametrize("provider,model", [
+    (None, "model-b"), ("provider-b", None), (None, None),
+    ("", "model-b"), ("provider-b", ""), ("provider-b", "model-b"),
+])
+def test_opencode_latest_identity_is_one_observation_in_timestamp_order(
+        tmp_path, reverse_insert, provider, model):
+    db = tmp_path / ".local/share/opencode/opencode.db"
+    db.parent.mkdir(parents=True)
+    now = int(time.time() * 1000)
+    with sqlite3.connect(db) as con:
+        con.executescript("""
+            CREATE TABLE session (id TEXT, title TEXT, time_created INT, time_updated INT, directory TEXT);
+            CREATE TABLE message (session_id TEXT, time_created INT, data TEXT);
+            CREATE TABLE part (session_id TEXT, data TEXT);
+        """)
+        for sid, directory, updated in (
+            ("current", tmp_path.as_posix(), now),
+            ("history", (tmp_path / "other").as_posix(), now - 100),
+            ("old", (tmp_path / "older").as_posix(), now - 100_000_000),
+        ):
+            con.execute("INSERT INTO session VALUES (?, ?, ?, ?, ?)",
+                        (sid, "synthetic", updated - 2000, updated, directory))
+
+        def add(sid, observed_provider, observed_model, tokens, created, role="assistant"):
+            payload = {"role": role, "tokens": {"input": tokens, "output": 1},
+                       "time": {"created": created, "completed": created + 1}}
+            if observed_provider is not None:
+                payload["providerID"] = observed_provider
+            if observed_model is not None:
+                payload["modelID"] = observed_model
+            con.execute("INSERT INTO message VALUES (?, ?, ?)",
+                        (sid, created, json.dumps(payload)))
+
+        observations = [
+            ("current", "provider-a", "model-a", 10, now - 20),
+            ("current", provider, model, 20, now - 10),
+        ]
+        for observation in reversed(observations) if reverse_insert else observations:
+            add(*observation)
+        # Each possible mixed/stale pair has unrelated history, so an incorrect
+        # identity cannot accidentally pass with a zero model total.
+        for historical_provider, historical_model, tokens in (
+            ("provider-b", "model-b", 100), ("provider-a", "model-b", 200),
+            ("provider-b", "model-a", 300), ("provider-a", "model-a", 400),
+        ):
+            add("history", historical_provider, historical_model, tokens, now - 100)
+        add("old", "provider-b", "model-b", 30, now - 100_000_000)
+        add("current", "unrelated", "user-model", 900, now, role="user")
+
+    with patch("tools.agent_dashboard.observability.Path.home", return_value=tmp_path):
+        result = opencode_usage_snapshot(tmp_path)
+
+    assert result["available"] is True
+    current = result["current_session"]
+    assert (current["provider_id"], current["model_id"]) == (provider or None, model or None)
+    assert current["input_tokens"] == result["worktree"]["input_tokens"] == 30
+    complete = bool(provider and model)
+    assert result["model_all_time"]["input_tokens"] == (150 if complete else 0)
+    assert result["model_24h"]["input_tokens"] == (120 if complete else 0)
+    assert result["model_all_time"]["session_count"] == (3 if complete else 0)
+    assert result["model_24h"]["session_count"] == (2 if complete else 0)
+
+
+@pytest.mark.parametrize("reverse_insert", [False, True])
+@pytest.mark.parametrize("conflicting", [False, True])
+def test_opencode_tied_observation_identity_is_conservative_and_order_independent(
+        tmp_path, reverse_insert, conflicting):
+    db = tmp_path / ".local/share/opencode/opencode.db"
+    db.parent.mkdir(parents=True)
+    now = int(time.time() * 1000)
+    first = ("provider-a", "model-a")
+    second = ("provider-b", "model-b") if conflicting else first
+    with sqlite3.connect(db) as con:
+        con.executescript("""
+            CREATE TABLE session (id TEXT, title TEXT, time_created INT, time_updated INT, directory TEXT);
+            CREATE TABLE message (session_id TEXT, time_created INT, data TEXT);
+            CREATE TABLE part (session_id TEXT, data TEXT);
+        """)
+        con.execute("INSERT INTO session VALUES (?, ?, ?, ?, ?)",
+                    ("current", "synthetic", now - 2000, now, tmp_path.as_posix()))
+        rows = [("current", *first, 10), ("current", *second, 20)]
+        for sid, provider, model, tokens in reversed(rows) if reverse_insert else rows:
+            con.execute("INSERT INTO message VALUES (?, ?, ?)", (sid, now - 10,
+                        json.dumps({"role": "assistant", "providerID": provider,
+                                    "modelID": model, "tokens": {"input": tokens}})))
+        con.execute("INSERT INTO message VALUES (?, ?, ?)", ("history", now - 100,
+                    json.dumps({"role": "assistant", "providerID": first[0],
+                                "modelID": first[1], "tokens": {"input": 100}})))
+
+    with patch("tools.agent_dashboard.observability.Path.home", return_value=tmp_path):
+        result = opencode_usage_snapshot(tmp_path)
+
+    assert result["available"] is True
+    current = result["current_session"]
+    assert (current["provider_id"], current["model_id"]) == ((None, None) if conflicting else first)
+    assert current["input_tokens"] == result["worktree"]["input_tokens"] == 30
+    for period in ("model_all_time", "model_24h"):
+        assert result[period]["input_tokens"] == (0 if conflicting else 130)
+        assert result[period]["session_count"] == (0 if conflicting else 2)
+
+
 def test_opencode_database_diagnostics_are_safe_and_recover(tmp_path):
     subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
     db = tmp_path / ".local/share/opencode/opencode.db"

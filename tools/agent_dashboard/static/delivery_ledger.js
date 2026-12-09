@@ -74,7 +74,7 @@
   function showHighlights(data) {
     const entries = data.events || [];
     const panel = $("#ledgerHighlights");
-    panel.innerHTML = '<div class="ledger-highlight-head"><strong>Latest recorded requirement PASS transitions</strong>' +
+    window.MJobsMissionView.render(panel, '<div class="ledger-highlight-head"><strong>Latest recorded requirement PASS transitions</strong>' +
       '<small>Changes recorded in Git main or captured locally—not automatically attributed to an AI agent</small></div>' +
       (entries.length ? entries.map(entry => {
         const url = allowedUrl(entry.url);
@@ -85,7 +85,7 @@
         return '<div class="ledger-highlight">' + title +
           '<span>' + html(entry.before) + " → " + html(entry.after) +
           " · " + html(when(entry.at)) + "</span></div>";
-      }).join("") : '<p>No verified PASS transition is present in the available historical sources.</p>');
+      }).join("") : '<p>No verified PASS transition is present in the available historical sources.</p>'));
   }
   function showCoverage(data) {
     const c = data.coverage || {}, git = c.git || {}, matrix = c.matrix || {},
@@ -102,14 +102,14 @@
       ["Original matrix revisions", matrix.original?.revisions_examined],
       ["Reference matrix revisions", matrix.reference?.revisions_examined],
     ];
-    $("#ledgerSummary").innerHTML = [
+    window.MJobsMissionView.render($("#ledgerSummary"), [
       ["Recorded events", number(data.total_recorded)],
       ["Known Git commits", number(git.unique_commits)],
       ["GitHub PRs", pull.available ? number(pull.records) : "Unavailable"],
       ["Original matrix revisions", number(matrix.original?.revisions_examined)],
     ].map(([label,value]) => '<div><small>' + html(label) + '</small><strong>' +
-          html(value) + "</strong></div>").join("");
-    $("#ledgerCoverage").innerHTML = '<details><summary>Source coverage, branch heads and limitations</summary>' +
+          html(value) + "</strong></div>").join(""));
+    window.MJobsMissionView.render($("#ledgerCoverage"), '<details><summary>Source coverage, branch heads and limitations</summary>' +
       '<div class="ledger-coverage-grid">' + parts.map(([label,value]) =>
         '<div><strong>' + html(label) + "</strong>: " +
         html(value === undefined ? "Unavailable" : value) + "</div>").join("") + "</div>" +
@@ -122,16 +122,16 @@
       "</div>" +
       '<div><strong>Known published branch HEADs:</strong> ' +
       ((branches.heads || []).map(item => html(item.name) + " (" + html((item.sha || "").slice(0, 8)) + ")").join(", ") || "Unavailable") +
-      "</div></details>";
+      "</div></details>");
     const workspaces = data.workspaces || [];
     $("#ledgerWorkspaceSummary").textContent =
       "All locally registered and retained workspaces (" + number(workspaces.length) + ")";
-    $("#ledgerWorkspaces").innerHTML = workspaces.map(item =>
+    window.MJobsMissionView.render($("#ledgerWorkspaces"), workspaces.map(item =>
       '<div class="ledger-workspace"><code>' + html(item.workspace) +
       "</code> · " + html(item.branch || item.kind || "") +
       " · " + html(item.state || "not inspected") +
       (item.changed_count ? " · " + number(item.changed_count) + " changed files" : "") + "</div>"
-    ).join("");
+    ).join(""));
     $("#ledgerCaveat").textContent = data.note || "Historical sources were not verified.";
   }
   async function load({reset=false,refresh=false} = {}) {
@@ -144,10 +144,9 @@
     $("#ledgerOlder").disabled = true;
     status("Reading historical sources...");
     try {
-      if(reset) { offset = 0; visible = 0; sourceTimestamp = null; }
-      const result = await get(urlFor(selectedKind, offset, pageSize, selectedSearch, refresh));
+      const result = await get(urlFor(selectedKind, reset ? 0 : offset, pageSize, selectedSearch, refresh));
       if(self !== generation) return;
-      if(sourceTimestamp && sourceTimestamp !== result.observed_at && offset) {
+      if(!reset && sourceTimestamp && sourceTimestamp !== result.observed_at && offset) {
         status("Sources changed. Refresh to restart from latest record.");
         return;
       }
@@ -155,8 +154,13 @@
       showCoverage(result);
       const newRows = (result.events || []).map(showEvent).join("");
       const feed = $("#ledgerFeed");
-      if(reset) feed.innerHTML = newRows || '<div class="history-empty">No matching events in recorded sources.</div>';
-      else feed.insertAdjacentHTML("beforeend", newRows);
+      if(reset) {
+        const markup = newRows || '<div class="history-empty">No matching events in recorded sources.</div>';
+        if(visible > pageSize) window.MJobsMissionView.replace(feed, markup);
+        else window.MJobsMissionView.render(feed, markup);
+        offset = 0;
+        visible = 0;
+      } else feed.insertAdjacentHTML("beforeend", newRows);
       visible += result.events.length;
       offset += result.events.length;
       $("#ledgerPaging").textContent = number(visible) + " of " +
@@ -168,13 +172,15 @@
           const passes = await get(urlFor("pass", 0, 8));
           if(self === generation) showHighlights(passes);
         } catch (_) {
-          $("#ledgerHighlights").textContent = "PASS transitions unavailable from these sources.";
+          const panel=$("#ledgerHighlights");
+          if (!panel.querySelector(".ledger-highlight-head")) panel.textContent = "PASS transitions unavailable from these sources.";
         }
       }
     } catch (error) {
       status("Activity history unavailable");
       $("#ledgerPaging").textContent = error.message;
-      if(reset) $("#ledgerFeed").textContent = "Recorded history could not be retrieved.";
+      const feed=$("#ledgerFeed");
+      if(reset && !feed.querySelector(".ledger-record")) feed.textContent = "Recorded history could not be retrieved.";
     } finally {
       pending = false;
       if (queued) {
@@ -243,8 +249,8 @@
     }
   });
   document.addEventListener("visibilitychange", () => {
-    if(!document.hidden) void load({reset:true});
+    if(!document.hidden && visible <= pageSize) void load({reset:true});
   });
   void load({reset:true});
-  setInterval(() => { if(!document.hidden && !pending) void load({reset:true}); }, 120000);
+  setInterval(() => { if(!document.hidden && !pending && visible <= pageSize) void load({reset:true}); }, 120000);
 })();

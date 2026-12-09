@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from contextlib import asynccontextmanager, suppress
 import json
+import sqlite3
 from pathlib import Path
 from typing import Any, Literal
 
@@ -19,9 +21,13 @@ from .observability import windows_process_snapshot, read_codex_rate_limits
 from .mission_control import MissionControl, LaunchRequest
 from .work_history import WorkHistory
 from .progress_history import ProgressHistory
+from .acceptance_history import AcceptanceHistory
+from .acceptance_timeline import AcceptanceTimeline
 from .campaign_progress import campaign_progress
 from .delivery_ledger import DeliveryLedger
 from .development_activity import read_development_activity
+from .orchestrator_profile import read_orchestrator_profile
+from .published_acceptance import PublishedAcceptance, REFRESH_SECONDS, published_origin
 from tools.feature_studio.control import StudioStore, inventory as studio_inventory, probe as studio_probe, probe_remote as studio_probe_remote, plan as studio_plan
 from tools.feature_studio.validate import validate_spec
 
@@ -45,16 +51,45 @@ class StudioDraftRequest(BaseModel):
 
 
 def create_app(root: Path | None = None, *, mission_instance: bool = False,
-               progress_history_db: Path | None = None) -> FastAPI:
+               progress_history_db: Path | None = None,
+               acceptance_history_db: Path | None = None,
+               monitor_only: bool = False,
+               monitor_session_root: Path | None = None) -> FastAPI:
     repo = (root or Path.cwd()).resolve()
+    if monitor_only:
+        from .monitor_server import create_monitor_app
+        return create_monitor_app(repo, session_root=monitor_session_root)
     supervisor = AgentSupervisor(repo, mission_instance=mission_instance)
     static_dir = Path(__file__).parent / "static"
+    mission = MissionControl(supervisor)
+    progress_history = ProgressHistory(repo, db_path=progress_history_db)
+    origin = published_origin(repo) if mission_instance else None
+    published = PublishedAcceptance(mission, progress_history, origin) if origin else None
+
+    async def refresh_published(tracker: PublishedAcceptance):
+        while True:
+            await asyncio.to_thread(tracker.refresh)
+            await asyncio.sleep(REFRESH_SECONDS)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        if published is None:
+            yield
+            return
+        task = asyncio.create_task(refresh_published(published))
+        try:
+            yield
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
 
     app = FastAPI(
         title="MJobs Agent Control",
         description="Loopback-only supervisor for MJobs parallel implementation lanes.",
         docs_url=None,
         redoc_url=None,
+        lifespan=lifespan,
     )
     app.add_middleware(
         TrustedHostMiddleware,
@@ -69,12 +104,12 @@ def create_app(root: Path | None = None, *, mission_instance: bool = False,
 
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
     app.state.supervisor = supervisor
-    mission = MissionControl(supervisor)
     app.state.mission_control = mission
     history = WorkHistory(repo)
     app.state.work_history = history
-    progress_history = ProgressHistory(repo, db_path=progress_history_db)
     app.state.progress_history = progress_history
+    acceptance_timeline = AcceptanceTimeline(progress_history, AcceptanceHistory(repo, acceptance_history_db))
+    app.state.acceptance_timeline = acceptance_timeline
     delivery_ledger = DeliveryLedger(repo, progress_history)
     app.state.delivery_ledger = delivery_ledger
 
@@ -165,19 +200,55 @@ def create_app(root: Path | None = None, *, mission_instance: bool = False,
         """Show GitHub delivery without changing canonical acceptance or local sessions."""
         return read_development_activity()
 
+    @app.get("/api/orchestrator-profile")
+    def orchestrator_profile_status():
+        if not mission_instance:
+            return {"state": "not_linked"}
+        return supervisor._cached_telemetry("orchestrator_profile", 8.0, read_orchestrator_profile)
+
+    def with_comparison_identity(response):
+        receipt = response.get("history_capture") or {}
+        snapshot_id = receipt.get("snapshot_id")
+        if response.get("available") and snapshot_id:
+            try:
+                point = acceptance_timeline.canonical(snapshot_id)
+                if all(response[kind][key] == point[kind][key]
+                       for kind in ("original", "reference") for key in ("pass", "partial", "not_run", "total")):
+                    return {**response, "acceptance_capture_id": point["id"],
+                            "reference_statuses": point["reference_statuses"],
+                            "reference_titles": point["reference_titles"]}
+            except (KeyError, ValueError, TypeError, OSError, sqlite3.Error):
+                pass
+        return response
+
     @app.get("/api/progress")
     def release_progress():
+        if published:
+            view = published.view
+            message = ("Waiting for validated published acceptance evidence." if view.status == "checking"
+                       else "Published acceptance evidence could not be validated. The service will retry.")
+            progress = view.evidence.progress if view.evidence else {
+                "available": False, "error": message,
+            }
+            return with_comparison_identity({**progress, "publication": view.payload(), "history_capture": view.history_capture})
         response = mission.progress()
         if response.get("available"):
             try:
                 response["history_capture"] = progress_history.observe()
             except (ValueError, OSError, KeyError):
                 response["history_capture"] = {"created": False, "error": "history capture unavailable"}
-        return response
+        return with_comparison_identity(response)
 
     @app.get("/api/progress/campaigns")
     def campaign_progress_endpoint():
         """Read recorded campaign evidence without changing acceptance."""
+        if published:
+            view = published.view
+            campaign = view.evidence.campaigns if view.evidence else {
+                "schema_version": 1, "available": False, "campaigns": [],
+                "error": "Waiting for validated published campaign evidence.",
+            }
+            return {**campaign, "publication": view.payload()}
         return campaign_progress(repo)
 
     @app.get("/api/progress/history")
@@ -201,10 +272,55 @@ def create_app(root: Path | None = None, *, mission_instance: bool = False,
     @app.post("/api/progress/history/capture")
     def progress_capture(request: Request):
         mission.require_token(request, mission.token)
+        view = published.view if published else None
+        if view and (view.status != "current" or view.evidence is None):
+            raise HTTPException(503, "No current published acceptance evidence to capture")
         try:
-            return progress_history.observe(force=True, reason="manual")
+            return published.capture(force=True) if published else progress_history.observe(force=True, reason="manual")
         except (ValueError, OSError, KeyError):
             raise HTTPException(503, "Progress capture unavailable; acceptance evidence was not changed") from None
+
+    @app.get("/api/progress/timeline")
+    def acceptance_history_timeline(limit: int = Query(default=200, ge=1, le=500)):
+        try:
+            return acceptance_timeline.list(limit)
+        except (OSError, ValueError, KeyError, sqlite3.Error):
+            raise HTTPException(503, "Historical baseline archive unavailable; current acceptance is unchanged") from None
+
+    @app.get("/api/progress/timeline/{capture_id}")
+    def acceptance_history_point(capture_id: int):
+        try:
+            value = acceptance_timeline.get(capture_id)
+        except ValueError:
+            raise HTTPException(422, "Invalid capture ID") from None
+        except (OSError, sqlite3.Error):
+            raise HTTPException(503, "Historical baseline archive unavailable") from None
+        if value is None:
+            raise HTTPException(404, "Historical checkpoint not found")
+        return value
+
+    @app.get("/api/progress/compare")
+    def acceptance_history_comparison(baseline_id: int = Query(ge=1), current_id: int | None = Query(default=None, ge=1)):
+        if current_id is None:
+            current_id = release_progress().get("acceptance_capture_id")
+            if current_id is None:
+                raise HTTPException(503, "Current canonical capture unavailable")
+        try:
+            return acceptance_timeline.compare(baseline_id, current_id)
+        except ValueError:
+            raise HTTPException(422, "Current comparison requires a canonical capture") from None
+        except KeyError:
+            raise HTTPException(404, "Historical checkpoint not found") from None
+        except (OSError, sqlite3.Error):
+            raise HTTPException(503, "Historical comparison unavailable") from None
+
+    @app.post("/api/progress/checkpoint")
+    def acceptance_history_checkpoint(request: Request):
+        # Reuse the current token, origin, source validation and publication gates.
+        receipt = progress_capture(request)
+        point = acceptance_timeline.canonical(receipt["snapshot_id"])
+        return {"id": point["id"], "observed_at": point["observed_at"],
+                "capture_kind": "manual", "provenance": point["provenance"], "recorded": True}
 
     @app.get("/api/delivery-ledger")
     def delivery_activity(
@@ -462,10 +578,11 @@ def main() -> int:
     parser.add_argument("--port", default=18704, type=int)
     parser.add_argument("--no-open", action="store_true")
     parser.add_argument("--mission-control", action="store_true", help="use isolated Mission Control settings and runtime")
+    parser.add_argument("--monitor-only", action="store_true", help="observe this checkout without creating any supervisor, history database or process controls")
     args = parser.parse_args()
     if args.host not in {"127.0.0.1", "localhost"}:
         parser.error("Agent dashboard is loopback-only; use 127.0.0.1 or localhost")
-    app = create_app(Path(args.root), mission_instance=args.mission_control)
+    app = create_app(Path(args.root), mission_instance=args.mission_control, monitor_only=args.monitor_only)
     if not args.no_open:
         import webbrowser
         webbrowser.open(f"http://127.0.0.1:{args.port}/")

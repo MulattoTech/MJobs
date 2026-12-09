@@ -1255,7 +1255,9 @@ def test_step36_accepts_exact_ui_producer_document_pair():
 
 @pytest.mark.parametrize("change", ["application", "profile", "job", "missing-document", "duplicate-document", "swapped-kind",
     "different-document", "receipt-extra", "zero-version", "bool-version", "invalid-profile-version", "wrong-stage",
-    "unbound-operation", "no-row-pair", "wrong-row-order", "unread-document"])
+    "unbound-operation", "no-row-pair", "wrong-row-order", "unread-document",
+    "missing-receipt", "empty-receipt", "non-digest-profile-version", "uppercase-profile-version",
+    "short-profile-version", "nonhex-profile-version", "non-string-profile-version"])
 def test_step36_rejects_unbound_or_tampered_prepared_pair(change):
     artifact = application_receipt_artifact(36)
     pair = artifact["prepared_document_pair"]
@@ -1272,6 +1274,13 @@ def test_step36_rejects_unbound_or_tampered_prepared_pair(change):
     if change == "zero-version": pair["document_version"] = 0
     if change == "bool-version": pair["document_version"] = True
     if change == "invalid-profile-version": pair["profile_version"] = " "
+    if change == "missing-receipt": artifact.pop("prepared_document_pair")
+    if change == "empty-receipt": pair.clear()
+    if change == "non-digest-profile-version": pair["profile_version"] = "not-a-digest"
+    if change == "uppercase-profile-version": pair["profile_version"] = "C" * 64
+    if change == "short-profile-version": pair["profile_version"] = "c" * 63
+    if change == "nonhex-profile-version": pair["profile_version"] = "g" * 64
+    if change == "non-string-profile-version": pair["profile_version"] = 7
     if change == "wrong-stage": artifact["stage_lineage"][0]["operation_kind"] = "APPLY_MOCK"
     if change == "unbound-operation": artifact["stage_lineage"][0]["operation_id"] = "not-a-sha"
     if change == "no-row-pair": continuity.pop("document_ids")
@@ -2811,4 +2820,24 @@ def test_step36_prepared_pair_requires_hashed_profile_version(version):
     artifact["prepared_document_pair"]["profile_version"] = version
 
     with pytest.raises(ValueError, match="Criterion 36"):
+        application_receipt_rows(artifact)
+
+
+@pytest.mark.parametrize("change", ["missing-receipt", "empty-receipt", "non-digest-profile-version", "uppercase-profile-version", "short-profile-version", "nonhex-profile-version", "non-string-profile-version"])
+def test_step36_rejects_missing_or_malformed_historical_receipt(change):
+    artifact = application_receipt_artifact(36)
+    if change == "missing-receipt":
+        artifact.pop("prepared_document_pair")
+    elif change == "empty-receipt":
+        artifact["prepared_document_pair"].clear()
+    else:
+        invalid_versions = {
+            "non-digest-profile-version": "not-a-digest",
+            "uppercase-profile-version": "C" * 64,
+            "short-profile-version": "c" * 63,
+            "nonhex-profile-version": "g" * 64,
+            "non-string-profile-version": 7,
+        }
+        artifact["prepared_document_pair"]["profile_version"] = invalid_versions[change]
+    with pytest.raises(ValueError, match="Criterion 36|continuity"):
         application_receipt_rows(artifact)

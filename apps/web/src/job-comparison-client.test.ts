@@ -109,12 +109,13 @@ describe('job comparison client', () => {
   });
 
   it.each([
-    null, [], true,
+    null, [], true, 'false',
     { include_dismissed: 'true' },
     { include_blacklisted: 1 },
     { include_dismissed: {} },
     { unrelated: true },
     { job_ids: ['foreign-job-1', 'foreign-job-2'] },
+    { include_dismissed: true, include_blacklisted: false, job_ids: ['foreign-job'] },
   ])('rejects invalid visibility before fetching: %j', async visibility => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(responseBody));
     const client = createJobComparisonClient(fetchImpl);

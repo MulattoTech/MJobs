@@ -184,6 +184,15 @@ def _scoreboard(value: Any, steps: list[dict[str, Any]]) -> dict[str, int]:
     return expected
 
 
+def _scoreboard_percentages(score: dict[str, int]) -> dict[str, float]:
+    """Return each status share of all validated steps."""
+    total = score["total"]
+    return {
+        key: round(100 * score[key] / total, 1) if total else 0.0
+        for key in SCORE_KEYS
+    }
+
+
 def _load_handoff(path: Path) -> dict[str, Any] | None:
     try:
         handoff, _ = _json_file(path, MAX_HANDOFF_BYTES)
@@ -217,10 +226,15 @@ def _configured_source(app_root: Path, configured_root: str | None) -> tuple[Pat
 
 
 def campaign_progress(repo: Path, *, configured_root: str | None = None,
+                      published_revision: str | None = None,
                       observed_at: datetime | None = None) -> dict[str, Any]:
     """Return one campaign checkpoint; never mutates the ledger or its history."""
     app_root = Path(repo).resolve()
-    source_root, configured, config_error = _configured_source(app_root, configured_root)
+    if published_revision is not None and not re.fullmatch(r"[0-9a-f]{40}", published_revision):
+        raise ValueError("Invalid published evidence revision")
+    source_root, configured, config_error = (
+        (app_root, False, None) if published_revision else _configured_source(app_root, configured_root)
+    )
     checkpoint = source_root / "planning" / "acceptance" / f"{REQUIREMENT_ID}.json"
     now = (observed_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
     result: dict[str, Any] = {
@@ -307,8 +321,11 @@ def campaign_progress(repo: Path, *, configured_root: str | None = None,
             phase["steps"].sort(key=lambda row: row["number"])
         phases.sort(key=lambda phase: phase["id"])
         score = _scoreboard(ledger.get("scoreboard"), steps)
+        percentages = _scoreboard_percentages(score)
         updated = _iso(ledger.get("updated_at_utc"))
         ledger_revision = ledger.get("source_revision")
+        evidence_revision = (ledger_revision if isinstance(ledger_revision, str)
+                             and re.fullmatch(r"[0-9a-f]{7,64}", ledger_revision) else None)
         handoff_path = source_root / "planning" / "agent_handoffs" / f"{REQUIREMENT_ID}.json"
         handoff = _load_handoff(handoff_path) if handoff_path.is_file() else None
         handoff_revision = None
@@ -323,7 +340,7 @@ def campaign_progress(repo: Path, *, configured_root: str | None = None,
             if isinstance(candidate_hash, str) and re.fullmatch(r"[0-9a-f]{64}", candidate_hash):
                 handoff_ledger_hash = candidate_hash
                 ledger_hash_match = candidate_hash == hashlib.sha256(raw).hexdigest()
-        source_revision = _git_revision(source_root)
+        source_revision = published_revision or _git_revision(source_root)
         blockers_raw = ledger.get("blockers", [])
         if not isinstance(blockers_raw, list) or len(blockers_raw) > 40:
             raise CampaignDataError("invalid blockers")
@@ -354,10 +371,12 @@ def campaign_progress(repo: Path, *, configured_root: str | None = None,
             "issue_url": ISSUE_URL,
             "updated_at_utc": updated,
             "source_revision": source_revision,
-            "source_kind": "working_checkpoint" if configured else "checkout",
+            "evidence_revision": evidence_revision,
+            "source_kind": "published_main" if published_revision else ("working_checkpoint" if configured else "checkout"),
             "ledger_sha256": hashlib.sha256(raw).hexdigest(),
             "acceptance_claim_scope": ACCEPTANCE_CLAIM_SCOPE,
             "scoreboard": score,
+            "scoreboard_percentages": percentages,
             "phases": phases,
             "blockers": blockers,
             "next_action": next_action or "No next action recorded.",

@@ -11,6 +11,7 @@ from sqlalchemy import event, select
 
 from apps.api.job_comparison import create_job_comparison_router
 from packages.persistence import models as m
+from packages.persistence import resume_outcomes  # noqa: F401 - register snapshot tables before fixture migration
 from packages.persistence.store import Store
 from services.matching.job_comparison import compare_scored_jobs
 from tests.integration.test_spine import PROFILE
@@ -121,6 +122,18 @@ class JobComparisonApiTests(unittest.TestCase):
                         self.assertEqual(jobs(**scope, **{flag: False}), excluded)
                         self.assertEqual(jobs(**scope, **{other_flag: True}), expected)
                         self.assertEqual(jobs(**scope, override_saved_job_filters=True), expected)
+                        before_comparison = self._snapshot()
+                        temporary = client.post(self._url(), json={
+                            "job_ids": ids, flag: True, other_flag: False,
+                        })
+                        self.assertEqual(temporary.status_code, 200, temporary.text)
+                        self.assertEqual(temporary.json()["job_ids"], ids)
+                        disabled = client.post(self._url(), json={
+                            "job_ids": ids, flag: False, other_flag: True,
+                        })
+                        self.assertEqual(disabled.status_code, 409, disabled.text)
+                        self.assertEqual(disabled.json()["detail"]["code"], "JOB_COMPARISON_SCOPE_MISMATCH")
+                        self.assertEqual(self._snapshot(), before_comparison)
                         compared = client.post(self._url(), json={"job_ids": expected})
                         self.assertEqual(compared.status_code, 200, compared.text)
                         self.assertEqual(compared.json()["job_ids"], expected)
@@ -132,6 +145,19 @@ class JobComparisonApiTests(unittest.TestCase):
                                 "job_ids": ids, flag: True,
                             })
                             self.assertEqual(temporarily_visible.status_code, 200, temporarily_visible.text)
+
+    def test_temporary_comparison_visibility_requires_actual_booleans(self):
+        before = self._snapshot()
+        for flag in ("include_dismissed", "include_blacklisted"):
+            for value in ("true", "false", 0, 1, [], {}):
+                with self.subTest(flag=flag, value=value):
+                    response = self.client.post(self._url(), json={
+                        "job_ids": ["job-one", "job-two"], flag: value,
+                    })
+                    self.assertEqual(response.status_code, 422, response.text)
+        self.assertEqual(self.service_calls, [])
+        self.assertEqual(self._snapshot(), before)
+
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix="mjobs-job-comparison-")

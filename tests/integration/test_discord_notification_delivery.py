@@ -3,6 +3,8 @@ import json
 import sqlite3
 import httpx
 import pytest
+from sqlalchemy import select
+from packages.persistence import models as m
 from services.notifications.configuration import parse_config
 from services.notifications.contract import NotificationError
 from services.notifications.journal import DeliveryJournal
@@ -12,6 +14,20 @@ from tests.integration.test_notification_delivery import Clock, add_operation, m
 from tests.unit.test_discord_provider import config_data, acknowledgement
 
 TOKEN = "synthetic_webhook_token"
+
+
+def _application_rows(store):
+    """Snapshot the same four application tables protected by the original test."""
+    with store.engine.connect() as connection:
+        return {
+            table.name: [
+                dict(row)
+                for row in connection.execute(
+                    select(table).order_by(*table.primary_key.columns)
+                ).mappings()
+            ]
+            for table in (m.operations, m.profiles, m.jobs, m.applications)
+        }
 
 
 def test_factory_run_once_ack_reopen_dedup_and_private_persistence(tmp_path):
@@ -25,9 +41,11 @@ def test_factory_run_once_ack_reopen_dedup_and_private_persistence(tmp_path):
     provider = create_provider(config, transport=httpx.MockTransport(receive), environ={"DISCORD_SYNTHETIC_TOKEN": TOKEN})
     try:
         add_operation(store, clock, params={"private": "PRIVATE_DETAILS"})
+        before = _application_rows(store)
         assert run_once(store, config, journal, provider)["outcome"] == "NOTIFICATION_SERVER_ACCEPTED"
         row = journal.status()["deliveries"][0]
         assert row["status"] == "DELIVERED" and row["message_id"] == "123456789012345678"
+        assert _application_rows(store) == before, "Notification delivery changed application state"
         clock.advance(); reopened = DeliveryJournal(config, clock=clock)
         assert run_once(store, config, reopened, provider)["attempted"] == 0
         assert len(calls) == 1

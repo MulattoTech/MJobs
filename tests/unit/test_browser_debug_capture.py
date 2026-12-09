@@ -358,6 +358,9 @@ class NativeDomCaptureTests(unittest.TestCase):
             {"parent": 0, "tag": "div"},
         ])
         self.assertEqual(dom["role_counts"], {"textbox": 1})
+        self.assertTrue(dom["text_omitted"])
+        self.assertTrue(dom["attributes_omitted"])
+        self.assertTrue(dom["control_values_omitted"])
         self.assertLessEqual(len((json.dumps(dom, indent=2) + "\n").encode()),
                              debug_capture_module.MAX_DOM_BYTES)
         self.assertNotIn("PRIVATE", json.dumps(dom))
@@ -567,6 +570,39 @@ class NativeDomCaptureTests(unittest.TestCase):
                 decode.assert_not_called()
                 self.assertEqual(page.calls, ["create", "target", "world", "send", "detach"])
                 self.assertEqual(page.pending_tasks, 0)
+
+
+
+class NativeDomPackageRecoveryTests(unittest.TestCase):
+    def test_native_dom_timeout_preserves_primary_error_in_saved_package(self):
+        primary = RuntimeError("PRIMARY_BROWSER_ERROR")
+        clock = _PhaseBudgetClock("send")
+        page = _CdpPage(_document([]), stall="send", phase_hook=clock.enter)
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.object(debug_capture_module, "DOM_TIMEOUT_MS", 50), \
+                mock.patch.object(debug_capture_module, "time",
+                                  SimpleNamespace(monotonic=clock.monotonic)):
+            capture = capture_browser_failure(
+                page, directory, attempt_id="c" * 32, step="VALIDATE",
+                configured_url=page.url, error=primary,
+            )
+            self.assertIsNotNone(capture)
+            metadata_bytes = (capture / "metadata.json").read_bytes()
+            metadata = json.loads(metadata_bytes)
+            dom = json.loads((capture / "dom.json").read_bytes())
+            self.assertEqual(dom["status"], "OMITTED_TIMEOUT")
+            self.assertEqual(metadata["dom_snapshot"]["status"], "OMITTED_TIMEOUT")
+            self.assertEqual(metadata["error"]["type"], "RuntimeError")
+            self.assertEqual(metadata["error"]["message_length"], len(str(primary).encode()))
+            self.assertRegex(metadata["error"]["message_fingerprint"], r"^[a-f0-9]{64}$")
+            self.assertEqual(metadata["attempt_id"], "c" * 32)
+            self.assertEqual(metadata["current_step"], "VALIDATE")
+            self.assertNotIn("PRIMARY_BROWSER_ERROR", metadata_bytes.decode())
+            self.assertNotIn("PRIVATE", json.dumps(dom))
+            self.assertEqual(primary.args, ("PRIMARY_BROWSER_ERROR",))
+            self.assertEqual(page.cancelled, ["send"])
+            self.assertEqual(page.pending_tasks, 0)
+            self.assertFalse((capture / "screenshot.png").exists())
 
 
 if __name__ == "__main__":

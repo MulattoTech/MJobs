@@ -940,3 +940,16 @@ def test_yubhub_diagnostic_does_not_change_the_corroborated_receipt():
     assert observed == baseline and observed_reads == baseline_reads
     assert observed is not None and 'stop_code' not in observed
     assert diagnostic == {'stop_code': 'CORROBORATED'}
+
+
+@pytest.mark.parametrize('origin', ['https://www.yubhub.co/jobs/123', 'https://api.yubhub.co/jobs/123'])
+def test_reserved_yubhub_employer_origin_keeps_stable_diagnostic(origin):
+    diagnostic = {}
+    responses = pages()
+    responses[NATIVE] = httpx.Response(
+        200, json={'id': 123, 'title': 'Engineer', 'absolute_url': origin},
+        request=httpx.Request('GET', NATIVE))
+    observed, seen = resolve(responses=responses, diagnostic=diagnostic)
+    assert observed is None
+    assert diagnostic == {'stop_code': 'EMPLOYER_ORIGIN_INVALID'}
+    assert not any(urlsplit(url).hostname == urlsplit(origin).hostname for url in seen)
