@@ -42,7 +42,7 @@ class ControlledDryRunRecoveryBrowserTests(unittest.TestCase):
                     job=self.store.job(app['job_id'],profile_id='fixture')
                     def open_panel():
                         page.goto(origin,wait_until='domcontentloaded')
-                        page.get_by_role('button',name='Applications',exact=False).click()
+                        page.get_by_role('navigation',name='Main navigation',exact=True).get_by_role('button',name='Applications',exact=False).click()
                         page.get_by_role('region',name='Application pipeline').get_by_role('button',name=job['title'],exact=False).click()
                         return page.get_by_role('region',name='Controlled ATS preparation',exact=True)
                     panel=open_panel()

@@ -77,16 +77,29 @@ class ResumeWorkspaceConnectedFlowTests(unittest.TestCase):
                     workspace = page.get_by_role("region", name="Resume workspace", exact=True)
                     expect(workspace).to_be_visible()
                     expect(workspace.get_by_label("Resume template", exact=True).locator("option")).to_have_count(3)
-                    workspace.get_by_role("button", name="Preview this resume", exact=True).click()
+
+                    def preview_draft(editor):
+                        path = f"/profiles/{profile['id']}/jobs/{job['id']}/resume-workspace/preview"
+                        with page.expect_response(lambda response:
+                                response.request.method == "POST" and urlsplit(response.url).path == path) as reply:
+                            editor.get_by_role("button", name="Preview this resume", exact=True).click()
+                        response = reply.value
+                        self.assertEqual(response.status, 200, response.text())
+                        coverage = editor.get_by_role("region", name="Keyword coverage analysis", exact=True)
+                        expect(coverage).to_be_visible()
+                        expect(coverage).to_contain_text("Linux: SUPPORTED · approved fact approved-linux")
+                        expect(coverage).to_contain_text("Kubernetes: UNKNOWN")
+                        expect(coverage).not_to_contain_text("Kubernetes: SUPPORTED")
+                        preview_text = editor.locator("pre").first
+                        expect(preview_text).to_contain_text("Maintained approved production systems.")
+                        expect(preview_text).to_contain_text("Linux administration.")
+                        expect(preview_text).not_to_contain_text("Kubernetes")
+                        expect(editor.get_by_label("I reviewed this resume workspace preview", exact=True)).not_to_be_checked()
+                        expect(editor.get_by_role("button", name="Save reviewed version", exact=True)).to_be_disabled()
+                        return response.request.post_data_json, response.json()
+
+                    first_request, first_preview = preview_draft(workspace)
                     preview_text = workspace.locator("pre").first
-                    expect(preview_text).to_contain_text("Maintained approved production systems.")
-                    coverage = workspace.get_by_role("region", name="Keyword coverage analysis", exact=True)
-                    expect(coverage).to_be_visible()
-                    expect(coverage).to_contain_text("Linux: SUPPORTED · approved fact approved-linux")
-                    expect(coverage).to_contain_text("Kubernetes: UNKNOWN")
-                    expect(coverage).not_to_contain_text("Kubernetes: SUPPORTED")
-                    expect(preview_text).to_contain_text("Linux administration.")
-                    expect(preview_text).not_to_contain_text("Kubernetes")
                     self.assertEqual(store.count("resume_workspace_revisions"), 0)
                     self.assertEqual(store.count("documents"), 0)
                     self.assertEqual(store.count("applications"), 0)
@@ -117,6 +130,13 @@ class ResumeWorkspaceConnectedFlowTests(unittest.TestCase):
                     page.locator(".job-card").filter(has_text=job["title"]).first.click()
                     workspace = page.get_by_role("region", name="Resume workspace", exact=True)
                     expect(workspace.get_by_text("Version 1", exact=False)).to_be_visible()
+                    # Recompute the unchanged default draft without restoring an earlier approval.
+                    expect(workspace.get_by_role("button", name="Save reviewed version", exact=True)).to_be_disabled()
+                    second_request, second_preview = preview_draft(workspace)
+                    self.assertEqual(second_request, first_request)
+                    for key in ("keyword_alignment", "source_refs", "rendered_text", "preview_fingerprint"):
+                        self.assertEqual(second_preview[key], first_preview[key], key)
+                    self.assertEqual(store.count("resume_workspace_revisions"), 1)
                     self.assertEqual(store.profile(profile["id"])["facts"], original_facts)
                     self.assertEqual(store.count("documents"), 0)
                     self.assertEqual(store.count("applications"), 0)
