@@ -365,6 +365,22 @@ class SavedSearchFiltersApiTests(unittest.TestCase):
             captured_job_ids=[earlier["id"], legacy["id"]],
         ), (legacy["id"],))
 
+        profile = get_search_profile(self.store, saved["id"])
+        for status in ("FILLED", "REMOVED", "EXPIRED"):
+            with self.subTest(status=status):
+                with self.store.engine.begin() as connection:
+                    connection.execute(update(m.jobs).where(
+                        m.jobs.c.id == earlier["id"],
+                    ).values(attributes={**earlier["attributes"], "status": status}))
+                rows = self.client.get("/jobs", params={
+                    **query, "search_profile_id": saved["id"],
+                }).json()["jobs"]
+                self.assertEqual([row["title"] for row in rows], ["Python Developer"])
+                self.assertEqual(_saved_search_candidate_job_ids(
+                    self.store, None, profile,
+                    captured_job_ids=[earlier["id"], legacy["id"]],
+                ), (legacy["id"],))
+
     def test_remote_residence_search_filters_before_limit_and_survives_reopen(self):
         with self.store.engine.begin() as connection:
             for title, description in (
@@ -1241,6 +1257,43 @@ class SavedSearchFiltersApiTests(unittest.TestCase):
                 filtered = self.client.get("/jobs", params={"salary_min": 100000})
                 self.assertEqual([job["title"] for job in filtered.json()["jobs"]], ["B Annual salary"])
         self.assertEqual(self.store.count("worker_operations"), operations_before)
+
+    def test_saved_salary_bounds_only_inherit_in_the_same_pay_period(self):
+        hourly, annual = self.client.get("/jobs", params={"sort": "title"}).json()["jobs"]
+        with self.store.engine.begin() as connection:
+            for row, period, low, high in ((hourly, "HOUR", 35, 45), (annual, "YEAR", 85000, 100000)):
+                connection.execute(update(m.jobs).where(m.jobs.c.id == row["id"]).values(
+                    attributes={**row["attributes"], "salary_min": low, "salary_max": high,
+                                "salary_currency": "USD", "salary_period": period},
+                ))
+        defaults = {"q": "", "remote_type": "", "provider": "", "sort": "score"}
+        params = {"profile_id": "fixture", "search_profile_id": "pay-period"}
+        cases = (
+            ({"salary_period": "HOUR", "salary_min": "30", "salary_max": "45"}, "HOUR", "YEAR",
+             {"salary_min": 80000}, annual, {"salary_min": 35}, {"salary_min": 46}, hourly),
+            ({"salary_period": "YEAR", "salary_min": "80000", "salary_max": "130000"}, "YEAR", "HOUR",
+             {"salary_max": 45}, hourly, {"salary_max": 100000}, {"salary_max": 79999}, annual),
+            ({"salary_min": "80000"}, "YEAR", "HOUR",
+             {"salary_max": 45}, hourly, {"salary_max": 100000}, {"salary_max": 79999}, annual),
+        )
+        for saved, same_unit, changed_unit, changes, changed_job, same, invalid, same_job in cases:
+            with self.subTest(saved=saved):
+                response = self.client.put("/search-profiles", json={
+                    "id": "pay-period", "profile_id": "fixture", "name": "Pay period", "enabled": False,
+                    "job_filters": {**defaults, **saved},
+                })
+                self.assertEqual(response.status_code, 200, response.text)
+                switched = self.client.get("/jobs", params={**params, "salary_period": changed_unit, **changes})
+                self.assertEqual(switched.status_code, 200, switched.text)
+                self.assertEqual([row["id"] for row in switched.json()["jobs"]], [changed_job["id"]])
+                period_only = self.client.get("/jobs", params={**params, "salary_period": changed_unit})
+                self.assertEqual({row["id"] for row in period_only.json()["jobs"]}, {annual["id"], hourly["id"]})
+                for explicit in ({}, {"salary_period": same_unit}):
+                    kept = self.client.get("/jobs", params={**params, **explicit, **same})
+                    self.assertEqual(kept.status_code, 200, kept.text)
+                    self.assertEqual([row["id"] for row in kept.json()["jobs"]], [same_job["id"]])
+                    rejected = self.client.get("/jobs", params={**params, **explicit, **invalid})
+                    self.assertEqual(rejected.status_code, 422, rejected.text)
 
     def test_salary_period_override_drops_inherited_bounds_from_another_unit(self):
         with self.store.engine.begin() as connection:

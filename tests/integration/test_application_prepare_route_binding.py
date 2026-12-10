@@ -249,6 +249,51 @@ class ApplicationPrepareRouteBindingTests(unittest.TestCase):
             prepared[0]["preparation_config"]["resolved_route_id"], self.route_b,
         )
 
+    def test_new_profile_can_prepare_the_verified_alternate_route(self):
+        self.prepare_route_a()
+        before = self.lineage()
+        profile = deepcopy(PROFILE)
+        profile.update(id="alternate-route-profile", email="alternate-route@example.invalid")
+        self.store.save_profile(profile)
+        version = self.store.profile(profile["id"])["version"]
+        response = self.client.post("/applications", json={
+            "profile_id": profile["id"], "job_id": self.job_id,
+            "request_id": "new-profile-route-b", "expected_profile_version": version,
+            "route_mode": "THIS_ROUTE", "route_id": self.route_b,
+        })
+        self.assertEqual(response.status_code, 202, response.text)
+        operation_id = response.json()["operation_id"]
+        result = self.execute(operation_id)
+        self.assertEqual(result["status"], "COMPLETED", result)
+        application_id = identity(self.job_id, profile["id"])
+        application = self.store.application(application_id)
+        self.assertEqual(application["route_id"], self.route_b)
+        self.assertEqual(application["state"], "PREPARED")
+        with self.store.engine.connect() as connection:
+            choices = connection.execute(select(m.application_route_choices).where(
+                m.application_route_choices.c.application_id == application_id,
+            )).mappings().all()
+        self.assertEqual({choice["route_id"] for choice in choices}, {self.route_b})
+        self.assertEqual(self.application()["route_id"], self.route_a)
+        self.assertEqual(self.lineage(), before)
+
+    def test_versioned_same_route_reprepare_keeps_route_and_choice(self):
+        self.prepare_route_a()
+        before = self.lineage()
+        application = self.application()
+        response = self.client.post(
+            f"/profiles/fixture/applications/{self.application_id}/reprepare", json={
+                "expected_document_version": application["document_version"],
+                "expected_application_profile_version": application["profile_version"],
+                "expected_profile_version": self.profile_version,
+                "expected_state": application["state"],
+            })
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["route_id"], self.route_a)
+        self.assertEqual(self.application()["route_id"], self.route_a)
+        after = self.lineage()
+        self.assertEqual(after["choices"], before["choices"])
+
     def test_same_route_reuse_preserves_lineage_even_with_a_running_attempt(self):
         self.prepare_route_a()
         for active_attempt in (False, True):

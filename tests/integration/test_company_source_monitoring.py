@@ -14,7 +14,7 @@ from packages.persistence import models as m
 from packages.persistence.store import Store, identity, upsert
 from services.company_discovery.sources import list_company_source_view, upsert_company_job_source
 from services.company_discovery.domains import record_company_domain
-from services.company_discovery.public_client import HTTPStatusError, PublicCompanyClient
+from services.company_discovery.public_client import HTTPStatusError, PublicCompanyClient, PublicFetchError
 from services.company_discovery.monitoring import configure_monitoring, source_version, schedule_company_sources, queue_refresh
 from services.discovery.search_profiles import save_search_profile
 from tests.integration.test_spine import PROFILE
@@ -121,6 +121,53 @@ class CompanySourceMonitoringTests(unittest.TestCase):
         self.assertNotIn('https://employer.example/changed.json', self.seen)
         with self.store.engine.connect() as c:
             self.assertEqual(c.execute(select(m.company_sources.c.endpoint)).scalar_one(), self.source['endpoint'])
+
+    def test_transport_transient_retries_are_capped_and_survive_store_reopen(self):
+        self.configure()
+
+        def fail_feed(url, deadline):
+            if httpx.URL(url).path == '/jobs.json':
+                raise PublicFetchError('TRANSPORT_TRANSIENT')
+            return self.fetch(url, deadline)
+
+        for failures in (1, 2, 3):
+            current = self.monitor()
+            due = (datetime.fromisoformat(current['next_due']) + timedelta(seconds=1)
+                   if current['next_due'] else datetime.now(timezone.utc))
+            if failures > 1:
+                early = schedule_company_sources(self.store, at=due - timedelta(seconds=2))
+                self.assertEqual(early['scheduled'], [])
+            scheduled = schedule_company_sources(self.store, at=due)['scheduled']
+            self.assertEqual(len(scheduled), 1)
+            with patch.dict(os.environ, self.env), patch.object(
+                    PublicCompanyClient, '_request_once', side_effect=fail_feed):
+                execute_operation(scheduled[0]['operation_id'])
+
+            current = self.monitor()
+            self.assertEqual(current['failure_count'], failures)
+            self.assertEqual(current['last_error'], 'TRANSPORT_TRANSIENT')
+            self.assertEqual(current['status'], 'FAILED' if failures == 3 else 'IDLE')
+            if failures < 3:
+                self.assertIsNone(current['rediscovery_operation_id'])
+
+            self.store.engine.dispose()
+            self.store = Store(self.store.url)
+            reopened = self.monitor()
+            self.assertEqual(reopened['failure_count'], failures)
+            self.assertEqual(reopened['last_error'], 'TRANSPORT_TRANSIENT')
+            self.assertEqual(reopened['status'], 'FAILED' if failures == 3 else 'IDLE')
+
+        rediscovery_id = self.monitor()['rediscovery_operation_id']
+        self.assertIsNotNone(rediscovery_id)
+        with self.store.engine.connect() as connection:
+            rediscovery = dict(connection.execute(select(m.operations).where(
+                m.operations.c.id == rediscovery_id)).mappings().one())
+        self.assertEqual(rediscovery['kind'], 'COMPANY_DISCOVER')
+        self.assertEqual(rediscovery['state'], 'QUEUED')
+        self.assertEqual(rediscovery['params']['trigger_reason'], 'KNOWN_SOURCE_BROKEN')
+        capped = schedule_company_sources(self.store, at=datetime.fromisoformat(
+            self.monitor()['next_due']) + timedelta(seconds=1))
+        self.assertEqual(capped['scheduled'], [])
 
     def test_retryable_failures_degrade_then_stop_until_successful_manual_recovery(self):
         self.configure()
