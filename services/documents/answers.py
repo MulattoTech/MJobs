@@ -24,6 +24,8 @@ _SENSITIVE_TERMS = re.compile(
     r"visa|sponsorship|criminal|convict\w*|felon\w*|background check|legally authorized|"
     r"salary expectation\w*|salary range|desired compensation|compensation expectation\w*|"
     r"non[ -]?compete|conflict\w* of interest|minimum age|attest\w*|certif\w* under penalty)\b", re.IGNORECASE)
+# Keep the existing guard independent so "not unable" still differs from "unable".
+_ABILITY_NEGATION = re.compile(r"\b(?:unable|incapable|lack(?:s|ed|ing)?)\b", re.IGNORECASE)
 _QUESTION_NEGATION = re.compile(
     r"\b(?:no|not|never|without|neither|nor|cannot|unavailable|"
     r"can['’]t|won['’]t|wouldn['’]t|shouldn['’]t|couldn['’]t|"
@@ -263,6 +265,8 @@ def match_answer_question(question, saved_question, minimum_confidence=0.75):
     # Edit distance can make a one-token polarity reversal look highly similar.
     # Keep exact wording reusable, but never infer across opposite polarity.
     if _question_is_negated(question) != _question_is_negated(saved_question):
+        return None
+    if bool(_ABILITY_NEGATION.search(question)) != bool(_ABILITY_NEGATION.search(saved_question)):
         return None
     if normalized == saved_normalized:
         score = 1.0

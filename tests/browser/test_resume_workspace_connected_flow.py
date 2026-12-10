@@ -22,6 +22,7 @@ class ResumeWorkspaceConnectedFlowTests(unittest.TestCase):
         from apps.api.main import create_app
         from fixtures.browser_ports import bound_browser_socket
         from fixtures.mock_server import fixture_server
+        from packages.persistence import models as m
         from packages.persistence.store import Store
         from services.discovery.pipeline import discover
         from tests.integration.test_spine import PROFILE
@@ -39,7 +40,11 @@ class ResumeWorkspaceConnectedFlowTests(unittest.TestCase):
             original_facts = copy.deepcopy(store.profile(profile["id"])["facts"])
             with fixture_server() as origin:
                 discover(store, origin, profile["id"])
-            job = store.jobs(profile["id"])[0]
+            job = next(row for row in store.jobs(profile["id"]) if row["requisition"] == "A")
+            with store.engine.begin() as connection:
+                connection.execute(m.jobs.update().where(m.jobs.c.id == job["id"]).values(
+                    skills=["Linux", "Kubernetes"],
+                ))
             sock = bound_browser_socket()
             server_origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
             app = create_app(store, "http://127.0.0.1:1", output, "redis://127.0.0.1:1/0", operation_mode="FIXTURE")
@@ -75,7 +80,13 @@ class ResumeWorkspaceConnectedFlowTests(unittest.TestCase):
                     workspace.get_by_role("button", name="Preview this resume", exact=True).click()
                     preview_text = workspace.locator("pre").first
                     expect(preview_text).to_contain_text("Maintained approved production systems.")
-                    expect(workspace.get_by_role("region", name="Keyword coverage analysis", exact=True)).to_be_visible()
+                    coverage = workspace.get_by_role("region", name="Keyword coverage analysis", exact=True)
+                    expect(coverage).to_be_visible()
+                    expect(coverage).to_contain_text("Linux: SUPPORTED · approved fact approved-linux")
+                    expect(coverage).to_contain_text("Kubernetes: UNKNOWN")
+                    expect(coverage).not_to_contain_text("Kubernetes: SUPPORTED")
+                    expect(preview_text).to_contain_text("Linux administration.")
+                    expect(preview_text).not_to_contain_text("Kubernetes")
                     self.assertEqual(store.count("resume_workspace_revisions"), 0)
                     self.assertEqual(store.count("documents"), 0)
                     self.assertEqual(store.count("applications"), 0)

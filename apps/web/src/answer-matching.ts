@@ -23,6 +23,8 @@ export type AnswerSuggestionPolicy = {
 };
 
 const sensitiveQuestion = /\b(race|ethnic\w*|gender|sex|sexual orientation|disabilit\w*|veteran\w*|relig\w*|date of birth|birth date|age|marital|citizenship|citizen|authoriz\w*|work authorization|eligible to work|work eligibility|right to work|visa|sponsorship|criminal|convict\w*|felon\w*|background check|salary expectation\w*|salary range|desired compensation|compensation expectation\w*|non[ -]?compete|conflict\w* of interest|minimum age|attest\w*|certif\w* under penalty)\b/i;
+// Check ability wording independently so "not unable" still differs from "unable".
+const abilityNegation = /\b(?:unable|incapable|lack(?:s|ed|ing)?)\b/i;
 const questionNegation = /\b(?:no|not|never|without|neither|nor|unavailable|cannot|can['’]t|won['’]t|wouldn['’]t|shouldn['’]t|couldn['’]t|didn['’]t|doesn['’]t|don['’]t|isn['’]t|aren['’]t|wasn['’]t|weren['’]t|haven['’]t|hasn['’]t|hadn['’]t|mustn['’]t)\b/i;
 const privateOrLegalQuestion = /\b(?:national origin|military service|served in the armed forces|social security(?: number)?|ssn|national id|arrest\w*|expected salary|expected compensation|salary requirements?|restrictive covenants?|legal certifications?|(?:at least |over |under )?\d{1,3}\s*(?:years?\s*(?:of age|old|or older)|\+\s*years?)|permi(?:tted|ssion) to work|allow\w* to work|medical\w*|health(?:care)?\s+(?:condition|status|history)|diagnos\w*|illness\w*|disease\w*|medication\w*|treatment\w*)\b/i;
 
@@ -70,6 +72,7 @@ export function matchAnswerQuestion(question:string,savedQuestion:string):Answer
   if(!normalized||!saved)return null;
   // Edit distance can hide a one-token polarity reversal behind a high score.
   if(isNegatedQuestion(question)!==isNegatedQuestion(savedQuestion))return null;
+  if(abilityNegation.test(question)!==abilityNegation.test(savedQuestion))return null;
   if(normalized===saved)return {method:'EXACT_NORMALIZATION',score:1};
   if(semanticQuestionKey(question)===semanticQuestionKey(savedQuestion))
     return {method:'CURATED_SEMANTIC',score:0.95};
