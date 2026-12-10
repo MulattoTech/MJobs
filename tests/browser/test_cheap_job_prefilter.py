@@ -106,6 +106,12 @@ class CheapJobPrefilterBrowserTests(unittest.TestCase):
             with store.engine.connect() as connection:
                 original_postings = [dict(row) for row in connection.execute(
                     select(m.postings).order_by(m.postings.c.id)).mappings()]
+                configured_source = connection.execute(select(m.job_sources.c.id).where(
+                    m.job_sources.c.id == selected_source_id)).scalar_one()
+                saved_source_ids = connection.execute(select(m.search_profiles.c.source_ids).where(
+                    m.search_profiles.c.id == "cheap-prefilter-search")).scalar_one()
+            self.assertEqual(saved_source_ids, [configured_source])
+            self.assertEqual({row["source"] for row in original_postings}, {configured_source})
             self.assertEqual(len(original_postings), 3)
             self.assertEqual(store.count("applications"), 0)
             store.engine.dispose()
@@ -210,6 +216,12 @@ class CheapJobPrefilterBrowserTests(unittest.TestCase):
                     expect(counts).to_contain_text("Prefiltered candidates: 1")
                     expect(counts).to_contain_text("Rejected by prefilter: 2")
                     expect(counts).to_contain_text("Deferred by candidate limit: 0")
+
+                    # Stage counts belong to the search that requested the preview.
+                    search.select_option("cheap-prefilter-second")
+                    expect(page.get_by_label("Included job titles", exact=True)).to_have_value(
+                        "Network Administrator")
+                    expect(counts).to_have_count(0)
 
                     # The saved criteria survive reload and remain attached to the selected profile.
                     page.reload(wait_until="domcontentloaded")

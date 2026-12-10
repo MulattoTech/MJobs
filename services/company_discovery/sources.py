@@ -484,7 +484,17 @@ def list_company_source_view(store, profile_id=None):
         from services.company_discovery.public_client import PublicFetchError
         monitors = {row['source_id']: dict(row) for row in c.execute(select(m.company_source_monitoring).where(
             m.company_source_monitoring.c.source_id.in_(ids))).mappings()}
-        scheduled_profiles = bool(_profiles(c))
+        from services.company_discovery.source_learning import source_schedule_learning
+        scheduled_profiles = _profiles(c)
+        # Shared scheduling may incorporate more than one career profile.
+        # Expose the explanation only to its sole contributing profile.
+        learning = {}
+        if profile and scheduled_profiles == [profile_id]:
+            learning = source_schedule_learning(
+                c, {key: monitor['poll_interval'] for key, monitor in monitors.items()
+                    if monitor['enabled'] and monitor['status'] in {'IDLE', 'HEALTHY'}},
+                [profile_id],
+            )
         from services.company_discovery.ats_enrollment import collector_view
         collectors = {row['id']: collector_view(store, c, row) for row in rows}
         collector_ids = {row['collector_source_id'] for row in rows if row['collector_source_id']}
@@ -502,6 +512,8 @@ def list_company_source_view(store, profile_id=None):
                         m.operations.c.id == monitor['operation_id'])).scalar_one()
                 if not scheduled_profiles or monitor['status'] in {'BLOCKED','REDISCOVERY_REQUIRED','QUEUED','RUNNING'}:
                     monitor['next_due'] = None
+                elif source['id'] in learning:
+                    monitor['schedule_learning'] = learning[source['id']]
     result = []
     for row in rows:
         verified = domains.get(row["company_id"], [])
@@ -533,7 +545,7 @@ def list_company_source_view(store, profile_id=None):
             "source_version": source_version(row), "monitoring_supported": supported_source(row),
             "monitoring": {key: value for key, value in monitors.get(row['id'], {}).items()
                 if key in {'request_timeout','rate_limit','concurrency','jitter_seconds','revision','enabled','poll_interval','status','failure_count','last_attempt','next_due','last_error',
-                           'operation_id','rediscovery_operation_id','authorization'}} or None,
+                           'operation_id','rediscovery_operation_id','authorization','schedule_learning'}} or None,
             "quality": quality,
             "provenance": {
                 "domain_method": domain["verification_method"] if domain else None,

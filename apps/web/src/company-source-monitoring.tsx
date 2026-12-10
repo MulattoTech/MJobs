@@ -12,6 +12,17 @@ export type Monitoring = {
   operation_id: string | null;
   rediscovery_operation_id: string | null;
   authorization: string | null;
+  schedule_learning?: {
+    mode: 'BASELINE' | 'PRODUCTIVE' | 'UNPRODUCTIVE';
+    baseline_seconds: number;
+    effective_seconds: number;
+    sampled_jobs_90d: number;
+    strong_matches_90d: number;
+    strong_matches_180d: number;
+    successful_refreshes_180d: number;
+    history_span_days: number;
+    reason: string;
+  };
 };
 
 type Props = {
@@ -46,6 +57,16 @@ function displayTime(value: string | null): string {
   return Number.isNaN(parsed.getTime()) ? 'Unknown' : parsed.toLocaleString();
 }
 
+function displayInterval(seconds: number): string {
+  for (const [divisor, label] of [[86400, 'day'], [3600, 'hour'], [60, 'minute'], [1, 'second']] as const) {
+    if (seconds % divisor === 0) {
+      const count = seconds / divisor;
+      return count + ' ' + label + (count === 1 ? '' : 's');
+    }
+  }
+  return 'Unknown';
+}
+
 export function CompanySourceMonitoring({sourceId, sourceVersion, sourceEnabled, supported, monitoring, busy, profileSelected, onMonitor, onRun}: Props) {
   const [intervalMinutes, setIntervalMinutes] = useState(() => monitoring?.poll_interval ? Math.max(5, Math.round(monitoring.poll_interval / 60)) : 60);
   const canReview = !monitoring || updateStatuses.has(monitoring.status) || reviewStatuses.has(monitoring.status);
@@ -66,6 +87,10 @@ export function CompanySourceMonitoring({sourceId, sourceVersion, sourceEnabled,
       {monitoring && <span className="tag">{statusLabel(monitoring)}</span>}</div>
     {!sourceEnabled && <p className="alert">Enable the existing source before monitoring can run.</p>}
     {monitoring && <dl><div><dt>Last attempt</dt><dd>{displayTime(monitoring.last_attempt)}</dd></div><div><dt>Next check</dt><dd>{displayTime(monitoring.next_due)}</dd></div>{monitoring.failure_count > 0 && <div><dt>Consecutive failures</dt><dd>{monitoring.failure_count}{monitoring.failure_count >= 3 ? ' (automatic retries stopped)' : ' (retry scheduled)'}</dd></div>}</dl>}
+    {monitoring?.schedule_learning && <p className="muted" data-testid="source-schedule-learning">
+      <strong>Learned schedule</strong> · After a successful check, the estimated interval is {displayInterval(monitoring.schedule_learning.effective_seconds)} before jitter.
+      {' '}Your configured interval is {displayInterval(monitoring.schedule_learning.baseline_seconds)}. {monitoring.schedule_learning.reason}
+    </p>}
     {monitoring?.status === 'FAILED' && monitoring.rediscovery_operation_id && <p role="status">Repeated failures queued an employer-source rediscovery. The existing failed source and its settings remain unchanged until you review any findings.</p>}
     {monitoring?.last_error && <p className="error-text">{monitoring.last_error}</p>}
     {canReview && <form onSubmit={submit}><label>Check interval (minutes)<input type="number" min={5} max={10080} required value={intervalMinutes} disabled={busy} onChange={event => setIntervalMinutes(Number(event.target.value))} /></label>
