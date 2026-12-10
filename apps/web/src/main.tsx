@@ -190,7 +190,7 @@ type ApplicationTracking = {status:string|null;attribution:'USER_REPORTED'|'EXTE
 type Application = {id:string; title:string; company:string; state:string; target:string; job_id:string; profile_id:string; route_id?:string; route_choices?:{route_id:string;underlying_key:string;requested_mode:string;state:string}[]; adapter_knowledge?:{provider:string|null;tenant_identifier:string|null;basis:string;adapter_status:string;external_submission_enabled:boolean}; document_version:number; profile_version:string; fact_ids:string[]; trace:string[]; confirmation:Record<string,unknown>|null; question_preflight?:{result:'PASS'|'FAIL'|'UNKNOWN';reason:string|null;observed_at:string;is_current?:boolean|null;missing:{question_id:string;question:string;fact_ids?:string[];answer_ids?:string[];profile_paths?:string[];document_kinds?:string[];application_context?:string[]}[]}|null; pipeline_status?:string|null; pipeline_attribution?:string|null; external_reports?:{source:string;applied_at:string;application_url?:string;sequence:number;timestamp:string}[]; answer_bank?:Answer[]; attempts?:{state:string; started_at:string;steps:string[]}[]};
 type AnswerConfidencePolicy = {minimum_saved_answer_confidence:number;minimum_question_match_confidence:number};
 type SensitiveAnswerSuggestion = {category:string|null;response:string;mode:'PREFER_NOT_TO_ANSWER'|'USE_CONFIGURED_RESPONSE'|'ALWAYS_REQUIRE_REVIEW';source?:'PROFILE_CONFIGURATION';review_required:true};
-type AnswerDraft = {question:string;text:string;answer_id?:string;reviewed:boolean;resumeReview?:ApplicationAnswerReview;savedReadback?:AnswerSaveReadback;storyCitation?:ApplicationStoryCitation;bankConfidence?:number;bankConsent?:boolean;sensitivePolicySuggestion?:SensitiveAnswerSuggestion;matchResponse?:ApplicationAnswerMatchResponse|null;matchLoading?:boolean;matchError?:string;matchRetryable?:boolean};
+type AnswerDraft = {question:string;text:string;answer_id?:string;reviewed:boolean;resumeReview?:ApplicationAnswerReview;savedReadback?:AnswerSaveReadback;storyCitation?:ApplicationStoryCitation;bankConfidence?:number;bankConsent?:boolean;sensitivePolicySuggestion?:SensitiveAnswerSuggestion;matchResponse?:ApplicationAnswerMatchResponse|null;matchRequestId?:string;matchLoading?:boolean;matchError?:string;matchRetryable?:boolean};
 type Doc = GeneratedDocument;
 const jobDetailActivityClient: JobDetailActivityClient = {
   readTracking: (profileId, applicationId) => api<ApplicationTracking>(`/profiles/${encodeURIComponent(profileId)}/applications/${encodeURIComponent(applicationId)}/tracking`),
@@ -1539,6 +1539,9 @@ function App() {
   async function showApp(id:string,summary?:Application,navigate=true) {
     const sequence=++appSequence.current;const trackingSequence=++applicationTrackingSequence.current;const selected=profileRef.current;
     if(!selected)return;
+    // A new readback invalidates advisory matches, even when the same application returns.
+    setAnswerDrafts(rows=>rows.map(row=>({...row,matchRequestId:undefined,matchResponse:null,
+      matchLoading:false,matchError:'',matchRetryable:false})));
     // Explicit selection wins over a still-pending restored selection.
     if(navigate)applicationRestoreProfile.current=selected;
     const readback={sequence,profileId:selected,applicationId:id};
@@ -1773,13 +1776,29 @@ function App() {
     const draft=answerDraftsRef.current[index];
     const application=selectedAppRef.current;
     const selectedProfile=profileRef.current;
-    if(!draft||!application||!selectedProfile||!draft.question.trim()||isSensitiveAnswerQuestion(draft.question))return;
+    if(!draft||!application||!selectedProfile||!draft.question.trim()||isSensitiveAnswerQuestion(draft.question)||
+      !hasCurrentApplicationReadback(selectedProfile,application.id))return;
     if(answerConfidencePolicyProfileId!==selectedProfile){
       setAnswerDrafts(rows=>rows.map((row,rowIndex)=>rowIndex===index?{...row,matchError:'Load the active profile answer thresholds before looking up reusable answers.',matchRetryable:false}:row));
       return;
     }
     const requestScope={profileId:selectedProfile,applicationId:application.id,question:draft.question};
-    setAnswerDrafts(rows=>rows.map((row,rowIndex)=>rowIndex===index?{...row,matchResponse:null,matchLoading:true,matchError:'',matchRetryable:false}:row));
+    const requestId=crypto.randomUUID();
+    // Readback identity changes on application refresh; ordinary tab navigation
+    // keeps the same context and must still let a pending lookup settle.
+    const requestReadback=requestedApplicationReadbackRef.current;
+    const isCurrentApplication=()=>requestedApplicationReadbackRef.current===requestReadback&&
+      profileRef.current===selectedProfile&&selectedAppRef.current?.id===application.id&&
+      hasCurrentApplicationReadback(selectedProfile,application.id);
+    // An edit, removal or newer request retires this row identity. Comparing the
+    // question alone would accept an older response after an A -> B -> A edit.
+    const updateRequest=(change:Partial<AnswerDraft>)=>{
+      if(!isCurrentApplication())return;
+      setAnswerDrafts(rows=>!isCurrentApplication()?rows:rows.map(row=>
+        row.matchRequestId===requestId?{...row,...change}:row));
+    };
+    setAnswerDrafts(rows=>rows.map((row,rowIndex)=>rowIndex===index&&row.question===draft.question?
+      {...row,matchRequestId:requestId,matchResponse:null,matchLoading:true,matchError:'',matchRetryable:false}:row));
     const getActiveScope=()=>({
       profileId:profileRef.current,
       applicationId:selectedAppRef.current?.id||'',
@@ -1787,21 +1806,18 @@ function App() {
     });
     try {
       const response=await matchApplicationAnswers(requestScope,getActiveScope);
-      if(profileRef.current!==requestScope.profileId||selectedAppRef.current?.id!==requestScope.applicationId||answerDraftsRef.current[index]?.question!==requestScope.question)return;
-      setAnswerDrafts(rows=>rows.map((row,rowIndex)=>rowIndex===index&&row.question===requestScope.question?{...row,matchResponse:response}:row));
+      updateRequest({matchResponse:response});
     } catch (failure) {
-      const current=getActiveScope();
-      if(current.profileId!==requestScope.profileId||current.applicationId!==requestScope.applicationId||current.question!==requestScope.question)return;
-      setAnswerDrafts(rows=>rows.map((row,rowIndex)=>rowIndex===index&&row.question===requestScope.question?{...row,matchResponse:null,matchError:failure instanceof Error?failure.message:'Could not load saved answer matches.',matchRetryable:isRetryableAnswerMatchError(failure)}:row));
+      updateRequest({matchResponse:null,matchError:failure instanceof Error?failure.message:'Could not load saved answer matches.',
+        matchRetryable:isRetryableAnswerMatchError(failure)});
     } finally {
-      const current=getActiveScope();
-      if(current.profileId===requestScope.profileId&&current.applicationId===requestScope.applicationId&&current.question===requestScope.question)
-        setAnswerDrafts(rows=>rows.map((row,rowIndex)=>rowIndex===index&&row.question===requestScope.question?{...row,matchLoading:false}:row));
+      updateRequest({matchLoading:false});
     }
   }
   function applyApplicationAnswerSuggestion(index:number,suggestion:ApplicationAnswerSuggestionDraft) {
     const draft=answerDraftsRef.current[index];
-    if(!draft||profileRef.current!==suggestion.profile_id||selectedAppRef.current?.id!==suggestion.application_id||
+    if(!draft||!hasCurrentApplicationReadback(suggestion.profile_id,suggestion.application_id)||
+      profileRef.current!==suggestion.profile_id||selectedAppRef.current?.id!==suggestion.application_id||
       draft.question!==suggestion.question||isSensitiveAnswerQuestion(draft.question)||!suggestion.verified||!suggestion.user_approved||
       suggestion.confidence<answerConfidencePolicy.minimum_saved_answer_confidence||
       suggestion.score<answerConfidencePolicy.minimum_question_match_confidence)return;
@@ -1833,7 +1849,7 @@ function App() {
     if(!selectedProfile||!hasCurrentApplicationReadback(selectedProfile,applicationId)||appSequence.current!==selectionSequence)return;
     if(outcome==='PREPARED')setAnswerDrafts(rows=>rows.map(row=>({...row,answer_id:undefined,reviewed:false,
       bankConsent:false,bankConfidence:undefined,storyCitation:undefined,
-      matchResponse:null,matchError:'',matchLoading:false})));
+      matchRequestId:undefined,matchResponse:null,matchError:'',matchLoading:false,matchRetryable:false})));
     const refresh=showApp(applicationId,undefined,false);const refreshSequence=appSequence.current;
     await refresh;
     if(profileRef.current!==selectedProfile||selectedAppRef.current?.id!==applicationId||appSequence.current!==refreshSequence)return;
@@ -1859,12 +1875,12 @@ function App() {
     // immutable preparation snapshot and its current answer bank.
     setAnswerDrafts(rows=>rows.map(row=>({...row,answer_id:undefined,reviewed:false,
       bankConsent:false,bankConfidence:undefined,storyCitation:undefined,
-      matchResponse:null,matchError:'',matchLoading:false})));
+      matchRequestId:undefined,matchResponse:null,matchError:'',matchLoading:false,matchRetryable:false})));
     await showApp(selectedApplication,undefined,false);
     setNotice(`Current application documents are revision ${refreshed.document_version} for the saved profile. Earlier document revisions and audit history remain available. Run a local dry run to create a fresh ATS question preflight for this revision. Nothing was submitted.`);
   }
   function editAnswerQuestion(index:number,question:string) {
-    setAnswerDrafts(rows=>rows.map((row,i)=>i===index?{...row,question,text:row.answer_id?'':row.text,answer_id:undefined,resumeReview:undefined,savedReadback:undefined,reviewed:false,storyCitation:undefined,bankConsent:false,bankConfidence:undefined,sensitivePolicySuggestion:undefined,matchResponse:null,matchError:'',matchLoading:false}:row));
+    setAnswerDrafts(rows=>rows.map((row,i)=>i===index?{...row,question,text:row.answer_id?'':row.text,answer_id:undefined,resumeReview:undefined,savedReadback:undefined,reviewed:false,storyCitation:undefined,bankConsent:false,bankConfidence:undefined,sensitivePolicySuggestion:undefined,matchRequestId:undefined,matchResponse:null,matchError:'',matchLoading:false,matchRetryable:false}:row));
     const pending=sensitiveSuggestionTimers.current.get(index);
     if(pending!==undefined)window.clearTimeout(pending);
     if(!profileId||!selectedApp||!isSensitiveAnswerQuestion(question))return;

@@ -104,6 +104,16 @@ async function openQuestion(){
   await act(async()=>fireEvent.change(getByLabelText(container,'Employer question'),{target:{value:question}}));
 }
 
+function deferredResponse(){
+  let resolve!:(response:Response)=>void;
+  let reject!:(error:unknown)=>void;
+  const promise=new Promise<Response>((resolveResponse,rejectResponse)=>{resolve=resolveResponse;reject=rejectResponse;});
+  return {promise,resolve,reject};
+}
+async function changeQuestion(value:string){
+  await act(async()=>fireEvent.change(getByLabelText(container,'Employer question'),{target:{value}}));
+}
+
 describe('mounted answer and story lookup retry behavior',()=>{
   it.each([400,401,403,404,409,422])('does not offer retry for HTTP %i in either caller',async status=>{
     const lookups:RequestInit[]=[];
@@ -173,5 +183,137 @@ describe('mounted answer and story lookup retry behavior',()=>{
     expect(queryByRole(storyPanel(),'button',{name:'Retry loading approved story references'})).toBeNull();
     expect(getByRole(storyPanel(),'alert').textContent).toContain('incomplete or ineligible provenance');
     expect(lookups).toBe(2);
+  });
+});
+
+describe('mounted saved-answer request ownership',()=>{
+  it.each(['success','failure'])('settles a pending %s after navigating away and back without reopening the application',async outcome=>{
+    const pending=deferredResponse();let detailReads=0;
+    activeFetch=vi.fn<typeof fetch>(async(input)=>{
+      const path=pathname(input);
+      if(path.endsWith('/answers/match'))return pending.promise;
+      if(path===detailPath(0))detailReads++;
+      return fixtureResponse(input);
+    });
+    await openQuestion();
+    const originalReadCount=detailReads;
+    await click(getByRole(answerPanel(),'button',{name:'Find saved answer matches'}));
+    const navigation=getByRole(container,'navigation',{name:'Main navigation'});
+    await click(getByRole(navigation,'button',{name:/^Jobs/}));
+    await click(getByRole(navigation,'button',{name:/^Applications/}));
+    expect(detailReads).toBe(originalReadCount);
+    await act(async()=>pending.resolve(outcome==='success'?Response.json(matchResponse):new Response(null,{status:503})));
+    expect(queryByRole(answerPanel(),'status')).toBeNull();
+    expect((getByRole(answerPanel(),'button',{name:'Find saved answer matches'}) as HTMLButtonElement).disabled).toBe(false);
+    if(outcome==='success')expect(answerPanel().textContent).toContain(answer.text);
+    else expect(getByRole(answerPanel(),'button',{name:'Retry saved answer matches'})).toBeTruthy();
+    expect((getByRole(container,'button',{name:'Save reviewed answers and export TXT'}) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it.each(['success','503','network','malformed'])('ignores an earlier %s after the question returns while a new request is pending',async mode=>{
+    const earlier=deferredResponse(),current=deferredResponse();
+    let lookups=0;
+    const writes:string[]=[];
+    activeFetch=vi.fn<typeof fetch>(async(input,init)=>{
+      const path=pathname(input);
+      if(init?.method&&init.method!=='GET')writes.push(path);
+      if(path.endsWith('/answers/match'))return ++lookups===1?earlier.promise:current.promise;
+      return fixtureResponse(input);
+    });
+    await openQuestion();
+    await click(getByRole(answerPanel(),'button',{name:'Find saved answer matches'}));
+    await changeQuestion('Describe your database administration experience.');
+    await changeQuestion(question);
+    await click(getByRole(answerPanel(),'button',{name:'Find saved answer matches'}));
+    await act(async()=>{
+      if(mode==='network')earlier.reject(new TypeError('private obsolete request failure'));
+      else if(mode==='503')earlier.resolve(new Response('private obsolete request failure',{status:503}));
+      else if(mode==='malformed')earlier.resolve(Response.json({...matchResponse,story_references:undefined}));
+      else earlier.resolve(Response.json({...matchResponse,candidates:[{...answer,text:'Obsolete saved response.'}]}));
+    });
+    expect(getByRole(answerPanel(),'status').textContent).toContain('Loading saved answer matches');
+    expect(queryByRole(answerPanel(),'alert')).toBeNull();
+    expect(answerPanel().textContent).not.toContain('Obsolete saved response.');
+    await act(async()=>current.resolve(Response.json(matchResponse)));
+    expect(answerPanel().textContent).toContain(answer.text);
+    expect(queryByRole(answerPanel(),'status')).toBeNull();
+    expect(queryByRole(answerPanel(),'alert')).toBeNull();
+    expect(lookups).toBe(2);
+    expect(writes).toEqual([`${detailPath(0)}/answers/match`,`${detailPath(0)}/answers/match`]);
+    expect((getByRole(container,'button',{name:'Save reviewed answers and export TXT'}) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('keeps the newer result when an older same-question request completes last',async()=>{
+    const earlier=deferredResponse();let lookups=0;
+    activeFetch=vi.fn<typeof fetch>(async(input)=>{
+      if(pathname(input).endsWith('/answers/match'))return ++lookups===1?earlier.promise:Response.json(matchResponse);
+      return fixtureResponse(input);
+    });
+    await openQuestion();
+    await click(getByRole(answerPanel(),'button',{name:'Find saved answer matches'}));
+    await changeQuestion('An intervening question.');await changeQuestion(question);
+    await click(getByRole(answerPanel(),'button',{name:'Find saved answer matches'}));
+    expect(answerPanel().textContent).toContain(answer.text);
+    await act(async()=>earlier.resolve(Response.json({...matchResponse,candidates:[{...answer,text:'Obsolete saved response.'}]})));
+    expect(answerPanel().textContent).toContain(answer.text);
+    expect(answerPanel().textContent).not.toContain('Obsolete saved response.');
+    expect(queryByRole(answerPanel(),'alert')).toBeNull();
+  });
+
+  it('does not adopt an earlier response into a new same-question row after removal',async()=>{
+    const earlier=deferredResponse(),current=deferredResponse();let lookups=0;
+    activeFetch=vi.fn<typeof fetch>(async(input)=>{
+      if(pathname(input).endsWith('/answers/match'))return ++lookups===1?earlier.promise:current.promise;
+      return fixtureResponse(input);
+    });
+    await openQuestion();
+    await click(getByRole(answerPanel(),'button',{name:'Find saved answer matches'}));
+    await click(getByRole(container,'button',{name:'Remove question'}));
+    await click(getByRole(container,'button',{name:'Add question'}));await changeQuestion(question);
+    await click(getByRole(answerPanel(),'button',{name:'Find saved answer matches'}));
+    await act(async()=>earlier.resolve(Response.json({...matchResponse,candidates:[{...answer,text:'Removed row response.'}]})));
+    expect(getByRole(answerPanel(),'status').textContent).toContain('Loading saved answer matches');
+    expect(answerPanel().textContent).not.toContain('Removed row response.');
+    await act(async()=>current.resolve(Response.json(matchResponse)));
+    expect(answerPanel().textContent).toContain(answer.text);
+  });
+
+  it('invalidates a pending match when the same application is read back again and retains manual draft text',async()=>{
+    const earlier=deferredResponse();let lookups=0,documentVersion=1;
+    activeFetch=vi.fn<typeof fetch>(async(input)=>{
+      const path=pathname(input);
+      if(path.endsWith('/answers/match'))return ++lookups===1?earlier.promise:Response.json(matchResponse);
+      if(path===detailPath(0))return Response.json({...applications[0],document_version:documentVersion});
+      return fixtureResponse(input);
+    });
+    await openQuestion();
+    await act(async()=>fireEvent.change(getByLabelText(container,'Answer'),{target:{value:'Manual draft stays local.'}}));
+    await click(getByRole(answerPanel(),'button',{name:'Find saved answer matches'}));
+    documentVersion=2;await click(card(0));
+    await act(async()=>earlier.resolve(Response.json({...matchResponse,candidates:[{...answer,text:'Prior document response.'}]})));
+    expect(answerPanel().textContent).not.toContain('Prior document response.');
+    expect(queryByRole(answerPanel(),'status')).toBeNull();
+    expect((getByLabelText(container,'Answer') as HTMLTextAreaElement).value).toBe('Manual draft stays local.');
+    await click(getByRole(answerPanel(),'button',{name:'Find saved answer matches'}));
+    expect(answerPanel().textContent).toContain(answer.text);
+    expect((getByRole(container,'button',{name:'Save reviewed answers and export TXT'}) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('retains the story workspace generation guard when a question changes away and back',async()=>{
+    const earlier=deferredResponse(),current=deferredResponse();let lookups=0;
+    activeFetch=vi.fn<typeof fetch>(async(input)=>{
+      if(pathname(input).endsWith('/answers/match'))return ++lookups===1?earlier.promise:current.promise;
+      return fixtureResponse(input);
+    });
+    await openQuestion();
+    await click(getByRole(storyPanel(),'button',{name:'Load approved story references'}));
+    await changeQuestion('An intervening question.');await changeQuestion(question);
+    await click(getByRole(storyPanel(),'button',{name:'Load approved story references'}));
+    await act(async()=>earlier.resolve(Response.json({...matchResponse,story_references:[{...story,title:'Obsolete story reference.'}]})));
+    expect(getByRole(storyPanel(),'status').textContent).toContain('Loading current story references');
+    expect(storyPanel().textContent).not.toContain('Obsolete story reference.');
+    await act(async()=>current.resolve(Response.json(matchResponse)));
+    expect(storyPanel().textContent).toContain(story.title);
+    expect(storyPanel().textContent).not.toContain('Selected story citation');
   });
 });
