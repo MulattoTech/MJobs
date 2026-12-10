@@ -1,5 +1,6 @@
 """Portable refusal checks for the Linux browser-timeout qualification fixture."""
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -26,6 +27,52 @@ class TimeoutEvidenceTests(unittest.TestCase):
                 self.assertEqual(
                     fixture.frozen_browser_timeout_mechanism(error, detail, elapsed, 30), expected,
                 )
+
+
+    def test_rq_binding_records_actual_timeout_and_refuses_recycled_job_or_execution(self):
+        now = datetime.now(timezone.utc)
+        job = SimpleNamespace(id="stable-job", timeout=30, created_at=now, enqueued_at=now,
+                              started_at=None, worker_name=None, status="queued")
+        job.get_status = lambda *, refresh: job.status
+        queued = fixture.rq_job_binding(job)
+        job.worker_name, job.started_at, job.status = "owned-worker", now, "started"
+        execution = SimpleNamespace(job_id=job.id, id="original-execution", worker_name=job.worker_name)
+        captured = fixture.rq_job_binding(job, [execution])
+        fixture.assert_captured_rq_binding(queued, captured, fixture.rq_job_binding(job, [execution]), 30)
+
+        replacement = SimpleNamespace(job_id=job.id, id="replacement-execution", worker_name=job.worker_name)
+        with self.assertRaisesRegex(AssertionError, "execution identity"):
+            fixture.assert_captured_rq_binding(queued, captured, fixture.rq_job_binding(job, [replacement]), 30)
+
+        job.status = "finished"
+        with self.assertRaisesRegex(AssertionError, "no longer started"):
+            fixture.assert_captured_rq_binding(queued, captured, fixture.rq_job_binding(job, [execution]), 30)
+        job.status = "started"
+        job.enqueued_at += timedelta(seconds=1)
+        with self.assertRaisesRegex(AssertionError, "job generation"):
+            fixture.assert_captured_rq_binding(queued, captured, fixture.rq_job_binding(job, [execution]), 30)
+
+        job.enqueued_at = now
+        job.timeout = 150
+        refreshed = fixture.rq_job_binding(job, [execution])
+        self.assertEqual((queued["timeout_seconds"], captured["timeout_seconds"], refreshed["timeout_seconds"]),
+                         (30, 30, 150))
+        with self.assertRaisesRegex(AssertionError, "expected 30, observed 150"):
+            fixture.assert_captured_rq_binding(queued, captured, refreshed, 30)
+
+    def test_only_the_original_worker_and_execution_result_qualifies(self):
+        execution = SimpleNamespace(id="captured-execution", worker_name="owned-worker")
+        original = SimpleNamespace(execution_id=execution.id, worker_name=execution.worker_name)
+        replacement = SimpleNamespace(execution_id="replacement", worker_name=execution.worker_name)
+        foreign = SimpleNamespace(execution_id=execution.id, worker_name="foreign-worker")
+        job = Mock()
+        job.results.return_value = [replacement, foreign]
+        self.assertIsNone(fixture.result_for_execution(job, execution))
+        job.results.return_value.append(original)
+        self.assertIs(fixture.result_for_execution(job, execution), original)
+        job.results.return_value.append(original)
+        with self.assertRaisesRegex(RuntimeError, "Ambiguous"):
+            fixture.result_for_execution(job, execution)
 
 
 class BrowserTimeoutFixtureTests(unittest.TestCase):
@@ -270,6 +317,32 @@ class BrowserTimeoutFixtureTests(unittest.TestCase):
         self.assertTrue(self.worker.tree_sealed)
         self.assertIn((sibling.pid, sibling.started), self.worker.owned)
         self.assertEqual(live[sibling.pid].state, "T")
+
+    def test_teardown_refuses_replacement_before_admitting_its_subtree(self):
+        root, original = self.worker.identity, self.worker.horse
+        replacement = replace(original, started=999)
+        stable = replace(self.driver, parent=root.pid)
+        foreign = replace(self.browser, parent=replacement.pid)
+        self.worker.remember([original])
+        self.write_proc_children(root, [replacement, stable])
+        self.write_proc_children(replacement, [foreign])
+        self.write_proc_children(stable, [])
+        live = {item.pid: item for item in (root, replacement, stable, foreign)}
+        inventory = fixture.descendants
+        with patch.object(fixture, "process_identity", side_effect=live.__getitem__) as identify, patch.object(
+                fixture, "descendants", side_effect=lambda owned, **options: inventory(owned, proc=self.root, **options)
+        ), patch.object(fixture, "freeze_process", return_value=True) as freeze, patch.object(
+                fixture, "signal_owned") as send:
+            with self.assertRaisesRegex(RuntimeError, "identity changed during teardown inventory"):
+                self.worker.freeze_tree()
+        self.assertIn((original.pid, original.started), self.worker.owned)
+        self.assertNotIn((replacement.pid, replacement.started), self.worker.owned)
+        self.assertNotIn((foreign.pid, foreign.started), self.worker.owned)
+        self.assertFalse(self.worker.tree_sealed)
+        self.assertFalse(self.worker.cleanup_verified)
+        self.assertNotIn(unittest.mock.call(foreign.pid), identify.call_args_list)
+        freeze.assert_called_once_with(root)
+        send.assert_not_called()
 
     def test_retained_original_orphan_can_own_new_children_without_matching_old_ppid(self):
         self.write_proc_children(self.browser, [self.renderer])
