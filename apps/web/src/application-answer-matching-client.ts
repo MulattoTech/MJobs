@@ -1,4 +1,4 @@
-import { withRequestDeadline } from './api';
+import { isRequestTimeout, withRequestDeadline } from './api';
 import {isSensitiveAnswerQuestion} from './answer-matching';
 import {isSensitiveSavedAnswerQuestion} from './saved-answer-question-policy';
 
@@ -75,11 +75,15 @@ export type AnswerMatchClientErrorCode=
   'INVALID_REQUEST'|'NETWORK_ERROR'|'REQUEST_FAILED'|'INVALID_RESPONSE'|'STALE_SCOPE'|'SENSITIVE_QUESTION';
 
 export class AnswerMatchClientError extends Error {
-  constructor(readonly code:AnswerMatchClientErrorCode,message:string) {
+  constructor(readonly code:AnswerMatchClientErrorCode,message:string,readonly status:number|null=null,readonly retryable=false) {
     super(message);
     this.name='AnswerMatchClientError';
   }
 }
+
+/** Classifies a failed advisory read; callers still require a deliberate new request. */
+export const isRetryableAnswerMatchError=(error:unknown):boolean=>
+  error instanceof AnswerMatchClientError ? error.retryable : isRequestTimeout(error);
 
 const maxCandidates=3;
 const methods=new Set<ApplicationAnswerMatchMethod>(['EXACT_NORMALIZATION','FUZZY','CURATED_SEMANTIC']);
@@ -124,9 +128,15 @@ const isStoryReferenceList=(value:unknown):value is ApplicationAnswerStoryRefere
 };
 
 function requestFailureMessage(status:number):string {
+  if(status===409)return 'Application answer context changed. Reload the application before looking up saved answers again.';
   if(status===404)return 'This profile or application is no longer available.';
   if(status===400||status===422)return 'The question could not be matched. Check it and try again.';
   return 'Application answer suggestions are temporarily unavailable.';
+}
+
+function requestFailure(status:number):AnswerMatchClientError {
+  return new AnswerMatchClientError(status===409?'STALE_SCOPE':'REQUEST_FAILED',
+    requestFailureMessage(status),status,status===408||status===429||(status>=500&&status<=599));
 }
 
 /** Fetches advisory candidates only; this never selects, saves, approves, exports, or fills an answer. */
@@ -157,11 +167,11 @@ export async function matchApplicationAnswers(
       );
     } catch {
       assertCurrentScope();
-      throw new AnswerMatchClientError('NETWORK_ERROR','Could not reach application answer matching. Try again.');
+      throw new AnswerMatchClientError('NETWORK_ERROR','Could not reach application answer matching. Try again.',null,true);
     }
     assertCurrentScope();
 
-    if(!response.ok)throw new AnswerMatchClientError('REQUEST_FAILED',requestFailureMessage(response.status));
+    if(!response.ok)throw requestFailure(response.status);
 
     let payload:unknown;
     try { payload=await response.json(); }

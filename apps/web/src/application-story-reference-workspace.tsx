@@ -1,5 +1,6 @@
 import React, {useEffect, useId, useRef, useState} from 'react';
 import {isSensitiveAnswerQuestion} from './answer-matching';
+import {AnswerMatchClientError, isRetryableAnswerMatchError} from './application-answer-matching-client';
 
 export type ApplicationStoryReferenceScope = {
   profile_id: string;
@@ -65,10 +66,11 @@ export type ApplicationStoryReferenceLoadResult =
   | {kind: 'stale'}
   | {kind: 'sensitive'}
   | {kind: 'invalid'; code: Exclude<ApplicationStoryReferenceValidationCode, 'STALE_SCOPE' | 'SENSITIVE_QUESTION'>}
-  | {kind: 'error'};
+  | {kind: 'error'}
+  | {kind: 'blocked'};
 
 type ScopedLoadState =
-  | {scopeKey: string; kind: 'idle' | 'loading' | 'error' | 'stale' | 'sensitive' | 'invalid'}
+  | {scopeKey: string; kind: 'idle' | 'loading' | 'error' | 'stale' | 'sensitive' | 'invalid' | 'blocked'}
   | {scopeKey: string; kind: 'ready'; response: ApplicationStoryReferenceResponse};
 
 type ScopedReviewState = {scopeKey: string; reviewed: boolean};
@@ -169,8 +171,14 @@ export async function requestApplicationStoryReferences(
   let value: unknown;
   try {
     value = await client.load({...scope});
-  } catch {
-    return sameScope(scope, getActiveScope()) ? {kind: 'error'} : {kind: 'stale'};
+  } catch (failure) {
+    if (!sameScope(scope, getActiveScope())) return {kind: 'stale'};
+    if (failure instanceof AnswerMatchClientError) {
+      if (failure.code === 'STALE_SCOPE') return {kind: 'stale'};
+      if (failure.code === 'SENSITIVE_QUESTION') return {kind: 'sensitive'};
+      if (failure.code === 'INVALID_RESPONSE') return {kind: 'invalid', code: 'INVALID_REFERENCE'};
+    }
+    return isRetryableAnswerMatchError(failure) ? {kind: 'error'} : {kind: 'blocked'};
   }
   if (!sameScope(scope, getActiveScope())) return {kind: 'stale'};
   const validation = validateApplicationStoryReferenceResponse(scope, value);
@@ -306,6 +314,7 @@ export function ApplicationStoryReferenceWorkspace({
         </button>
         {currentLoadState.kind === 'loading' && <p role="status" aria-live="polite">Loading current story references for this application question…</p>}
         {currentLoadState.kind === 'error' && <p role="alert">Could not load approved story references. Retry the lookup.</p>}
+        {currentLoadState.kind === 'blocked' && <p role="alert">Approved story references could not be loaded for this application. Check the question and reload the application before another lookup.</p>}
         {currentLoadState.kind === 'stale' && <p role="alert">Story references were stale or belonged to a different scope. Reload before selecting a citation.</p>}
         {currentLoadState.kind === 'invalid' && <p role="alert">The story service returned incomplete or ineligible provenance. Reload the approved story references.</p>}
         {currentLoadState.kind === 'ready' && currentLoadState.response.story_references.length === 0 &&
