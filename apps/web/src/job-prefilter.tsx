@@ -22,6 +22,11 @@ export type JobPrefilterResponse = {
   deferred_count?: number;
 };
 
+export function jobPrefilterPreviewButtonText(previewing: boolean, hasError: boolean) {
+  if (previewing) return 'Filtering candidates…';
+  return hasError ? 'Retry title and keyword filter preview' : 'Preview title and keyword filter';
+}
+
 export type JobPrefilterProps = {
   criteria: JobPrefilterCriteria;
   disabled?: boolean;
@@ -111,7 +116,7 @@ export function JobPrefilter({ criteria, disabled = false, onChange, onPreview, 
         onChange={event => update(field, event.target.value)} />
     </label>)}
     <button type="button" disabled={disabled || previewing} onClick={() => void preview()}>
-      {previewing ? 'Filtering candidates…' : 'Preview title and keyword filter'}
+      {jobPrefilterPreviewButtonText(previewing, !!previewError)}
     </button>
     {previewError && <p role="alert">Could not preview candidates: {previewError}</p>}
     {displayedResult && <section aria-label="Prefilter stage counts" aria-live="polite">

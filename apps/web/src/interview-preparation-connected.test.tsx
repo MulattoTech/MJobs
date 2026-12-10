@@ -10,6 +10,8 @@ describe('selectInterviewPrepStories', () => {
           fact_ids: ['fact-1'], allowed_uses: ['INTERVIEW_PREPARATION'], reusable: true, is_latest: true},
         {story_id: 'old', profile_id: 'profile-1', revision: 1, title: 'Old revision',
           fact_ids: ['fact-2'], allowed_uses: ['INTERVIEW_PREPARATION'], reusable: false, is_latest: false},
+        {story_id: 'pending', profile_id: 'profile-1', revision: 1, title: 'Pending approval',
+          fact_ids: ['fact-5'], allowed_uses: ['INTERVIEW_PREPARATION'], reusable: false, is_latest: true},
         {story_id: 'resume-only', profile_id: 'profile-1', revision: 1, title: 'Resume only',
           fact_ids: ['fact-3'], allowed_uses: ['RESUME'], reusable: true, is_latest: true},
         {story_id: 'other-profile', profile_id: 'profile-2', revision: 1, title: 'Other profile',

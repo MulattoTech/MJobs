@@ -2179,7 +2179,17 @@ function App() {
         />}
         {profileId&&<div id="saved-searches" className="toolbar"><label>Saved search name<input aria-label="Saved search name" maxLength={200} value={savedJobSearchName} disabled={!!busy} onChange={event=>setSavedJobSearchName(event.target.value)} placeholder="Remote Python roles"/></label><button type="button" disabled={!!busy||!savedJobSearchName.trim()} onClick={()=>void saveCurrentJobFilters()}>Save current filters</button></div>}
         <SearchProfileSuggestions profiles={searchProfiles.filter(search=>search.profile_id===profileId).map(({id,name})=>({id,name}))} selectedProfileId={selectedSearchProfileId} onSelectProfile={selectSearchProfile} suggestions={titleSuggestionsLoading?[]:titleSuggestions} onAddTitle={addSuggestedTitle} loading={titleSuggestionsLoading} error={titleSuggestionsError} onRetry={()=>setTitleSuggestionsRefresh(value=>value+1)}/>
-        {profileId&&selectedSearchProfileId&&<><JobPrefilter criteria={prefilterCriteria} disabled={!!busy} onChange={setPrefilterCriteria} onPreview={criteria=>api<JobPrefilterResponse>(`/profiles/${encodeURIComponent(profileId)}/search-profiles/${encodeURIComponent(selectedSearchProfileId)}/cheap-prefilter-preview`,{method:'POST',body:JSON.stringify({criteria})})}/><div className="toolbar"><p className="muted">Save changes to make these inexpensive filters part of this search profile.</p><button type="button" disabled={!!busy} onClick={()=>void savePrefilterCriteria()}>Save title and keyword filters</button></div><RoleScoringProfileEditor profileId={profileId} searchProfileId={selectedSearchProfileId} load={roleScoringProfileClient.load} save={roleScoringProfileClient.save} readback={roleScoringProfileClient.readback}/></>}
+        {profileId&&selectedSearchProfileId&&<><JobPrefilter
+          key={JSON.stringify([profileId, selectedSearchProfileId])}
+          criteria={prefilterCriteria} disabled={!!busy} onChange={setPrefilterCriteria}
+          onPreview={async criteria => {
+            const result = await api<JobPrefilterResponse & {profile_id: string; search_profile_id: string}>(`/profiles/${encodeURIComponent(profileId)}/search-profiles/${encodeURIComponent(selectedSearchProfileId)}/cheap-prefilter-preview`,{method:'POST',body:JSON.stringify({criteria})});
+            if (result.profile_id !== profileId || result.search_profile_id !== selectedSearchProfileId) {
+              throw new Error('Preview response does not match the selected search profile.');
+            }
+            return result;
+          }}
+        /><div className="toolbar"><p className="muted">Save changes to make these inexpensive filters part of this search profile.</p><button type="button" disabled={!!busy} onClick={()=>void savePrefilterCriteria()}>Save title and keyword filters</button></div><RoleScoringProfileEditor profileId={profileId} searchProfileId={selectedSearchProfileId} load={roleScoringProfileClient.load} save={roleScoringProfileClient.save} readback={roleScoringProfileClient.readback}/></>}
         <label className="consent"><input type="checkbox" checked={showDismissed} onChange={e=>setShowDismissed(e.target.checked)}/> Show hidden and not interested</label>
         <label className="consent"><input type="checkbox" aria-label="Show blacklisted companies" checked={showBlacklisted} disabled={!profileId} onChange={e=>setShowBlacklisted(e.target.checked)}/> Show blacklisted companies</label>
         {profileId&&selectedSearchProfileId&&<EmployerSearchRules key={`${profileId}:${selectedSearchProfileId}`}
