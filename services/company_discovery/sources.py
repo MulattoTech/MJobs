@@ -400,11 +400,11 @@ def _view_event(row):
     return {"id": row["id"], "action": row["action"], "timestamp": row["timestamp"], "details": details}
 
 
-def list_company_source_view(store, profile_id=None):
+def list_company_source_view(store, profile_id=None, *, company_id=None, connection=None, at=None):
     """Project persisted evidence without fabricating official identity or scheduling."""
     from services.company_discovery.quality import company_source_quality
-    profile = store.profile(profile_id) if profile_id is not None else None
-    with store.engine.connect() as c:
+    profile = store.profile(profile_id, connection=connection) if profile_id is not None else None
+    with store.engine.connect() if connection is None else nullcontext(connection) as c:
         profile_company_ids = None
         if profile_id is not None:
             profile_company_ids = set(c.execute(select(
@@ -414,6 +414,8 @@ def list_company_source_view(store, profile_id=None):
                 )).scalars())
         rows_query = select(m.company_sources, m.companies.c.name.label("company_name")) \
             .join(m.companies, m.company_sources.c.company_id == m.companies.c.id)
+        if company_id is not None:
+            rows_query = rows_query.where(m.company_sources.c.company_id == company_id)
         rows = list(c.execute(rows_query.order_by(m.companies.c.name, m.company_sources.c.id)).mappings())
         if not rows:
             return []
@@ -431,6 +433,8 @@ def list_company_source_view(store, profile_id=None):
             m.posting_value_candidates.c.company_source_id == m.company_sources.c.id)).join(m.jobs,
             (m.jobs.c.id == m.postings.c.job_id) & (m.jobs.c.company_id == m.company_sources.c.company_id))
         count_query = select(m.company_sources.c.id, func.count(func.distinct(m.jobs.c.id))).select_from(linked).group_by(m.company_sources.c.id)
+        if company_id is not None:
+            count_query = count_query.where(m.company_sources.c.company_id == company_id)
         found = dict(c.execute(count_query).all())
         applications_query = select(
             m.jobs.c.company_id,
@@ -444,8 +448,11 @@ def list_company_source_view(store, profile_id=None):
         if profile:
             matched = linked.join(m.matches, (m.matches.c.job_id == m.jobs.c.id)
                 & (m.matches.c.profile_id == profile_id) & (m.matches.c.profile_version == profile["version"]))
-            relevant = dict(c.execute(select(m.company_sources.c.id, func.count(func.distinct(m.jobs.c.id)))
-                .select_from(matched).group_by(m.company_sources.c.id)).all())
+            matched_query = select(m.company_sources.c.id, func.count(func.distinct(m.jobs.c.id))) \
+                .select_from(matched).group_by(m.company_sources.c.id)
+            if company_id is not None:
+                matched_query = matched_query.where(m.company_sources.c.company_id == company_id)
+            relevant = dict(c.execute(matched_query).all())
         source_key = m.audit.c.payload["company_source_id"].as_string()
         ranked = select(m.audit, source_key.label("source_id"), func.row_number().over(
             partition_by=source_key, order_by=(m.audit.c.timestamp.desc(), m.audit.c.id.desc())).label("rank"))
@@ -458,7 +465,7 @@ def list_company_source_view(store, profile_id=None):
             events.setdefault(event["source_id"], []).append(_view_event(event))
         tenants = {row["id"]: dict(row) for row in c.execute(select(m.company_ats_tenants).where(
             m.company_ats_tenants.c.company_id.in_(company_ids))).mappings()}
-        qualities = {row['id']: company_source_quality(c, row) for row in rows}
+        qualities = {row['id']: company_source_quality(c, row, at=at) for row in rows}
         current_availability = m.source_quality_observations.join(
             m.company_sources,
             (m.source_quality_observations.c.company_source_id == m.company_sources.c.id)
@@ -493,7 +500,7 @@ def list_company_source_view(store, profile_id=None):
             learning = source_schedule_learning(
                 c, {key: monitor['poll_interval'] for key, monitor in monitors.items()
                     if monitor['enabled'] and monitor['status'] in {'IDLE', 'HEALTHY'}},
-                [profile_id],
+                [profile_id], at=at,
             )
         from services.company_discovery.ats_enrollment import collector_view
         collectors = {row['id']: collector_view(store, c, row) for row in rows}
