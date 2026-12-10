@@ -1,4 +1,5 @@
 import React from 'react';
+import { isSensitiveSavedAnswerQuestion } from './saved-answer-question-policy';
 import {
   selectApplicationAnswerSuggestion,
   type ApplicationAnswerMatchCandidate,
@@ -36,7 +37,8 @@ const responseScopeMatches = (
   response.scope.applicationId === active.applicationId && response.scope.question === active.question;
 
 const isSelectableCandidate = (candidate: ApplicationAnswerMatchCandidate) =>
-  candidate.verified && candidate.user_approved && candidate.confidence >= 80 && candidate.score >= 0.75;
+  candidate.verified && candidate.user_approved && candidate.confidence >= 80 && candidate.score >= 0.75 &&
+  !isSensitiveSavedAnswerQuestion(candidate.question);
 
 export function ApplicationAnswerMatching({
   profileId,

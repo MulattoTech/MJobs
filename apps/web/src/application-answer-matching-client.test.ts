@@ -4,9 +4,10 @@ import {
   selectApplicationAnswerSuggestion,
   AnswerMatchClientError,
   type ApplicationAnswerMatchScope,
+  type ApplicationAnswerMatchCandidate,
 } from './application-answer-matching-client';
 
-const candidates=[
+const candidates:ApplicationAnswerMatchCandidate[]=[
   {answer_id:'exact-1',question:'How many years of experience?',text:'Seven years.',source:'Reviewed career profile answer',confidence:97,verified:true,user_approved:true,method:'EXACT_NORMALIZATION',score:1,explanation:'Question text is exactly normalized.'},
   {answer_id:'fuzzy-1',question:'How many years of experience do you have?',text:'Seven years.',source:'Reviewed career profile answer',confidence:94,verified:true,user_approved:true,method:'FUZZY',score:0.82,explanation:'Question wording is a bounded fuzzy match.'},
   {answer_id:'semantic-1',question:'Can you work weekends?',text:'Yes, with notice.',source:'Reviewed application answer',confidence:93,verified:true,user_approved:true,method:'CURATED_SEMANTIC',score:0.95,explanation:'Question wording matches the curated weekend availability paraphrase.'},
@@ -205,4 +206,56 @@ describe('application answer matching API client',()=>{
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe('/profiles/profile%2Fone/applications/application%20two/answers/match');
   });
+
+  it.each([
+    'What is your race?',
+    'Are you legally authorized to work in the United States?',
+    'Do you have a medical condition?',
+  ])('withholds a sensitive saved prompt from an ordinary lookup: %s',async question=>{
+    const sensitiveCandidate={...candidates[0],question,text:'Private synthetic answer',source:'Private synthetic source'};
+    const fetchMock=vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+      ...apiResponse,candidates:[sensitiveCandidate,candidates[2]],
+    }));
+    vi.stubGlobal('fetch',fetchMock);
+
+    const result=await matchApplicationAnswers(scope,()=>scope);
+
+    expect(result.candidates).toEqual([candidates[2]]);
+    expect(result.story_references).toEqual(storyReferences);
+    expect(result.scope).toEqual(scope);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({method:'POST',body:JSON.stringify({question:scope.question})});
+  });
+
+  it.each([
+    'What is your race?',
+    'Are you legally authorized to work in the United States?',
+    'Do you have a medical condition?',
+  ])('refuses explicit selection of a sensitive saved prompt: %s',question=>{
+    const sensitiveCandidate={...candidates[2],question,text:'Private synthetic answer'};
+
+    expect(selectApplicationAnswerSuggestion(sensitiveCandidate,scope,scope))
+      .toEqual({ok:false,reason:'SENSITIVE_QUESTION'});
+    const sensitiveScope={...scope,question};
+    expect(selectApplicationAnswerSuggestion(candidates[2],sensitiveScope,sensitiveScope))
+      .toEqual({ok:false,reason:'SENSITIVE_QUESTION'});
+  });
+
+  it.each([
+    'Which clinical software have you used at work?',
+    'Which programming languages have you used?',
+    'Which color palettes have you used for interface design?',
+  ])('retains an ordinary professional saved prompt and explicit draft selection: %s',async question=>{
+    const ordinaryCandidate={...candidates[2],question};
+    vi.stubGlobal('fetch',vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+      ...apiResponse,candidates:[ordinaryCandidate],
+    })));
+
+    const result=await matchApplicationAnswers(scope,()=>scope);
+
+    expect(result.candidates).toEqual([ordinaryCandidate]);
+    expect(selectApplicationAnswerSuggestion(result.candidates[0],result.scope,scope))
+      .toMatchObject({ok:true,draft:{saved_question:question,text:ordinaryCandidate.text,reviewed:false}});
+  });
+
 });

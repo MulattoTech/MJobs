@@ -373,7 +373,7 @@ class ApplicationAnswerStoryReferenceBrowserTests(unittest.TestCase):
 
     @staticmethod
     def open_application(page):
-        page.get_by_role("button", name="Applications", exact=False).click()
+        page.locator('button[data-navigation-destination="Applications"]').click()
         page.locator(".job-card").first.click()
 
     @staticmethod
