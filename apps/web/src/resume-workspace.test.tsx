@@ -270,7 +270,7 @@ describe('resume workspace', () => {
   const contextChanges = [
     { name: 'section visibility', change: (controller: ReturnType<typeof createResumeWorkspaceController>) => controller.toggleSection('skills', false) },
     { name: 'section order', change: (controller: ReturnType<typeof createResumeWorkspaceController>) => controller.moveSection('skills', -1) },
-    { name: 'template selection', change: (controller: ReturnType<typeof createResumeWorkspaceController>) => controller.setTemplate('approved-skill-and-bullet-emphasis-v2') },
+    { name: 'template selection', change: (controller: ReturnType<typeof createResumeWorkspaceController>) => controller.setTemplate('approved-skill-order-headings-v1') },
     { name: 'profile context', change: (controller: ReturnType<typeof createResumeWorkspaceController>) => controller.setContext({ ...context, profileId: 'profile-2' }) },
   ];
 
@@ -318,7 +318,7 @@ describe('resume workspace', () => {
       ...client,
       load: vi.fn().mockResolvedValue({ profile_id: context.profileId, job_id: context.jobId, current: null, versions: [] }),
       preview: vi.fn().mockResolvedValue(preview),
-      save: vi.fn(() => new Promise(resolve => { resolveSave = resolve; })),
+      save: vi.fn(() => new Promise<Awaited<ReturnType<ResumeWorkspaceClient['save']>>>(resolve => { resolveSave = resolve; })),
     };
     const controller = createResumeWorkspaceController({ ...context, sections, client: pendingClient });
     await controller.load();
