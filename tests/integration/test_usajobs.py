@@ -150,6 +150,7 @@ def test_joined_source_reopens_with_raw_snapshots_native_agencies_and_manual_rou
             assert len(stored) == 3
             assert {str(row["raw"]["metadata"]["usajobsControlNumber"]): row["raw"]
                     for row in stored} == expected
+        assert {row["source_url"] for row in rows(reopened, m.postings)} == {METADATA_URL}
         routes = rows(reopened, m.routes)
         assert len(routes) == 3
         assert {row["url"] for row in routes} == {
