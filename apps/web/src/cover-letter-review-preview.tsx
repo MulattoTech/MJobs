@@ -32,6 +32,8 @@ function isIdentifier(value:unknown):value is string{
   return typeof value==='string'&&!!value&&value===value.trim()&&value.length<=128&&
     !/[\\/?#\u0000-\u001f\u007f]/.test(value);
 }
+export {isIdentifier as isCoverLetterPreviewIdentifier};
+
 function isStringList(value:unknown):value is string[]{
   return Array.isArray(value)&&value.length<=200&&value.every(item=>typeof item==='string'&&!!item.trim()&&item.length<=1000);
 }
@@ -126,16 +128,16 @@ export function mapApprovedCoverLetterFactSources(preview:CoverLetterPreviewResu
   });
 }
 
-export function CoverLetterReviewPreviewCard({profileId,jobId,jobTitle,company,approvedFacts,preview}:{
+export function CoverLetterReviewPreviewCard({profileId,jobId,jobTitle,company,approvedFacts,preview,approvalAvailable=false}:{
   profileId:string;jobId:string;jobTitle:string;company:string;
-  approvedFacts:readonly ApprovedCoverLetterFact[];preview:CoverLetterPreviewResult;
+  approvedFacts:readonly ApprovedCoverLetterFact[];preview:CoverLetterPreviewResult;approvalAvailable?:boolean;
 }){
   const facts=mapApprovedCoverLetterFactSources(preview,approvedFacts);
   return <section className="panel" aria-label="Cover letter preview and evidence review">
     <h3>Cover letter preview</h3>
     <p>Selected profile: <strong>{profileId}</strong></p>
     <p>Selected job: <strong>{jobTitle} at {company}</strong> <span>({jobId})</span></p>
-    <p role="status">Preview only. No document is saved by preview. Use the existing Prepare flow only when you choose to create a document.</p>
+    <p role="status">Preview only. No document is saved by preview. {approvalAvailable?'Explicit approval below saves a future revision; Prepare remains a separate step.':'Use the existing Prepare flow only when you choose to create a document.'}</p>
     <section aria-label="Generated cover letter copy"><h4>Generated copy</h4><pre className="document-preview">{preview.preview_text}</pre></section>
     <section aria-label="Approved fact sources"><h4>Approved fact sources</h4><ul>{facts.map(fact=><li key={fact.id}>
       <strong>{fact.id}</strong>: {fact.text}<br/><span>Source: {fact.source}</span>
