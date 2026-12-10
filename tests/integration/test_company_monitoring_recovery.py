@@ -600,6 +600,13 @@ class CompanyMonitoringRecoveryTests(unittest.TestCase):
         self.assertEqual(monitor["failure_count"], 1)
         self.assertIsNone(monitor["completed_operation_id"])
         self.assertIsNone(monitor["rediscovery_operation_id"])
+        self.store.engine.dispose()
+        self.store = Store(self.store.url)
+        self.fixture.store = self.store
+        reopened = self.fixture.monitor()
+        self.assertEqual(reopened["status"], "BLOCKED")
+        self.assertEqual(reopened["failure_count"], 1)
+        self.assertEqual(reopened["last_error"], "ROBOTS_DENIED")
         due = datetime.fromisoformat(monitor["next_due"])
         self.assertEqual(self._scheduled(at=due + timedelta(seconds=1)), [])
         self.assertEqual(self.fixture.monitor()["operation_id"], queued["operation_id"])
