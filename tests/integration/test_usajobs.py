@@ -193,6 +193,86 @@ def test_joined_source_reopens_with_raw_snapshots_native_agencies_and_manual_rou
         reopened.engine.dispose()
 
 
+def test_manual_listing_and_verified_alternative_keep_distinct_authority_and_history(store):
+    from services.dedupe.routes import (
+        load_job_routes, plan_application_routes, route_underlying_key,
+    )
+    from tests.integration.test_spine import PROFILE
+
+    # All source traffic uses the existing MockTransport; no provider is contacted.
+    bodies = feed(990000101)
+    calls = []
+    store.bind_workspace_mode("FIXTURE")
+    source_id = source(store)
+    assert collect(store, source_id, bodies, calls)["jobs_seen"] == 1
+    job = rows(store, m.jobs)[0]
+    manual = rows(store, m.routes)[0]
+    listing = "https://www.usajobs.gov/job/990000101"
+    assert manual["url"] == listing
+    snapshots_before = {row["id"]: row["raw"] for row in rows(store, m.posting_snapshots)}
+
+    profile = deepcopy(PROFILE)
+    store.save_profile(profile)
+    profile_version = store.profile(profile["id"])["version"]
+    application_id = "synthetic-usajobs-manual-history"
+    alternate_id = "synthetic-usajobs-verified-alternative"
+    alternate_url = "https://agency.example.invalid/apply/990000101"
+    with store.engine.begin() as connection:
+        connection.execute(m.applications.insert().values(
+            id=application_id, job_id=job["id"], route_id=manual["id"],
+            profile_id=profile["id"], profile_version=profile_version,
+            state="PREPARED", target="MOCK", fact_ids=[], trace={},
+            created_at="2026-11-24T00:00:00Z",
+        ))
+        connection.execute(m.application_route_choices.insert().values(
+            id="synthetic-usajobs-manual-choice", application_id=application_id,
+            route_id=manual["id"], underlying_key=route_underlying_key(manual),
+            requested_mode="THIS_ROUTE", state="PLANNED", created_at="2026-11-24T00:00:00Z",
+        ))
+        # Authority belongs only to this separately evidenced destination.
+        connection.execute(m.company_domains.insert().values(
+            id="synthetic-usajobs-employer-evidence", company_id=job["company_id"],
+            domain="agency.example.invalid", confidence=1.0, verified=True,
+            verification_method="USER_REVIEWED", evidence=["Synthetic reviewed employer domain"],
+            first_seen_at="2026-11-24T00:00:00Z", last_verified_at="2026-11-24T00:00:00Z",
+        ))
+        connection.execute(m.routes.insert().values(
+            id=alternate_id, job_id=job["id"], company_id=job["company_id"],
+            provider="employer", tenant="", requisition=job["requisition"], url=alternate_url,
+        ))
+    history_before = {table.name: rows(store, table) for table in (
+        m.applications, m.application_route_choices,
+    )}
+
+    make_poll_due(store, source_id)
+    assert collect(store, source_id, bodies, calls)["jobs_seen"] == 1
+    routes = load_job_routes(store, job["id"])
+    by_id = {route["id"]: route for route in routes}
+    assert set(by_id) == {manual["id"], alternate_id}
+    assert (by_id[manual["id"]]["url"], by_id[manual["id"]]["authority"]) == (
+        listing, "AGGREGATOR")
+    assert (by_id[alternate_id]["url"], by_id[alternate_id]["authority"]) == (
+        alternate_url, "VERIFIED_EMPLOYER")
+    attrs = store.job(job["id"])["attributes"]
+    assert attrs["provider_listing_url"] == listing
+    assert attrs["application_url_status"] == "CONSTRUCTED_UNVERIFIED"
+    assert attrs["submission_capability"] == "MANUAL_ONLY"
+    assert attrs["route_confirmation"] == "NOT_RUN"
+    assert attrs["source_resolution"]["selected_application_url"] == listing
+
+    preferred = plan_application_routes(routes, "DEFAULT")
+    assert preferred["selected"][0]["preferred_route"]["id"] == alternate_id
+    explicit_manual = plan_application_routes(routes, "THIS_ROUTE", manual["id"])
+    assert explicit_manual["selected"][0]["preferred_route"]["id"] == manual["id"]
+    assert {table.name: rows(store, table) for table in (
+        m.applications, m.application_route_choices,
+    )} == history_before
+    assert next(route for route in rows(store, m.routes) if route["id"] == manual["id"]) == manual
+    assert {row["id"]: row["raw"] for row in rows(store, m.posting_snapshots)} == snapshots_before
+    assert [endpoint for endpoint, _ in calls] == [METADATA_URL, TEXT_URL] * 2
+    assert rows(store, m.operations) == []
+
+
 def test_identical_duplicates_and_repeat_keep_canonical_and_raw_snapshot_identity(store):
     bodies = feed()
     for body in bodies:
