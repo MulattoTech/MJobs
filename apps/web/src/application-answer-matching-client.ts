@@ -1,5 +1,6 @@
 import { withRequestDeadline } from './api';
 import {isSensitiveAnswerQuestion} from './answer-matching';
+import {isSensitiveSavedAnswerQuestion} from './saved-answer-question-policy';
 
 export type ApplicationAnswerMatchMethod='EXACT_NORMALIZATION'|'FUZZY'|'CURATED_SEMANTIC';
 
@@ -184,7 +185,7 @@ export async function matchApplicationAnswers(
       profile_id:payload.profile_id,
       application_id:payload.application_id,
       question:payload.question,
-      candidates:payload.candidates,
+      candidates:payload.candidates.filter(candidate=>!isSensitiveSavedAnswerQuestion(candidate.question)),
       story_references:payload.story_references,
     };
   }, fetcher);
@@ -200,6 +201,7 @@ export function selectApplicationAnswerSuggestion(
   if(!responseScope||!activeScope||!sameScope(responseScope,activeScope))return {ok:false,reason:'STALE_SCOPE'};
   if(isSensitiveAnswerQuestion(activeScope.question))return {ok:false,reason:'SENSITIVE_QUESTION'};
   if(!isCandidate(candidate))return {ok:false,reason:'INVALID_CANDIDATE'};
+  if(isSensitiveSavedAnswerQuestion(candidate.question))return {ok:false,reason:'SENSITIVE_QUESTION'};
   const minimumConfidence=Math.max(80,thresholds.minimumConfidence??80);
   const minimumMatchScore=Math.max(0.75,thresholds.minimumMatchScore??0.75);
   if(!Number.isFinite(minimumConfidence)||minimumConfidence>100||

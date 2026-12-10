@@ -205,4 +205,67 @@ describe('application answer matching picker', () => {
     expect(onRetry).toHaveBeenCalledExactlyOnceWith();
     expect(baseProps.onSelectDraft).not.toHaveBeenCalled();
   });
+
+  it.each([
+    'What is your race?',
+    'Are you legally authorized to work in the United States?',
+    'Do you have a medical condition?',
+  ])('hides sensitive saved prompts without hiding an eligible ordinary candidate: %s', question => {
+    const sensitiveCandidate = {
+      ...candidate, answer_id: 'private-answer', question,
+      text: 'Private synthetic answer', source: 'Private synthetic source',
+      explanation: 'Private synthetic explanation',
+    };
+    const onSelectDraft = vi.fn<(draft: ApplicationAnswerSuggestionDraft) => void>();
+    const onFindMatches = vi.fn();
+    const props = {
+      ...baseProps, onSelectDraft, onFindMatches,
+      response: { ...response, candidates: [sensitiveCandidate, candidate] },
+    };
+
+    const markup = renderToStaticMarkup(<ApplicationAnswerMatching {...props} />);
+    const selectButtons = findButtons(ApplicationAnswerMatching(props))
+      .filter(button => button.props['aria-label']?.startsWith('Select answer as draft:'));
+
+    expect(markup).not.toContain(question);
+    expect(markup).not.toContain(sensitiveCandidate.text);
+    expect(markup).not.toContain(sensitiveCandidate.source);
+    expect(markup).not.toContain(sensitiveCandidate.explanation);
+    expect(markup).toContain(candidate.text);
+    expect(markup).toContain('Rank 1');
+    expect(markup).not.toContain('Rank 2');
+    expect(selectButtons).toHaveLength(1);
+    expect(onSelectDraft).not.toHaveBeenCalled();
+    expect(onFindMatches).not.toHaveBeenCalled();
+    selectButtons[0].props.onClick?.();
+    expect(onSelectDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      answer_id: candidate.answer_id, saved_question: candidate.question, reviewed: false,
+    }));
+  });
+
+  it.each([
+    'Which clinical software have you used at work?',
+    'Which programming languages have you used?',
+    'Which color palettes have you used for interface design?',
+  ])('keeps an ordinary professional saved prompt visible and selectable: %s', question => {
+    const ordinaryCandidate = { ...candidate, question };
+    const onSelectDraft = vi.fn<(draft: ApplicationAnswerSuggestionDraft) => void>();
+    const props = {
+      ...baseProps, onSelectDraft,
+      response: { ...response, candidates: [ordinaryCandidate] },
+    };
+
+    const markup = renderToStaticMarkup(<ApplicationAnswerMatching {...props} />);
+    const selectButtons = findButtons(ApplicationAnswerMatching(props))
+      .filter(button => button.props['aria-label']?.startsWith('Select answer as draft:'));
+
+    expect(markup).toContain(question);
+    expect(selectButtons).toHaveLength(1);
+    expect(selectButtons[0].props.disabled).toBe(false);
+    selectButtons[0].props.onClick?.();
+    expect(onSelectDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      answer_id: candidate.answer_id, saved_question: question, reviewed: false,
+    }));
+  });
+
 });
