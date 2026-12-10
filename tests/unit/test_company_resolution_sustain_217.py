@@ -147,6 +147,7 @@ class CompanyResolutionSustainTests(unittest.TestCase):
             with self.subTest(untrusted_provider=provider):
                 result = self.resolve("Provider mismatch", ats_tenant="northstar", ats_provider=provider)
                 self.assertTrue(result["is_new"])
+                self.assertNotEqual(result["company_id"], "known")
                 self.assertNotIn("ATS_TENANT_MATCH", result["evidence"])
 
         self.add_company("other", "Different Employer")
