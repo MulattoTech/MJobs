@@ -64,6 +64,7 @@ import { JobRiskSignalsPanel, type JobRiskSignalsResponse } from './job-risk-sig
 import { RecruiterClassificationCard, type RecruiterClassification } from './recruiter-classification';
 import {
   matchApplicationAnswers,
+  isRetryableAnswerMatchError,
   type ApplicationAnswerMatchResponse,
   type ApplicationAnswerSuggestionDraft,
 } from './application-answer-matching-client';
@@ -189,7 +190,7 @@ type ApplicationTracking = {status:string|null;attribution:'USER_REPORTED'|'EXTE
 type Application = {id:string; title:string; company:string; state:string; target:string; job_id:string; profile_id:string; route_id?:string; route_choices?:{route_id:string;underlying_key:string;requested_mode:string;state:string}[]; adapter_knowledge?:{provider:string|null;tenant_identifier:string|null;basis:string;adapter_status:string;external_submission_enabled:boolean}; document_version:number; profile_version:string; fact_ids:string[]; trace:string[]; confirmation:Record<string,unknown>|null; question_preflight?:{result:'PASS'|'FAIL'|'UNKNOWN';reason:string|null;observed_at:string;is_current?:boolean|null;missing:{question_id:string;question:string;fact_ids?:string[];answer_ids?:string[];profile_paths?:string[];document_kinds?:string[];application_context?:string[]}[]}|null; pipeline_status?:string|null; pipeline_attribution?:string|null; external_reports?:{source:string;applied_at:string;application_url?:string;sequence:number;timestamp:string}[]; answer_bank?:Answer[]; attempts?:{state:string; started_at:string;steps:string[]}[]};
 type AnswerConfidencePolicy = {minimum_saved_answer_confidence:number;minimum_question_match_confidence:number};
 type SensitiveAnswerSuggestion = {category:string|null;response:string;mode:'PREFER_NOT_TO_ANSWER'|'USE_CONFIGURED_RESPONSE'|'ALWAYS_REQUIRE_REVIEW';source?:'PROFILE_CONFIGURATION';review_required:true};
-type AnswerDraft = {question:string;text:string;answer_id?:string;reviewed:boolean;resumeReview?:ApplicationAnswerReview;savedReadback?:AnswerSaveReadback;storyCitation?:ApplicationStoryCitation;bankConfidence?:number;bankConsent?:boolean;sensitivePolicySuggestion?:SensitiveAnswerSuggestion;matchResponse?:ApplicationAnswerMatchResponse|null;matchLoading?:boolean;matchError?:string};
+type AnswerDraft = {question:string;text:string;answer_id?:string;reviewed:boolean;resumeReview?:ApplicationAnswerReview;savedReadback?:AnswerSaveReadback;storyCitation?:ApplicationStoryCitation;bankConfidence?:number;bankConsent?:boolean;sensitivePolicySuggestion?:SensitiveAnswerSuggestion;matchResponse?:ApplicationAnswerMatchResponse|null;matchLoading?:boolean;matchError?:string;matchRetryable?:boolean};
 type Doc = GeneratedDocument;
 const jobDetailActivityClient: JobDetailActivityClient = {
   readTracking: (profileId, applicationId) => api<ApplicationTracking>(`/profiles/${encodeURIComponent(profileId)}/applications/${encodeURIComponent(applicationId)}/tracking`),
@@ -1774,11 +1775,11 @@ function App() {
     const selectedProfile=profileRef.current;
     if(!draft||!application||!selectedProfile||!draft.question.trim()||isSensitiveAnswerQuestion(draft.question))return;
     if(answerConfidencePolicyProfileId!==selectedProfile){
-      setAnswerDrafts(rows=>rows.map((row,rowIndex)=>rowIndex===index?{...row,matchError:'Load the active profile answer thresholds before looking up reusable answers.'}:row));
+      setAnswerDrafts(rows=>rows.map((row,rowIndex)=>rowIndex===index?{...row,matchError:'Load the active profile answer thresholds before looking up reusable answers.',matchRetryable:false}:row));
       return;
     }
     const requestScope={profileId:selectedProfile,applicationId:application.id,question:draft.question};
-    setAnswerDrafts(rows=>rows.map((row,rowIndex)=>rowIndex===index?{...row,matchResponse:null,matchLoading:true,matchError:''}:row));
+    setAnswerDrafts(rows=>rows.map((row,rowIndex)=>rowIndex===index?{...row,matchResponse:null,matchLoading:true,matchError:'',matchRetryable:false}:row));
     const getActiveScope=()=>({
       profileId:profileRef.current,
       applicationId:selectedAppRef.current?.id||'',
@@ -1791,7 +1792,7 @@ function App() {
     } catch (failure) {
       const current=getActiveScope();
       if(current.profileId!==requestScope.profileId||current.applicationId!==requestScope.applicationId||current.question!==requestScope.question)return;
-      setAnswerDrafts(rows=>rows.map((row,rowIndex)=>rowIndex===index&&row.question===requestScope.question?{...row,matchResponse:null,matchError:failure instanceof Error?failure.message:'Could not load saved answer matches.'}:row));
+      setAnswerDrafts(rows=>rows.map((row,rowIndex)=>rowIndex===index&&row.question===requestScope.question?{...row,matchResponse:null,matchError:failure instanceof Error?failure.message:'Could not load saved answer matches.',matchRetryable:isRetryableAnswerMatchError(failure)}:row));
     } finally {
       const current=getActiveScope();
       if(current.profileId===requestScope.profileId&&current.applicationId===requestScope.applicationId&&current.question===requestScope.question)
@@ -2608,7 +2609,7 @@ function App() {
                 minimumConfidence={answerConfidencePolicy.minimum_saved_answer_confidence}
                 minimumMatchScore={answerConfidencePolicy.minimum_question_match_confidence}
                 onFindMatches={()=>void findApplicationAnswerMatches(index)}
-                onRetry={()=>void findApplicationAnswerMatches(index)}
+                onRetry={draft.matchRetryable?()=>void findApplicationAnswerMatches(index):undefined}
                 onSelectDraft={suggestion=>applyApplicationAnswerSuggestion(index,suggestion)}
               />}
               <ApplicationStoryReferenceWorkspace

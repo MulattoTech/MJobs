@@ -1,6 +1,7 @@
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {afterEach,describe,expect,it,vi} from 'vitest';
+import {AnswerMatchClientError} from './application-answer-matching-client';
 import {
   ApplicationStoryReferenceWorkspace,
   createReviewedStoryCitation,
@@ -89,7 +90,7 @@ describe('application story reference workspace',()=>{
 
   it('surfaces loader failure as retryable and never calls the client for sensitive questions',async()=>{
     const load=vi.fn<ApplicationStoryReferenceClient['load']>()
-      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new AnswerMatchClientError('NETWORK_ERROR','Could not reach matching.',null,true))
       .mockResolvedValueOnce(response);
     const client={load};
     expect(await requestApplicationStoryReferences(scope,client,()=>scope)).toEqual({kind:'error'});
@@ -103,6 +104,21 @@ describe('application story reference workspace',()=>{
       {...scope,question:'What is your ethnic origin?'},sensitiveClient,()=>scope,
     )).toEqual({kind:'sensitive'});
     expect(sensitiveClient.load).not.toHaveBeenCalled();
+  });
+
+  it('preserves nonretryable failures and drops private error details',async()=>{
+    const cases = [
+      [new AnswerMatchClientError('STALE_SCOPE','private detail',409,false), {kind:'stale'}],
+      [new AnswerMatchClientError('REQUEST_FAILED','private detail',422,false), {kind:'blocked'}],
+      [new AnswerMatchClientError('INVALID_RESPONSE','private detail'), {kind:'invalid',code:'INVALID_REFERENCE'}],
+      [new Error('private unknown failure'), {kind:'blocked'}],
+      [Object.assign(new Error('deadline'),{code:'REQUEST_TIMEOUT'}), {kind:'error'}],
+    ] as const;
+    for(const [failure,result] of cases){
+      const load=vi.fn<ApplicationStoryReferenceClient['load']>().mockRejectedValue(failure);
+      expect(await requestApplicationStoryReferences(scope,{load},()=>scope)).toEqual(result);
+      expect(load).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('requires explicit review and emits citation identity and provenance only',()=>{
