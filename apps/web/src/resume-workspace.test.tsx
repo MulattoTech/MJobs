@@ -233,4 +233,111 @@ describe('resume workspace', () => {
     expect(html).toContain('Reload workspace');
     expect(controller.getSnapshot().canSave).toBe(false);
   });
+
+  it('hides the previous preview during recomputation and requires review of the new result', async () => {
+    let resolveCurrent!: (value: Awaited<ReturnType<ResumeWorkspaceClient['preview']>>) => void;
+    const currentPreview = { ...preview, preview_fingerprint: 'recomputed-preview', rendered_text: 'Current approved wording.' };
+    const pendingClient: ResumeWorkspaceClient = {
+      ...client,
+      preview: vi.fn().mockResolvedValueOnce(preview).mockImplementationOnce(() => new Promise(resolve => { resolveCurrent = resolve; })),
+      save: vi.fn().mockResolvedValue(saved),
+    };
+    const controller = createResumeWorkspaceController({ ...context, sections, client: pendingClient });
+    await controller.preview();
+    controller.setReviewed(true);
+    expect(controller.getSnapshot().canSave).toBe(true);
+
+    const pending = controller.preview();
+    expect(controller.getSnapshot().preview).toBeNull();
+    const html = renderToStaticMarkup(<ResumeWorkspace controller={controller} />);
+    expect(html).not.toContain(preview.rendered_text);
+    expect(html).not.toContain('aria-label="I reviewed this resume workspace preview"');
+    controller.setReviewed(true);
+    expect(controller.getSnapshot().reviewed).toBe(false);
+    await controller.save();
+    expect(pendingClient.save).not.toHaveBeenCalled();
+
+    resolveCurrent(currentPreview);
+    await pending;
+    expect(controller.getSnapshot().preview).toEqual(currentPreview);
+    expect(controller.getSnapshot().reviewed).toBe(false);
+    expect(controller.getSnapshot().canSave).toBe(false);
+    controller.setReviewed(true);
+    expect(controller.getSnapshot().canSave).toBe(true);
+    expect(pendingClient.save).not.toHaveBeenCalled();
+  });
+
+  const contextChanges = [
+    { name: 'section visibility', change: (controller: ReturnType<typeof createResumeWorkspaceController>) => controller.toggleSection('skills', false) },
+    { name: 'section order', change: (controller: ReturnType<typeof createResumeWorkspaceController>) => controller.moveSection('skills', -1) },
+    { name: 'template selection', change: (controller: ReturnType<typeof createResumeWorkspaceController>) => controller.setTemplate('approved-skill-and-bullet-emphasis-v2') },
+    { name: 'profile context', change: (controller: ReturnType<typeof createResumeWorkspaceController>) => controller.setContext({ ...context, profileId: 'profile-2' }) },
+  ];
+
+  it.each(contextChanges.flatMap(change => ['success', 'failure'].map(outcome => ({ ...change, outcome }))))(
+    'recovers after changing $name and ignores the earlier preview $outcome', async ({ change, outcome }) => {
+      let resolveEarlier!: (value: Awaited<ReturnType<ResumeWorkspaceClient['preview']>>) => void;
+      let rejectEarlier!: (error: unknown) => void;
+      const currentPreview = { ...preview, preview_fingerprint: 'current-preview', rendered_text: 'Current layout preview.' };
+      const pendingClient: ResumeWorkspaceClient = {
+        ...client,
+        preview: vi.fn().mockImplementationOnce(() => new Promise((resolve, reject) => { resolveEarlier = resolve; rejectEarlier = reject; }))
+          .mockResolvedValueOnce(currentPreview),
+        save: vi.fn().mockResolvedValue(saved),
+      };
+      const controller = createResumeWorkspaceController({ ...context, sections, client: pendingClient });
+      const pending = controller.preview();
+      expect(controller.getSnapshot().loading).toBe(true);
+      change(controller);
+      expect(controller.getSnapshot().loading).toBe(false);
+      expect(controller.getSnapshot().preview).toBeNull();
+      expect(controller.getSnapshot().reviewed).toBe(false);
+      expect(controller.getSnapshot().canSave).toBe(false);
+      expect(renderToStaticMarkup(<ResumeWorkspace controller={controller} />)).not.toContain('role="status">Working');
+      currentPreview.profile_id = controller.getSnapshot().context.profileId;
+
+      await controller.preview();
+      expect(controller.getSnapshot().preview).toEqual(currentPreview);
+      controller.setReviewed(true);
+      if (outcome === 'success') resolveEarlier(preview);
+      else rejectEarlier(new Error('Earlier preview failed.'));
+      await pending;
+      expect(controller.getSnapshot().preview).toEqual(currentPreview);
+      expect(controller.getSnapshot().loading).toBe(false);
+      expect(controller.getSnapshot().error).toBeNull();
+      expect(controller.getSnapshot().reviewed).toBe(true);
+      expect(controller.getSnapshot().canSave).toBe(true);
+      expect(pendingClient.preview).toHaveBeenCalledTimes(2);
+      expect(pendingClient.save).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not confirm or repeat an in-flight save after the layout is changed', async () => {
+    let resolveSave!: (value: Awaited<ReturnType<ResumeWorkspaceClient['save']>>) => void;
+    const pendingClient: ResumeWorkspaceClient = {
+      ...client,
+      load: vi.fn().mockResolvedValue({ profile_id: context.profileId, job_id: context.jobId, current: null, versions: [] }),
+      preview: vi.fn().mockResolvedValue(preview),
+      save: vi.fn(() => new Promise(resolve => { resolveSave = resolve; })),
+    };
+    const controller = createResumeWorkspaceController({ ...context, sections, client: pendingClient });
+    await controller.load();
+    await controller.preview();
+    controller.setReviewed(true);
+    const pending = controller.save();
+    controller.toggleSection('skills', false);
+    expect(controller.getSnapshot().loading).toBe(false);
+    expect(controller.getSnapshot().canSave).toBe(false);
+    await controller.save();
+    expect(pendingClient.save).toHaveBeenCalledTimes(1);
+    resolveSave(saved);
+    await pending;
+    expect(controller.getSnapshot().preview).toBeNull();
+    expect(controller.getSnapshot().reviewed).toBe(false);
+    expect(controller.getSnapshot().savedVersion).toBeNull();
+    expect(controller.getSnapshot().versions).toEqual([]);
+    expect(pendingClient.load).toHaveBeenCalledTimes(1);
+    expect(pendingClient.preview).toHaveBeenCalledTimes(1);
+    expect(pendingClient.save).toHaveBeenCalledTimes(1);
+  });
 });
