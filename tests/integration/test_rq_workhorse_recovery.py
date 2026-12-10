@@ -33,6 +33,7 @@ from rq import Queue, Worker
 from rq.exceptions import InvalidJobOperation
 from rq.job import Job
 from rq.registry import DeferredJobRegistry, ScheduledJobRegistry, StartedJobRegistry
+from rq.results import Result
 from sqlalchemy import select
 import uvicorn
 from uvicorn.protocols.http.h11_impl import H11Protocol, RequestResponseCycle
@@ -834,6 +835,7 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
             job = Job.fetch(identifier, connection=self.redis)
             self.assertEqual((job.func_name, job.args, job.origin, job.timeout),
                              ("workers.tasks.execute_operation", (identifier,), "mjobs-application", 30))
+            rq_bindings = {"queued": workhorse_fixture.rq_job_binding(job)}
             # This is an earlier bound, not RQ's internal monitor timestamp.
             # RQ sets its parent and child started_at values independently.
             worker_launch_started = time.monotonic()
@@ -849,7 +851,11 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                         execution = until(lambda: worker.capture_horse(job), "Browser horse not established",
                                           seconds=max(0, gate_deadline - time.monotonic()))
                         self.capture_execution(identifier, execution)
+                        rq_bindings["captured"] = workhorse_fixture.rq_job_binding(job, [execution])
                         job.refresh()
+                        rq_bindings["refreshed"] = workhorse_fixture.rq_job_binding(job, job.get_executions())
+                        workhorse_fixture.assert_captured_rq_binding(
+                            rq_bindings["queued"], rq_bindings["captured"], rq_bindings["refreshed"], 30)
                         self.assertIsNotNone(job.started_at)
                         job_started_at = job.started_at.timestamp()
                         self.assertLess(time.time() - job_started_at, 25,
@@ -860,6 +866,10 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                                   seconds=max(0, gate_deadline - time.monotonic() - 2))
 
                         def before_freeze():
+                            job.refresh()
+                            rq_bindings["before_stop"] = workhorse_fixture.rq_job_binding(job, job.get_executions())
+                            workhorse_fixture.assert_captured_rq_binding(
+                                rq_bindings["queued"], rq_bindings["captured"], rq_bindings["before_stop"], 30)
                             with gate_lock:
                                 self.assertEqual(gate["state"], "HELD", "Browser response no longer held")
                                 self.assertTrue(gate["active"], "Browser response stream aborted")
@@ -947,6 +957,7 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                     except Exception as error:
                         record({"schema_version": 1, "operation_id": identifier,
                                 "phase": "FIXTURE_ADMISSION", "qualified": False,
+                                "rq_bindings": rq_bindings,
                                 "error_type": type(error).__name__, "gate": gate_snapshot(),
                                 "processes": [workhorse_fixture.process_snapshot(owned)
                                               for owned in worker.owned.values()],
@@ -956,6 +967,7 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
 
                     terminal_after_seconds = None
                     terminal_since_launch = None
+                    terminal_result = None
                     stopped_horse_witness = None
                     first_runnable = None
                     first_horse_exit = None
@@ -964,7 +976,7 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                     observation_limit = job.timeout + 60 + worker.worker.job_monitoring_interval + 10
 
                     def outcome():
-                        nonlocal terminal_after_seconds, terminal_since_launch, stopped_horse_witness
+                        nonlocal terminal_after_seconds, terminal_since_launch, stopped_horse_witness, terminal_result
                         nonlocal first_runnable, first_horse_exit
                         self.assertIsNone(worker.process.poll(), "Production RQ monitor exited")
                         status = job.get_status(refresh=True)
@@ -993,6 +1005,8 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                         else:
                             settled = status in {"finished", "failed"} and not horse["alive"]
                         if settled:
+                            terminal_result = workhorse_fixture.result_for_execution(job, execution)
+                        if settled and terminal_result is not None:
                             terminal_after_seconds = time.time() - job_started_at
                             terminal_since_launch = time.monotonic() - worker_launch_started
                             return True
@@ -1019,11 +1033,12 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                     finally:
                         row = self.read(identifier)
                         elapsed = time.time() - job_started_at
-                        exception = job.exc_info or ""
+                        exception = (terminal_result.exc_string or "") if terminal_result is not None else ""
                         if hard_monitor:
                             monitor_kill_logged = worker.monitor_kill_logged()
                             monitor_compatible = (
                                 job.get_status(refresh=True) == "failed"
+                                and terminal_result is not None and terminal_result.type == Result.Type.FAILED
                                 and "Work-horse terminated unexpectedly" in exception
                                 and monitor_kill_logged
                                 and stopped_horse_witness is not None
@@ -1037,6 +1052,8 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                         receipt = {
                             "schema_version": 1, "operation_id": identifier, "phase": "PRODUCTION_TIMEOUT",
                             "rq_status": job.get_status(refresh=True), "rq_timeout_seconds": job.timeout,
+                            "rq_bindings": rq_bindings,
+                            "original_result": terminal_result.type.name if terminal_result is not None else None,
                             "frozen_after_seconds": round(frozen_after_seconds, 3), "gate_at_release": gate_at_release,
                             "observed_after_seconds": round(elapsed, 3), "observation_limit_seconds": observation_limit,
                             "terminal_after_seconds": (round(terminal_after_seconds, 3)
