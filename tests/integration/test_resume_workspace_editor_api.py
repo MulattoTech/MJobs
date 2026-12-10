@@ -126,6 +126,60 @@ class ResumeWorkspaceEditorApiTests(unittest.TestCase):
         self.assertEqual(self.store.count("documents"), 0)
         self.assertEqual(self.store.count("applications"), 0)
 
+    def test_two_layouts_preserve_original_provenance_on_replay_and_reject_stale_save(self):
+        first_layout, second_layout = (
+            "approved-skill-order-headings-v1", "approved-fact-selection-headings-v1",
+        )
+        templates = {row["template_id"]: row for row in list_resume_templates()}
+
+        def reviewed_body(template_id, sections, version, request_id):
+            preview = self.client.post(self.path + "/preview", json={
+                **self.preview_body,
+                "template_id": template_id, "sections": sections,
+                "expected_template_version": templates[template_id]["version"],
+            })
+            self.assertEqual(preview.status_code, 200, preview.text)
+            return {
+                "expected_version": version,
+                "profile_version": self.profile["version"],
+                "job_fingerprint": self.job_fingerprint,
+                "template_id": template_id, "sections": sections,
+                "preview_fingerprint": preview.json()["preview_fingerprint"],
+                "reviewed": True, "request_id": request_id,
+            }
+
+        first_sections = [{**section, "position": index}
+                          for index, section in enumerate(reversed(self.sections))]
+        first_body = reviewed_body(first_layout, first_sections, None, "first-layout")
+        first = self.client.put(self.path, json=first_body)
+        self.assertEqual(first.status_code, 200, first.text)
+        original = first.json()["workspace_revision"]
+        self.assertEqual(original["version"], 1)
+        self.assertTrue(original["source_refs"])
+
+        next_sections = [self.sections[0], {**self.sections[1], "visible": False}]
+        second_body = reviewed_body(second_layout, next_sections, 1, "second-layout")
+        second = self.client.put(self.path, json=second_body)
+        self.assertEqual(second.status_code, 200, second.text)
+        current = second.json()["workspace_revision"]
+        self.assertEqual(current["version"], 2)
+        self.assertEqual(current["sections"], next_sections)
+        self.assertEqual(current["template_id"], second_layout)
+        self.assertEqual(current["job_fingerprint"], original["job_fingerprint"])
+        self.assertEqual(current["profile_version"], original["profile_version"])
+
+        replay = self.client.put(self.path, json=first_body)
+        self.assertEqual(replay.status_code, 200, replay.text)
+        self.assertTrue(replay.json()["replayed"])
+        self.assertEqual(replay.json()["workspace_revision"], original)
+        stale = self.client.put(self.path, json={**second_body, "request_id": "stale-layout"})
+        self.assertEqual(stale.status_code, 409, stale.text)
+        self.assertEqual(stale.json()["detail"]["code"], "RESUME_WORKSPACE_STALE_VERSION")
+        reloaded = self.client.get(self.path)
+        self.assertEqual(reloaded.status_code, 200, reloaded.text)
+        self.assertEqual(reloaded.json()["versions"], [original, current])
+        self.assertEqual(reloaded.json()["current"], current)
+
     def test_unreviewed_stale_and_foreign_requests_fail_without_writes(self):
         preview = self.client.post(self.path + "/preview", json=self.preview_body)
         body = {

@@ -127,6 +127,85 @@ class DiscoverWorkerPrefilterTests(unittest.TestCase):
         self.assertNotIn("candidate_job_ids", secondary_kwargs)
         self.assertEqual(self._capture_state(), before)
 
+    def test_scheduled_search_tracks_only_eligible_job_and_preserves_snapshots(self):
+        import hashlib
+        import json
+        from datetime import datetime, timezone
+        from services.discovery import matching
+        from services.discovery.scheduler import schedule_due_sources
+
+        save_search_profile(self.store, {
+            "id": "systems-search", "profile_id": "fixture", "name": "Systems roles",
+            "enabled": True, "source_ids": [self.source_id],
+            "scheduler": {"enabled": True, "interval_seconds": 300},
+        })
+        recalculate(self.store, "other")
+        with self.store.engine.begin() as connection:
+            postings = list(connection.execute(select(m.postings)).mappings())
+            for posting in postings:
+                encoded = json.dumps(posting["raw"], sort_keys=True, separators=(",", ":")).encode()
+                connection.execute(m.posting_snapshots.insert().values(
+                    id="snapshot-" + posting["id"], posting_id=posting["id"],
+                    sha256=hashlib.sha256(encoded).hexdigest(), raw=posting["raw"],
+                    retrieved_at=posting["fetched_at"],
+                ))
+
+        def persisted():
+            with self.store.engine.connect() as connection:
+                def rows(statement):
+                    return [dict(row) for row in connection.execute(statement).mappings()]
+
+                return (
+                    rows(select(m.postings).order_by(m.postings.c.id)),
+                    rows(select(m.posting_snapshots).order_by(m.posting_snapshots.c.id)),
+                    rows(select(m.matches).order_by(m.matches.c.id)),
+                    rows(select(m.audit).where(m.audit.c.action == "MATCH_SCORED")
+                         .order_by(m.audit.c.id)),
+                )
+
+        before = persisted()
+        self.assertEqual([len(rows) for rows in before], [3, 3, 6, 6])
+        tick = schedule_due_sources(self.store, at=datetime(2026, 10, 8, 12, tzinfo=timezone.utc))
+        self.assertEqual(tick["scheduled"], [])
+        queued = tick["saved_searches"]["scheduled"]
+        self.assertEqual(len(queued), 1, tick)
+        self.assertEqual(queued[0]["search_profile_id"], "systems-search")
+        self.assertEqual(queued[0]["source_id"], self.source_id)
+
+        environment = {
+            "MJOBS_DATABASE_URL": self.store.url,
+            "MJOBS_MOCK_ORIGIN": "http://127.0.0.1:8090",
+            "MJOBS_OUTPUT_DIR": str(self.root),
+            "MJOBS_OPERATION_MODE": "FIXTURE",
+        }
+        with patch.dict(os.environ, environment), \
+                patch("workers.tasks.collect_source", return_value={"jobs_seen": 2}) as collect, \
+                patch("workers.tasks._record_supported_collection_candidates"), \
+                patch("services.discovery.matching.build_explanation",
+                      wraps=matching.build_explanation) as build:
+            result = execute_operation(queued[0]["operation_id"])
+
+        self.assertEqual(result["status"], "COMPLETED", result)
+        collect.assert_called_once()
+        self.assertIs(collect.call_args.kwargs["refresh_matches"], False)
+        self.assertEqual([(c.args[0]["id"], c.args[1]["id"]) for c in build.call_args_list],
+                         [("job-match", "fixture")])
+        after = persisted()
+        self.assertEqual(after[:2], before[:2])
+        self.assertEqual(after[3], before[3])
+
+        # The selected job can acquire saved-search scoring components.
+        # Every other job and every other profile must remain byte-for-byte equal.
+        def unaffected(matches):
+            return [row for row in matches
+                    if (row["job_id"], row["profile_id"]) != ("job-match", "fixture")]
+
+        self.assertEqual(unaffected(after[2]), unaffected(before[2]))
+        self.assertEqual(len(after[2]), len(before[2]))
+        selected, = [row for row in after[2]
+                     if (row["job_id"], row["profile_id"]) == ("job-match", "fixture")]
+        self.assertIn("scoring_profile", selected["components"])
+
     def test_rescore_only_keeps_the_existing_full_recalculation_path(self):
         recalculate_mock = Mock()
 
