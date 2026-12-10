@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { JobPrefilter, parseJobPrefilterList, type JobPrefilterCriteria } from './job-prefilter';
+import { JobPrefilter, jobPrefilterPreviewButtonText, parseJobPrefilterList, type JobPrefilterCriteria } from './job-prefilter';
 
 const criteria: JobPrefilterCriteria = {
   include_titles: ['Systems Administrator'],
@@ -20,8 +20,16 @@ describe('cheap job title and keyword prefilter', () => {
     expect(html).toContain('Required keywords');
     expect(html).toContain('Excluded keywords');
     expect(html).toContain('Exact phrases');
+    expect(html).toContain('Systems Administrator');
+    expect(html).toContain('on-call rotation');
     expect(html).toContain('Captured postings are retained. These filters only narrow current candidate work.');
     expect(html).toContain('Preview title and keyword filter');
+  });
+
+  it('offers a retry after an error and shows progress during a retry', () => {
+    expect(jobPrefilterPreviewButtonText(false, true)).toBe('Retry title and keyword filter preview');
+    expect(jobPrefilterPreviewButtonText(false, false)).toBe('Preview title and keyword filter');
+    expect(jobPrefilterPreviewButtonText(true, true)).toBe('Filtering candidates…');
   });
 
   it('renders only stage counts actually returned by the preview API', () => {

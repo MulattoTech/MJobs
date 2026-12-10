@@ -245,6 +245,8 @@ class FactReviewBrowserTests(unittest.TestCase):
 
                     row = open_profile()
                     expect(row).to_have_accessible_name('Fact 1 Eligible')
+                    expect(row.get_by_role('textbox', name='Fact text', exact=True)).to_have_value(
+                        profile['facts'][0]['text'])
                     row.get_by_role('spinbutton', name='Confidence (0–100)', exact=True).fill('95')
                     expect(row.get_by_role('checkbox', name='I verified this fact', exact=True)).to_be_checked()
                     expect(row.get_by_role('checkbox', name='I approve its use in documents', exact=True)).to_be_checked()

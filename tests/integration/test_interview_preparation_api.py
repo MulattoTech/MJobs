@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from apps.api.interview_preparation import create_interview_preparation_router
+from apps.api.main import create_app
 from packages.persistence import models as m
 from packages.persistence.store import Store, upsert
 from services.career_profile.story_bank import create_story, review_story
@@ -97,6 +98,62 @@ class InterviewPreparationApiTests(unittest.TestCase):
         return self.client.post(self.collection, json={
             "selected_story_revision_ids": story_ids,
         })
+
+    def test_mounted_interview_story_reads_are_profile_scoped_and_read_only(self):
+        pending = create_story(self.store, "fixture", {
+            "kind": "STAR_STORY", "title": "Pending interview story",
+            "text": "Synthetic pending Python support example.",
+            "fact_ids": ["prep-fact-python"], "tags": ["python"],
+            "allowed_uses": ["INTERVIEW_PREPARATION"],
+        })
+        foreign = create_story(self.store, "other", {
+            "kind": "STAR_STORY", "title": "Other profile interview story",
+            "text": "Synthetic other profile Python support example.",
+            "fact_ids": ["prep-fact-python"], "tags": ["python"],
+            "allowed_uses": ["INTERVIEW_PREPARATION"],
+        })
+        foreign = review_story(
+            self.store, "other", foreign["story_id"], True, None,
+            expected_revision=foreign["revision"],
+        )
+        app = create_app(
+            self.store, "http://127.0.0.1:1", self.root,
+            "redis://127.0.0.1:1/0", operation_mode="FIXTURE",
+        )
+
+        def snapshot():
+            with self.store.engine.connect() as connection:
+                return [
+                    [dict(row) for row in connection.execute(
+                        select(table).order_by(table.c.id)).mappings()]
+                    for table in (m.career_stories, m.facts)
+                ]
+
+        with TestClient(app) as client:
+            before = snapshot()
+            listing = client.get("/profiles/fixture/career-stories")
+            self.assertEqual(listing.status_code, 200, listing.text)
+            self.assertEqual(listing.json()["profile_id"], "fixture")
+            stories = {row["story_id"]: row for row in listing.json()["stories"]}
+            self.assertNotIn(foreign["story_id"], stories)
+            self.assertFalse(stories[pending["story_id"]]["reusable"])
+            self.assertEqual(
+                {key for key, story in stories.items() if story["reusable"]
+                 and story["is_latest"] and "INTERVIEW_PREPARATION" in story["allowed_uses"]},
+                {self.story_one["story_id"], self.story_two["story_id"]},
+            )
+            packs = client.get(self.collection)
+            self.assertEqual(packs.status_code, 200, packs.text)
+            self.assertEqual(packs.json()["packs"], [])
+            self.assertEqual(snapshot(), before)
+
+            for unavailable in (pending, foreign):
+                rejected = client.post(self.collection, json={
+                    "selected_story_revision_ids": [unavailable["story_id"]],
+                })
+                self.assertEqual(rejected.status_code, 422, rejected.text)
+            self.assertEqual(client.get(self.collection).json()["packs"], [])
+            self.assertEqual(snapshot(), before)
 
     def test_pack_is_idempotent_versioned_profile_scoped_and_readable_after_reopen(self):
         first = self._create([self.story_one["story_id"]])

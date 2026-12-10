@@ -77,4 +77,19 @@ describe('company source monitoring', () => {
     expect(html).toContain('existing failed source and its settings remain unchanged');
     expect(html).toContain('review any findings');
   });
+  it('explains learned polling frequency while preserving the configured interval', () => {
+    const html = renderToStaticMarkup(<CompanySourceMonitoring {...props} monitoring={{
+      ...healthy,
+      schedule_learning: {
+        mode: 'PRODUCTIVE', baseline_seconds: 3600, effective_seconds: 1800,
+        sampled_jobs_90d: 8, strong_matches_90d: 3, strong_matches_180d: 3,
+        successful_refreshes_180d: 13, history_span_days: 88,
+        reason: '3 strong matches among 8 distinct source jobs in the last 90 days support more frequent checks.',
+      },
+    }} />);
+    expect(html).toContain('Learned schedule');
+    expect(html).toContain('estimated interval is 30 minutes before jitter');
+    expect(html).toContain('Your configured interval is 1 hour');
+    expect(html).toContain('3 strong matches');
+  });
 });

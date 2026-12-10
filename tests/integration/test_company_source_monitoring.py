@@ -273,3 +273,157 @@ class CompanySourceMonitoringTests(unittest.TestCase):
             result = execute_operation(queued['operation_id'])
         self.assertEqual(result['status'], 'COMPLETED')
         self.assertEqual(self.store.count('source_quality_observations'), 1)
+
+    def test_monitor_view_explains_faster_interval_from_current_profile_strong_matches(self):
+        from services.company_discovery.quality import record_observation
+
+        configure_monitoring(self.store, self.source['id'], source_version(self.source), 0, 3600,
+                             jitter_seconds=120)
+        at = datetime.now(timezone.utc)
+        observed_at = at.isoformat()
+        profile = self.store.profile('fixture')
+        with self.store.engine.begin() as connection:
+            observation_id = record_observation(
+                connection, company_source_id=self.source['id'], observed_at=at,
+                source_endpoint=self.source['endpoint'], succeeded=True, available=True,
+                enumerated=3, accepted=3,
+            )
+            for index in range(3):
+                job_id = f'learning-job-{index}'
+                posting_id = f'learning-posting-{index}'
+                snapshot_id = f'learning-snapshot-{index}'
+                upsert(connection, m.jobs, {
+                    'id': job_id, 'company_id': self.company, 'requisition': f'LEARN-{index}',
+                    'title': 'Network administrator', 'description': 'Python and SQL operations',
+                    'skills': ['Python', 'SQL'], 'location': 'Remote', 'remote_type': 'REMOTE',
+                    'attributes': {},
+                })
+                upsert(connection, m.postings, {
+                    'id': posting_id, 'job_id': job_id, 'source': f"company-feed:{self.source['id']}",
+                    'source_job_id': f'LEARN-{index}', 'source_url': self.source['endpoint'],
+                    'application_url': f'https://employer.example/jobs/{index}', 'raw': {},
+                    'fetched_at': observed_at,
+                })
+                upsert(connection, m.posting_snapshots, {
+                    'id': snapshot_id, 'posting_id': posting_id, 'raw': {}, 'sha256': str(index) * 64,
+                    'retrieved_at': observed_at,
+                })
+                upsert(connection, m.posting_value_candidates, {
+                    'id': f'learning-candidate-{index}', 'posting_id': posting_id,
+                    'posting_snapshot_id': snapshot_id, 'company_source_id': self.source['id'],
+                    'quality_observation_id': observation_id, 'observed_at': observed_at,
+                    'normalized': {'title': 'Network administrator'},
+                    'application_url': f'https://employer.example/jobs/{index}',
+                })
+                upsert(connection, m.matches, {
+                    'id': identity(job_id, 'fixture', profile['version']), 'job_id': job_id,
+                    'profile_id': 'fixture', 'profile_version': profile['version'], 'score': 90,
+                    'missing': [], 'components': {},
+                })
+
+            # A second posting for the same job must not increase the sample.
+            upsert(connection, m.postings, {
+                'id': 'secondary-post', 'job_id': job_id, 'source': 'second-feed',
+                'source_job_id': 'second', 'source_url': self.source['endpoint'],
+                'application_url': 'https://employer.example/jobs/second', 'raw': {},
+                'fetched_at': observed_at,
+            })
+            upsert(connection, m.posting_snapshots, {
+                'id': 'second-snapshot', 'posting_id': 'secondary-post', 'raw': {},
+                'sha256': 'a' * 64, 'retrieved_at': observed_at,
+            })
+            upsert(connection, m.posting_value_candidates, {
+                'id': 'secondary-candidate', 'posting_id': 'secondary-post',
+                'posting_snapshot_id': 'second-snapshot', 'company_source_id': self.source['id'],
+                'quality_observation_id': observation_id, 'observed_at': observed_at,
+                'normalized': {'title': 'Network administrator'},
+                'application_url': 'https://employer.example/jobs/second',
+            })
+            from services.company_discovery.source_learning import source_schedule_learning
+            baselines = {self.source['id']: 3600}
+            self.assertEqual(source_schedule_learning(connection, baselines, [], at=at), {})
+            connection.execute(update(m.matches).where(m.matches.c.job_id == job_id)
+                               .values(profile_version='older-version'))
+            stale = source_schedule_learning(connection, baselines, ['fixture'], at=at)
+            self.assertEqual(stale[self.source['id']]['strong_matches_90d'], 2)
+            self.assertEqual(stale[self.source['id']]['mode'], 'BASELINE')
+            connection.execute(update(m.matches).where(m.matches.c.job_id == job_id)
+                               .values(profile_version=profile['version']))
+
+        view = next(row for row in list_company_source_view(self.store, profile_id='fixture')
+                    if row['id'] == self.source['id'])
+        learning = view['monitoring']['schedule_learning']
+        self.assertEqual(learning['mode'], 'PRODUCTIVE')
+        self.assertEqual(learning['baseline_seconds'], 3600)
+        self.assertEqual(learning['effective_seconds'], 1800)
+        self.assertEqual(learning['sampled_jobs_90d'], 3)
+        self.assertEqual(learning['strong_matches_90d'], 3)
+        self.assertIn('3 strong matches', learning['reason'])
+        self.assertEqual(self.monitor()['poll_interval'], 3600,
+                         'learning must not overwrite the user-configured baseline')
+
+        due = datetime.fromisoformat(self.monitor()['next_due']) + timedelta(seconds=1)
+        scheduled = schedule_company_sources(self.store, at=due)['scheduled']
+        self.assertEqual(len(scheduled), 1)
+        with patch.dict(os.environ, self.env), patch.object(PublicCompanyClient, '_request_once', self.fetch):
+            self.assertEqual(execute_operation(scheduled[0]['operation_id'])['status'], 'COMPLETED')
+        completed = self.monitor()
+        completed_at = datetime.fromisoformat(completed['updated_at'])
+        next_due = datetime.fromisoformat(completed['next_due'])
+        from services.company_discovery.monitoring_policy import next_due as policy_due
+        self.assertEqual(next_due, policy_due(completed, completed_at, interval=1800))
+        self.assertGreaterEqual((next_due - completed_at).total_seconds(), 1800)
+        self.assertLessEqual((next_due - completed_at).total_seconds(), 1920)
+        self.assertEqual(completed['poll_interval'], 3600,
+                         'the user-configured interval remains the stored baseline')
+
+    def test_monitor_view_lengthens_schedule_after_six_months_without_relevant_jobs(self):
+        from services.company_discovery.quality import record_observation
+
+        self.configure()
+        at = datetime.now(timezone.utc)
+        with self.store.engine.begin() as connection:
+            # The previous endpoint is outside the active source's history.
+            record_observation(
+                connection, company_source_id=self.source['id'], observed_at=at,
+                source_endpoint='https://employer.example/inactive.json',
+                succeeded=True, available=True, enumerated=0, accepted=0,
+            )
+            for days_ago in (179, 90, 0):
+                record_observation(
+                    connection, company_source_id=self.source['id'],
+                    observed_at=at - timedelta(days=days_ago),
+                    source_endpoint=self.source['endpoint'], succeeded=True, available=True,
+                    enumerated=0, accepted=0,
+                )
+
+        view = next(row for row in list_company_source_view(self.store, profile_id='fixture')
+                    if row['id'] == self.source['id'])
+        learning = view['monitoring']['schedule_learning']
+        self.assertEqual(learning['mode'], 'UNPRODUCTIVE')
+        self.assertEqual(learning['effective_seconds'], 7200)
+        self.assertEqual(learning['successful_refreshes_180d'], 3)
+        self.assertGreaterEqual(learning['history_span_days'], 178)
+        self.assertIn('roughly six months', learning['reason'])
+        self.assertEqual(self.monitor()['poll_interval'], 3600,
+                         'learning must not rewrite the user-configured baseline')
+
+    def test_learning_is_visible_only_to_the_sole_scheduled_profile(self):
+        self.configure()
+        other = copy.deepcopy(PROFILE)
+        other['id'] = 'other'
+        self.store.save_profile(other)
+
+        def monitor_view(profile_id=None):
+            view = list_company_source_view(self.store, profile_id=profile_id)
+            return next(row['monitoring'] for row in view if row['id'] == self.source['id'])
+
+        self.assertIn('schedule_learning', monitor_view('fixture'))
+        self.assertNotIn('schedule_learning', monitor_view())
+        self.assertNotIn('schedule_learning', monitor_view('other'))
+        save_search_profile(self.store, dict(
+            id='other-all', profile_id='other', name='Other sources', source_ids=[],
+        ))
+        for profile_id in ('fixture', 'other', None):
+            with self.subTest(profile_id=profile_id):
+                self.assertNotIn('schedule_learning', monitor_view(profile_id))

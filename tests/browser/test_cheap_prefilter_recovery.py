@@ -154,6 +154,13 @@ class CheapPrefilterRecoveryBrowserTests(unittest.TestCase):
                                     body='{"detail":"synthetic prefilter preview failure"}',
                                 )
                                 return
+                            if preview_attempts in (3, 4):
+                                route.fulfill(status=200, json={
+                                    "profile_id": "other" if preview_attempts == 3 else "fixture",
+                                    "search_profile_id": SEARCH_ID if preview_attempts == 3 else "other-search",
+                                    "stage_counts": {"captured": 999, "prefiltered": 999},
+                                })
+                                return
                         route.continue_()
 
                     context.route("**/*", local_only)
@@ -195,6 +202,32 @@ class CheapPrefilterRecoveryBrowserTests(unittest.TestCase):
                     expect(page.locator(".job-card")).to_have_count(1)
                     self.assertEqual(page.locator(".job-card").all_text_contents(), preserved_cards)
 
+                    retry = prefilter.get_by_role(
+                        "button", name="Retry title and keyword filter preview", exact=True)
+                    alert = prefilter.get_by_role("alert")
+                    counts = prefilter.get_by_role("region", name="Prefilter stage counts")
+                    # Neither a different profile nor a different search may replace
+                    # the previous successful preview. Both failures remain retryable.
+                    for _ in range(2):
+                        with page.expect_response(lambda response:
+                                response.url == origin + PREVIEW_PATH) as mismatched:
+                            retry.click()
+                        self.assertEqual(mismatched.value.status, 200)
+                        expect(alert).to_contain_text("Preview response does not match")
+                        expect(counts).to_contain_text("Captured: 3")
+                        expect(counts).not_to_contain_text("999")
+                    with page.expect_response(lambda response:
+                            response.url == origin + PREVIEW_PATH) as recovered:
+                        retry.click()
+                    self.assertEqual(recovered.value.status, 200)
+                    self.assertEqual(recovered.value.request.post_data_json,
+                                     first_preview.value.request.post_data_json)
+                    expect(alert).to_have_count(0)
+                    expect(prefilter.get_by_role(
+                        "button", name="Preview title and keyword filter", exact=True)).to_be_enabled()
+                    expect(counts).to_contain_text("Captured: 3")
+                    self.assertEqual(page.locator(".job-card").all_text_contents(), preserved_cards)
+
                     # The failed preview does not dirty persisted criteria or source rows.
                     page.reload(wait_until="domcontentloaded")
                     page.get_by_label("Saved search profile", exact=True).select_option(SEARCH_ID)
@@ -202,7 +235,7 @@ class CheapPrefilterRecoveryBrowserTests(unittest.TestCase):
                         "Systems Administrator")
                     expect(page.get_by_label("Required keywords", exact=True)).to_have_value("Linux")
                     expect(page.locator(".job-card")).to_have_count(1)
-                    self.assertEqual(preview_attempts, 2)
+                    self.assertEqual(preview_attempts, 5)
                     self.assertEqual(external, [])
                     self.assertEqual(application_or_ai_posts, [])
                     context.close()

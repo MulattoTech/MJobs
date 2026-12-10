@@ -11,6 +11,7 @@ from sqlalchemy import select, update
 from packages.persistence import models as m
 from packages.persistence.store import now, upsert
 from services.company_discovery.monitoring_policy import MonitoringPolicy, next_due
+from services.company_discovery.source_learning import source_schedule_learning
 from services.company_discovery.domains import VERIFIED_METHODS
 from services.company_discovery.endpoints import machine_readable_job_endpoints, parse_public_job_feed
 from services.company_discovery.public_client import PublicCompanyClient, PublicFetchError, HTTPStatusError
@@ -401,8 +402,14 @@ def refresh_company_source(store, operation, check=None):
                     raise ValueError('MONITOR_SEARCH_PROFILE_CHANGED')
         def imported_receipt(connection):
             stamp = now()
+            instant = _instant(stamp)
+            # Manual refreshes do not grant recurring search permission.
+            learned = source_schedule_learning(
+                connection, {source_id: monitor['poll_interval']}, _profiles(connection), at=instant)
+            interval = learned[source_id]['effective_seconds'] if source_id in learned else None
             c_values = dict(status='HEALTHY', last_error=None, failure_count=0,
-                completed_operation_id=operation['id'], next_due=next_due(monitor, _instant(stamp)).isoformat(), updated_at=stamp)
+                completed_operation_id=operation['id'],
+                next_due=next_due(monitor, instant, interval=interval).isoformat(), updated_at=stamp)
             connection.execute(update(m.company_source_monitoring).where(m.company_source_monitoring.c.id == source_id).values(**c_values))
             connection.execute(update(m.company_sources).where(m.company_sources.c.id == source_id).values(last_validation=stamp))
             store._audit(connection, source_id, 'COMPANY_SOURCE_REFRESHED', dict(company_source_id=source_id, operation_id=operation['id'], jobs_enumerated=len(items)))
