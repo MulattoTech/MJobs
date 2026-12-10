@@ -103,6 +103,19 @@ class SourceCandidateCatalogueReplayTests(unittest.TestCase):
             {"state": "UNKNOWN"},
         ])
 
+    def test_case_www_and_trailing_dot_share_a_candidate_without_losing_observations(self):
+        hosts = ("WWW.Board.Example.", "board.example", "BOARD.EXAMPLE.")
+        candidates = [
+            self._capture(request_id=f"alias-{index}", url=f"https://{host}/jobs/{index}")
+            for index, host in enumerate(hosts)
+        ]
+        self.assertEqual(len(set(candidates)), 1)
+        candidate, observations = self._candidate(candidates[0])
+        self.assertEqual(candidate["domain"], "board.example")
+        self.assertEqual(len(observations), len(hosts))
+        self.assertEqual({row["capture_key"] for row in observations},
+                         {f"MANUAL_CAPTURE:alias-{index}" for index in range(len(hosts))})
+
     def test_out_of_order_new_event_keeps_minimum_first_and_maximum_last_seen(self):
         with patch("services.source_candidates.catalogue.now", return_value="2026-10-03T00:00:00+00:00"):
             candidate_id = self._capture(request_id="later-event")
