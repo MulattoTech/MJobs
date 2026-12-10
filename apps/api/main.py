@@ -929,6 +929,8 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
     app.include_router(create_match_feedback_router(store))
     from apps.api.company_preferences import create_company_preferences_router
     app.include_router(create_company_preferences_router(store))
+    from apps.api.company_workspace import create_company_workspace_router
+    app.include_router(create_company_workspace_router(store))
     from apps.api.source_relationship_graph import create_source_relationship_graph_router
     app.include_router(create_source_relationship_graph_router(store))
     from apps.api.data_export import create_data_export_router

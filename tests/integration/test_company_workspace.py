@@ -1,0 +1,575 @@
+"""Company workspace read model composes only profile-scoped durable evidence."""
+import copy
+from datetime import datetime, timedelta, timezone
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from sqlalchemy import event, select
+
+from apps.api.main import create_app
+from packages.persistence import models as m
+from packages.persistence.store import Store, identity, upsert
+from services.audit_history import record_company_discovered
+from services.company_discovery.domains import record_company_domain
+from services.company_discovery.sources import list_company_source_view, upsert_company_job_source
+from services.discovery.search_profiles import save_search_profile
+from services.matching.company_preferences import set_company_preference
+from services.tracking.jobs import set_job_disposition
+from services.tracking.companies import add_company_note
+from tests.integration.test_spine import PROFILE
+
+
+class CompanyWorkspaceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="mjobs-company-workspace-")
+        self.root = Path(self.temp.name)
+        self.store = Store(f"sqlite:///{(self.root / 'workspace.db').as_posix()}")
+        self.store.migrate()
+        self.store.bind_workspace_mode("FIXTURE")
+        self.store.save_profile(copy.deepcopy(PROFILE))
+        self.store.save_profile({
+            **PROFILE, "id": "other", "name": "Other Profile",
+            "email": "other@example.invalid",
+        })
+        self.profile_version = self.store.profile("fixture")["version"]
+        with self.store.engine.begin() as connection:
+            upsert(connection, m.companies, {
+                "id": "acme", "name": "Acme", "domain": "unverified.example",
+            })
+            upsert(connection, m.companies, {
+                "id": "outsider", "name": "Outside Co", "domain": "outside.example",
+            })
+            record_company_discovered(connection, "fixture", "acme")
+        self.source = upsert_company_job_source(
+            self.store, company_id="acme", provider="rss", tenant_identifier="acme",
+            career_url="https://careers.example/acme?token=secret",
+            collection_strategy="RSS", confidence=0.95,
+            discovered_automatically=True, profile_id="fixture",
+            last_validation="2026-10-08T10:00:00Z",
+            last_success="2026-10-08T09:55:00Z",
+        )
+        self.verified_domain = record_company_domain(
+            self.store, "acme", "acme.example", "VERIFIED_EXISTING_DOMAIN", ["synthetic proof"]
+        )
+        self.unverified_domain = record_company_domain(
+            self.store, "acme", "candidate.example", "CANDIDATE_DOMAIN_UNVERIFIED", ["synthetic candidate"]
+        )
+        self._add_jobs_and_application()
+        add_company_note(self.store, "fixture", "acme", "Ask about on-call rotation.", "note-1")
+        app = create_app(
+            self.store, "http://127.0.0.1:8090", self.root, operation_mode="FIXTURE",
+        )
+        self.client = TestClient(app)
+        self.evaluated_at = datetime(2026, 10, 9, 12, tzinfo=timezone.utc)
+        self.mock_clock = None
+        if importlib.util.find_spec("services.company_discovery.company_workspace") is not None:
+            self.clock = patch("services.company_discovery.company_workspace.datetime", wraps=datetime)
+            self.mock_clock = self.clock.start()
+            self.addCleanup(self.clock.stop)
+            self.mock_clock.now.return_value = self.evaluated_at
+
+    def _add_jobs_and_application(self):
+        with self.store.engine.begin() as connection:
+            for job_id, title in (("job-current", "Systems Administrator"),
+                                  ("job-stale", "Stale role"),
+                                  ("job-other", "Outside role")):
+                upsert(connection, m.jobs, {
+                    "id": job_id, "company_id": "outsider" if job_id == "job-other" else "acme",
+                    "requisition": job_id, "title": title,
+                    "description": "Synthetic description", "skills": ["Linux"],
+                    "location": "Remote", "remote_type": "REMOTE", "attributes": {},
+                })
+            connection.execute(m.matches.insert().values(
+                id="match-current", job_id="job-current", profile_id="fixture",
+                profile_version=self.profile_version, score=92.0,
+                missing=["Kubernetes"], components={"skills": 0.92},
+            ))
+            connection.execute(m.matches.insert().values(
+                id="match-stale", job_id="job-stale", profile_id="fixture",
+                profile_version="stale-profile-version", score=100.0,
+                missing=[], components={"skills": 1.0},
+            ))
+            upsert(connection, m.routes, {
+                "id": "route-current", "job_id": "job-current", "company_id": "acme",
+                "provider": "manual", "tenant": "acme", "requisition": "job-current",
+                "url": "https://careers.example/jobs/current",
+            })
+            upsert(connection, m.applications, {
+                "id": "application-current", "job_id": "job-current",
+                "route_id": "route-current", "profile_id": "fixture",
+                "profile_version": self.profile_version, "state": "PREPARED",
+                "target": "LOCAL", "fact_ids": [], "trace": {},
+                "document_version": 1, "confirmation": None,
+                "created_at": "2026-10-08T09:00:00Z", "submitted_at": None,
+            })
+            upsert(connection, m.routes, {
+                "id": "route-outsider", "job_id": "job-other", "company_id": "outsider",
+                "provider": "manual", "tenant": "outside", "requisition": "job-other",
+                "url": "https://outside.example/jobs/other",
+            })
+            upsert(connection, m.applications, {
+                "id": "application-other", "job_id": "job-other",
+                "route_id": "route-outsider", "profile_id": "other",
+                "profile_version": self.store.profile("other")["version"],
+                "state": "PREPARED", "target": "LOCAL", "fact_ids": [], "trace": {},
+                "document_version": 1, "confirmation": None,
+                "created_at": "2026-10-08T09:00:00Z", "submitted_at": None,
+            })
+
+    def tearDown(self):
+        self.client.close()
+        self.store.engine.dispose()
+        self.temp.cleanup()
+
+    def test_workspace_composes_verified_profile_scoped_evidence_and_snapshot_hash(self):
+        url = "/profiles/fixture/companies/acme/workspace"
+        with self.store.engine.connect() as connection:
+            audit_count = connection.execute(select(m.audit.c.id)).all()
+        first = self.client.get(url)
+        self.assertEqual(first.status_code, 200, first.text)
+        body = first.json()
+        self.assertEqual(body["profile_id"], "fixture")
+        self.assertEqual(body["profile_version"], self.profile_version)
+        self.assertEqual(body["company"], {"id": "acme", "name": "Acme"})
+        self.assertEqual([row["domain"] for row in body["domains"]], ["acme.example"])
+        self.assertEqual(body["domains"][0]["verification_method"], "VERIFIED_EXISTING_DOMAIN")
+        self.assertEqual([row["id"] for row in body["jobs"]], ["job-current"])
+        self.assertEqual(body["jobs"][0]["match"]["score"], 92.0)
+        self.assertEqual(body["jobs"][0]["profile_version"], self.profile_version)
+        self.assertEqual([row["id"] for row in body["applications"]], ["application-current"])
+        self.assertEqual(body["notes"][0]["text"], "Ask about on-call rotation.")
+        self.assertEqual(body["sources"][0]["id"], self.source["id"])
+        self.assertEqual(body["sources"][0]["last_success"], "2026-10-08T09:55:00Z")
+        self.assertNotIn("token=secret", body["sources"][0]["career_url"] or "")
+        self.assertNotIn("token=secret", first.text)
+        self.assertEqual(body["source_snapshot"]["source_ids"], [self.source["id"]])
+        digest = body["source_snapshot"]["sha256"]
+        self.assertEqual(len(digest), 64)
+        self.assertEqual(body["source_snapshot"]["as_of"], self.evaluated_at.isoformat())
+        self.assertEqual(body["sources"][0]["quality"]["window"]["at"], self.evaluated_at.isoformat())
+        snapshot_content = {key: value for key, value in body.items() if key != "source_snapshot"}
+        self.assertEqual(digest, hashlib.sha256(json.dumps(
+            snapshot_content, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False,
+        ).encode("utf-8")).hexdigest())
+        second = self.client.get(url)
+        self.assertEqual(second.json()["source_snapshot"]["sha256"], digest)
+        with self.store.engine.connect() as connection:
+            self.assertEqual(connection.execute(select(m.audit.c.id)).all(), audit_count)
+
+    def test_workspace_not_found_for_missing_or_unassociated_profile_company(self):
+        self.assertEqual(self.client.get("/profiles/missing/companies/acme/workspace").status_code, 404)
+        self.assertEqual(self.client.get("/profiles/fixture/companies/missing/workspace").status_code, 404)
+        self.assertEqual(self.client.get("/profiles/other/companies/acme/workspace").status_code, 404)
+        self.assertEqual(self.client.get("/profiles/fixture/companies/outsider/workspace").status_code, 404)
+
+    def test_failed_source_refresh_keeps_last_good_postings_and_success_timestamp(self):
+        before = self.client.get("/profiles/fixture/companies/acme/workspace").json()
+        with self.store.engine.begin() as connection:
+            self.store._audit(connection, self.source["id"], "COMPANY_SOURCE_REFRESH_FAILED", {
+                "company_source_id": self.source["id"], "error_code": "SYNTHETIC_FETCH_TIMEOUT",
+                "debug": "private-raw-diagnostic",
+            })
+        after_response = self.client.get("/profiles/fixture/companies/acme/workspace")
+        self.assertEqual(after_response.status_code, 200, after_response.text)
+        after = after_response.json()
+        self.assertEqual([row["id"] for row in after["jobs"]], ["job-current"])
+        self.assertEqual(after["sources"][0]["last_success"], before["sources"][0]["last_success"])
+        self.assertEqual(after["source_health"][0]["status"], "FAILED")
+        self.assertEqual(after["source_health"][0]["last_success"], "2026-10-08T09:55:00Z")
+        self.assertNotIn("private-raw-diagnostic", after_response.text)
+
+
+    def _add_matched_job(self, job_id, *, company_id="acme", profile_id="fixture", score=95,
+                         profile_version=None, title="Synthetic current role"):
+        version = profile_version or self.store.profile(profile_id)["version"]
+        with self.store.engine.begin() as connection:
+            upsert(connection, m.jobs, {
+                "id": job_id, "company_id": company_id, "requisition": job_id, "title": title,
+                "description": "Synthetic saved job", "skills": ["Python"],
+                "location": "Remote", "remote_type": "REMOTE", "attributes": {},
+            })
+            upsert(connection, m.routes, {
+                "id": "route-" + job_id, "job_id": job_id, "company_id": company_id,
+                "provider": "manual", "tenant": company_id, "requisition": job_id,
+                "url": "https://careers.example/jobs/" + job_id,
+            })
+            upsert(connection, m.matches, {
+                "id": "match-" + profile_id + "-" + job_id + "-" + version,
+                "job_id": job_id, "profile_id": profile_id, "profile_version": version,
+                "score": score, "missing": [], "components": {},
+            })
+
+    def _database_snapshot(self):
+        with self.store.engine.connect() as connection:
+            return {
+                table.name: sorted(
+                    json.dumps(dict(row), sort_keys=True, default=str)
+                    for row in connection.execute(select(table)).mappings()
+                )
+                for table in m.metadata.sorted_tables
+            }
+
+    def test_selected_profile_never_borrows_another_profiles_notes_matches_or_milestones(self):
+        with self.store.engine.begin() as connection:
+            record_company_discovered(connection, "other", "acme")
+            for profile_id, application_id in (
+                    ("fixture", "application-current"), ("other", "application-other")):
+                upsert(connection, m.audit, {
+                    "id": "status-" + profile_id,
+                    "entity_id": identity("application-tracking", profile_id, application_id),
+                    "action": "APPLICATION_PIPELINE_STATUS",
+                    "payload": {
+                        "status": "INTERVIEW", "attribution": "USER_REPORTED", "sequence": 1,
+                    },
+                    "timestamp": "2026-10-08T12:00:00Z",
+                })
+        add_company_note(self.store, "other", "acme", "Other profile private note.", "other-note")
+        self._add_matched_job("job-other-profile", profile_id="other", score=99)
+        selected = self.client.get("/profiles/fixture/companies/acme/workspace")
+        self.assertEqual(selected.status_code, 200, selected.text)
+        body = selected.json()
+        self.assertEqual([row["id"] for row in body["jobs"]], ["job-current"])
+        self.assertEqual([row["id"] for row in body["applications"]], ["application-current"])
+        self.assertEqual(body["applications"][0]["milestones"], [{
+            "status": "INTERVIEW", "attribution": "USER_REPORTED",
+            "timestamp": "2026-10-08T12:00:00Z", "sequence": 1,
+        }])
+        self.assertNotIn("Other profile private note.", selected.text)
+        other = self.client.get("/profiles/other/companies/acme/workspace").json()
+        self.assertEqual([row["id"] for row in other["jobs"]], ["job-other-profile"])
+        self.assertEqual(other["applications"], [])
+        self.assertEqual([row["text"] for row in other["notes"]], ["Other profile private note."])
+        self.assertNotIn("Ask about on-call rotation.", json.dumps(other))
+
+    def test_current_profile_version_is_loaded_again_for_each_request(self):
+        prior = self.client.get("/profiles/fixture/companies/acme/workspace").json()
+        changed = copy.deepcopy(PROFILE)
+        changed["facts"][0]["text"] = "Rust"
+        self.store.save_profile(changed)
+        version = self.store.profile("fixture")["version"]
+        self.assertNotEqual(version, self.profile_version)
+        self._add_matched_job("job-new-version", score=88)
+        current = self.client.get("/profiles/fixture/companies/acme/workspace").json()
+        self.assertEqual(current["profile_version"], version)
+        self.assertEqual([row["id"] for row in current["jobs"]], ["job-new-version"])
+        self.assertEqual(current["applications"][0]["profile_version"], self.profile_version)
+        self.assertNotEqual(current["source_snapshot"]["sha256"], prior["source_snapshot"]["sha256"])
+
+    def test_match_only_association_does_not_authorize_company_notes(self):
+        with self.store.engine.begin() as connection:
+            upsert(connection, m.companies, {
+                "id": "match-only", "name": "Match Only", "domain": "",
+            })
+        self._add_matched_job("job-match-only", company_id="match-only")
+        url = "/profiles/fixture/companies/match-only/workspace"
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["notes"], [])
+        self.assertEqual(self.client.get(
+            "/profiles/fixture/companies/match-only/tracking",
+        ).status_code, 404)
+        denied = self.client.post("/profiles/fixture/companies/match-only/tracking/notes", json={
+            "text": "Should remain unauthorized.", "request_id": "match-only-note",
+        })
+        self.assertEqual(denied.status_code, 404, denied.text)
+        self.assertEqual(self.client.get(url).json()["notes"], [])
+
+    def test_default_jobs_visibility_is_applied_before_limit_and_is_profile_scoped(self):
+        for number in range(101):
+            job_id = f"hidden-{number:03}"
+            self._add_matched_job(job_id, score=99)
+            set_job_disposition(self.store, "fixture", job_id, "HIDDEN", job_id)
+        self._add_matched_job("not-interested", score=98)
+        set_job_disposition(self.store, "fixture", "not-interested", "NOT_INTERESTED", "not-interested")
+        self._add_matched_job("visible-after-hidden", score=93)
+        set_job_disposition(self.store, "other", "visible-after-hidden", "HIDDEN", "other-hidden")
+        response = self.client.get("/profiles/fixture/companies/acme/workspace")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual([row["id"] for row in response.json()["jobs"]], [
+            "visible-after-hidden", "job-current",
+        ])
+        set_company_preference(self.store, "other", "acme", "BLACKLISTED", "other-blacklist")
+        self.assertEqual(len(self.client.get(
+            "/profiles/fixture/companies/acme/workspace",
+        ).json()["jobs"]), 2)
+        set_company_preference(self.store, "fixture", "acme", "BLACKLISTED", "own-blacklist")
+        body = self.client.get("/profiles/fixture/companies/acme/workspace").json()
+        self.assertEqual(body["jobs"], [])
+        # Explicit company access still retains the profile's prior history.
+        self.assertEqual([row["id"] for row in body["applications"]], ["application-current"])
+
+    def test_current_source_projection_preserves_review_and_quality_semantics(self):
+        with self.store.engine.begin() as connection:
+            upsert(connection, m.source_quality_observations, {
+                "id": "current-source-unavailable",
+                "company_source_id": self.source["id"], "source_endpoint": self.source["endpoint"],
+                "observed_at": "2026-10-08T13:00:00+00:00", "succeeded": False,
+                "available": False, "error_code": "SYNTHETIC_UNAVAILABLE",
+            })
+        response = self.client.get("/profiles/fixture/companies/acme/workspace")
+        self.assertEqual(response.status_code, 200, response.text)
+        projected = response.json()["sources"][0]
+        current = list_company_source_view(
+            self.store, "fixture", company_id="acme", at=self.evaluated_at,
+        )[0]
+        self.assertEqual(projected["status"], "COMPANY_SOURCE_REVIEW_REQUIRED")
+        self.assertEqual({key: value for key, value in projected.items() if key != "quality"}, {
+            key: current[key] for key in projected if key != "quality"
+        })
+        for key in ("components", "score", "coverage", "sample_counts", "weights", "window", "limitations"):
+            self.assertEqual(projected["quality"][key], current["quality"][key])
+        self.assertEqual(projected["quality"]["source_endpoint"], "https://careers.example/acme")
+        self.assertEqual(response.json()["source_health"][0]["status"], projected["status"])
+        self.assertEqual(projected["quality"]["components"]["availability"], 0.0)
+
+    def test_snapshot_digest_identifies_evaluated_projection_and_refreshes_age_based_quality(self):
+        with self.store.engine.begin() as connection:
+            upsert(connection, m.source_quality_observations, {
+                "id": "successful-observation", "company_source_id": self.source["id"],
+                "source_endpoint": self.source["endpoint"],
+                "observed_at": "2026-10-08T12:00:00+00:00", "succeeded": True, "available": True,
+                "enumerated": 1, "accepted": 1, "completeness_sum": 1.0,
+            })
+        url = "/profiles/fixture/companies/acme/workspace"
+        first = self.client.get(url).json()
+        same_instant = self.client.get(url).json()
+        self.assertEqual(first["source_snapshot"], same_instant["source_snapshot"])
+        before = self._database_snapshot()
+        later = self.evaluated_at + timedelta(days=1)
+        self.mock_clock.now.return_value = later
+        next_day = self.client.get(url).json()
+        self.assertEqual(next_day["source_snapshot"]["as_of"], later.isoformat())
+        self.assertEqual(next_day["sources"][0]["quality"]["window"]["at"], later.isoformat())
+        self.assertLess(next_day["sources"][0]["quality"]["components"]["freshness"],
+                        first["sources"][0]["quality"]["components"]["freshness"])
+        self.assertNotEqual(next_day["source_snapshot"]["sha256"], first["source_snapshot"]["sha256"])
+        self.assertEqual(self._database_snapshot(), before)
+
+    def test_current_blocked_monitor_takes_precedence_over_later_refresh_failure(self):
+        with self.store.engine.begin() as connection:
+            upsert(connection, m.company_source_monitoring, {
+                "id": "changed-monitor", "source_id": self.source["id"],
+                "source_snapshot": {}, "authorization": "USER_REVIEWED", "domain_evidence": [],
+                "enabled": True, "status": "HEALTHY", "next_due": "2026-10-10T00:00:00Z",
+                "created_at": "2026-10-08T08:00:00Z", "updated_at": "2026-10-08T09:00:00Z",
+            })
+            self.store._audit(connection, self.source["id"], "COMPANY_SOURCE_REFRESH_FAILED", {
+                "company_source_id": self.source["id"], "error_code": "SYNTHETIC_LATER_FAILURE",
+            })
+        before = self._database_snapshot()
+        response = self.client.get("/profiles/fixture/companies/acme/workspace")
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        current = list_company_source_view(
+            self.store, "fixture", company_id="acme", at=self.evaluated_at,
+        )[0]
+        self.assertEqual(current["monitoring"]["status"], "BLOCKED")
+        self.assertEqual(current["monitoring"]["last_error"], "MONITOR_SOURCE_CHANGED")
+        self.assertEqual(body["sources"][0]["monitoring"], current["monitoring"])
+        self.assertEqual(body["source_health"][0]["status"], "BLOCKED")
+        self.assertEqual(body["source_health"][0]["error_code"], "MONITOR_SOURCE_CHANGED")
+        self.assertIsNone(body["source_health"][0]["next_check"])
+        self.assertEqual(self._database_snapshot(), before)
+
+    def test_saved_search_behavior_and_foreign_search_guard_remain_separate(self):
+        for profile_id in ("fixture", "other"):
+            save_search_profile(self.store, {
+                "id": profile_id + "-search", "profile_id": profile_id, "name": "Synthetic search",
+                "enabled": False, "job_filters": {
+                    "q": "", "remote_type": "", "provider": "", "sort": "score",
+                    "min_match_score": "95",
+                },
+            })
+        url = "/jobs?profile_id=fixture&search_profile_id=fixture-search"
+        prior = self.client.get(url)
+        self.assertEqual(prior.status_code, 200, prior.text)
+        overview = self.client.get("/profiles/fixture/companies/acme/workspace")
+        self.assertEqual(overview.status_code, 200, overview.text)
+        self.assertEqual([row["id"] for row in overview.json()["jobs"]], ["job-current"])
+        self.assertEqual(self.client.get(url).json(), prior.json())
+        foreign = self.client.get("/jobs?profile_id=fixture&search_profile_id=other-search")
+        self.assertEqual(foreign.status_code, 409, foreign.text)
+
+    def test_gets_do_not_write_any_table_or_perform_network_requests(self):
+        before = self._database_snapshot()
+        statements = []
+
+        def observe(connection, cursor, statement, parameters, context, executemany):
+            statements.append(statement.strip().split()[0].upper())
+
+        event.listen(self.store.engine, "before_cursor_execute", observe)
+        try:
+            with patch("socket.create_connection", side_effect=AssertionError("Unexpected network access")):
+                ok = self.client.get("/profiles/fixture/companies/acme/workspace")
+                missing = self.client.get("/profiles/fixture/companies/missing/workspace")
+                foreign = self.client.get("/profiles/other/companies/acme/workspace")
+        finally:
+            event.remove(self.store.engine, "before_cursor_execute", observe)
+        self.assertEqual((ok.status_code, missing.status_code, foreign.status_code), (200, 404, 404))
+        self.assertTrue(statements)
+        self.assertFalse(set(statements).intersection({
+            "INSERT", "UPDATE", "DELETE", "REPLACE", "CREATE", "ALTER", "DROP",
+        }))
+        self.assertEqual(self._database_snapshot(), before)
+        self.assertEqual(self.client.post("/profiles/fixture/companies/acme/workspace").status_code, 405)
+
+    def test_full_projection_borrows_exactly_one_read_connection(self):
+        checkouts = []
+
+        def checked_out(dbapi_connection, connection_record, connection_proxy):
+            checkouts.append(id(dbapi_connection))
+
+        event.listen(self.store.engine, "checkout", checked_out)
+        try:
+            response = self.client.get("/profiles/fixture/companies/acme/workspace")
+        finally:
+            event.remove(self.store.engine, "checkout", checked_out)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(len(checkouts), 1, checkouts)
+
+    def test_concurrent_commit_does_not_mix_profile_company_and_notes_between_snapshots(self):
+        with self.store.engine.connect() as connection:
+            connection.exec_driver_sql("PRAGMA journal_mode=WAL")
+        changed = False
+
+        def commit_after_initial_read(connection, cursor, statement, parameters, context, executemany):
+            nonlocal changed
+            if changed or not statement.lstrip().upper().startswith("SELECT") or "FROM companies" not in statement:
+                return
+            changed = True
+            with self.store.engine.begin() as writer:
+                writer.execute(m.companies.update().where(
+                    m.companies.c.id == "acme",
+                ).values(name="Acme after concurrent commit"))
+            add_company_note(
+                self.store, "fixture", "acme", "Added after snapshot began.", "concurrent-note",
+            )
+
+        event.listen(self.store.engine, "after_cursor_execute", commit_after_initial_read)
+        try:
+            first = self.client.get("/profiles/fixture/companies/acme/workspace")
+        finally:
+            event.remove(self.store.engine, "after_cursor_execute", commit_after_initial_read)
+        self.assertTrue(changed)
+        self.assertEqual(first.status_code, 200, first.text)
+        before = first.json()
+        self.assertEqual(before["company"]["name"], "Acme")
+        self.assertEqual([row["text"] for row in before["notes"]], ["Ask about on-call rotation."])
+        second = self.client.get("/profiles/fixture/companies/acme/workspace")
+        self.assertEqual(second.status_code, 200, second.text)
+        after = second.json()
+        self.assertEqual(after["company"]["name"], "Acme after concurrent commit")
+        self.assertIn("Added after snapshot began.", [row["text"] for row in after["notes"]])
+        self.assertNotEqual(before["source_snapshot"]["sha256"], after["source_snapshot"]["sha256"])
+
+    def test_mounted_endpoint_retains_cross_site_read_protection(self):
+        blocked = self.client.get(
+            "/profiles/fixture/companies/acme/workspace", headers={"sec-fetch-site": "cross-site"},
+        )
+        self.assertEqual(blocked.status_code, 403, blocked.text)
+
+    def test_own_application_association_retains_history_without_current_matches(self):
+        response = self.client.get("/profiles/other/companies/outsider/workspace")
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["jobs"], [])
+        self.assertEqual(body["notes"], [])
+        self.assertEqual([row["id"] for row in body["applications"]], ["application-other"])
+        self.assertEqual(self.client.get(
+            "/profiles/fixture/companies/outsider/workspace",
+        ).status_code, 404)
+
+    def test_stale_match_alone_does_not_establish_current_profile_association(self):
+        with self.store.engine.begin() as connection:
+            upsert(connection, m.companies, {
+                "id": "stale-only", "name": "Stale Only", "domain": "",
+            })
+        self._add_matched_job(
+            "job-stale-only", company_id="stale-only", profile_version="old-profile-version",
+        )
+        response = self.client.get("/profiles/fixture/companies/stale-only/workspace")
+        self.assertEqual(response.status_code, 404, response.text)
+
+    def test_quality_display_urls_omit_tokens_credentials_fragments_and_raw_identity_payloads(self):
+        timestamp = "2026-10-08T12:00:00+00:00"
+        with self.store.engine.begin() as connection:
+            upsert(connection, m.source_quality_observations, {
+                "id": "link-quality", "company_source_id": self.source["id"],
+                "source_endpoint": self.source["endpoint"], "observed_at": timestamp,
+                "succeeded": True, "available": True, "enumerated": 1, "accepted": 1,
+                "completeness_sum": 1.0, "links_checked": 1, "links_accurate": 1,
+            })
+            upsert(connection, m.postings, {
+                "id": "link-posting", "job_id": "job-current", "source": "company-feed:" + self.source["id"],
+                "source_job_id": "link-posting", "source_url": "https://careers.example/jobs/current",
+                "application_url": "https://careers.example/apply/current", "raw": {}, "fetched_at": timestamp,
+            })
+            upsert(connection, m.posting_snapshots, {
+                "id": "link-snapshot", "posting_id": "link-posting", "raw": {},
+                "sha256": "a" * 64, "retrieved_at": timestamp,
+            })
+            upsert(connection, m.posting_value_candidates, {
+                "id": "link-candidate", "posting_id": "link-posting", "posting_snapshot_id": "link-snapshot",
+                "company_source_id": self.source["id"], "quality_observation_id": "link-quality",
+                "observed_at": timestamp, "first_party_observed": True, "normalized": {},
+                "application_url": "https://careers.example/apply/current",
+            })
+            upsert(connection, m.source_application_link_observations, {
+                "id": "link-observation", "candidate_id": "link-candidate", "observed_at": timestamp,
+                "requested_url": "https://careers.example/apply/current?token=nested-request-secret#private-fragment",
+                "final_url": "https://user:credential-secret@careers.example/apply/current?token=final-secret",
+                "result": "ACCURATE", "reason": "SYNTHETIC_IDENTITY_MATCH",
+                "response_status": 200, "response_sha256": "b" * 64,
+                "identity_evidence": {"private-debug": "raw-identity-secret"},
+            })
+        before = self._database_snapshot()
+        response = self.client.get("/profiles/fixture/companies/acme/workspace")
+        self.assertEqual(response.status_code, 200, response.text)
+        for secret in ("token=secret", "nested-request-secret", "private-fragment", "credential-secret",
+                       "final-secret", "raw-identity-secret"):
+            self.assertNotIn(secret, response.text)
+        body = response.json()
+        quality = body["sources"][0]["quality"]
+        self.assertEqual(quality["components"]["application_link_accuracy"], 100.0)
+        self.assertEqual(quality["link_verification"]["sampled_count"], 1)
+        latest = quality["link_verification"]["latest"][0]
+        self.assertEqual(latest["requested_url"], "https://careers.example/apply/current")
+        self.assertIsNone(latest["final_url"])
+        self.assertNotIn("identity_evidence", latest)
+        self.assertEqual(body["source_health"][0]["quality"], quality)
+        self.assertEqual(body["jobs"][0]["source_ids"], [self.source["id"]])
+        self.assertEqual(self._database_snapshot(), before)
+
+    def test_discovery_evidence_uses_explicit_current_source_attribution(self):
+        outside = upsert_company_job_source(
+            self.store, company_id="outsider", provider="manual", tenant_identifier="outside",
+            career_url="https://outside.example/careers", collection_strategy="MANUAL", confidence=0.9,
+        )
+        with self.store.engine.begin() as connection:
+            for event_id, entity_id, payload in (
+                ("company-entity-source-event", "acme", {"company_source_id": self.source["id"]}),
+                ("unlinked-source-entity-event", self.source["id"], {"debug": "unlinked-private"}),
+                ("foreign-source-event", "acme", {"company_source_id": outside["id"]}),
+            ):
+                upsert(connection, m.audit, {
+                    "id": event_id, "entity_id": entity_id, "action": "COMPANY_SOURCE_DISCOVERED",
+                    "payload": payload, "timestamp": "2026-10-08T12:00:00+00:00",
+                })
+        response = self.client.get("/profiles/fixture/companies/acme/workspace")
+        self.assertEqual(response.status_code, 200, response.text)
+        evidence = {row["id"]: row for row in response.json()["discovery_evidence"]}
+        self.assertEqual(evidence["company-entity-source-event"]["source_id"], self.source["id"])
+        self.assertNotIn("unlinked-source-entity-event", evidence)
+        self.assertNotIn("foreign-source-event", evidence)
+        self.assertNotIn("unlinked-private", response.text)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,386 @@
+"""Read-only company workspace projection from persisted MJobs evidence."""
+from __future__ import annotations
+
+from contextlib import nullcontext
+from copy import deepcopy
+from datetime import datetime, timezone
+import hashlib
+import json
+import re
+from types import SimpleNamespace
+from urllib.parse import urlsplit, urlunsplit
+
+from sqlalchemy import or_, select
+from sqlalchemy.exc import NoResultFound
+
+from packages.persistence import models as m
+from services.company_discovery.domains import VERIFIED_METHODS
+from services.company_discovery.sources import list_company_source_view
+from services.discovery.jobs_query_policy import JobsMembershipQuery, resolve_jobs_membership
+from services.tracking.applications import list_application_tracking
+from services.tracking.companies import read_company_tracking
+
+
+_PROFILE_COMPANY_ACTIONS = ("COMPANY_DISCOVERED", "COMPANY_SOURCE_ENROLLED")
+_SOURCE_HISTORY_ACTIONS = (
+    "COMPANY_SOURCE_DISCOVERED", "COMPANY_FEED_IMPORT_COMPLETE",
+    "COMPANY_SOURCE_REFRESHED", "COMPANY_SOURCE_REFRESH_FAILED",
+    "COMPANY_SOURCE_MIGRATION_REVIEW", "COMPANY_SOURCE_MONITORING_REVIEWED",
+)
+_CODE = re.compile(r"^[A-Z][A-Z0-9_]{0,99}$")
+_MAX_JOBS = 100
+_MAX_APPLICATIONS = 100
+_MAX_NOTES = 100
+_MAX_EVIDENCE = 200
+
+
+def _code(value):
+    return value[:100] if isinstance(value, str) and _CODE.fullmatch(value) else None
+
+
+def _display_url(value):
+    """Keep current identity in storage; expose only a bounded display URL."""
+    try:
+        parsed = urlsplit(str(value or "")[:2000])
+        if (parsed.scheme.casefold() not in {"http", "https"} or not parsed.hostname
+                or parsed.username is not None or parsed.password is not None):
+            return None
+        parsed.port
+        return urlunsplit((parsed.scheme.casefold(), parsed.netloc, parsed.path or "/", "", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def _quality_view(quality):
+    """Preserve current metrics without spreading raw URL/evidence payloads."""
+    result = {key: deepcopy(quality[key]) for key in (
+        "components", "score", "coverage", "sample_counts", "weights", "window",
+        "limitations", "source_id", "scope",
+    ) if key in quality}
+    result["source_endpoint"] = _display_url(quality.get("source_endpoint"))
+    links = quality.get("link_verification") or {}
+    projected = {key: deepcopy(links[key]) for key in (
+        "sampled_count", "accepted_posting_count", "conclusive_sample_count",
+        "accurate_sample_count", "unknown_sample_count", "scope",
+    ) if key in links}
+    projected["latest"] = [{
+        **{key: row[key] for key in (
+            "posting_id", "result", "reason", "observed_at", "response_status", "response_sha256",
+        ) if key in row},
+        "requested_url": _display_url(row.get("requested_url")),
+        "final_url": _display_url(row.get("final_url")),
+    } for row in links.get("latest", [])[:5] if isinstance(row, dict)]
+    result["link_verification"] = projected
+    return result
+
+
+def _safe_json(value):
+    try:
+        json.dumps(value, allow_nan=False)
+        return value
+    except (TypeError, ValueError):
+        return None
+
+
+def _associated(connection, profile_id, profile_version, company_id):
+    event = connection.execute(select(m.audit.c.id).where(
+        m.audit.c.entity_id == profile_id,
+        m.audit.c.action.in_(_PROFILE_COMPANY_ACTIONS),
+        m.audit.c.payload["company_id"].as_string() == company_id,
+    ).limit(1)).first()
+    if event is not None:
+        return True
+    request = connection.execute(select(m.company_discovery_requests.c.id).where(
+        m.company_discovery_requests.c.profile_id == profile_id,
+        m.company_discovery_requests.c.company_id == company_id,
+    ).limit(1)).first()
+    if request is not None:
+        return True
+    application = connection.execute(select(m.applications.c.id).select_from(
+        m.applications.join(m.jobs, m.jobs.c.id == m.applications.c.job_id)
+    ).where(
+        m.applications.c.profile_id == profile_id,
+        m.jobs.c.company_id == company_id,
+    ).limit(1)).first()
+    if application is not None:
+        return True
+    match = connection.execute(select(m.matches.c.id).select_from(
+        m.matches.join(m.jobs, m.jobs.c.id == m.matches.c.job_id)
+    ).where(
+        m.matches.c.profile_id == profile_id,
+        m.matches.c.profile_version == profile_version,
+        m.jobs.c.company_id == company_id,
+    ).limit(1)).first()
+    return match is not None
+
+
+def _domains(connection, company_id):
+    rows = connection.execute(select(m.company_domains).where(
+        m.company_domains.c.company_id == company_id,
+        m.company_domains.c.verified.is_(True),
+        m.company_domains.c.verification_method.in_(VERIFIED_METHODS),
+    ).order_by(m.company_domains.c.confidence.desc(), m.company_domains.c.domain,
+               m.company_domains.c.id)).mappings()
+    return [{
+        "id": row["id"], "domain": row["domain"],
+        "verification_method": row["verification_method"],
+        "confidence": float(row["confidence"]),
+        "first_seen_at": row["first_seen_at"],
+        "last_verified_at": row["last_verified_at"],
+    } for row in rows]
+
+
+def _snapshot_store(store, connection):
+    """Borrow the owned snapshot for existing read-only tracking helpers."""
+    return SimpleNamespace(
+        profile=lambda profile_id: store.profile(profile_id, connection=connection),
+        engine=SimpleNamespace(connect=lambda: nullcontext(connection)),
+    )
+
+
+def _source_health(sources):
+    result = []
+    for source in sources:
+        monitor = source.get("monitoring") or {}
+        events = source["provenance"]["events"]
+        latest = events[0] if events else None
+        failed = bool(latest and latest["action"] == "COMPANY_SOURCE_REFRESH_FAILED")
+        if failed and source["last_success"]:
+            try:
+                failed = datetime.fromisoformat(latest["timestamp"].replace("Z", "+00:00")) > (
+                    datetime.fromisoformat(source["last_success"].replace("Z", "+00:00")))
+            except (TypeError, ValueError):
+                failed = False
+        if not source["enabled"]:
+            status = "DISABLED"
+        elif monitor.get("status"):
+            # The current source view revalidates authority and operation state.
+            # Historical failures must not obscure that effective monitor state.
+            status = monitor["status"]
+        elif source["status"] == "COMPANY_SOURCE_REVIEW_REQUIRED":
+            status = source["status"]
+        elif failed:
+            status = "FAILED"
+        else:
+            status = "UNKNOWN"
+        details = latest["details"] if latest else {}
+        result.append({
+            "source_id": source["id"], "status": status,
+            "last_success": source["last_success"], "last_checked": source["last_checked"],
+            "monitoring_status": monitor.get("status"),
+            "last_attempt": monitor.get("last_attempt") or (latest["timestamp"] if latest else None),
+            "next_check": source["next_check"],
+            "error_code": _code(monitor.get("last_error")) or _code(details.get("error_code")),
+            "monitoring": source["monitoring"], "quality": source["quality"],
+        })
+    return result
+
+
+def _jobs(connection, store, profile_id, profile_version, company_id, sources, evaluated_at):
+    # This legacy endpoint is a company overview, with no saved-search input.
+    # Retain its current-profile match restriction while applying the same
+    # visibility and canonical rendering as the unfiltered current Jobs view.
+    matched_ids = select(m.jobs.c.id).join(
+        m.matches, m.matches.c.job_id == m.jobs.c.id,
+    ).where(
+        m.jobs.c.company_id == company_id,
+        m.matches.c.profile_id == profile_id,
+        m.matches.c.profile_version == profile_version,
+    ).correlate(None)
+    options = resolve_jobs_membership(
+        store, profile_id, None, JobsMembershipQuery(), connection=connection, at=evaluated_at,
+    )
+    rows = store.jobs(
+        profile_id=profile_id, job_ids=matched_ids, sort="score", limit=_MAX_JOBS,
+        connection=connection, **options,
+    )
+    job_ids = [row["id"] for row in rows]
+    source_ids = [row["id"] for row in sources]
+    posting_sources = {}
+    if job_ids and source_ids:
+        links = m.postings.outerjoin(
+            m.posting_value_candidates,
+            m.posting_value_candidates.c.posting_id == m.postings.c.id,
+        ).join(m.company_sources, or_(
+            m.postings.c.source == ("company-feed:" + m.company_sources.c.id),
+            m.posting_value_candidates.c.company_source_id == m.company_sources.c.id,
+        ))
+        for row in connection.execute(select(
+            m.postings.c.job_id, m.company_sources.c.id.label("source_id"),
+        ).select_from(links).where(
+            m.postings.c.job_id.in_(job_ids), m.company_sources.c.id.in_(source_ids),
+        )).mappings():
+            posting_sources.setdefault(row["job_id"], set()).add(row["source_id"])
+    return [{
+        "id": row["id"], "title": row["title"], "location": row["location"],
+        "remote_type": row["remote_type"], "profile_version": profile_version,
+        "match": {
+            "score": row["match_score"], "missing": _safe_json(row["missing"]) or [],
+            "components": _safe_json(row["match_components"]) or {},
+        },
+        "source_ids": sorted(posting_sources.get(row["id"], set())),
+    } for row in rows]
+
+
+def _applications(connection, store, profile_id, profile_version, company_id):
+    rows = list(connection.execute(select(
+        m.applications.c.id, m.applications.c.job_id, m.applications.c.profile_version,
+        m.applications.c.state, m.applications.c.target, m.applications.c.created_at,
+        m.applications.c.submitted_at,
+    ).select_from(m.applications.join(m.jobs, m.jobs.c.id == m.applications.c.job_id)).where(
+        m.applications.c.profile_id == profile_id,
+        m.jobs.c.company_id == company_id,
+    ).order_by(m.applications.c.created_at.desc(), m.applications.c.id).limit(
+        _MAX_APPLICATIONS)).mappings())
+    tracking_by_id = list_application_tracking(
+        _snapshot_store(store, connection), profile_id, [row["id"] for row in rows],
+    )
+    result = []
+    for row in rows:
+        tracking = tracking_by_id.get(row["id"], {})
+        milestones = [{
+            "status": item["status"], "attribution": item.get("attribution"),
+            "timestamp": item["timestamp"], "sequence": item["sequence"],
+        } for item in tracking.get("history", []) if item.get("type") == "status"]
+        result.append({
+            "id": row["id"], "job_id": row["job_id"],
+            "profile_version": row["profile_version"], "state": row["state"],
+            "target": row["target"], "created_at": row["created_at"],
+            "submitted_at": row["submitted_at"], "milestones": milestones,
+        })
+    return result
+
+
+def _discovery_evidence(connection, profile_id, company_id, source_ids):
+    result = []
+    profile_rows = connection.execute(select(
+        m.audit.c.id, m.audit.c.action, m.audit.c.payload, m.audit.c.timestamp,
+    ).where(
+        m.audit.c.entity_id == profile_id,
+        m.audit.c.action.in_(_PROFILE_COMPANY_ACTIONS),
+        m.audit.c.payload["company_id"].as_string() == company_id,
+    ).order_by(m.audit.c.timestamp.desc(), m.audit.c.id.desc()).limit(_MAX_EVIDENCE)).mappings()
+    for row in profile_rows:
+        payload = row["payload"] if isinstance(row["payload"], dict) else {}
+        result.append({
+            "id": row["id"], "kind": row["action"], "timestamp": row["timestamp"],
+            "source_id": (payload.get("company_source_id")
+                          if isinstance(payload.get("company_source_id"), str)
+                          and payload.get("company_source_id") in source_ids else None),
+            "state": None, "revision": None, "reason_codes": [], "error_code": None,
+        })
+
+    if source_ids:
+        source_key = m.audit.c.payload["company_source_id"].as_string()
+        source_rows = connection.execute(select(
+            m.audit.c.id, source_key.label("source_id"), m.audit.c.action,
+            m.audit.c.payload, m.audit.c.timestamp,
+        ).where(
+            source_key.in_(source_ids),
+            m.audit.c.action.in_(_SOURCE_HISTORY_ACTIONS),
+        ).order_by(m.audit.c.timestamp.desc(), m.audit.c.id.desc()).limit(_MAX_EVIDENCE)).mappings()
+        for row in source_rows:
+            payload = row["payload"] if isinstance(row["payload"], dict) else {}
+            result.append({
+                "id": row["id"], "kind": row["action"], "timestamp": row["timestamp"],
+                "source_id": row["source_id"], "state": _code(payload.get("status")),
+                "revision": None, "reason_codes": [],
+                "error_code": _code(payload.get("error_code")),
+            })
+
+    requests = connection.execute(select(
+        m.company_discovery_requests.c.id, m.company_discovery_requests.c.company_source_id,
+        m.company_discovery_requests.c.reasons, m.company_discovery_requests.c.created_at,
+        m.company_discovery_requests.c.last_seen_at, m.company_discovery_requests.c.state,
+        m.company_discovery_requests.c.revision,
+    ).where(
+        m.company_discovery_requests.c.company_id == company_id,
+        m.company_discovery_requests.c.profile_id == profile_id,
+    ).order_by(m.company_discovery_requests.c.last_seen_at.desc(),
+               m.company_discovery_requests.c.id).limit(_MAX_EVIDENCE)).mappings()
+    for row in requests:
+        reasons = row["reasons"] if isinstance(row["reasons"], list) else []
+        reason_codes = sorted({code for value in reasons if (code := _code(value))})[:20]
+        result.append({
+            "id": row["id"], "kind": "COMPANY_DISCOVERY_REQUEST",
+            "timestamp": row["last_seen_at"] or row["created_at"],
+            "source_id": row["company_source_id"] if row["company_source_id"] in source_ids else None,
+            "state": row["state"], "revision": row["revision"],
+            "reason_codes": reason_codes, "error_code": None,
+        })
+    result.sort(key=lambda item: (str(item["timestamp"] or ""), item["id"]), reverse=True)
+    return result[:_MAX_EVIDENCE]
+
+
+def _notes(connection, store, profile_id, company_id):
+    # Workspace association also accepts owned applications/current matches.
+    # That broader read scope must not confer the enrollment required by notes.
+    try:
+        tracking = read_company_tracking(
+            _snapshot_store(store, connection), profile_id, company_id,
+        )
+    except LookupError:
+        return []
+    return tracking["notes"][:_MAX_NOTES]
+
+
+def build_company_workspace(store, profile_id: str, company_id: str) -> dict:
+    """Project current persisted evidence in one snapshot without fetching or writing.
+
+    Collections retain the archived overview limits. This is not saved snapshot
+    history and does not create, refresh or restore company evidence. Its digest
+    identifies the evaluated projection, including time-dependent source quality;
+    it is not a database version or a mutation replay token.
+    """
+    if (not isinstance(company_id, str) or not company_id or company_id != company_id.strip()
+            or len(company_id) > 128):
+        raise ValueError("COMPANY_WORKSPACE_COMPANY_ID_INVALID")
+    evaluated_at = datetime.now(timezone.utc)
+    with store.read_snapshot() as connection:
+        profile = store.profile(profile_id, connection=connection)
+        profile_version = profile["version"]
+        company_row = connection.execute(select(
+            m.companies.c.id, m.companies.c.name,
+        ).where(m.companies.c.id == company_id)).mappings().one_or_none()
+        if company_row is None or not _associated(
+                connection, profile_id, profile_version, company_id):
+            raise NoResultFound("Company workspace is not associated with this profile")
+        company = {"id": company_row["id"], "name": company_row["name"]}
+        domains = _domains(connection, company_id)
+        source_views = list_company_source_view(
+            store, profile_id, company_id=company_id, connection=connection, at=evaluated_at,
+        )
+        source_views = [{**row, "quality": _quality_view(row["quality"])} for row in source_views]
+        source_health = _source_health(source_views)
+        source_fields = (
+            "id", "provider", "tenant", "career_url", "collection_strategy", "priority",
+            "enabled", "origin", "confidence", "status", "last_checked", "last_success",
+            "next_check", "monitoring_supported", "monitoring", "quality",
+        )
+        sources = [{key: row[key] for key in source_fields} for row in source_views]
+        jobs = _jobs(
+            connection, store, profile_id, profile_version, company_id, sources, evaluated_at,
+        )
+        applications = _applications(connection, store, profile_id, profile_version, company_id)
+        discovery_evidence = _discovery_evidence(
+            connection, profile_id, company_id, {row["id"] for row in sources},
+        )
+        notes = _notes(connection, store, profile_id, company_id)
+        result = {
+            "profile_id": profile_id, "profile_version": profile_version,
+            "company": company, "domains": domains, "sources": sources,
+            "source_health": source_health, "jobs": jobs, "applications": applications,
+            "notes": notes, "discovery_evidence": discovery_evidence,
+        }
+    snapshot_bytes = json.dumps(
+        result, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+    result["source_snapshot"] = {
+        "sha256": hashlib.sha256(snapshot_bytes).hexdigest(),
+        "as_of": evaluated_at.isoformat(),
+        "source_ids": [row["id"] for row in sources],
+        "domain_ids": [row["id"] for row in domains],
+        "job_ids": [row["id"] for row in jobs],
+        "application_ids": [row["id"] for row in applications],
+    }
+    return result
