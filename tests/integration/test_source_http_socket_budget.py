@@ -848,6 +848,7 @@ class SourceHttpSocketBudgetTests(unittest.TestCase):
                                                  "TLS evidence must inspect the wrapper, not the detached raw socket")
                                 closed_tls = tls_socket_evidence(tls_stream)
                                 self.assertTrue(closed_tls["available"], closed_tls)
+                                self.assertEqual(closed_tls["socket_type"], "SSLSocket", closed_tls)
                                 self.assertEqual(closed_tls["fileno"], -1, closed_tls)
                                 self.assertTrue(closed_tls["closed"], closed_tls)
                             if mode == "body-drip":
