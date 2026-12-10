@@ -15,6 +15,27 @@ class HostReleaseTests(unittest.TestCase):
             "Deployment blocked: advisory file locking is unavailable on this platform"
         )
 
+    def test_main_takes_nonblocking_exclusive_lock_before_using_deployment_state(self):
+        with (
+            patch.object(cd, "fcntl") as locking,
+            patch.object(cd, "os") as host_os,
+            patch.object(cd, "HOME") as home,
+            patch.object(cd, "OLD_STATE") as state,
+            patch.object(cd, "https_json") as network,
+            patch.object(cd, "perform_update") as deploy,
+            patch.object(cd, "log") as log,
+        ):
+            host_os.geteuid.return_value = 0
+            locking.LOCK_EX, locking.LOCK_NB = 2, 4
+            locking.flock.side_effect = BlockingIOError
+            self.assertEqual(cd.main(), 0)
+        home.__truediv__.assert_any_call("deploy.lock")
+        lock = home.__truediv__.return_value.open.return_value.__enter__.return_value
+        locking.flock.assert_called_once_with(lock, 6)
+        log.assert_called_once_with("Previous deployment check is still active; not overlapping")
+        for boundary in (state, network, deploy):
+            self.assertEqual(boundary.mock_calls, [])
+
     def test_approved_current_checks_must_all_be_real_and_successful(self):
         rows = [
             {"name": n, "app": {"slug": "github-actions"},

@@ -76,7 +76,7 @@ export type JobComparisonVisibility = {
 export type JobComparisonRecovery = 'NONE' | 'REFRESH' | 'RETRY';
 export type JobComparisonErrorKind =
   | 'INVALID_REQUEST' | 'INVALID_RESPONSE' | 'SCOPE_MISMATCH'
-  | 'STALE_CONTEXT' | 'NOT_FOUND' | 'CONFLICT' | 'HTTP_ERROR' | 'NETWORK';
+  | 'STALE_CONTEXT' | 'STALE_VIEW' | 'NOT_FOUND' | 'CONFLICT' | 'HTTP_ERROR' | 'NETWORK';
 
 export class JobComparisonClientError extends Error {
   readonly state: 'ERROR' | 'STALE';
@@ -90,7 +90,7 @@ export class JobComparisonClientError extends Error {
   ) {
     super(message);
     this.name = 'JobComparisonClientError';
-    this.state = kind === 'STALE_CONTEXT' ? 'STALE' : 'ERROR';
+    this.state = kind === 'STALE_CONTEXT' || kind === 'STALE_VIEW' ? 'STALE' : 'ERROR';
   }
 }
 
@@ -100,7 +100,29 @@ export type JobComparisonClient = {
     searchProfileId: string,
     jobIds: string[],
     visibility?: JobComparisonVisibility,
+    membershipContext?: JobsMembershipContext,
   ): Promise<JobComparisonResult>;
+};
+
+const textFilters = [
+  'q', 'title', 'company', 'location', 'remote_type', 'provider', 'ats_provider', 'salary_period',
+  'experience_level', 'employment_type', 'skill', 'education_requirement', 'clearance_level',
+  'job_source_id', 'application_link_status', 'application_pipeline_status', 'application_capability',
+  'date_window', 'date_start', 'date_end',
+] as const;
+const numberFilters = ['salary_min', 'salary_max', 'min_match_score', 'posted_within_days'] as const;
+const flagFilters = [
+  'salary_known_only', 'salary_unknown_allowed', 'override_saved_match_score',
+  'override_saved_job_filters', 'include_dismissed', 'include_blacklisted',
+] as const;
+
+export type JobsMembershipContext = {
+  version: 2;
+  profile_id: string;
+  search_profile_id: string;
+  query: Partial<Record<typeof textFilters[number], string>> &
+    Partial<Record<typeof numberFilters[number], number>> &
+    Partial<Record<typeof flagFilters[number], boolean>>;
 };
 
 const MIN_SELECTED_JOBS = 2;
@@ -382,6 +404,10 @@ async function httpError(response: Response): Promise<JobComparisonClientError> 
       409, 'REFRESH', false,
     );
   }
+  if (response.status === 409 && code === 'JOB_COMPARISON_STALE_VIEW') {
+    return fail('STALE_VIEW', 'The posting window changed. Refresh Jobs results before comparing again.',
+      409, 'REFRESH', false);
+  }
   if (response.status === 404) {
     return fail('NOT_FOUND', 'The selected profile, search, or job is no longer available.', 404);
   }
@@ -417,15 +443,47 @@ function requireVisibility(value: JobComparisonVisibility | undefined): JobCompa
   return result;
 }
 
+// Only echo the accepted GET filters. Empty text, false and omission have distinct meanings.
+export function requireJobsMembership(
+  value: unknown, profileId: string, searchProfileId: string, params?: URLSearchParams,
+): JobsMembershipContext {
+  if (!isRecord(value) || !hasExactKeys(value, ['version', 'profile_id', 'search_profile_id', 'query']) ||
+      value.version !== 2 || !isRecord(value.query)) throw invalidResponse();
+  if (value.profile_id !== profileId || value.search_profile_id !== searchProfileId) throw scopeMismatch();
+  const expected = params && new URLSearchParams(params);
+  for (const key of ['profile_id', 'search_profile_id', 'sort', 'limit']) expected?.delete(key);
+  const query: JobsMembershipContext['query'] = {};
+  for (const [key, item] of Object.entries(value.query)) {
+    const raw = expected?.get(key);
+    if (expected && (raw == null || (typeof item === 'number'
+      ? !raw.trim() || Number(raw) !== item : String(item) !== raw))) throw scopeMismatch();
+    expected?.delete(key);
+    if ((textFilters as readonly string[]).includes(key) && typeof item === 'string') {
+      query[key as typeof textFilters[number]] = item;
+    } else if ((numberFilters as readonly string[]).includes(key) && typeof item === 'number' && Number.isFinite(item)) {
+      query[key as typeof numberFilters[number]] = item;
+    } else if ((flagFilters as readonly string[]).includes(key) && typeof item === 'boolean') {
+      query[key as typeof flagFilters[number]] = item;
+    } else throw invalidResponse();
+  }
+  if (expected?.toString()) throw scopeMismatch();
+  return { version: 2, profile_id: profileId, search_profile_id: searchProfileId, query };
+}
+
 export function createJobComparisonClient(
   fetchImpl: typeof fetch = fetch,
 ): JobComparisonClient {
   return {
-    async compare(profileId, searchProfileId, jobIds, visibility) {
+    async compare(profileId, searchProfileId, jobIds, visibility, membershipContext) {
       return withRequestDeadline(async fetchImpl => {
         const selectedProfile = requireIdentifier(profileId, 'profile identifier');
         const selectedSearch = requireIdentifier(searchProfileId, 'saved-search identifier');
-        const requestedVisibility = requireVisibility(visibility);
+        if (visibility !== undefined && membershipContext !== undefined) {
+          throw fail('INVALID_REQUEST', 'Use either the Jobs view or temporary visibility choices.');
+        }
+        const view = membershipContext === undefined ? requireVisibility(visibility) : {
+          membership_context: requireJobsMembership(membershipContext, selectedProfile, selectedSearch),
+        };
         if (!Array.isArray(jobIds) || jobIds.length < MIN_SELECTED_JOBS ||
             jobIds.length > MAX_SELECTED_JOBS) {
           throw fail('INVALID_REQUEST', 'Select between two and ten jobs to compare.');
@@ -441,7 +499,7 @@ export function createJobComparisonClient(
           response = await fetchImpl(url, {
             method: 'POST',
             headers: { accept: 'application/json', 'content-type': 'application/json' },
-            body: JSON.stringify({ job_ids: selectedJobs, ...requestedVisibility }),
+            body: JSON.stringify({ job_ids: selectedJobs, ...view }),
           });
         } catch {
           throw fail('NETWORK', 'Job comparison service could not be reached.', null, 'RETRY', true);

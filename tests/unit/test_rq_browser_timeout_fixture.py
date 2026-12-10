@@ -9,6 +9,25 @@ from unittest.mock import Mock, patch
 from tests.integration import rq_workhorse_fixture as fixture
 
 
+class TimeoutEvidenceTests(unittest.TestCase):
+    def test_frozen_browser_requires_an_rq_exception_at_the_configured_deadline(self):
+        trace = "rq.timeouts.JobTimeoutException: Task exceeded maximum timeout value (30 seconds)"
+        for error, detail, elapsed, expected in (
+            ("JobTimeoutException", "", 30.042, "rq-timeout-exception"),
+            (None, "Traceback:\n" + trace, 30, "rq-timeout-exception"),
+            (None, trace, 29.9, "unclassified-failure"),
+            ("JobTimeoutException", "", None, "unclassified-failure"),
+            (None, "unrelated JobTimeoutException mention", 30, "unclassified-failure"),
+            ("PLAYWRIGHT_TIMEOUT", trace, 35, "browser-or-operation-timeout"),
+            ("OPERATION_TIMEOUT", trace, 35, "browser-or-operation-timeout"),
+            (None, "Work-horse terminated unexpectedly", 91, "horse-termination-in-rq-monitor-window"),
+        ):
+            with self.subTest(error=error, detail=detail, elapsed=elapsed):
+                self.assertEqual(
+                    fixture.frozen_browser_timeout_mechanism(error, detail, elapsed, 30), expected,
+                )
+
+
 class BrowserTimeoutFixtureTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()

@@ -1017,6 +1017,9 @@ class SourceAdapterConnectCancellationTests(unittest.TestCase):
     def test_lever_eu_public_cancel_during_real_tcp_connect(self):
         self.run_source("lever", "cancel", tenant="eu:synthetic")
 
+    def test_lever_eu_public_cancel_after_delayed_worker_setup(self):
+        self.run_source("lever", "cancel", tenant="eu:synthetic", transport_setup_delay=1.05)
+
     def test_lever_eu_deadline_survives_delayed_coordinator_before_worker_entry(self):
         self.run_source("lever", "deadline", tenant="eu:synthetic", coordinator_delay=1.05)
 

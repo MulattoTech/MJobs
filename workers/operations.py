@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from hmac import compare_digest
 import os
+import sqlite3
 import threading
 import time
 from uuid import uuid4
@@ -560,6 +561,7 @@ def _read_operation_control(store, operation_id):
     try:
         with store.engine.connect() as connection:
             previous_busy_timeout = None
+            retry_budget = 0
             try:
                 if connection.dialect.name == "postgresql":
                     # pg_settings reports both limits in milliseconds. Preserve
@@ -577,15 +579,27 @@ def _read_operation_control(store, operation_id):
                     if connection.connection.driver_connection.in_transaction:
                         raise OperationControlUnavailable()
                     previous_busy_timeout = connection.exec_driver_sql("PRAGMA busy_timeout").scalar_one()
-                    # SQLite zero means fail immediately, unlike PostgreSQL.
-                    if previous_busy_timeout > 100:
-                        connection.exec_driver_sql("PRAGMA busy_timeout = 100")
-                return connection.execute(select(
+                    # Share a single lock-wait budget between at most two reads.
+                    # Preserve immediate and 1 ms settings without a second poll.
+                    if previous_busy_timeout > 1:
+                        budget = min(previous_busy_timeout, 100)
+                        retry_budget = budget - budget // 2
+                        connection.exec_driver_sql(f"PRAGMA busy_timeout = {budget // 2}")
+                statement = select(
                     m.operations.c.cancel_requested, m.operations.c.state,
                     m.operations.c.attempt_count, m.operations.c.lease_expires_at,
-                ).where(m.operations.c.id == operation_id)).one()
+                ).where(m.operations.c.id == operation_id)
+                try:
+                    return connection.execute(statement).one()
+                except DBAPIError as error:
+                    code = getattr(error.orig, "sqlite_errorcode", None)
+                    if (not retry_budget or error.connection_invalidated or type(code) is not int
+                            or (code & 0xFF) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)):
+                        raise
+                    connection.exec_driver_sql(f"PRAGMA busy_timeout = {retry_budget}")
+                    return connection.execute(statement).one()
             finally:
-                if previous_busy_timeout is not None and previous_busy_timeout > 100:
+                if retry_budget and not connection.invalidated:
                     # The value came from SQLite's integer PRAGMA, never input.
                     connection.exec_driver_sql(f"PRAGMA busy_timeout = {int(previous_busy_timeout)}")
                 # PostgreSQL SET LOCAL is reverted by the owned rollback/close.

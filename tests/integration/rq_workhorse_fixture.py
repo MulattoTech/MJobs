@@ -13,6 +13,20 @@ from rq import Worker
 from rq.executions import Execution
 
 
+def frozen_browser_timeout_mechanism(error, exception, terminal_after_seconds, rq_timeout):
+    """Classify only observed outcomes. An application deadline is not an RQ timeout."""
+    if error in {"PLAYWRIGHT_TIMEOUT", "OPERATION_TIMEOUT"}:
+        return "browser-or-operation-timeout"
+    if terminal_after_seconds is None or terminal_after_seconds < rq_timeout:
+        return "unclassified-failure"
+    if error == "JobTimeoutException" or any(
+            line.startswith("rq.timeouts.JobTimeoutException: ") for line in exception.splitlines()):
+        return "rq-timeout-exception"
+    if "Work-horse terminated unexpectedly" in exception and terminal_after_seconds >= rq_timeout + 60:
+        return "horse-termination-in-rq-monitor-window"
+    return "unclassified-failure"
+
+
 def redelivery_seconds(redis, job):
     """RQ 2.12 retains execution references for heartbeat TTL + 60 seconds.
 
