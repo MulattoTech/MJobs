@@ -59,7 +59,7 @@ export type InterviewPreparationProps = {
   fetcher?: typeof fetch;
 };
 
-type PackCollection = {packs: InterviewPrepPack[]};
+type PackCollection = {schema_version: 1; profile_id: string; job_id: string; packs: InterviewPrepPack[]};
 type JsonFetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 function collectionPath(profileId: string, jobId: string) {
@@ -80,13 +80,88 @@ async function requestJson<T>(url: string, init: RequestInit, fetcher: JsonFetch
   }, fetcher, { signal: init.signal });
 }
 
+function validId(value: unknown): value is string {
+  return typeof value === 'string' && Array.from(value).length <= 128 && value.trim().length > 0;
+}
+
+function textList(value: unknown) {
+  return Array.isArray(value) && value.every(item => typeof item === 'string');
+}
+
+function validRows(rows: unknown, fields: string[], withRefs = true) {
+  return Array.isArray(rows) && rows.every(row => row && fields.every(field => typeof row[field] === 'string')
+    && (!withRefs || textList(row.source_refs)));
+}
+
+function checkedPack(pack: InterviewPrepPack, profileId: string, jobId: string, packId?: string) {
+  if (pack?.schema_version !== 1 || !validId(pack.pack_id) || !validId(pack.profile_id) || !validId(pack.job_id)) {
+    throw new Error('Invalid interview prep pack identity.');
+  }
+  if (pack.profile_id !== profileId || pack.job_id !== jobId || (packId !== undefined && pack.pack_id !== packId)) {
+    throw new Error('Interview prep pack scope or ID did not match the request.');
+  }
+  if (!Number.isSafeInteger(pack.pack_version) || pack.pack_version < 1) {
+    throw new Error('Interview prep pack has an invalid version.');
+  }
+  if (!validId(pack.profile_version) || !validId(pack.job_fingerprint) || typeof pack.created_at !== 'string'
+      || typeof pack.export_text !== 'string' || !textList(pack.selected_story_revision_ids)
+      || !validRows(pack.questions, ['id', 'prompt']) || !validRows(pack.talking_points, ['text'])
+      || !validRows(pack.star_prompts, ['question', 'situation_prompt', 'task_prompt', 'action_prompt', 'result_prompt'])
+      || !validRows(pack.missing_evidence, ['topic', 'reason'], false)) {
+    throw new Error('Invalid interview prep pack response.');
+  }
+  return pack;
+}
+
+// History may arrive in either order. Keep the original ordering of the version buttons.
+export function selectLatestInterviewPrepPack(
+  history: readonly InterviewPrepPack[], profileId = history?.[0]?.profile_id, jobId = history?.[0]?.job_id,
+): InterviewPrepPack | null {
+  if (!Array.isArray(history)) throw new Error('Invalid interview prep history.');
+  const ids = new Set<string>();
+  const versions = new Set<number>();
+  let latest: InterviewPrepPack | null = null;
+  for (const pack of history) {
+    checkedPack(pack, profileId, jobId);
+    if (versions.has(pack.pack_version)) throw new Error('Interview prep history contained duplicate versions.');
+    if (ids.has(pack.pack_id)) throw new Error('Interview prep history contained duplicate pack IDs.');
+    versions.add(pack.pack_version);
+    ids.add(pack.pack_id);
+    if (!latest || pack.pack_version > latest.pack_version) latest = pack;
+  }
+  return latest;
+}
+
+function snapshot(pack: InterviewPrepPack) {
+  // Compare immutable JSON content independently of object key order.
+  return JSON.stringify(pack, (_, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
+      : value);
+}
+
+function confirmReadback(expected: InterviewPrepPack, actual?: InterviewPrepPack) {
+  if (!actual || actual.pack_version !== expected.pack_version || snapshot(actual) !== snapshot(expected)) {
+    throw new Error('Interview prep pack version or content did not match the saved readback.');
+  }
+  return actual;
+}
+
+async function loadHistory(profileId: string, jobId: string, fetcher: JsonFetcher) {
+  const result = await requestJson<PackCollection>(collectionPath(profileId, jobId), {}, fetcher);
+  if (result?.schema_version !== 1) throw new Error('Invalid interview prep history response.');
+  if (result.profile_id !== profileId || result.job_id !== jobId) {
+    throw new Error('Interview prep history scope did not match the selected profile and job.');
+  }
+  return {history: result.packs, latest: selectLatestInterviewPrepPack(result.packs, profileId, jobId)};
+}
+
 export async function loadInterviewPrepPacks(
   profileId: string,
   jobId: string,
   fetcher: JsonFetcher = fetch,
 ): Promise<InterviewPrepPack[]> {
-  const result = await requestJson<PackCollection>(collectionPath(profileId, jobId), {}, fetcher);
-  return Array.isArray(result.packs) ? result.packs : [];
+  return (await loadHistory(profileId, jobId, fetcher)).history;
 }
 
 export async function loadInterviewPrepPack(
@@ -95,7 +170,8 @@ export async function loadInterviewPrepPack(
   packId: string,
   fetcher: JsonFetcher = fetch,
 ): Promise<InterviewPrepPack> {
-  return requestJson<InterviewPrepPack>(`${collectionPath(profileId, jobId)}/${encodeURIComponent(packId)}`, {}, fetcher);
+  const pack = await requestJson<InterviewPrepPack>(`${collectionPath(profileId, jobId)}/${encodeURIComponent(packId)}`, {}, fetcher);
+  return checkedPack(pack, profileId, jobId, packId);
 }
 
 export async function createInterviewPrepPack(
@@ -104,10 +180,11 @@ export async function createInterviewPrepPack(
   selectedStoryRevisionIds: readonly string[],
   fetcher: JsonFetcher = fetch,
 ): Promise<InterviewPrepPack> {
-  return requestJson<InterviewPrepPack>(collectionPath(profileId, jobId), {
+  const pack = await requestJson<InterviewPrepPack>(collectionPath(profileId, jobId), {
     method: 'POST',
     body: JSON.stringify({selected_story_revision_ids: [...new Set(selectedStoryRevisionIds)]}),
   }, fetcher);
+  return checkedPack(pack, profileId, jobId);
 }
 
 export function interviewPrepExportFilename(pack: InterviewPrepPack): string {
@@ -133,13 +210,25 @@ function shortDate(value: string) {
   return Number.isNaN(date.valueOf()) ? value : date.toLocaleString();
 }
 
-export function InterviewPreparation({profileId, jobId, jobTitle, companyName, availableStories = [], packs: initialPacks, fetcher = fetch}: InterviewPreparationProps) {
-  const [packs, setPacks] = useState<InterviewPrepPack[]>([...(initialPacks || [])]);
-  const [activePack, setActivePack] = useState<InterviewPrepPack | null>(initialPacks?.[0] || null);
+export function InterviewPreparation(props: InterviewPreparationProps) {
+  return <ScopedInterviewPreparation key={JSON.stringify([props.profileId, props.jobId])} {...props} />;
+}
+
+function ScopedInterviewPreparation({profileId, jobId, jobTitle, companyName, availableStories = [], packs: initialPacks, fetcher = fetch}: InterviewPreparationProps) {
+  const [initial] = useState(() => {
+    const history = initialPacks === undefined ? [] : initialPacks;
+    try {
+      return {latest: selectLatestInterviewPrepPack(history, profileId, jobId), history, error: ''};
+    } catch {
+      return {latest: null, history: [], error: 'Invalid saved interview prep history.'};
+    }
+  });
+  const [packs, setPacks] = useState<readonly InterviewPrepPack[]>(initial.history);
+  const [activePack, setActivePack] = useState<InterviewPrepPack | null>(initial.latest);
   const [selectedStoryIds, setSelectedStoryIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(!initialPacks);
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initial.error);
   const scope = useRef<AbortController | null>(null);
   const action = useRef<AbortController | null>(null);
 
@@ -154,9 +243,9 @@ export function InterviewPreparation({profileId, jobId, jobTitle, companyName, a
     setLoading(true);
     setError('');
     void withRequestDeadline(async request => {
-      const history = await loadInterviewPrepPacks(profileId, jobId, request);
-      const latest = history[0];
-      const exact = latest ? await loadInterviewPrepPack(profileId, jobId, latest.pack_id, request) : null;
+      const {history, latest} = await loadHistory(profileId, jobId, request);
+      const exact = latest ? confirmReadback(latest,
+        await loadInterviewPrepPack(profileId, jobId, latest.pack_id, request)) : null;
       return { history, exact };
     }, fetcher, { signal: controller.signal }).then(({ history, exact }) => {
       if (cancelled) return;
@@ -169,15 +258,15 @@ export function InterviewPreparation({profileId, jobId, jobTitle, companyName, a
     return () => { cancelled = true; controller.abort(); action.current?.abort(); action.current = null; };
   }, [profileId, jobId, fetcher]);
 
-  async function openVersion(packId: string) {
+  async function openVersion(expected: InterviewPrepPack) {
     if (scope.current?.signal.aborted || creating) return;
     action.current?.abort();
     const controller = new AbortController(); action.current = controller;
     setError('');
     try {
-      const pack = await withRequestDeadline(request => loadInterviewPrepPack(profileId, jobId, packId, request),
+      const pack = await withRequestDeadline(request => loadInterviewPrepPack(profileId, jobId, expected.pack_id, request),
         fetcher, { signal: controller.signal });
-      if (!controller.signal.aborted && action.current === controller) setActivePack(pack);
+      if (!controller.signal.aborted && action.current === controller) setActivePack(confirmReadback(expected, pack));
     } catch (failure) {
       if (!controller.signal.aborted && action.current === controller) setError(failure instanceof Error ? failure.message : String(failure));
     }
@@ -193,8 +282,9 @@ export function InterviewPreparation({profileId, jobId, jobTitle, companyName, a
       const { saved, history } = await withRequestDeadline(async request => {
         const created = await createInterviewPrepPack(profileId, jobId, selectedStoryIds, request);
         // Confirm the immutable row through its exact-readback route before showing it as saved.
-        const saved = await loadInterviewPrepPack(profileId, jobId, created.pack_id, request);
+        const saved = confirmReadback(created, await loadInterviewPrepPack(profileId, jobId, created.pack_id, request));
         const history = await loadInterviewPrepPacks(profileId, jobId, request);
+        confirmReadback(saved, history.find(row => row.pack_id === saved.pack_id));
         return { saved, history };
       }, fetcher, { signal: controller.signal });
       if (controller.signal.aborted || action.current !== controller) return;
@@ -245,10 +335,10 @@ export function InterviewPreparation({profileId, jobId, jobTitle, companyName, a
     <section aria-label="Saved interview prep versions">
       <h3>Saved versions</h3>
       {loading && <p role="status">Loading saved prep packs…</p>}
-      {!loading && packs.length === 0 && <p>No interview prep packs have been saved for this job.</p>}
+      {!loading && !error && packs.length === 0 && <p>No interview prep packs have been saved for this job.</p>}
       {packs.length > 0 && <ul>{packs.map(pack => <li key={pack.pack_id}>
         <button type="button" aria-pressed={activePack?.pack_id === pack.pack_id}
-          onClick={() => void openVersion(pack.pack_id)}>
+          onClick={() => void openVersion(pack)}>
           Version {pack.pack_version} · {shortDate(pack.created_at)}
         </button>
       </li>)}</ul>}

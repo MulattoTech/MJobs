@@ -393,6 +393,17 @@ class RoleScoringSelectedSearchExplanationBrowserTests(unittest.TestCase):
                     expect(contribution_table.get_by_role("row").filter(
                         has_text="Education")).to_contain_text("UNKNOWN")
 
+                    # Both searches belong to this profile, but the job was scored for the first.
+                    peer_context = page.evaluate("""async () => {
+                      const response = await fetch(
+                        '/profiles/fixture/search-profiles/other-search/jobs/selected-job/match-explanation',
+                      );
+                      return {status: response.status, body: await response.json()};
+                    }""")
+                    self.assertEqual(peer_context["status"], 409)
+                    self.assertEqual(peer_context["body"]["detail"]["code"],
+                                     "MATCH_EXPLANATION_STALE_CONTEXT")
+
                     saved_search.select_option("other-search")
                     other_view_path = "/profiles/fixture/jobs/other-job/view"
                     with (

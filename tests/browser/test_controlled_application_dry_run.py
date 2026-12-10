@@ -59,7 +59,7 @@ class ControlledApplicationDryRunBrowserTests(unittest.TestCase):
                 page.on("request",record)
                 def open_application():
                     page.goto(origin,wait_until="domcontentloaded")
-                    page.get_by_role("button",name="Applications",exact=False).click()
+                    page.get_by_role("navigation",name="Main navigation",exact=True).get_by_role("button",name="Applications",exact=False).click()
                     page.get_by_role("region",name="Application pipeline").get_by_role("button",name=job["title"],exact=False).click()
                     return page.get_by_role("region",name="Controlled ATS preparation",exact=True)
                 for provider,url in (
