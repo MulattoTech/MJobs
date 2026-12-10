@@ -14,6 +14,58 @@ describe('application answer question matching',()=>{
     )).toEqual({method:'FUZZY',score:0.778});
   });
 
+  it('does not fuzzy-match skill experience against its opposite lack polarity',()=>{
+    const positive='Do you have experience administering Linux servers in production?';
+    const negative='Do you lack experience administering Linux servers in production?';
+    expect(matchAnswerQuestion(positive,negative)).toBeNull();
+    expect(matchAnswerQuestion(negative,positive)).toBeNull();
+    expect(suggestAnswers(positive,[{
+      id:'lack-linux-experience',question:negative,
+      text:'I lack Linux administration experience.',source:'Synthetic profile',
+      confidence:95,verified:true,user_approved:true,
+    }])).toEqual([]);
+  });
+
+  it('blocks explicit inability wording from reusing a positive skill answer',()=>{
+    const positive='Are you able to administer Linux servers in a production environment?';
+    const negative='Are you not able to administer Linux servers in a production environment?';
+    const unable='Are you unable to administer Linux servers in a production environment?';
+    expect(matchAnswerQuestion(negative,positive)).toBeNull();
+    expect(suggestAnswers(negative,[{
+      id:'linux-admin',question:positive,text:'I administer Linux servers.',
+      source:'Synthetic profile',confidence:95,verified:true,user_approved:true,
+    }])).toEqual([]);
+    expect(matchAnswerQuestion(unable,positive)).toBeNull();
+    expect(matchAnswerQuestion(positive,unable)).toBeNull();
+    expect(suggestAnswers(unable,[{
+      id:'linux-admin',question:positive,text:'I administer Linux servers.',
+      source:'Synthetic profile',confidence:95,verified:true,user_approved:true,
+    }])).toEqual([]);
+  });
+
+  it('does not fuzzy-match capable and incapable skill statements',()=>{
+    const positive='Are you capable of administering Linux servers in production?';
+    const negative='Are you incapable of administering Linux servers in production?';
+    expect(matchAnswerQuestion(positive,negative)).toBeNull();
+    expect(matchAnswerQuestion(negative,positive)).toBeNull();
+    expect(suggestAnswers(positive,[{
+      id:'incapable-linux-admin',question:negative,
+      text:'I am not capable of administering Linux servers.',source:'Synthetic profile',
+      confidence:95,verified:true,user_approved:true,
+    }])).toEqual([]);
+  });
+
+
+  it('preserves exact wording, neutral names, and the original negation guard',()=>{
+    const question='Are you unable to administer Linux servers in a production environment?';
+    expect(matchAnswerQuestion(question,question)).toEqual({method:'EXACT_NORMALIZATION',score:1});
+    expect(matchAnswerQuestion(question,question.replace('unable','not unable'))).toBeNull();
+    expect(matchAnswerQuestion(
+      'Have you supported clients in Lackawanna County offices?',
+      'Have you supported clients in county offices?',
+    )).not.toBeNull();
+  });
+
   it('does not fuzzy-match prompts with opposite positive and negative polarity',()=>{
     expect(matchAnswerQuestion(
       'Have you supported production systems?',

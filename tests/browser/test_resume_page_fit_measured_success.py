@@ -28,12 +28,29 @@ ROOT = Path(__file__).resolve().parents[2]
                      "Build apps/web before browser acceptance")
 class ResumePageFitMeasuredSuccessBrowserTests(unittest.TestCase):
     def test_reviewed_measurement_persists_fitted_revision_and_preserves_source(self):
+        self._exercise_reviewed_page_fit(expect_unmet=False)
+
+    def test_reviewed_unmet_target_keeps_protected_facts_and_reports_actual_pdf_pages(self):
+        self._exercise_reviewed_page_fit(expect_unmet=True)
+
+    def _exercise_reviewed_page_fit(self, *, expect_unmet):
         with tempfile.TemporaryDirectory(prefix="mjobs-page-fit-success-") as directory:
             root = Path(directory)
             store = Store(f"sqlite:///{(root / 'page-fit-success.db').as_posix()}")
             store.migrate()
             store.bind_workspace_mode("FIXTURE")
-            store.save_profile(copy.deepcopy(PROFILE))
+            profile = copy.deepcopy(PROFILE)
+            if expect_unmet:
+                # Protected certifications cannot be trimmed to reach a one-page target.
+                for index in range(24):
+                    profile["facts"].append(dict(
+                        PROFILE["facts"][0], id=f"protected-certification-{index:02d}",
+                        kind="certification",
+                        text=(f"Synthetic protected certification {index:02d}: "
+                              + "verified training and operational safety. " * 18),
+                    ))
+            store.save_profile(profile)
+            original_profile = store.profile("fixture")
             with fixture_server() as fixture:
                 discover(store, fixture, "fixture")
             job = store.jobs("fixture")[0]
@@ -105,10 +122,16 @@ class ResumePageFitMeasuredSuccessBrowserTests(unittest.TestCase):
                     preview = page.get_by_role(
                         "region", name="Measured PDF page-fit preview", exact=True,
                     )
-                    expect(preview).to_contain_text("Measured PDF pages: 1")
-                    expect(preview).to_contain_text(
-                        "The measured PDF meets the requested page target."
-                    )
+                    if expect_unmet:
+                        expect(preview).to_contain_text(
+                            "The measured PDF does not meet the requested page target."
+                        )
+                        expect(preview).to_contain_text("No approved facts were omitted from this preview.")
+                    else:
+                        expect(preview).to_contain_text("Measured PDF pages: 1")
+                        expect(preview).to_contain_text(
+                            "The measured PDF meets the requested page target."
+                        )
                     self.assertEqual(store.count("applications"), applications_before)
                     self.assertEqual(store.count("documents"), documents_before)
                     generate = page.get_by_role(
@@ -145,8 +168,23 @@ class ResumePageFitMeasuredSuccessBrowserTests(unittest.TestCase):
                     page_fit = fitted["generation_context"]["page_fit"]
                     self.assertEqual(page_fit["measurement_status"], "MEASURED")
                     self.assertEqual(page_fit["target_page_count"], 1)
-                    self.assertLessEqual(page_fit["actual_page_count"], 1)
-                    self.assertFalse(page_fit["unmet_target"])
+                    if expect_unmet:
+                        from pypdf import PdfReader
+
+                        pdf_path = root / source_application / fitted["files"]["pdf"]
+                        pages = len(PdfReader(str(pdf_path)).pages)
+                        self.assertGreater(pages, 1)
+                        self.assertEqual(page_fit["actual_page_count"], pages)
+                        self.assertTrue(page_fit["unmet_target"])
+                        self.assertEqual(page_fit["omitted_facts"], [])
+                        self.assertTrue(
+                            {f"protected-certification-{index:02d}" for index in range(24)}
+                            <= set(fitted["fact_ids"])
+                        )
+                    else:
+                        self.assertLessEqual(page_fit["actual_page_count"], 1)
+                        self.assertFalse(page_fit["unmet_target"])
+                    self.assertEqual(store.profile("fixture"), original_profile)
                     context.close()
                     browser.close()
             finally:

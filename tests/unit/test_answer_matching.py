@@ -10,6 +10,26 @@ class AnswerMatchingTests(unittest.TestCase):
         self.assertTrue(callable(matcher), "answer question matcher must be implemented")
         return matcher
 
+    def test_skill_polarity_cannot_be_reversed_by_fuzzy_matching(self):
+        match = self.matcher()
+        for question, positive, negative in (
+            ("Do you have experience administering Linux servers in production?", "have", "lack"),
+            ("Are you able to administer Linux servers in a production environment?", "able", "unable"),
+            ("Are you capable of administering Linux servers in production?", "capable", "incapable"),
+        ):
+            with self.subTest(negative=negative):
+                opposite = question.replace(positive, negative)
+                self.assertIsNone(match(question, opposite))
+                self.assertIsNone(match(opposite, question))
+                self.assertEqual(match(opposite, opposite)["method"], "EXACT_NORMALIZATION")
+                self.assertIsNone(match(opposite, question.replace(positive, "not " + negative)))
+
+    def test_neutral_place_name_does_not_signal_a_lack_of_experience(self):
+        self.assertIsNotNone(self.matcher()(
+            "Have you supported clients in Lackawanna County offices?",
+            "Have you supported clients in county offices?",
+        ))
+
     def test_exact_normalization_matches_only_case_and_punctuation_variants(self):
         result = self.matcher()("How many years of experience?", "HOW MANY YEARS OF EXPERIENCE!")
 
