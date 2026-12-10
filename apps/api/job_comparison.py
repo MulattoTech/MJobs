@@ -11,7 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import NoResultFound
 
 from packages.persistence import models as m
-from services.discovery.jobs_query_policy import resolve_jobs_query
+from services.discovery.jobs_query_policy import (
+    JobsMembershipContext, JobsMembershipQuery, resolve_jobs_membership, without_jobs_posting_window,
+)
 from services.discovery.skill_taxonomy import canonical_skill_id, skill_label
 
 
@@ -36,6 +38,7 @@ class JobComparisonRequest(BaseModel):
     job_ids: list[str] = Field(min_length=2, max_length=10)
     include_dismissed: bool | None = None
     include_blacklisted: bool | None = None
+    membership_context: JobsMembershipContext | None = None
 
     @field_validator("job_ids")
     @classmethod
@@ -160,23 +163,44 @@ def create_job_comparison_router(
             if search is None:
                 _error(409, "JOB_COMPARISON_SCOPE_MISMATCH")
 
+            context = request.membership_context
+            visibility = {
+                key: value for key, value in (
+                    ("include_dismissed", request.include_dismissed),
+                    ("include_blacklisted", request.include_blacklisted),
+                ) if value is not None
+            }
+            if context is not None and visibility:
+                _error(422, "JOB_COMPARISON_AMBIGUOUS_VISIBILITY")
+            criteria = search["criteria"]
+            if context is not None and (context.profile_id != profile_id or context.search_profile_id != search_profile_id):
+                _error(409, "JOB_COMPARISON_SCOPE_MISMATCH")
             try:
-                visibility_overrides = {
-                    key: value for key, value in (
-                        ("include_dismissed", request.include_dismissed),
-                        ("include_blacklisted", request.include_blacklisted),
-                    ) if value is not None
-                }
-                options, _ = resolve_jobs_query(
-                    store, profile_id, search["criteria"], overrides=visibility_overrides,
+                options = resolve_jobs_membership(
+                    store, profile_id, criteria, context.query if context else JobsMembershipQuery(**visibility),
                     connection=connection,
                 )
+            except TypeError:
+                _error(409, "JOB_COMPARISON_STALE_CONTEXT")
+            except ValueError as exc:
+                if context is not None:
+                    raise HTTPException(422, str(exc)) from None
+                _error(409, "JOB_COMPARISON_STALE_CONTEXT")
+            try:
                 jobs = store.jobs(profile_id=profile_id, job_ids=request.job_ids,
                                   limit=None, connection=connection, **options)
+                by_job = {row["id"]: row for row in jobs}
+                missing_ids = set(request.job_ids) - by_job.keys()
+                if missing_ids and context is not None:
+                    without_window = without_jobs_posting_window(options)
+                    if without_window is not None:
+                        undated_jobs = store.jobs(profile_id=profile_id, job_ids=missing_ids,
+                                                 limit=None, connection=connection, **without_window)
+                        if {row["id"] for row in undated_jobs} == missing_ids:
+                            _error(409, "JOB_COMPARISON_STALE_VIEW")
             except (TypeError, ValueError):
                 _error(409, "JOB_COMPARISON_STALE_CONTEXT")
-            by_job = {row["id"]: row for row in jobs}
-            if set(by_job) != set(request.job_ids):
+            if missing_ids:
                 _error(409, "JOB_COMPARISON_SCOPE_MISMATCH")
 
             match_rows = connection.execute(select(m.matches).where(

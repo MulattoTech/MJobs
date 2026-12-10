@@ -5,12 +5,14 @@ posting evidence. Description prose alone must never become requirement evidence
 """
 
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import tempfile
 import threading
 import time
 import unittest
-from urllib.parse import urlsplit
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 import uvicorn
@@ -138,6 +140,7 @@ class JobComparisonWorkspaceBrowserTests(unittest.TestCase):
             candidate_version = store.profile("candidate")["version"]
             foreign_version = store.profile("foreign")["version"]
 
+            posting_time = datetime.now(timezone.utc) - timedelta(minutes=5)
             jobs = (
                 ("shared-job", "Cloud Systems Engineer", "Linux AWS operations", ["Linux", "AWS"]),
                 ("specific-job", "Cloud Platform Engineer", "Linux Kubernetes operations", ["Linux", "Kubernetes"]),
@@ -164,6 +167,7 @@ class JobComparisonWorkspaceBrowserTests(unittest.TestCase):
                         requisition=requisition, title=title, description=description,
                         skills=skills, location="Remote", remote_type="REMOTE",
                         attributes={"fictional": True, "skill_evidence": "structured_requirements",
+                                    "reported_posted_at": posting_time.isoformat(),
                                     "required_skills": skills, "source_type": "SYNTHETIC_POSTING",
                                     "requirement_source_ref": f"{job_id}:requirements"},
                     ))
@@ -246,7 +250,13 @@ class JobComparisonWorkspaceBrowserTests(unittest.TestCase):
                     browser = playwright.chromium.launch(headless=True)
                     context = browser.new_context()
 
+                    delayed_jobs = []
+                    delayed_comparisons = []
+                    hold_comparison = False
+                    fail_jobs_refresh = False
+
                     def local_read_only(route):
+                        nonlocal fail_jobs_refresh
                         request = route.request
                         parsed = urlsplit(request.url)
                         path = parsed.path.lower()
@@ -258,9 +268,19 @@ class JobComparisonWorkspaceBrowserTests(unittest.TestCase):
                         )):
                             submission_requests.append((request.method, request.url))
                             route.abort()
+                        elif (path == "/jobs" and request.method == "GET" and
+                              parse_qs(parsed.query).get("title") == ["Systems"]):
+                            delayed_jobs.append(route)
+                        elif (fail_jobs_refresh and path == "/jobs" and request.method == "GET" and
+                              parse_qs(parsed.query).get("date_window") == ["LAST_HOUR"]):
+                            fail_jobs_refresh = False
+                            route.fulfill(status=503, json={"detail": "Synthetic Jobs refresh unavailable"})
                         elif (request.method == "POST" and
                               parsed.path == "/profiles/candidate/search-profiles/candidate-search/jobs/compare"):
-                            route.continue_()
+                            if hold_comparison:
+                                delayed_comparisons.append(route)
+                            else:
+                                route.continue_()
                         elif request.method not in {"GET", "HEAD", "OPTIONS"}:
                             blocked_writes.append((request.method, request.url))
                             route.abort()
@@ -363,12 +383,106 @@ class JobComparisonWorkspaceBrowserTests(unittest.TestCase):
                                 compare.click()
                             response = visible_comparison.value
                             self.assertEqual(response.status, 200, response.text())
-                            self.assertEqual(response.request.post_data_json, {
-                                "job_ids": selected_ids,
-                                "include_dismissed": hidden_on,
-                                "include_blacklisted": blacklisted_on,
-                            })
+                            body = response.request.post_data_json
+                            self.assertEqual(set(body), {"job_ids", "membership_context"})
+                            self.assertEqual(body["job_ids"], selected_ids)
+                            membership = body["membership_context"]
+                            self.assertEqual(membership["version"], 2)
+                            self.assertEqual(membership["profile_id"], "candidate")
+                            self.assertEqual(membership["search_profile_id"], "candidate-search")
+                            self.assertIs(membership["query"].get("include_dismissed", False), hidden_on)
+                            self.assertIs(membership["query"]["include_blacklisted"], blacklisted_on)
                             self.assertEqual([job["job_id"] for job in response.json()["jobs"]], selected_ids)
+
+                    title_filter = page.get_by_role("searchbox", name="Job title", exact=True)
+                    # Both jobs still match the changed text. An older result must not reappear.
+                    hold_comparison = True
+                    compare.click()
+                    expect(workspace.get_by_text("Comparing selected jobs…", exact=True)).to_be_visible()
+                    with page.expect_response(lambda response:
+                            urlsplit(response.url).path == "/jobs" and
+                            parse_qs(urlsplit(response.url).query).get("title") == ["Cloud"]):
+                        title_filter.fill("Cloud")
+                    expect(first).not_to_be_checked()
+                    expect(second).not_to_be_checked()
+                    self.assertEqual(len(delayed_comparisons), 1)
+                    with page.expect_response(lambda response:
+                            response.url.endswith('/candidate-search/jobs/compare') and
+                            response.request.method == 'POST') as delayed:
+                        delayed_comparisons[0].continue_()
+                    self.assertEqual(delayed.value.status, 200, delayed.value.text())
+                    expect(workspace.get_by_label("Job comparison results", exact=True)).to_have_count(0)
+
+                    hold_comparison = False
+                    # A slow, narrower GET must never replace the newer view or its accepted context.
+                    def systems_only(request):
+                        parsed = urlsplit(request.url)
+                        return parsed.path == "/jobs" and parse_qs(parsed.query).get("title") == ["Systems"]
+
+                    with page.expect_request(systems_only):
+                        title_filter.fill("Systems")
+                    with page.expect_response(lambda response:
+                            urlsplit(response.url).path == "/jobs" and
+                            parse_qs(urlsplit(response.url).query).get("title") == ["Engineer"]):
+                        title_filter.fill("Engineer")
+                    expect(second).to_be_visible()
+                    self.assertEqual(len(delayed_jobs), 1)
+                    with page.expect_response(systems_only) as delayed_list:
+                        delayed_jobs[0].continue_()
+                    self.assertEqual(delayed_list.value.status, 200)
+                    delayed_list.value.finished()
+                    first.check()
+                    second.check()
+                    with page.expect_response(lambda response:
+                            response.url.endswith('/candidate-search/jobs/compare') and
+                            response.request.method == 'POST') as latest:
+                        compare.click()
+                    self.assertEqual(latest.value.status, 200, latest.value.text())
+                    self.assertEqual(latest.value.request.post_data_json["membership_context"]["query"]["title"],
+                                     "Engineer")
+
+                    with page.expect_response(lambda response:
+                            urlsplit(response.url).path == "/jobs" and
+                            parse_qs(urlsplit(response.url).query).get("date_window") == ["LAST_HOUR"]) as current_window:
+                        page.get_by_label("Posted within", exact=True).select_option("LAST_HOUR")
+                    listed_ids = {job["id"] for job in current_window.value.json()["jobs"]}
+                    self.assertTrue({"shared-job", "specific-job"} <= listed_ids)
+                    expect(first).not_to_be_checked()
+                    expect(second).not_to_be_checked()
+                    first.check()
+                    second.check()
+                    with (patch("services.discovery.jobs_query_policy.datetime", wraps=datetime) as compare_clock,
+                          patch("apps.api.main.datetime", wraps=datetime) as jobs_clock):
+                        compare_clock.now.return_value = jobs_clock.now.return_value = posting_time + timedelta(hours=2)
+                        with page.expect_response(lambda response:
+                                response.url.endswith('/candidate-search/jobs/compare') and
+                                response.request.method == 'POST') as expired:
+                            compare.click()
+                        self.assertEqual(expired.value.status, 409, expired.value.text())
+                        self.assertEqual(expired.value.json()["detail"]["code"], "JOB_COMPARISON_STALE_VIEW")
+                        refresh_jobs = page.get_by_role("button", name="Refresh Jobs results", exact=True)
+
+                        def last_hour_jobs(response):
+                            parsed = urlsplit(response.url)
+                            return parsed.path == "/jobs" and parse_qs(parsed.query).get("date_window") == ["LAST_HOUR"]
+
+                        fail_jobs_refresh = True
+                        with page.expect_response(last_hour_jobs) as failed_refresh:
+                            refresh_jobs.click()
+                        self.assertEqual(failed_refresh.value.status, 503)
+                        expect(page.get_by_text("Synthetic Jobs refresh unavailable", exact=False)).to_be_visible()
+                        expect(refresh_jobs).to_be_visible()
+                        expect(page.locator(".job-card")).to_have_count(0)
+                        expect(first).to_have_count(0)
+                        expect(second).to_have_count(0)
+                        with page.expect_response(last_hour_jobs) as refresh:
+                            refresh_jobs.click()
+                        self.assertEqual(refresh.value.status, 200)
+                        self.assertEqual(refresh.value.json()["jobs"], [])
+                        expect(page.get_by_text("Synthetic Jobs refresh unavailable", exact=False)).to_have_count(0)
+                        expect(refresh_jobs).to_have_count(0)
+                        expect(first).to_have_count(0)
+                        expect(second).to_have_count(0)
 
                     self.assertEqual(blocked_writes, [])
                     self.assertEqual(external_requests, [])

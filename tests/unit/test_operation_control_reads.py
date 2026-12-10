@@ -1,4 +1,5 @@
 """Real SQLite lock contention cannot block the durable control read for 15s."""
+import sqlite3
 import tempfile
 import time
 import unittest
@@ -51,6 +52,70 @@ class OperationControlReadTests(unittest.TestCase):
             row = connection.execute(select(m.operations)).mappings().one()
             self.assertEqual((row["state"], row["attempt_count"], row["cancel_requested"]), ("RUNNING", 1, False))
         self.assertEqual(self.store.engine.pool.checkedout(), 0)
+
+    def test_transient_sqlite_lock_retries_only_within_the_owned_wait_budget(self):
+        with self.store.engine.connect() as blocker:
+            for configured, expected_waits in ((15000, [50, 50]), (21, [10, 11]), (1, [1]), (0, [0])):
+                with self.subTest(configured=configured):
+                    with self.store.engine.connect() as independent:
+                        independent.exec_driver_sql(f"PRAGMA busy_timeout = {configured}")
+                    waits = []
+                    busy = []
+
+                    def observe_read(_conn, cursor, statement, *_args):
+                        if "worker_operations.cancel_requested" in statement.lower():
+                            # Acquire the real write lock after connection setup and pre-ping.
+                            if not waits:
+                                blocker.exec_driver_sql("BEGIN EXCLUSIVE")
+                            waits.append(cursor.connection.execute("PRAGMA busy_timeout").fetchone()[0])
+
+                    def release_writer(context):
+                        code = getattr(context.original_exception, "sqlite_errorcode", None)
+                        if type(code) is int and (code & 0xFF) == sqlite3.SQLITE_BUSY:
+                            busy.append(code)
+                            blocker.rollback()
+
+                    event.listen(self.store.engine, "before_cursor_execute", observe_read)
+                    event.listen(self.store.engine, "handle_error", release_writer)
+                    try:
+                        if configured > 1:
+                            check_cancelled(self.store, "owned-control", 1)
+                        else:
+                            with self.assertRaises(OperationControlUnavailable):
+                                check_cancelled(self.store, "owned-control", 1)
+                    finally:
+                        event.remove(self.store.engine, "before_cursor_execute", observe_read)
+                        event.remove(self.store.engine, "handle_error", release_writer)
+                        blocker.rollback()
+                    self.assertEqual(len(busy), 1)
+                    self.assertEqual(waits, expected_waits)
+                    with self.store.engine.connect() as independent:
+                        self.assertEqual(independent.exec_driver_sql("PRAGMA busy_timeout").scalar_one(),
+                                         configured)
+                        row = independent.execute(select(m.operations)).mappings().one()
+                        self.assertEqual((row["state"], row["attempt_count"], row["cancel_requested"]),
+                                         ("RUNNING", 1, False))
+
+    def test_disconnect_does_not_reset_an_invalidated_control_connection(self):
+        with self.store.engine.connect() as connection:
+            connection.exec_driver_sql("PRAGMA busy_timeout = 30")
+        attempts = []
+
+        def disconnect(_conn, cursor, statement, *_args):
+            if "worker_operations.cancel_requested" in statement.lower():
+                attempts.append(statement)
+                cursor.connection.close()
+
+        event.listen(self.store.engine, "before_cursor_execute", disconnect)
+        try:
+            with self.assertRaises(OperationControlUnavailable) as failure:
+                check_cancelled(self.store, "owned-control", 1)
+        finally:
+            event.remove(self.store.engine, "before_cursor_execute", disconnect)
+        self.assertEqual(len(attempts), 1)
+        self.assertEqual(str(failure.exception), "OPERATION_CONTROL_UNAVAILABLE")
+        self.assertEqual(self.store.engine.pool.checkedout(), 0)
+        check_cancelled(self.store, "owned-control", 1)
 
     def test_slow_new_connection_setup_precedes_sql_lock_timing(self):
         connection_setups = 0

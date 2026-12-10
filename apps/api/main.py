@@ -43,11 +43,10 @@ from services.discovery.sources.registry import (
     SourceAdapterRegistry,
 )
 from services.discovery.search_profiles import (
-    CLEARANCE_LEVELS, EDUCATION_REQUIREMENTS, FixtureSearchUnavailable, get_fixture_search_profile,
-    get_search_profile, list_search_profiles, parse_utc_date_bound, save_search_profile,
+    FixtureSearchUnavailable, get_fixture_search_profile, get_search_profile, list_search_profiles, save_search_profile,
 )
-from services.discovery.skill_taxonomy import SKILL_TAXONOMY, canonical_skill_id
-from services.tracking.applications import PIPELINE_STATUSES
+from services.discovery.jobs_query_policy import JobsMembershipContext, JobsMembershipQuery, resolve_jobs_membership
+from services.discovery.skill_taxonomy import SKILL_TAXONOMY
 from services.documents.answers import (
     DEFAULT_ANSWER_CONFIDENCE_POLICY, get_answer_confidence_policy,
     save_answer_confidence_policy, validate_answer_export_application_id,
@@ -790,6 +789,16 @@ class SearchProfileInput(BaseModel):
     excluded_conditions: list[Literal["ON_CALL", "NIGHT_SHIFT", "CONTRACT_1099", "COMMISSION", "DOOR_TO_DOOR", "CLEARANCE_REQUIRED", "MANDATORY_RELOCATION"]] = Field(default_factory=list, max_length=20)
     max_travel_percent: float | None = Field(default=None, ge=0, le=100)
     source_ids: list[str] = Field(default_factory=list, max_length=100)
+
+
+class JobsListQuery(JobsMembershipQuery):
+    # URL query values arrive as strings. The comparison JSON uses the strict base model.
+    model_config = ConfigDict(strict=False, extra="ignore")
+    profile_id: str | None = None
+    search_profile_id: str | None = Field(default=None, max_length=128)
+    sort: Literal["score", "newest", "company", "title", "salary_high", "salary_low",
+                  "application_priority"] = "score"
+    limit: int = Field(default=200, ge=1, le=500)
 
 
 def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379/0",
@@ -1860,123 +1869,27 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
         return source_attribution_analytics(store, profile_id)
 
     @app.get("/jobs")
-    def jobs(request: Request, profile_id: str | None = None, q: str = Query(default="", max_length=200),
-             title: str = Query(default="", max_length=200),
-             company: str = Query(default="", max_length=200),
-             location: str = Query(default="", max_length=200),
-             remote_type: str | None = Query(default=None, max_length=32),
-             provider: Literal["mock-ats", "greenhouse", "lever"] | None = None,
-             ats_provider: Literal["mock-ats", "greenhouse", "lever"] | None = None,
-             sort: Literal["score", "newest", "company", "title", "salary_high", "salary_low",
-                           "application_priority"] = "score",
-             salary_min: float | None = Query(default=None, ge=0, le=100000000),
-             salary_max: float | None = Query(default=None, ge=0, le=100000000),
-             salary_period: Literal["HOUR", "YEAR"] = "YEAR",
-             salary_known_only: bool = False,
-             salary_unknown_allowed: bool | None = None,
-             min_match_score: int | None = Query(default=None, ge=0, le=100),
-             experience_level: Literal["INTERNSHIP", "ENTRY", "JUNIOR", "ASSOCIATE", "MID", "SENIOR",
-                                       "LEAD", "MANAGER", "DIRECTOR", "EXECUTIVE", "UNKNOWN"] | None = None,
-             employment_type: Literal["FULL_TIME", "PART_TIME", "CONTRACT", "CONTRACT_TO_HIRE",
-                                     "TEMPORARY", "INTERNSHIP", "OTHER", "UNKNOWN"] | None = None,
-             skill: str | None = Query(default=None, max_length=100),
-             education_requirement: str | None = Query(default=None, max_length=64),
-             clearance_level: str | None = Query(default=None, max_length=32),
-             job_source_id: str | None = Query(default=None, max_length=128),
-             application_link_status: Literal["", "AVAILABLE", "UNAVAILABLE"] | None = Query(default=None, max_length=16),
-             application_pipeline_status: str | None = Query(default=None, max_length=32),
-             application_capability: Literal["", "FIXTURE_ONLY", "UNSUPPORTED", "REVIEW_REQUIRED", "UNKNOWN"] | None = Query(default=None, max_length=24),
-             posted_within_days: int | None = Query(default=None, ge=1, le=30),
-             date_window: Literal["ANY", "LAST_HOUR", "TODAY", "LAST_24_HOURS", "LAST_3_DAYS",
-                                  "LAST_7_DAYS", "LAST_30_DAYS", "CUSTOM"] | None = None,
-             date_start: str | None = Query(default=None, max_length=64),
-             date_end: str | None = Query(default=None, max_length=64),
-             override_saved_match_score: bool = False,
-             override_saved_job_filters: bool = False,
-             search_profile_id: str | None = Query(default=None, max_length=128),
-             include_dismissed: bool | None = None,
-             include_blacklisted: bool | None = None,
-             limit: int = Query(default=200, ge=1, le=500)):
-        if salary_min is not None and salary_max is not None and salary_min > salary_max:
-            raise HTTPException(422, "Minimum USD salary cannot exceed maximum for the selected pay period")
-        if salary_known_only and salary_unknown_allowed:
-            raise HTTPException(422, "Known-only salary and unknown-allowed salary are mutually exclusive")
-        if posted_within_days is not None and posted_within_days not in {1, 3, 7, 14, 30}:
-            raise HTTPException(422, "Posted-within window must be 1, 3, 7, 14, or 30 days")
-        explicit_date_window = date_window is not None or date_start is not None or date_end is not None
-        if explicit_date_window and posted_within_days is not None:
-            raise HTTPException(422, "Canonical date windows cannot be combined with posted_within_days")
-        if date_window == "CUSTOM":
-            parsed_date_start = parse_utc_date_bound(date_start)
-            parsed_date_end = parse_utc_date_bound(date_end)
-            if parsed_date_start is None or parsed_date_end is None or parsed_date_start > parsed_date_end:
-                raise HTTPException(422, "Custom date filtering requires ordered ISO-8601 UTC bounds")
-        elif date_start is not None or date_end is not None:
-            raise HTTPException(422, "Custom date bounds require date_window=CUSTOM")
-        skill_id = canonical_skill_id(skill) if skill else None
-        if skill and skill_id is None:
-            raise HTTPException(422, "Skill is not in the supported taxonomy")
-        if education_requirement is not None:
-            education_requirement = education_requirement.strip().upper()
-            if not education_requirement or education_requirement not in EDUCATION_REQUIREMENTS:
-                raise HTTPException(422, "Education requirement is not supported")
-        if clearance_level is not None:
-            clearance_level = clearance_level.strip().upper()
-            if not clearance_level or clearance_level not in CLEARANCE_LEVELS:
-                raise HTTPException(422, "Clearance requirement is not supported")
-        if job_source_id is not None:
-            job_source_id = job_source_id.strip() or None
-        if (application_pipeline_status is not None
-                and application_pipeline_status not in {"", *PIPELINE_STATUSES, "NOT_TRACKED"}):
-            raise HTTPException(422, "Application pipeline status is not supported")
+    def jobs(request: Request, params: Annotated[JobsListQuery, Query()]):
+        profile_id, search_profile_id, sort, limit = (
+            params.profile_id, params.search_profile_id, params.sort, params.limit,
+        )
         if sort == "application_priority" and not profile_id:
             raise HTTPException(422, "Application-priority sorting requires a career profile")
         search_profile = get_search_profile(store, search_profile_id) if search_profile_id else None
         if search_profile and search_profile["profile_id"] != profile_id:
             raise HTTPException(409, "Search profile belongs to a different career profile")
-        from services.discovery.jobs_query_policy import resolve_jobs_query
-
-        explicit = request.query_params
-        fields = {
-            "q": q, "title": title, "company": company, "location": location,
-            "remote_type": remote_type, "provider": provider, "ats_provider": ats_provider,
-            "salary_min": salary_min, "salary_max": salary_max, "salary_period": salary_period,
-            "salary_known_only": salary_known_only, "salary_unknown_allowed": salary_unknown_allowed,
-            "min_match_score": min_match_score, "experience_level": experience_level,
-            "employment_type": employment_type, "skill": skill_id,
-            "education_requirement": education_requirement, "clearance_level": clearance_level,
-            "job_source_id": job_source_id, "application_link_status": application_link_status,
-            "application_pipeline_status": application_pipeline_status,
-            "application_capability": application_capability,
-            "include_dismissed": include_dismissed, "include_blacklisted": include_blacklisted,
-        }
-        overrides = {key: value for key, value in fields.items() if key in explicit}
-        if "skill" in overrides:
-            overrides["skill_id"] = overrides.pop("skill")
-        date_overrides = {}
-        if explicit_date_window:
-            date_overrides = {"date_window": date_window, "date_start": date_start, "date_end": date_end}
-        elif posted_within_days is not None:
-            date_overrides = {"posted_within_days": posted_within_days}
+        query = JobsMembershipQuery.model_validate({
+            key: getattr(params, key) for key in JobsMembershipQuery.model_fields
+            if key in request.query_params
+        })
+        criteria = search_profile["criteria"] if search_profile else None
+        evaluated_at = datetime.now(timezone.utc)
         try:
-            options, _ = resolve_jobs_query(
-                store, profile_id, search_profile["criteria"] if search_profile else None,
-                overrides=overrides, date_overrides=date_overrides,
-                replace_saved_facets=override_saved_job_filters,
-                override_saved_score=override_saved_match_score,
-                at=datetime.now(timezone.utc),
-            )
+            options = resolve_jobs_membership(store, profile_id, criteria, query, at=evaluated_at)
         except LookupError:
             raise HTTPException(404, "Career profile not found") from None
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
-        if options["application_pipeline_status"] is not None and not profile_id:
-            raise HTTPException(422, "Application pipeline filtering requires a career profile")
-        if options["salary_min"] is not None and options["salary_max"] is not None \
-                and options["salary_min"] > options["salary_max"]:
-            raise HTTPException(422, "Minimum USD salary cannot exceed maximum for the selected pay period")
-        if options["salary_known_only"] and options["salary_unknown_allowed"]:
-            raise HTTPException(422, "Known-only salary and unknown-allowed salary are mutually exclusive")
         result_limit = 500 if sort == "application_priority" else limit
         database_sort = "score" if sort == "application_priority" else sort
         rows = store.jobs(profile_id=profile_id, sort=database_sort, limit=result_limit, **options)
@@ -2031,7 +1944,12 @@ def create_app(store, mock_origin, output_dir, redis_url="redis://127.0.0.1:6379
             for row in rows:
                 row["posting_sources"] = sources_by_job.get(row["id"], [])
                 row["routes"] = routes_by_job.get(row["id"], [])
-        return {"jobs": rows}
+        response = {"jobs": rows}
+        if search_profile and profile_id:
+            response["membership_context"] = JobsMembershipContext(
+                version=2, profile_id=profile_id, search_profile_id=search_profile["id"], query=query,
+            ).model_dump(exclude_unset=True)
+        return response
 
     @app.get("/jobs/{job_id}/routes")
     def job_routes(job_id: str, profile_id: str | None = Query(default=None, min_length=1, max_length=128)):

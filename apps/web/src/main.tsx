@@ -130,7 +130,7 @@ import { DynamicApplicationFormConnected } from './dynamic-application-form-conn
 import { MatchingExplanationWorkflow } from './matching-explanation-workflow';
 import { createMatchingExplanationClient } from './matching-explanation-client';
 import { JobComparisonWorkspace } from './job-comparison-workspace';
-import { createJobComparisonClient } from './job-comparison-client';
+import { createJobComparisonClient, JobComparisonClientError, requireJobsMembership, type JobsMembershipContext } from './job-comparison-client';
 import { ResumeWorkspaceConnected } from './resume-workspace-connected';
 import { SettingsTransfer } from './settings-transfer';
 import { DataExport } from './data-export';
@@ -357,7 +357,10 @@ function App() {
   editorRef.current = editor;
   const [jobs,setJobs] = useState<Job[]>([]);
   const [jobsCollectionReceipt,setJobsCollectionReceipt] = useState<JobsCollectionReceipt|null>(null);
-  const [jobsSearchScope,setJobsSearchScope] = useState<{profileId:string;searchProfileId:string}|null>(null);
+  const [jobsSearchScope,setJobsSearchScope] = useState<{
+    profileId:string;searchProfileId:string;queryKey:string;sequence:number;membershipContext?:JobsMembershipContext;
+  }|null>(null);
+  const [comparisonRefreshScope,setComparisonRefreshScope]=useState<{profileId:string;queryKey:string}|null>(null);
   const [reviewJobsRevision,setReviewJobsRevision]=useState(0);
   const [historyReopen,setHistoryReopen]=useState<{profileId:string;searchId:string}|null>(null);
   const [searchReceiptLookupState,setSearchReceiptLookupState]=useState<{profileId:string;searchProfileId:string;lookup:SearchReceiptLookup}|null>(null);
@@ -746,8 +749,9 @@ function App() {
     const sequence=++jobsSequence.current; const current=queryRef.current;
     const params = new URLSearchParams({q:current.q,sort:current.sort});
     const requestedSearchId=current.searchProfileId;
-    const isCurrent=()=>sequence===jobsSequence.current&&id===profileRef.current
-      &&requestedSearchId===queryRef.current.searchProfileId;
+    const queryKey=JSON.stringify(current);
+    const isCurrent=()=>sequence===jobsSequence.current&&id===profileRef.current&&
+      requestedSearchId===queryRef.current.searchProfileId&&queryKey===JSON.stringify(queryRef.current);
     const selectedSearchProfile=searchProfiles.find(search=>search.id===requestedSearchId&&search.profile_id===id);
     const selectedSearchProfileActive=!!selectedSearchProfile;
     if(current.title)params.set('title',current.title);if(current.company)params.set('company',current.company);
@@ -773,16 +777,25 @@ function App() {
       params.set('include_dismissed',String(current.showDismissed));
     params.set('include_blacklisted',String(current.showBlacklisted));
     try {
-      const result=await api<{jobs:Job[]}>('/jobs?'+params);
-      if(isCurrent()) {
-        setJobs(result.jobs);
-        setJobsSearchScope(selectedSearchProfileActive?{profileId:id,searchProfileId:requestedSearchId}:null);
-      }
+      const result=await api<{jobs:Job[];membership_context?:JobsMembershipContext}>('/jobs?'+params);
+      if(!isCurrent())return;
+      const membershipContext=selectedSearchProfileActive&&result.membership_context!==undefined
+        ?requireJobsMembership(result.membership_context,id,requestedSearchId,params):undefined;
+      setComparisonRefreshScope(null);
+      setJobs(result.jobs);
+      setJobsSearchScope(selectedSearchProfileActive?{
+        profileId:id,searchProfileId:requestedSearchId,queryKey,sequence,membershipContext,
+      }:null);
     } catch(error) {
       if(!isCurrent())return;
       if(!onCurrentError)throw error;
       onCurrentError(error);
     }
+  }
+  function refreshJobsAfterComparison() {
+    ++detailSequence.current;
+    setError('');setJobs([]);setDetail(null);setJobsSearchScope(null);
+    void loadJobs(profileId,error=>setError(String(error)));
   }
   function setSelectedSearchProfile(id:string,owner=profileId) {
     setSelectedSearchProfileId(id);
@@ -1155,7 +1168,7 @@ function App() {
   useEffect(()=>{const sequence=++credentialSequence.current;if(!profileId||contentTab!=='AI Settings')return;const selected=profileId;void api<{credentials:ProviderCredential[]}>(`/profiles/${encodeURIComponent(selected)}/provider-credentials`).then(result=>{if(sequence===credentialSequence.current&&profileRef.current===selected)setProviderCredentials(result.credentials);}).catch(e=>{if(sequence===credentialSequence.current&&profileRef.current===selected)setError(String(e));});},[profileId,tab]);
   useEffect(()=>{setAICostPlan(null);},[selectedSearchProfileId]);
   useEffect(()=>{setAICostPolicy(defaultAICostPolicy());setAICostPlan(null);setAICostHistory([]);setAICostReady(false);setAICostLoading(!!profileId);if(!profileId)return;const selected=profileId;void api<{policy:AICostPolicy}>(`/profiles/${encodeURIComponent(selected)}/ai-cost-policy`).then(result=>{if(profileRef.current===selected){setAICostPolicy(result.policy);setAICostReady(true);}}).catch(e=>{if(profileRef.current===selected)setError(String(e));}).finally(()=>{if(profileRef.current===selected)setAICostLoading(false);});void api<{runs:AICostEvaluationResult[]}>(`/profiles/${encodeURIComponent(selected)}/ai-cost-plan/evaluations`).then(result=>{if(profileRef.current===selected)setAICostHistory(result.runs.map(run=>({...run,document_candidate_ids:[],documents_created:0,deterministic_matches_unchanged:true})));}).catch(e=>{if(profileRef.current===selected)setError(String(e));});},[profileId]);
-  useEffect(() => {++jobsSequence.current;++detailSequence.current;setJobs([]);setDetail(null);const timer=setTimeout(()=>void loadJobs(profileId,error=>setError(String(error))),250);return()=>clearTimeout(timer);},[q,title,company,locationText,salaryMin,salaryMax,salaryPeriod,salaryPolicy,minMatchScore,experienceLevel,employmentType,skillId,educationRequirement,clearanceLevel,applicationLinkStatus,applicationPipelineStatus,applicationCapability,dateWindow,dateStart,dateEnd,atsProvider,jobSourceId,sort,remote,provider,profileId,showDismissed,showBlacklisted,selectedSearchProfileId,reviewJobsRevision]);
+  useEffect(() => {++jobsSequence.current;++detailSequence.current;setJobs([]);setDetail(null);setComparisonRefreshScope(null);const timer=setTimeout(()=>void loadJobs(profileId,error=>setError(String(error))),250);return()=>clearTimeout(timer);},[q,title,company,locationText,salaryMin,salaryMax,salaryPeriod,salaryPolicy,minMatchScore,experienceLevel,employmentType,skillId,educationRequirement,clearanceLevel,applicationLinkStatus,applicationPipelineStatus,applicationCapability,dateWindow,dateStart,dateEnd,atsProvider,jobSourceId,sort,remote,provider,profileId,showDismissed,showBlacklisted,selectedSearchProfileId,reviewJobsRevision]);
   useEffect(()=>{
     const sequence=++searchReceiptSequence.current;
     const selected=searchProfiles.find(search=>search.id===selectedSearchProfileId&&search.profile_id===profileId);
@@ -2071,6 +2084,13 @@ function App() {
     {id:'run-first-search',label:'Run first search',description:'Run your saved search on one enabled source. Results are filtered and matched using your profile.',complete:firstRunSearchComplete,action:'search',actionLabel:'Run saved search'},
   ];
   const activeSavedSearch=searchProfiles.find(search=>search.id===selectedSearchProfileId&&search.profile_id===profileId);
+  const currentJobsQueryKey=JSON.stringify(queryRef.current);
+  const comparisonJobsScope=jobsSearchScope?.profileId===profileId&&
+    jobsSearchScope.searchProfileId===selectedSearchProfileId&&jobsSearchScope.sequence===jobsSequence.current&&
+    jobsSearchScope.queryKey===currentJobsQueryKey
+    ?jobsSearchScope:null;
+  const canRefreshComparisonJobs=comparisonRefreshScope?.profileId===profileId&&
+    comparisonRefreshScope.queryKey===currentJobsQueryKey;
   const showScopedSearchEvidence=jobsSearchScope?.profileId===profileId&&jobsSearchScope.searchProfileId===activeSavedSearch?.id;
   const detailSearchEvidence=detail&&showScopedSearchEvidence
     ?jobs.find(job=>job.id===detail.id)?.search_evidence
@@ -2194,16 +2214,34 @@ function App() {
         <label className="consent"><input type="checkbox" aria-label="Show blacklisted companies" checked={showBlacklisted} disabled={!profileId} onChange={e=>setShowBlacklisted(e.target.checked)}/> Show blacklisted companies</label>
         {profileId&&selectedSearchProfileId&&<EmployerSearchRules key={`${profileId}:${selectedSearchProfileId}`}
           criteria={employerCriteria} disabled={!!busy} onSave={criteria=>void saveEmployerCriteria(criteria)}/>}
-        {profileId&&selectedSearchProfileId&&<JobComparisonWorkspace
-          key={`${profileId}:${selectedSearchProfileId}:${jobs.map(job=>job.id).join('|')}`}
+        {profileId&&selectedSearchProfileId&&comparisonJobsScope&&<JobComparisonWorkspace
+          key={comparisonJobsScope.sequence}
           profileId={profileId}
           searchProfileId={selectedSearchProfileId}
           availableJobs={jobs.filter(job=>job.match_score!==null).map(job=>({job_id:job.id,title:job.title,company:job.company}))}
-          onCompare={request=>jobComparisonClient.compare(
-            request.profile_id,request.search_profile_id,request.job_ids,
-            {include_dismissed:showDismissed,include_blacklisted:showBlacklisted},
-          )}
+          onCompare={async request=>{
+            try {
+              return await jobComparisonClient.compare(
+                request.profile_id,request.search_profile_id,request.job_ids,
+                comparisonJobsScope.membershipContext===undefined
+                  ?{include_dismissed:showDismissed,include_blacklisted:showBlacklisted}:undefined,
+                comparisonJobsScope.membershipContext,
+              );
+            } catch(error) {
+              if(error instanceof JobComparisonClientError&&error.kind==='STALE_VIEW'&&
+                 comparisonJobsScope.sequence===jobsSequence.current&&
+                 comparisonJobsScope.profileId===profileRef.current&&
+                 comparisonJobsScope.queryKey===JSON.stringify(queryRef.current))
+                setComparisonRefreshScope({profileId:comparisonJobsScope.profileId,queryKey:comparisonJobsScope.queryKey});
+              throw error;
+            }
+          }}
         />}
+        {canRefreshComparisonJobs&&<p role="status">
+          The posting window changed. <button type="button" onClick={refreshJobsAfterComparison}>
+            Refresh Jobs results
+          </button>
+        </p>}
         {profileId&&<RecentlyViewedPanel key={profileId} profileId={profileId} refreshToken={viewsRevision} onOpenJob={jobId=>{void showJob(jobId).catch(error=>setError(String(error)));}}/>}
         <BulkJobActions selectedJobIds={jobs.filter(job=>selectedJobIds.includes(job.id)).map(job=>job.id)} profileAvailable={!!profileId} disabled={!!busy} onSave={ids=>setBulkJobDisposition(ids,'SAVED')} onHide={ids=>setBulkJobDisposition(ids,'HIDDEN')} onQueueApplications={bulkQueueApplications}/>
         <div className="job-grid"><div className="job-list">{jobs.map(job=><JobCard job={{...job,remote_type:(showScopedSearchEvidence?job.search_evidence?.work_arrangement:undefined)??job.remote_type}} applicationStatus={apps.find(application=>application.profile_id===profileId&&application.job_id===job.id)?.pipeline_status} footerItems={[...(showScopedSearchEvidence&&job.search_evidence?.remote_residence?[{text:remoteResidenceLabel(job.search_evidence.remote_residence)}]:[]),{text:job.attributes.fictional?'Fictional demo':job.provider==='manual'?'Manual capture':'Application provider route',className:'tag '+(job.attributes.fictional?'fictional':'')},...(job.provider.toLowerCase().includes('yubhub')||job.posting_sources?.some(source=>source.toLowerCase().includes('yubhub'))?[{text:'Data by YubHub · yubhub.co',className:'tag'}]:[]),...(job.application_priority_score!==undefined?[{text:`Application priority ${job.application_priority_score===null?'unknown':`${job.application_priority_score} · ${job.application_priority_band}`}`}]:[]),{text:`${job.posting_count} posting${job.posting_count===1?'':'s'}`}]} provenance={{postingSources:job.posting_sources,routeProvider:job.provider}} bulkSelection={{id:job.id,selected:selectedJobIds.includes(job.id),disabled:!!busy||!profileId,onChange:selected=>toggleSelectedJob(job.id,selected)}} selected={detail?.id===job.id} key={job.id} onActivate={()=>void showJob(job.id).catch(e=>setError(String(e)))}/>)}{jobs.length===0&&(activeSavedSearch&&!activeSearchViewOnly?<SavedSearchJobsEmptyState searchName={activeSavedSearch.name} enabledSourceCount={enabledSourcesForSearch(activeSavedSearch,sources).length} sourcesLoaded={searchProfilesLoadedFor===profileId} lookup={currentSearchReceiptLookup} onManageSources={()=>setTab('Sources')} onCaptureJob={()=>setManualCaptureOpen(true)}/>:<section className="empty" aria-label={activeSearchViewOnly?`Empty jobs for ${activeSavedSearch?.name}`:undefined}><h2>No matching jobs yet.</h2><p>{activeSearchViewOnly?'Adjust these filters to see jobs already in the workspace.':operationMode==='FIXTURE'?'Clear your filters, load a fictional demo, or configure a public job board in Sources.':'Clear your filters or configure a public job board in Sources.'}</p>{!activeSearchViewOnly&&<><button onClick={()=>setTab('Sources')}>Manage sources</button>{' '}</>}<button onClick={()=>setManualCaptureOpen(true)}>Capture a job</button></section>)}</div>

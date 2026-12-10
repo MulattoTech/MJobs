@@ -3,7 +3,9 @@
 import tempfile
 import unittest
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -18,6 +20,155 @@ from tests.integration.test_spine import PROFILE
 
 
 class JobComparisonApiTests(unittest.TestCase):
+    def test_last_hour_comparison_uses_server_clock_and_requests_jobs_refresh(self):
+        from apps.api.main import create_app
+
+        ids = ["job-one", "job-two"]
+        now = datetime(2026, 11, 24, 12, tzinfo=timezone.utc)
+        with self.store.engine.begin() as connection:
+            for job_id in ids:
+                attributes = connection.scalar(select(m.jobs.c.attributes).where(m.jobs.c.id == job_id))
+                connection.execute(m.jobs.update().where(m.jobs.c.id == job_id).values(attributes={
+                    **attributes, "reported_posted_at": (now - timedelta(minutes=30)).isoformat(),
+                }))
+
+        with TestClient(create_app(self.store, "http://127.0.0.1:1", Path(self.directory.name),
+                                   operation_mode="FIXTURE")) as client:
+            params = {"profile_id": "fixture", "search_profile_id": "selected-search", "date_window": "LAST_HOUR"}
+            with patch("apps.api.main.datetime", wraps=datetime) as clock:
+                clock.now.return_value = now
+                listed = client.get("/jobs", params=params)
+            self.assertEqual(listed.status_code, 200, listed.text)
+            self.assertEqual({row["id"] for row in listed.json()["jobs"]}, set(ids))
+            context = listed.json()["membership_context"]
+            self.assertNotIn("evaluated_at", context)
+            self.assertNotIn("criteria_sha256", context)
+            body = {"job_ids": ids, "membership_context": context}
+
+            with patch("services.discovery.jobs_query_policy.datetime", wraps=datetime) as clock:
+                clock.now.return_value = now
+                fresh = client.post(self._url(), json=body)
+                self.assertEqual(fresh.status_code, 200, fresh.text)
+                self.assertEqual(fresh.json()["job_ids"], ids)
+                for untrusted in ({"evaluated_at": now.isoformat()}, {"criteria_sha256": "0" * 64}):
+                    invalid = client.post(self._url(), json={**body, "membership_context": {**context, **untrusted}})
+                    self.assertEqual(invalid.status_code, 422, invalid.text)
+                clock.now.return_value = now + timedelta(minutes=31)
+                expired = client.post(self._url(), json=body)
+                self.assertEqual(expired.status_code, 409, expired.text)
+                self.assertEqual(expired.json()["detail"]["code"], "JOB_COMPARISON_STALE_VIEW")
+                unrelated = client.post(self._url(), json={**body, "membership_context": {
+                    **context, "query": {**context["query"], "title": "Unmatched title filter"},
+                }})
+                self.assertEqual(unrelated.status_code, 409, unrelated.text)
+                self.assertEqual(unrelated.json()["detail"]["code"], "JOB_COMPARISON_SCOPE_MISMATCH")
+
+            with patch("apps.api.main.datetime", wraps=datetime) as clock:
+                clock.now.return_value = now + timedelta(minutes=31)
+                refreshed = client.get("/jobs", params=params)
+            self.assertEqual(refreshed.status_code, 200, refreshed.text)
+            self.assertEqual(refreshed.json()["jobs"], [])
+            self.assertEqual(client.post(self._url(), json={"job_ids": ids}).status_code, 200)
+
+    def test_comparison_applies_jobs_preferences_and_rechecks_current_criteria(self):
+        from apps.api.main import create_app
+        from services.matching.company_preferences import set_company_preference
+        from services.tracking.jobs import set_job_disposition
+
+        ids = ["job-one", "job-two"]
+        saved = {"id": "selected-search", "profile_id": "fixture", "name": "Live view", "enabled": False,
+                 "job_filters": {"q": "", "title": "Systems Administrator", "remote_type": "",
+                                 "provider": "", "sort": "score", "min_match_score": "1"}}
+        set_job_disposition(self.store, "fixture", "job-two", "HIDDEN", "comparison-live-hide")
+        with TestClient(create_app(self.store, "http://127.0.0.1:1", Path(self.directory.name),
+                                   operation_mode="FIXTURE")) as client:
+            self.assertEqual(client.put("/search-profiles", json=saved).status_code, 200)
+            params = {"profile_id": "fixture", "search_profile_id": "selected-search", "title": "",
+                      "include_dismissed": True, "include_blacklisted": False, "limit": 1}
+            listed = client.get("/jobs", params=params)
+            self.assertEqual(listed.status_code, 200, listed.text)
+            self.assertEqual([row["id"] for row in listed.json()["jobs"]], ["job-two"])
+            self.assertEqual(client.post(self._url(), json={"job_ids": ids}).status_code, 409)
+            self.assertIn("membership_context", listed.json())
+            context = listed.json()["membership_context"]
+            self.assertEqual(context["query"]["title"], "")
+            self.assertNotIn("limit", context["query"])
+            ambiguous = client.post(self._url(), json={
+                "job_ids": ids, "membership_context": context, "include_dismissed": False,
+            })
+            self.assertEqual(ambiguous.status_code, 422, ambiguous.text)
+            self.assertEqual(ambiguous.json()["detail"]["code"], "JOB_COMPARISON_AMBIGUOUS_VISIBILITY")
+            self.assertIs(context["query"]["include_blacklisted"], False)
+            body = {"job_ids": ids, "membership_context": context}
+            before = self._snapshot()
+            compared = client.post(self._url(), json=body)
+            self.assertEqual(compared.status_code, 200, compared.text)
+            self.assertEqual(compared.json()["job_ids"], ids)
+            self.assertEqual(self._snapshot(), before)
+
+            hidden = client.get("/jobs", params={**params, "include_dismissed": False}).json()
+            self.assertEqual([row["id"] for row in hidden["jobs"]], ["job-one"])
+            rejected = client.post(self._url(), json={**body, "membership_context": hidden["membership_context"]})
+            self.assertEqual(rejected.status_code, 409, rejected.text)
+            self.assertEqual(rejected.json()["detail"]["code"], "JOB_COMPARISON_SCOPE_MISMATCH")
+
+            for query in ({"limit": 1}, {"include_dismissed": "true"}, {"salary_period": "WEEK"},
+                          {"date_window": "CUSTOM"}, {"job_source_id": "unknown-source"}):
+                with self.subTest(query=query):
+                    invalid = client.post(self._url(), json={**body, "membership_context": {
+                        **context, "query": {**context["query"], **query},
+                    }})
+                    self.assertEqual(invalid.status_code, 422, invalid.text)
+            for override in ({"version": True}, {"evaluated_at": "2026-11-24T12:00:00-06:00"}):
+                invalid = client.post(self._url(), json={**body, "membership_context": {**context, **override}})
+                self.assertEqual(invalid.status_code, 422, invalid.text)
+            wrong_owner = client.post(self._url("other", "foreign-search"), json=body)
+            self.assertEqual(wrong_owner.status_code, 409, wrong_owner.text)
+            self.assertEqual(wrong_owner.json()["detail"]["code"], "JOB_COMPARISON_SCOPE_MISMATCH")
+
+            no_floor = client.get("/jobs", params={**params, "override_saved_match_score": True}).json()
+            with self.store.engine.begin() as connection:
+                connection.execute(m.matches.update().where(m.matches.c.id == "match-job-two").values(
+                    profile_version="older-profile",
+                ))
+            stale_score = client.post(self._url(), json={**body, "membership_context": no_floor["membership_context"]})
+            self.assertEqual(stale_score.status_code, 409, stale_score.text)
+            self.assertEqual(stale_score.json()["detail"]["code"], "JOB_COMPARISON_STALE_CONTEXT")
+            with self.store.engine.begin() as connection:
+                connection.execute(m.matches.update().where(m.matches.c.id == "match-job-two").values(
+                    profile_version=self.profile["version"],
+                ))
+
+            set_company_preference(self.store, "fixture", "company", "BLACKLISTED", "comparison-live-blacklist")
+            opted_in = client.get("/jobs", params={**params, "include_blacklisted": True, "limit": 2}).json()
+            self.assertEqual({row["id"] for row in opted_in["jobs"]}, set(ids))
+            shown = client.post(self._url(), json={**body, "membership_context": opted_in["membership_context"]})
+            self.assertEqual(shown.status_code, 200, shown.text)
+            self.assertEqual(shown.json()["job_ids"], ids)
+            self.assertEqual(client.post(self._url(), json=body).status_code, 409)
+
+            self.assertEqual(client.put("/search-profiles", json={
+                **saved, "job_filters": {**saved["job_filters"], "title": "",
+                                         "include_dismissed": True, "include_blacklisted": True},
+            }).status_code, 200)
+            still_hidden = client.post(self._url(), json=body)
+            self.assertEqual(still_hidden.status_code, 409, still_hidden.text)
+            self.assertEqual(still_hidden.json()["detail"]["code"], "JOB_COMPARISON_SCOPE_MISMATCH")
+            self.assertEqual(client.post(self._url(), json={"job_ids": ids}).status_code, 200)
+            for flag, expected in (("include_dismissed", ["job-one"]), ("include_blacklisted", [])):
+                with self.subTest(flag=flag):
+                    off = client.get("/jobs", params={"profile_id": "fixture", "search_profile_id": "selected-search",
+                                                     flag: False}).json()
+                    self.assertEqual([row["id"] for row in off["jobs"]], expected)
+                    denied = client.post(self._url(), json={**body, "membership_context": off["membership_context"]})
+                    self.assertEqual(denied.status_code, 409, denied.text)
+                    self.assertEqual(denied.json()["detail"]["code"], "JOB_COMPARISON_SCOPE_MISMATCH")
+
+            self.assertEqual(client.put("/search-profiles", json={**saved, "include_titles": ["Missing title"]}).status_code, 200)
+            changed = client.post(self._url(), json={**body, "membership_context": opted_in["membership_context"]})
+            self.assertEqual(changed.status_code, 409, changed.text)
+            self.assertEqual(changed.json()["detail"]["code"], "JOB_COMPARISON_SCOPE_MISMATCH")
+
     def test_comparison_membership_excludes_closed_jobs_before_result_limit(self):
         from apps.api.main import create_app
 

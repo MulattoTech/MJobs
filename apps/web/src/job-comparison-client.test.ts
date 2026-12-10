@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createJobComparisonClient,
   JobComparisonClientError,
+  requireJobsMembership,
+  type JobsMembershipContext,
 } from './job-comparison-client';
 
 const profileId = 'profile 7';
@@ -86,6 +88,66 @@ describe('job comparison client', () => {
         body: JSON.stringify({ job_ids: jobIds }),
       },
     );
+  });
+
+  it('posts the accepted membership context with explicit false and cleared text intact', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(responseBody));
+    const client = createJobComparisonClient(fetchImpl);
+    const context: JobsMembershipContext = {
+      version: 2, profile_id: profileId, search_profile_id: searchProfileId,
+      query: { title: '', include_dismissed: true, include_blacklisted: false },
+    };
+
+    await expect(client.compare(profileId, searchProfileId, jobIds, undefined, context)).resolves.toEqual(responseBody);
+    expect(fetchImpl.mock.calls[0][1].body).toBe(JSON.stringify({
+      job_ids: jobIds, membership_context: context,
+    }));
+  });
+
+  it('requests a Jobs refresh when the current posting window no longer includes a selection', async () => {
+    const client = createJobComparisonClient(vi.fn().mockResolvedValue(jsonResponse({
+      detail: { code: 'JOB_COMPARISON_STALE_VIEW' },
+    }, 409)));
+    await expect(client.compare(profileId, searchProfileId, jobIds)).rejects.toMatchObject({
+      kind: 'STALE_VIEW', state: 'STALE', status: 409, recovery: 'REFRESH', retryable: false,
+      message: 'The posting window changed. Refresh Jobs results before comparing again.',
+    });
+  });
+
+
+  it('binds the server view to the exact GET, including omitted filters and numeric values', () => {
+    const params = new URLSearchParams('title=&salary_min=25.00&include_blacklisted=false&sort=score');
+    const context = {
+      version: 2, profile_id: profileId, search_profile_id: searchProfileId,
+      query: { title: '', salary_min: 25, include_blacklisted: false },
+    };
+    expect(requireJobsMembership(context, profileId, searchProfileId, params)).toEqual(context);
+    for (const query of [
+      { ...context.query, title: 'other' }, { ...context.query, include_dismissed: false },
+      { ...context.query, include_blacklisted: 'false' }, { title: '', salary_min: 25 },
+    ]) {
+      expect(() => requireJobsMembership({ ...context, query }, profileId, searchProfileId, params))
+        .toThrow(JobComparisonClientError);
+    }
+  });
+
+  it('rejects a foreign, malformed or conflicting view before sending any comparison', async () => {
+    const fetchImpl = vi.fn();
+    const client = createJobComparisonClient(fetchImpl);
+    const context: JobsMembershipContext = {
+      version: 2, profile_id: profileId, search_profile_id: searchProfileId, query: {},
+    };
+    await expect(client.compare(profileId, searchProfileId, jobIds, { include_dismissed: true }, context))
+      .rejects.toMatchObject({ kind: 'INVALID_REQUEST' });
+    for (const view of [
+      { ...context, version: 1 }, { ...context, profile_id: 'other' },
+      { ...context, search_profile_id: 'other' }, { ...context, query: { sort: 'score' } },
+      { ...context, query: { salary_min: Infinity } }, { ...context, query: { q: false } }, null,
+    ]) {
+      await expect(client.compare(profileId, searchProfileId, jobIds, undefined, view as JobsMembershipContext))
+        .rejects.toBeInstanceOf(JobComparisonClientError);
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it.each([

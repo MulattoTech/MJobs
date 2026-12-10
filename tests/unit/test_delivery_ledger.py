@@ -316,6 +316,42 @@ def test_capture_failure_does_not_expose_exception_text_in_ledger_api(monkeypatc
     assert secret_marker not in response.text
 
 
+def test_capture_history_read_failure_recovers_on_refresh(monkeypatch, ledger_api_app):
+    monkeypatch.setattr(ledger, "_issue_seeds", lambda _root: {})
+    monkeypatch.setattr(ledger, "_all_git_events", lambda _root: ([], {}))
+    monkeypatch.setattr(ledger, "_matrix_events", lambda _root, _seeds: ([], {}))
+    monkeypatch.setattr(ledger, "_workspace_inventory", lambda _root: ([], [], {}))
+    monkeypatch.setattr(ledger, "_github_events", lambda: ([], {}))
+    monkeypatch.setattr(ledger, "_remote_branch_events", lambda _heads: ([], {}))
+    app = ledger_api_app()
+    history = app.state.progress_history
+    with history._db() as db:
+        for index, status in enumerate(("PARTIAL", "PASS"), 1):
+            payload = {"requirements": {"MJ-REQ-014": {"status": status}}}
+            db.execute(
+                "INSERT INTO observations (captured_at,fingerprint,data,reason) VALUES(?,?,?,?)",
+                (f"2026-10-14T12:0{index}:00Z", f"synthetic-{index}", json.dumps(payload),
+                 "baseline" if index == 1 else "changed"),
+            )
+
+    marker = "synthetic-capture-read-error"
+    with TestClient(app) as client:
+        with monkeypatch.context() as failing:
+            failing.setattr(history, "_db", Mock(side_effect=OSError(marker)))
+            failed = client.get("/api/delivery-ledger?refresh=true")
+        assert failed.status_code == 200
+        assert failed.json()["coverage"]["captures"] == {
+            "available": False, "reason": "Capture history unavailable",
+        }
+        assert marker not in failed.text
+        recovered = client.get("/api/delivery-ledger?refresh=true")
+
+    assert recovered.status_code == 200
+    assert recovered.json()["coverage"]["captures"] == {"available": True}
+    assert any(event["kind"] == "capture" and event["requirement_id"] == "MJ-REQ-014"
+               and event["verified_pass"] is True for event in recovered.json()["events"])
+
+
 def test_remote_git_branch_commits_are_read_without_local_fetch(monkeypatch):
     calls = []
     remote_sha = "b" * 40

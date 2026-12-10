@@ -1030,16 +1030,10 @@ class RqWorkhorseRecoveryTests(unittest.TestCase):
                                 and terminal_since_launch is not None
                                 and terminal_since_launch >= job.timeout + 60)
                             mechanism = "rq-hard-monitor-window-compatible" if monitor_compatible else "unclassified-failure"
-                        elif row["error"] == "JobTimeoutException" or "JobTimeoutException" in exception:
-                            mechanism = "rq-timeout-exception"
-                        elif ("Work-horse terminated unexpectedly" in exception
-                              and terminal_after_seconds is not None
-                              and terminal_after_seconds >= job.timeout + 60):
-                            mechanism = "horse-termination-in-rq-monitor-window"
-                        elif row["error"] in {"PLAYWRIGHT_TIMEOUT", "OPERATION_TIMEOUT"}:
-                            mechanism = "browser-or-operation-timeout"
                         else:
-                            mechanism = "unclassified-failure"
+                            mechanism = workhorse_fixture.frozen_browser_timeout_mechanism(
+                                row["error"], exception, terminal_after_seconds, job.timeout,
+                            )
                         receipt = {
                             "schema_version": 1, "operation_id": identifier, "phase": "PRODUCTION_TIMEOUT",
                             "rq_status": job.get_status(refresh=True), "rq_timeout_seconds": job.timeout,

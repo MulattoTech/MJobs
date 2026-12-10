@@ -57,9 +57,12 @@ describe('web entrypoint characterization', () => {
     );
   });
 
-  it('passes current Jobs visibility choices into comparison scope validation', () => {
-    expect(mainSource).toMatch(
-      /jobComparisonClient\.compare\(\s*request\.profile_id,\s*request\.search_profile_id,\s*request\.job_ids,\s*\{include_dismissed:showDismissed,include_blacklisted:showBlacklisted\},\s*\)/,
+  it('passes the accepted Jobs view and falls back to current visibility only for legacy responses', () => {
+    expect(mainSource.replace(/\s+/g, '')).toContain(
+      'jobComparisonClient.compare(request.profile_id,request.search_profile_id,request.job_ids,' +
+      'comparisonJobsScope.membershipContext===undefined?' +
+      '{include_dismissed:showDismissed,include_blacklisted:showBlacklisted}:undefined,' +
+      'comparisonJobsScope.membershipContext,)',
     );
   });
 
