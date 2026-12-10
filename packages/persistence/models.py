@@ -612,6 +612,45 @@ matches = table("job_matches", Column("job_id", ForeignKey("canonical_jobs.id"),
                                              name="ck_job_matches_score_range"),))
 Index("ix_job_matches_job_profile_version", matches.c.job_id, matches.c.profile_id,
       matches.c.profile_version)
+selected_search_match_snapshots = table(
+    "selected_search_match_snapshots",
+    Column("profile_id", ForeignKey("career_profiles.id", ondelete="CASCADE"), nullable=False),
+    # Search deletion retains this immutable capture without blocking deletion.
+    Column("search_profile_id", String(128), nullable=False),
+    Column("profile_version", String(64), nullable=False),
+    Column("context", JSON, nullable=False),
+    Column("context_sha256", String(64), nullable=False),
+    Column("request_id", String(64), nullable=False),
+    Column("sequence", Integer, nullable=False),
+    Column("evaluated_at", String(64), nullable=False),
+    Column("batch_sha256", String(64), nullable=False),
+    Column("result_count", Integer, nullable=False),
+    Column("created_at", String(64), nullable=False),
+    constraints=(
+        UniqueConstraint("profile_id", "request_id", name="uq_search_match_request"),
+        UniqueConstraint("profile_id", "search_profile_id", "sequence", name="uq_search_match_sequence"),
+        CheckConstraint("sequence >= 1", name="ck_search_match_sequence"),
+        CheckConstraint("result_count >= 0 AND result_count <= 10000", name="ck_search_match_result_count"),
+    ),
+)
+selected_search_match_results = table(
+    "selected_search_match_results",
+    Column("snapshot_id", ForeignKey("selected_search_match_snapshots.id", ondelete="CASCADE"), nullable=False),
+    # Retain the captured identity even if a job is later removed.
+    Column("job_id", String(128), nullable=False),
+    Column("job_input_sha256", String(64), nullable=False),
+    Column("score", Float, nullable=False),
+    Column("missing", JSON, nullable=False),
+    Column("components", JSON, nullable=False),
+    constraints=(
+        UniqueConstraint("snapshot_id", "job_id", name="uq_search_match_job"),
+        CheckConstraint("score >= 0 AND score <= 100", name="ck_search_match_score"),
+    ),
+)
+Index("ix_search_match_snapshot_score", selected_search_match_results.c.snapshot_id,
+      selected_search_match_results.c.score, selected_search_match_results.c.job_id)
+
+
 applications = table("applications", Column("job_id", ForeignKey("canonical_jobs.id"), nullable=False),
                      Column("route_id", ForeignKey("application_routes.id"), nullable=False),
                      Column("profile_id", ForeignKey("career_profiles.id"), nullable=False), Column("profile_version", String(64), nullable=False),
