@@ -27,6 +27,48 @@ def frozen_browser_timeout_mechanism(error, exception, terminal_after_seconds, r
     return "unclassified-failure"
 
 
+def result_for_execution(job, execution):
+    matches = [result for result in job.results() if result.execution_id == execution.id
+               and result.worker_name == execution.worker_name]
+    if len(matches) > 1:
+        raise RuntimeError("Ambiguous RQ result for the original execution")
+    return matches[0] if matches else None
+
+
+def rq_job_binding(job, executions=()):
+    """Small synthetic-fixture receipt for a mutable Redis/RQ job record."""
+    return {
+        "job_id": job.id, "timeout_seconds": job.timeout, "status": job.get_status(refresh=False),
+        "created_at": job.created_at.isoformat() if job.created_at is not None else None,
+        "enqueued_at": job.enqueued_at.isoformat() if job.enqueued_at is not None else None,
+        "started_at": job.started_at.isoformat() if job.started_at is not None else None,
+        "worker_name": job.worker_name,
+        "executions": [{"job_id": item.job_id, "id": item.id, "worker_name": item.worker_name}
+                       for item in executions],
+    }
+
+
+def assert_captured_rq_binding(queued, captured, refreshed, timeout):
+    generation = tuple(queued[key] for key in ("job_id", "created_at", "enqueued_at"))
+    if None in generation or any(
+            tuple(binding[key] for key in ("job_id", "created_at", "enqueued_at")) != generation
+            for binding in (captured, refreshed)):
+        raise AssertionError("Captured RQ job generation differs from the queued job")
+    if (queued["status"], captured["status"], refreshed["status"]) != ("queued", "started", "started"):
+        raise AssertionError("Captured RQ job is no longer started before the signal")
+    executions = captured["executions"]
+    if (len(executions) != 1 or executions[0]["job_id"] != queued["job_id"]
+            or not captured["worker_name"] or executions[0]["worker_name"] != captured["worker_name"]
+            or not captured["started_at"] or refreshed["started_at"] != captured["started_at"]
+            or refreshed["worker_name"] != captured["worker_name"] or refreshed["executions"] != executions):
+        raise AssertionError("Captured RQ execution identity changed before the signal")
+    for stage, binding in (("queued", queued), ("captured", captured), ("refreshed", refreshed)):
+        actual = binding["timeout_seconds"]
+        if actual != timeout:
+            raise AssertionError(
+                f"Captured execution changed its RQ timeout ({stage}: expected {timeout}, observed {actual})")
+
+
 def redelivery_seconds(redis, job):
     """RQ 2.12 retains execution references for heartbeat TTL + 60 seconds.
 
