@@ -453,6 +453,39 @@ def verify_documented_feed(feed, *, body, response_media_type=None, final_url=No
     }
 
 
+_URL_TOKEN_CHARACTERS = frozenset(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    "-._~:/?#[]@!$&*+,;=%"
+)
+_TRAILING_SENTENCE_PUNCTUATION = frozenset(".,;:!?)]}")
+
+
+def _exact_endpoint_reference(endpoint, value):
+    """Return whether value names endpoint as a complete URL token.
+
+    Documentation that mentions a longer URL beginning with the feed endpoint
+    is not proof of that exact endpoint.
+    """
+    if (not isinstance(endpoint, str) or not endpoint
+            or not isinstance(value, str)):
+        return False
+    start = 0
+    while True:
+        index = value.find(endpoint, start)
+        if index < 0:
+            return False
+        before = value[index - 1] if index else ""
+        after = value[index + len(endpoint):]
+        if not before or before not in _URL_TOKEN_CHARACTERS:
+            if not after or after[0] not in _URL_TOKEN_CHARACTERS:
+                return True
+            trimmed = after.lstrip("".join(_TRAILING_SENTENCE_PUNCTUATION))
+            if (trimmed != after
+                    and (not trimmed or trimmed[0] not in _URL_TOKEN_CHARACTERS)):
+                return True
+        start = index + 1
+
+
 def _external_feed_documentation_matches(feed, *, body, documentation_url,
                                          redirect_chain=None):
     """Require an exact allowlisted HTTPS host to name the exact feed URL."""
@@ -483,7 +516,7 @@ def _external_feed_documentation_matches(feed, *, body, documentation_url,
     links.extend(node.get("href") for node in soup.find_all("link", href=True))
     candidates = [value for value in (*endpoint_values, *links)
                   if isinstance(value, str)]
-    return any(endpoint in value for value in candidates)
+    return any(_exact_endpoint_reference(endpoint, value) for value in candidates)
 
 
 def documented_feed_admission(feed, *, body, response_media_type=None, final_url=None,
