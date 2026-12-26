@@ -6,6 +6,9 @@ the currently supported SmartRecruiters application form-review step through the
 normal UI/API. The worker receives synthetic HTML from a fixture public client,
 so no provider route is contacted. Real credentials, authentication, form fill,
 upload, confirmation and external submission stay out of scope and unsupported.
+It also probes the same-origin controlled-run POST boundary using the current
+truthful rehearsal snapshot fingerprint and confirms no durable run, operation
+or attempt state changes. Rows 62/63 remain PARTIAL.
 """
 import json
 import os
@@ -332,6 +335,93 @@ class SmartRecruitersReviewJourney295Tests(unittest.TestCase):
                                 "code": "CONTROLLED_DRY_RUN_ROUTE_UNSUPPORTED",
                             },
                         })
+
+                        rehearsal = page.request.get(
+                            f"{origin}/profiles/fixture/applications/"
+                            f"{application_id}/rehearsal",
+                            max_redirects=0,
+                        )
+                        self.assertEqual(rehearsal.status, 200, rehearsal.text())
+                        snapshot = rehearsal.json()
+                        self.assertEqual(snapshot["profile_id"], "fixture")
+                        self.assertEqual(snapshot["application_id"], application_id)
+                        self.assertEqual(snapshot["route_id"],
+                                         before_application["route_id"])
+                        self.assertEqual(snapshot["fields"], [])
+                        self.assertEqual(snapshot["blockers"],
+                                         ["DOM_INSPECTION_REQUIRED"])
+                        self.assertIs(snapshot["ready"], False)
+                        self.assertIs(snapshot["submission_enabled"], False)
+                        self.assertIsNone(snapshot["latest_review"])
+                        self.assertRegex(snapshot["fingerprint"],
+                                         r"^[0-9a-f]{64}$")
+
+                        def execution_records():
+                            with store.engine.connect() as connection:
+                                return {
+                                    table.name: connection.execute(
+                                        table.select().order_by(table.c.id),
+                                    ).mappings().all()
+                                    for table in (
+                                        m.attempts, m.operations, m.audit,
+                                    )
+                                }
+
+                        runs = (
+                            f"/profiles/fixture/applications/{application_id}"
+                            "/controlled-dry-run/runs"
+                        )
+                        idle_run = {
+                            "operation_id": None,
+                            "request_id": None,
+                            "state": "IDLE",
+                            "receipt": None,
+                            "cancel_requested": False,
+                            "retry_of": None,
+                            "error_code": None,
+                        }
+                        latest_before = page.request.get(
+                            f"{origin}{runs}/latest", max_redirects=0,
+                        )
+                        self.assertEqual(latest_before.status, 200,
+                                         latest_before.text())
+                        self.assertEqual(latest_before.json(), idle_run)
+                        prior = execution_records()
+                        run_id = "smartrecruiters-unsupported-295"
+                        denied = page.request.post(
+                            f"{origin}{runs}",
+                            data={
+                                "request_id": run_id,
+                                "fingerprint": snapshot["fingerprint"],
+                            },
+                            max_redirects=0,
+                        )
+                        self.assertEqual(denied.status, 409, denied.text())
+                        self.assertEqual(denied.json(), {
+                            "detail": {
+                                "code": "CONTROLLED_DRY_RUN_ROUTE_UNSUPPORTED",
+                            },
+                        })
+                        missing = page.request.get(
+                            f"{origin}{runs}/{run_id}", max_redirects=0,
+                        )
+                        self.assertEqual(missing.status, 404, missing.text())
+                        self.assertEqual(missing.json(), {
+                            "detail": {
+                                "code": "CONTROLLED_DRY_RUN_NOT_FOUND",
+                            },
+                        })
+                        latest_after = page.request.get(
+                            f"{origin}{runs}/latest", max_redirects=0,
+                        )
+                        self.assertEqual(latest_after.status, 200,
+                                         latest_after.text())
+                        self.assertEqual(latest_after.json(), idle_run)
+                        self.assertEqual(execution_records(), prior)
+                        self.assertEqual(store.application(application_id),
+                                         before_application)
+                        self.assertEqual(store.count("application_attempts"),
+                                         before_attempts)
 
                         page.reload(wait_until="domcontentloaded")
                         page.get_by_role(
