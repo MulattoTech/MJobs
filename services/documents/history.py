@@ -97,6 +97,27 @@ def validated_letter_preview(store, document, output_dir):
     text = paths["txt"].read_text(encoding="utf-8")
     profile = store.profile(document["profile_id"], document["profile_version"])
     context = document.get("generation_context") or {}
+    if not isinstance(context, dict):
+        raise PreparationError(
+            "DOCUMENT_CONTENT_MISMATCH",
+            "Cover-letter generation context is invalid",
+        )
+    preferred_fact_ids = None
+    if "ai_selected_fact_ids" in context:
+        selected = context["ai_selected_fact_ids"]
+        if (not isinstance(selected, list) or not selected
+                or any(type(identifier) is not str
+                       or not identifier.strip()
+                       or len(identifier) > 128
+                       for identifier in selected)
+                or len(set(selected)) != len(selected)
+                or selected != document.get("fact_ids")
+                or context.get("fact_ids") != selected):
+            raise PreparationError(
+                "DOCUMENT_CONTENT_MISMATCH",
+                "Cover-letter AI fact selection does not match its persisted revision",
+            )
+        preferred_fact_ids = list(selected)
     story_refs = context.get("story_refs", [])
     selected_stories = []
     if story_refs:
@@ -124,6 +145,7 @@ def validated_letter_preview(store, document, output_dir):
             profile, context.get("job_snapshot", {}), profile["facts"],
             context.get("style"), context.get("length"),
             selected_stories=selected_stories,
+            preferred_fact_ids=preferred_fact_ids,
         )
         baseline_text = "\n\n".join(baseline_paragraphs)
         if hashlib.sha256(baseline_text.encode("utf-8")).hexdigest() != context.get(
@@ -143,6 +165,7 @@ def validated_letter_preview(store, document, output_dir):
             profile, context.get("job_snapshot", {}), profile["facts"],
             context.get("style"), context.get("length"),
             selected_stories=selected_stories,
+            preferred_fact_ids=preferred_fact_ids,
         )
         if text != "\n".join(paragraphs) + "\n":
             raise PreparationError(
