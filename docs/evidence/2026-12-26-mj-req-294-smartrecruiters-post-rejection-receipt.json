@@ -140,7 +140,7 @@
     "exit_code": 0,
     "result": "5 passed in 41.95s; 0 failed, 0 skipped, 0 errors",
     "junit_receipt": {
-      "file_basename": "2026-12-26-mj-req-294-seven-provider-mounted-changed-junit.xml",
+      "file_basename": "mjobs-295-seven-provider-mounted-changed-junit.xml",
       "bytes": 1114,
       "sha256": "e544a4a35582ad8f1177f980fc2c0b3fbabff5e7820a2d771f1b2282d03e094e",
       "tests": 5,
