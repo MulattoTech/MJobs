@@ -1,4 +1,4 @@
-"""One PERSONAL first-run journey through a match and reviewed PDF preparation.
+"""One PERSONAL first-run journey through a match, PDF preparation and read-only review.
 
 Redis heartbeat and RQ transport use the scheduled-pipeline fixture boundary.
 Only the Lever inventory response is synthetic in the discovery worker.
@@ -145,6 +145,36 @@ def _review_page_fit(page, store, profile, job_id):
     assert prepared["status"] == "PREPARED" and prepared["submit"] is False
     expect(page.get_by_role("region", name="Resume application preparation", exact=True)).to_be_visible()
     return prepared["application_id"], text
+
+
+def _review_prepared_application(page, path, application, title):
+    page.get_by_label("Active profile", exact=True).select_option(application["profile_id"])
+    nav = page.get_by_role("navigation", name="Main navigation")
+    # An absent preflight isn't a saved blocker or proof of readiness. Wait for
+    # the queue to read this exact application before checking its empty state.
+    with page.expect_response(urljoin(page.url, path)) as detail:
+        nav.get_by_role("button", name=re.compile(r"^Review Queue")).click()
+    assert detail.value.status == 200
+    saved = detail.value.json()
+    assert saved["id"] == application["id"] and saved["state"] == "PREPARED"
+    assert saved["review_blockers"] == [] and saved["question_preflight"] is None
+    queue = page.get_by_role("region", name="Application review queue")
+    expect(queue).to_contain_text("Nothing awaiting review")
+
+    nav.get_by_role("button", name=re.compile(r"^Applications")).click()
+    pipeline = page.get_by_role("region", name="Application pipeline")
+    with page.expect_response(urljoin(page.url, path + "/automation-mode")) as mode:
+        pipeline.get_by_role("button", name=title).click()
+    assert mode.value.status == 200
+    preference = mode.value.json()
+    assert (preference["profile_id"], preference["application_id"]) == (application["profile_id"], application["id"])
+    assert preference["external_submission_enabled"] is False and preference["mode"] is None
+    expect(page.get_by_role("status", name="Application state")).to_have_text("PREPARED")
+    expect(page.get_by_role("region", name="ATS question preflight")).to_contain_text(
+        "No current structured question preflight is available")
+    expect(page.get_by_label("Preferred application mode").locator('option[value="AUTO_SUBMIT"]')).to_be_disabled()
+    expect(page.get_by_role("region", name="Durable attempt history")).to_contain_text(
+        "No browser attempts have been recorded for this application.")
 
 
 @pytest.mark.skipif(not (Path(__file__).resolve().parents[2] / "apps/web/dist/index.html").is_file(),
@@ -389,6 +419,8 @@ def test_onboard_and_reopen_scheduled_job(tmp_path, monkeypatch):
             text, digest = _read_pdf(page, f"/profiles/{profile}/documents/{document['id']}/pdf")
             assert digest == document["sha256"]["pdf"]
             assert text == reviewed_text
+            _review_prepared_application(page, path, application, listing["text"])
+            assert read(path) == application
             assert store.count("applications") == store.count("documents") == 1
     assert requests == [("GET", inventory)]
     assert blocked == []
