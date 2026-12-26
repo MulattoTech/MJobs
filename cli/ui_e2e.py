@@ -597,6 +597,16 @@ def application_profile_version_matches(profile, application):
             and profile.get("version") == application.get("profile_version"))
 
 
+def _open_desktop_job_filters(page):
+    """Reveal the desktop filter fields before the fixture journey resets them."""
+    trigger = page.locator(".jobs-filters-trigger")
+    expect(trigger).to_be_visible()
+    if trigger.get_attribute("aria-expanded") != "true":
+        trigger.click()
+    expect(trigger).to_have_attribute("aria-expanded", "true")
+    expect(page.get_by_role("region", name="Additional job filters", exact=True)).to_be_visible()
+
+
 def reload_saved_job_readback(page, reselect_job, request, profile_id, job_id):
     page.reload(wait_until="domcontentloaded")
     expect(page.get_by_label("Active profile", exact=True)).to_have_value(profile_id)
@@ -1685,6 +1695,7 @@ def run(base_url, evidence_path, onboarding=False, acceptance_run_id=None,
             navigation("Jobs")
             page.get_by_label("Search jobs").fill("data")
             if onboarding:
+                _open_desktop_job_filters(page)
                 page.get_by_label("Job title", exact=True).fill("")
                 page.get_by_label("Work location", exact=True).select_option("")
             card = page.get_by_role("button", name="Example Systems Inc. Data Engineer", exact=True)
@@ -2664,6 +2675,7 @@ def run(base_url, evidence_path, onboarding=False, acceptance_run_id=None,
                 a_job_detail=request('/jobs/'+a_job['id']+'?profile_id='+profile_id)
                 navigation('Jobs')
                 page.get_by_label('Search jobs').fill('python')
+                _open_desktop_job_filters(page)
                 page.get_by_label('Job title',exact=True).fill('')
                 page.get_by_label('Work location',exact=True).select_option('')
                 a_card=page.get_by_role('button',name='Example Systems Inc. Python Developer',exact=True)
