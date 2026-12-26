@@ -159,5 +159,78 @@
       "Live providers, real ATS, network requests, Docker, GUI, database, and external submissions",
       "Canonical matrix, manifest, index, or issue changes; wiring this note into canonical evidence and removing the row-61 open gap remains a separate coordinator/deliverables-worker action"
     ]
+  },
+  "pinned_ci_toolchain_run": {
+    "recorded_at_utc": "2026-12-26T12:32:16Z",
+    "purpose": "Addresses the independent review caveat that the top-level 2026-12-26T11:09:48Z run used the workstation global pytest 9.2.0 rather than the authoritative pinned toolchain.",
+    "preserves_historical_run": "The top-level recorded_at_utc, tested_source, source_files, assertion_mapping, pinned_targeted_nodes, executed_commands, coverage_result, historical_context, and validation_scope_limits entries above are the historical global pytest 9.2.0 run preserved unchanged and separately dated 2026-12-26T11:09:48Z; they are not relabeled as the pinned result.",
+    "workspace": {
+      "path": "H:/DEV/Orca/workspaces/MJobs/evidence-mj-req-218-pinned-1226",
+      "branch": "MulattoTech/evidence-mj-req-218-pinned-1226",
+      "checkpoint_commit": "821a1f550fecf1fb775a0698141eaf70a3dbedfc",
+      "checkpoint_tree": "b47b13b00c33dd9269ceaf9b6c6754f5d4a14eb3",
+      "latest_protected_main_commit": "03f41d96576e4fa8f7f601cbc9fbfbcb0a40f842",
+      "latest_protected_main_ref": "origin/main",
+      "compatibility_check": "git merge-base 821a1f550fecf1fb775a0698141eaf70a3dbedfc origin/main returned 03f41d96576e4fa8f7f601cbc9fbfbcb0a40f842; the matching test, matching implementation, .github/test-requirements.txt, and requirements.lock git blobs at the checkpoint exactly match latest origin/main."
+    },
+    "tested_source": {
+      "revision": "821a1f550fecf1fb775a0698141eaf70a3dbedfc",
+      "tree": "b47b13b00c33dd9269ceaf9b6c6754f5d4a14eb3",
+      "test_file": "tests/unit/test_matching_requirements_sustain_219.py",
+      "test_file_sha256": "6f3067b7b37ceb65586682d52ba70a1ae5d277a7881e09c187de33ac7b8c31c8",
+      "test_file_git_blob_sha1": "693992bf701b711c2456b74bcd613c316a7afb4f",
+      "implementation_file": "services/matching/components.py",
+      "implementation_file_sha256": "1e0d712973ad9b4cfe28bc6a2886d0c7011b555b24b982d6d2d185db60f7c437",
+      "implementation_file_git_blob_sha1": "41b96278a798a2fb56f97c6475eb61bce1b2a5ff",
+      "working_tree_clean_during_execution": true
+    },
+    "pinned_toolchain": {
+      "venv_path": ".venv (worktree-local, gitignored)",
+      "python_executable": "H:/DEV/Orca/workspaces/MJobs/evidence-mj-req-218-pinned-1226/.venv/Scripts/python.exe",
+      "python_version": "3.12.10",
+      "python_version_pin_source": ".python-version contains 3.12; .github/workflows/ci.yml uses actions/setup-python with python-version 3.12 and installs requirements.lock plus .github/test-requirements.txt",
+      "pytest_version": "9.0.3",
+      "pip_version": "25.0.1",
+      "install_command": ".venv/Scripts/python.exe -m pip install --disable-pip-version-check -r requirements.lock -r .github/test-requirements.txt",
+      "install_exit_code": 0,
+      "indexed_configuration_sha256": {
+        ".python-version": "8dfda54ba2f66ab3a8ebab460f4338bbeea1fb1e0f85ce06fe3530aa3c64679b",
+        ".github/workflows/ci.yml": "30c081b5836004f43b1caaf3542c3a2308f952e28cd1fdd60c05cab3ba203c0d",
+        ".github/test-requirements.txt": "809d42169b35d0909db670a73e8649c342294ecaeb879870bf152802bbe59941",
+        ".github/docs-requirements.txt": "02c33cba4a2d052b37dc891119ee315e355073ed35e73cc78b81ed17b1fb5deb",
+        "requirements.lock": "0d2b46f83633cea05c38e2c09f7ca1be4c675423e3b93e30edd722d0b373ef1e",
+        "requirements.txt": "3df833062c4892da735d7f2df024f3ee0e9a1254ac45ce9559d9c3a6eae8b971"
+      },
+      "indexed_configuration_git_blob_sha1": {
+        ".python-version": "e4fba2183587225f216eeada4c78dfab6b2e65f5",
+        ".github/workflows/ci.yml": "37cbfb0310efe8f9635cf43b670ed28bde88577f",
+        ".github/test-requirements.txt": "54a72789b87543e58645c045cc27c2931d3b9d4d",
+        ".github/docs-requirements.txt": "cfffeebf3d095fc28840883a4da40b99eb647579",
+        "requirements.lock": "97e939f81d2ba8cb5ccefb547cc336cebece15c8",
+        "requirements.txt": "258abbbb7d1bd0f1a93781c4260163ac221c90ca"
+      },
+      "verified_pytest_cli": "pytest 9.0.3",
+      "verified_from_venv": "python --version -> Python 3.12.10; python -m pytest --version -> pytest 9.0.3; python -m pip show pytest -> Version: 9.0.3"
+    },
+    "executed_command": {
+      "command": ".venv/Scripts/python.exe -B -m pytest -p no:cacheprovider \"tests/unit/test_matching_requirements_sustain_219.py::test_missing_required_skill_costs_more_than_missing_preferred_skill\" \"tests/unit/test_matching_requirements_sustain_219.py::test_unverified_candidate_skill_does_not_satisfy_a_required_skill\" \"tests/unit/test_matching_requirements_sustain_219.py::test_remote_preference_mismatch_is_a_known_low_fit\" \"tests/unit/test_matching_requirements_sustain_219.py::test_salary_below_candidate_minimum_is_a_known_low_fit\" \"tests/unit/test_matching_requirements_sustain_219.py::test_seniority_title_mismatch_scores_below_the_same_seniority\" \"tests/unit/test_matching_requirements_sustain_219.py::test_missing_preferred_education_is_less_penalized_than_required_education\" \"tests/unit/test_matching_requirements_sustain_219.py::test_approved_degree_meets_preferred_and_required_education\" \"tests/unit/test_matching_requirements_sustain_219.py::test_incomplete_preferred_degree_is_not_treated_as_a_required_failure[Incomplete bachelor's degree]\" \"tests/unit/test_matching_requirements_sustain_219.py::test_incomplete_preferred_degree_is_not_treated_as_a_required_failure[Bachelor's degree, not completed]\" -q --tb=short",
+      "node_count": 9,
+      "nodes": [
+        "tests/unit/test_matching_requirements_sustain_219.py::test_missing_required_skill_costs_more_than_missing_preferred_skill",
+        "tests/unit/test_matching_requirements_sustain_219.py::test_unverified_candidate_skill_does_not_satisfy_a_required_skill",
+        "tests/unit/test_matching_requirements_sustain_219.py::test_remote_preference_mismatch_is_a_known_low_fit",
+        "tests/unit/test_matching_requirements_sustain_219.py::test_salary_below_candidate_minimum_is_a_known_low_fit",
+        "tests/unit/test_matching_requirements_sustain_219.py::test_seniority_title_mismatch_scores_below_the_same_seniority",
+        "tests/unit/test_matching_requirements_sustain_219.py::test_missing_preferred_education_is_less_penalized_than_required_education",
+        "tests/unit/test_matching_requirements_sustain_219.py::test_approved_degree_meets_preferred_and_required_education",
+        "tests/unit/test_matching_requirements_sustain_219.py::test_incomplete_preferred_degree_is_not_treated_as_a_required_failure[Incomplete bachelor's degree]",
+        "tests/unit/test_matching_requirements_sustain_219.py::test_incomplete_preferred_degree_is_not_treated_as_a_required_failure[Bachelor's degree, not completed]"
+      ],
+      "exit_code": 0,
+      "result": "PASS",
+      "summary": "9 passed in 0.36s; 0 failed, 0 skipped, 0 errors.",
+      "output": ".........                                                                [100%]\n9 passed in 0.36s"
+    },
+    "scope_limits": "Only the nine mapped fictional matching nodes in the existing receipt were executed in the worktree-local Python 3.12.10/pytest 9.0.3 venv. No other tests, full suites, hosted checks, providers, GUI, Docker, old evidence folders, PRs, issues, or publication were used; manifest/index/canonical status and row 61 PARTIAL remain unchanged."
   }
 }
