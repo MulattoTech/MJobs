@@ -537,6 +537,12 @@ def _view_feed_declaration(value):
     )
     if not _valid_feed_declaration_receipt(value):
         return None
+    # Legacy receipts predate independent external documentation provenance
+    # and use a different key set. Keep them in the audit ledger and omit them
+    # from this readback projection so every serialized receipt validates under
+    # the current external-documentation contract.
+    if "external_documentation_verified" not in value:
+        return None
     verification = value.get("verification")
     if type(verification) is not dict:
         return None

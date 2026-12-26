@@ -21,6 +21,7 @@ from services.company_discovery.endpoints import (
     verify_documented_feed,
 )
 from services.company_discovery.flywheel import discover_company_source
+from services.company_discovery.monitoring import _valid_feed_declaration_receipt
 from services.company_discovery.sources import list_company_source_view
 from tests.integration.test_mj_req_018_strategy_precedence import (
     _OfflinePublicClient,
@@ -118,6 +119,25 @@ def test_documentation_proof_accepts_the_exact_endpoint_reference(documentation_
         "external_documentation_redirect_chain": [DOCS_URL, DOCS_URL],
         "reasons": [],
     }
+
+
+@pytest.mark.parametrize("punctuation", [".", ",", ";"])
+def test_documentation_proof_keeps_link_attribute_identity_exact(punctuation):
+    result = verify_documented_feed(
+        _declared_feed(),
+        body=FEED_BODY,
+        response_media_type="application/feed+json",
+        final_url=FEED_URL,
+        external_documentation_body=(
+            f'<a href="{FEED_URL}{punctuation}">Feed</a>'),
+        external_documentation_url=DOCS_URL,
+    )
+    assert result["verified"] is False
+    assert result["reasons"] == ["EXTERNAL_DOCUMENTATION_UNVERIFIED"]
+    assert result["precedence_tier"] == "PUBLIC_STRUCTURED_JSON"
+    assert result["declaration"]["endpoint_documentation_verified"] is False
+    assert result["declaration"]["external_documentation_verified"] is False
+    assert result["declaration"]["verification"]["status"] == "COMPANY_DECLARED"
 
 
 def _documented_pages(*, media_type="application/feed+json"):
@@ -238,6 +258,8 @@ def test_verified_documentation_provenance_is_read_back_from_discovery_receipt(
                 "reasons": [],
             },
         }
+        assert _valid_feed_declaration_receipt(
+            discovery["feed_declaration"]) is True
         app = create_app(
             reopened, "http://127.0.0.1:8090", tmp_path,
             operation_mode="PERSONAL",
@@ -298,6 +320,7 @@ def test_documentation_downgrade_is_read_back_without_verified_claim(
             "observed_format": "JSON_FEED",
             "reasons": ["EXTERNAL_DOCUMENTATION_UNVERIFIED"],
         }
+        assert _valid_feed_declaration_receipt(declaration) is True
     finally:
         reopened.engine.dispose()
 
@@ -335,5 +358,56 @@ def test_tampered_or_unreviewed_documentation_receipt_is_omitted_from_readback(
         ]
         assert "feed_declaration" not in discovery
         assert "PRIVATE" not in str(source)
+    finally:
+        reopened.engine.dispose()
+
+
+def test_legacy_feed_declaration_receipt_is_omitted_from_readback(
+    tmp_path, monkeypatch,
+):
+    database_url, company_id = _discover_documented_feed(
+        tmp_path,
+        monkeypatch,
+        f'<html><a href="{FEED_URL}">Employer public JSON feed</a></html>',
+        "documented-readback-legacy.db",
+    )
+    legacy = {
+        "page_url": CAREERS,
+        "media_type": "application/feed+json",
+        "basis": "EXPLICIT_JSON_FEED",
+        "endpoint_documentation_verified": True,
+        "verification": {
+            "status": "VERIFIED",
+            "basis": "SAME_ORIGIN_DECLARATION_AND_OBSERVED_FORMAT",
+            "precedence_tier": "DOCUMENTED_PUBLIC_FEED",
+            "precedence_order": 2,
+            "observed_media_type": "JSON_FEED",
+            "observed_format": "JSON_FEED",
+            "reasons": [],
+        },
+    }
+    assert _valid_feed_declaration_receipt(legacy) is True
+    reopened = Store(database_url)
+    try:
+        with reopened.engine.begin() as connection:
+            audit_rows = connection.execute(select(m.audit).where(
+                m.audit.c.action == "COMPANY_SOURCE_DISCOVERED",
+            )).mappings().all()
+            audit = next(row for row in audit_rows
+                         if row["payload"].get("endpoint") == FEED_URL)
+            payload = json.loads(json.dumps(audit["payload"]))
+            payload["feed_declaration"] = legacy
+            connection.execute(update(m.audit).where(
+                m.audit.c.id == audit["id"],
+            ).values(payload=payload))
+        source, = list_company_source_view(
+            reopened, PROFILE["id"], company_id=company_id,
+        )
+        discovery, = [
+            event["details"] for event in source["provenance"]["events"]
+            if event["action"] == "COMPANY_SOURCE_DISCOVERED"
+        ]
+        assert "feed_declaration" not in discovery
+        assert discovery["endpoint"] == FEED_URL
     finally:
         reopened.engine.dispose()
