@@ -1,4 +1,4 @@
-"""One PERSONAL first-run journey through review of a worker-calculated match.
+"""One PERSONAL first-run journey through a match and a reviewed resume revision.
 
 Redis heartbeat and RQ transport use the scheduled-pipeline fixture boundary.
 Only the Lever inventory response is synthetic in the discovery worker.
@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from threading import Thread
 from unittest.mock import Mock
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 import httpx
 import pytest
@@ -28,7 +28,7 @@ from tests.unit.test_lever_source import posting
 
 
 @contextmanager
-def _mounted(browser, url, root, blocked, *, post_path, fresh=False):
+def _mounted(browser, url, root, blocked, *, post_path, fresh=False, resume_path=None):
     store = Store(url)
     try:
         if fresh:
@@ -45,9 +45,19 @@ def _mounted(browser, url, root, blocked, *, post_path, fresh=False):
                     assert thread.is_alive() and time.monotonic() < deadline
                     time.sleep(0.02)
                 with browser.new_context(service_workers="block") as context:
+                    # Only the review session may preview and save, once each.
+                    review_writes = {
+                        ("POST", origin + resume_path + "/preview"),
+                        ("PUT", origin + resume_path),
+                    } if resume_path else set()
+
                     def local_only(route):
                         request = route.request
                         path = urlsplit(request.url).path
+                        key = (request.method, request.url)
+                        if key in review_writes:
+                            review_writes.remove(key)
+                            return route.continue_()
                         if request.url.startswith(origin + "/") and (
                             request.method == "GET" or
                             (fresh and request.method == "PUT" and path in {
@@ -59,8 +69,8 @@ def _mounted(browser, url, root, blocked, *, post_path, fresh=False):
                         route.abort()
 
                     context.route("**/*", local_only)
-                    # One automatic refresh on profile save, then only the exact
-                    # local visit receipt when opening the discovered job after restart.
+                    # One automatic refresh on profile save or one exact local
+                    # visit receipt when opening the discovered job after restart.
                     context.route(origin + post_path, lambda route: (
                         route.continue_() if route.request.method == "POST" else route.fallback()
                     ), times=1)
@@ -189,7 +199,30 @@ def test_onboard_and_reopen_scheduled_job(tmp_path, monkeypatch):
 
         job_id = match["job_id"]
         visit = f"/profiles/{profile}/jobs/{job_id}/view"
-        with _mounted(browser, url, tmp_path, blocked, post_path=visit) as (page, read, _):
+        resume = f"/profiles/{profile}/jobs/{job_id}/resume-workspace"
+
+        def open_job(page, card):
+            # The detail pane automatically compares the saved facts to this job.
+            alignment = urljoin(page.url, f"/profiles/{profile}/jobs/{job_id}/resume-alignment-preview")
+
+            def allow_alignment(route):
+                request = route.request
+                if (request.method == "POST"
+                        and request.post_data_json["expected_profile_version"] == version):
+                    return route.continue_()
+                route.fallback()
+
+            page.route(alignment, allow_alignment, times=1)
+            with page.expect_response(f"**{visit}") as viewed, page.expect_response(alignment) as aligned:
+                card.click()
+            assert viewed.value.status == 201
+            assert aligned.value.status == 200
+            comparison = aligned.value.json()
+            assert comparison["read_only"] is True
+            assert (comparison["profile_id"], comparison["profile_version"]) == (profile, version)
+            assert comparison["job_id"] == job_id
+
+        with _mounted(browser, url, tmp_path, blocked, post_path=visit, resume_path=resume) as (page, read, _):
             reopened = read(f"/profiles/{profile}")
             assert reopened["email"] == "avery@example.test"
             assert reopened["version"] == version
@@ -223,10 +256,8 @@ def test_onboard_and_reopen_scheduled_job(tmp_path, monkeypatch):
             assert job["id"] == job_id and job["match_score"] == match["score"]
             card = page.locator(".job-card").filter(has_text=listing["text"])
             expect(card).to_be_visible()
-            with page.expect_response(f"**/jobs/{job_id}?profile_id={profile}") as detail, \
-                    page.expect_response(f"**{visit}") as viewed:
-                card.click()
-            assert viewed.value.status == 201
+            with page.expect_response(f"**/jobs/{job_id}?profile_id={profile}") as detail:
+                open_job(page, card)
             assert detail.value.status == 200
             assert detail.value.json()["match"] == match
             explanation = page.get_by_role("region", name="Match explanation", exact=True)
@@ -234,5 +265,53 @@ def test_onboard_and_reopen_scheduled_job(tmp_path, monkeypatch):
             skills = explanation.get_by_role("list", name="Skill match explanation")
             expect(skills.get_by_role("listitem")).to_contain_text("Python")
             expect(skills.get_by_role("listitem")).to_contain_text("supported by an approved fact")
+
+            editor = page.get_by_role("region", name="Resume workspace", exact=True)
+            assert read(resume)["versions"] == []
+            with page.expect_response(f"**{resume}/preview") as preview_response:
+                editor.get_by_role("button", name="Preview this resume", exact=True).click()
+            assert preview_response.value.status == 200
+            preview = preview_response.value.json()
+            assert preview["read_only"] is True and preview["document_generated"] is False
+            assert (preview["profile_id"], preview["profile_version"]) == (profile, version)
+            assert preview["job_id"] == job_id
+            assert preview["job_fingerprint"] == detail.value.json()["alignment_fingerprint"]
+            [source_fact] = preview["source_refs"]["facts"]
+            assert source_fact["fact_id"] == approved["fact_id"]
+            assert source_fact["profile_version"] == version
+            expect(editor.locator("pre")).to_contain_text("Python")
+            assert editor.locator("pre").inner_text() == preview["rendered_text"]
+            review = editor.get_by_label("I reviewed this resume workspace preview", exact=True)
+            save_version = editor.get_by_role("button", name="Save reviewed version", exact=True)
+            expect(review).not_to_be_checked()
+            expect(save_version).to_be_disabled()
+            assert read(resume)["versions"] == []
+            review.check()
+            with page.expect_response(lambda r: r.request.method == "PUT"
+                                      and urlsplit(r.url).path == resume) as saved_response:
+                save_version.click()
+            assert saved_response.value.status == 200
+            assert saved_response.value.request.post_data_json["reviewed"] is True
+            result = saved_response.value.json()
+            assert result["replayed"] is False
+            revision = result["workspace_revision"]
+            assert revision["version"] == 1
+            for key in ("profile_id", "profile_version", "job_id", "job_fingerprint",
+                        "preview_fingerprint", "rendered_text", "source_refs"):
+                assert revision[key] == preview[key]
+            expect(editor.get_by_text("Version 1", exact=False)).to_be_visible()
+
+        # Reconnect with no permission to create another preview or revision.
+        with _mounted(browser, url, tmp_path, blocked, post_path=visit) as (page, read, store):
+            history = read(resume)
+            assert history["current"] == revision and history["versions"] == [revision]
+            page.get_by_label("Active profile", exact=True).select_option(profile)
+            page.get_by_role("button", name=re.compile(r"^Jobs")).click()
+            open_job(page, page.locator(f'.job-card[data-job-id="{job_id}"]'))
+            editor = page.get_by_role("region", name="Resume workspace", exact=True)
+            expect(editor.get_by_text("Version 1", exact=False)).to_be_visible()
+            expect(editor.get_by_role("button", name="Save reviewed version", exact=True)).to_be_disabled()
+            assert store.count("resume_workspace_revisions") == 1
+            assert store.count("documents") == store.count("applications") == 0
     assert requests == [("GET", inventory)]
     assert blocked == []
