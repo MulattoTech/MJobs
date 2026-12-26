@@ -138,8 +138,18 @@ def _review_page_fit(page, store, profile, job_id):
     expect(panel).to_contain_text("No approved facts were omitted from this preview.")
     assert store.count("documents") == store.count("applications") == 0
     generate = panel.get_by_role("button", name="Generate reviewed PDF", exact=True)
+    consent = panel.get_by_label("I reviewed the measured PDF page-fit preview and omissions", exact=True)
+    expect(consent).not_to_be_checked()
     expect(generate).to_be_disabled()
-    panel.get_by_label("I reviewed the measured PDF page-fit preview and omissions", exact=True).check()
+    consent.check()
+    expect(generate).to_be_enabled()
+    consent.uncheck()
+    expect(consent).not_to_be_checked()
+    expect(generate).to_be_disabled()
+    assert store.count("documents") == store.count("applications") == 0
+
+    consent.check()
+    expect(generate).to_be_enabled()
     prepared = click_post(scoped + "/generate", generate, {"reviewed": True})
     assert prepared["preview_id"] == preview["preview_id"]
     assert prepared["status"] == "PREPARED" and prepared["submit"] is False
