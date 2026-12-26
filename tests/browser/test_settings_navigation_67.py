@@ -193,8 +193,17 @@ class SettingsNavigationBrowserTests(unittest.TestCase):
                             {"tag": "main", "id": "main-content", "insideMain": True}
                         )
 
+                        # The route-scoped setup strip starts collapsed; expand it through
+                        # normal keyboard activation before using its preserved alias target.
+                        continue_setup = page.get_by_role("button", name="Continue setup", exact=True)
+                        expect(continue_setup).to_be_visible()
+                        continue_setup.focus()
+                        page.keyboard.press("Enter")
+                        expect(page.get_by_role("list", name="First-run steps")).to_be_visible()
+                        open_ai_settings = page.get_by_role("button", name="Open AI settings", exact=True)
+                        expect(open_ai_settings).to_be_visible()
                         # Preserved route alias via first-run wizard still lands on the Settings surface.
-                        page.get_by_role("button", name="Open AI settings", exact=True).click()
+                        open_ai_settings.click()
                         expect(page.locator(".app-topbar h1")).to_have_text("Choose models by task.")
                         expect(screen.get_by_role("heading", name="AI task & cost settings", exact=True)).to_be_visible()
                         expect(settings_button).to_have_attribute("aria-current", "page")
