@@ -1,12 +1,14 @@
-"""One PERSONAL first-run journey through a match and a reviewed resume revision.
+"""One PERSONAL first-run journey through a match and reviewed PDF preparation.
 
 Redis heartbeat and RQ transport use the scheduled-pipeline fixture boundary.
 Only the Lever inventory response is synthetic in the discovery worker.
 """
+import hashlib
 import re
 import socket
 import time
 from contextlib import contextmanager
+from io import BytesIO
 from pathlib import Path
 from threading import Thread
 from unittest.mock import Mock
@@ -16,6 +18,7 @@ import httpx
 import pytest
 import uvicorn
 from playwright.sync_api import expect, sync_playwright
+from pypdf import PdfReader
 from sqlalchemy import select
 
 from apps.api.main import create_app
@@ -28,7 +31,7 @@ from tests.unit.test_lever_source import posting
 
 
 @contextmanager
-def _mounted(browser, url, root, blocked, *, post_path, fresh=False, resume_path=None):
+def _mounted(browser, url, root, blocked, *, post_path=None, fresh=False, resume_path=None):
     store = Store(url)
     try:
         if fresh:
@@ -71,9 +74,10 @@ def _mounted(browser, url, root, blocked, *, post_path, fresh=False, resume_path
                     context.route("**/*", local_only)
                     # One automatic refresh on profile save or one exact local
                     # visit receipt when opening the discovered job after restart.
-                    context.route(origin + post_path, lambda route: (
-                        route.continue_() if route.request.method == "POST" else route.fallback()
-                    ), times=1)
+                    if post_path:
+                        context.route(origin + post_path, lambda route: (
+                            route.continue_() if route.request.method == "POST" else route.fallback()
+                        ), times=1)
                     page = context.new_page()
                     page.set_default_timeout(10000)
 
@@ -91,6 +95,56 @@ def _mounted(browser, url, root, blocked, *, post_path, fresh=False, resume_path
                 assert not thread.is_alive()
     finally:
         store.engine.dispose()
+
+
+def _read_pdf(page, path):
+    response = page.request.get(urljoin(page.url, path), max_redirects=0)
+    assert response.status == 200
+    data = response.body()
+    [sheet] = PdfReader(BytesIO(data)).pages
+    return sheet.extract_text(), hashlib.sha256(data).hexdigest()
+
+
+def _review_page_fit(page, store, profile, job_id):
+    # Page fit uses the approved profile facts, not the workspace layout.
+    path = f"/profiles/{profile}/jobs/{job_id}/resume-page-fit-previews"
+
+    def click_post(endpoint, button, body):
+        target = urljoin(page.url, endpoint)
+
+        def approved_request(route):
+            if route.request.method == "POST" and route.request.post_data_json == body:
+                return route.continue_()
+            route.fallback()
+
+        page.route(target, approved_request, times=1)
+        with page.expect_response(target) as response:
+            button.click()
+        assert response.value.status == 200, response.value.text()
+        result = response.value.json()
+        assert (result["profile_id"], result["job_id"]) == (profile, job_id)
+        return result
+
+    panel = page.get_by_role("region", name="Resume PDF page fit", exact=True)
+    panel.get_by_label("Target PDF pages", exact=True).fill("1")
+    preview = click_post(path, panel.get_by_role("button", name="Preview page fit", exact=True),
+                         {"target_pdf_pages": 1})
+    assert preview["measurement_status"] == "AVAILABLE" and preview["actual_page_count"] == 1
+    assert preview["generation_context"]["page_fit"]["omitted_facts"] == []
+    scoped = f"{path}/{preview['preview_id']}"
+    assert preview["preview_pdf_url"] == scoped + "/resume.pdf"
+    text, _ = _read_pdf(page, scoped + "/resume.pdf")
+    assert "Avery Example" in text and "Python" in text
+    expect(panel).to_contain_text("No approved facts were omitted from this preview.")
+    assert store.count("documents") == store.count("applications") == 0
+    generate = panel.get_by_role("button", name="Generate reviewed PDF", exact=True)
+    expect(generate).to_be_disabled()
+    panel.get_by_label("I reviewed the measured PDF page-fit preview and omissions", exact=True).check()
+    prepared = click_post(scoped + "/generate", generate, {"reviewed": True})
+    assert prepared["preview_id"] == preview["preview_id"]
+    assert prepared["status"] == "PREPARED" and prepared["submit"] is False
+    expect(page.get_by_role("region", name="Resume application preparation", exact=True)).to_be_visible()
+    return prepared["application_id"], text
 
 
 @pytest.mark.skipif(not (Path(__file__).resolve().parents[2] / "apps/web/dist/index.html").is_file(),
@@ -301,7 +355,7 @@ def test_onboard_and_reopen_scheduled_job(tmp_path, monkeypatch):
                 assert revision[key] == preview[key]
             expect(editor.get_by_text("Version 1", exact=False)).to_be_visible()
 
-        # Reconnect with no permission to create another preview or revision.
+        # Reconnect without permission to create another workspace revision.
         with _mounted(browser, url, tmp_path, blocked, post_path=visit) as (page, read, store):
             history = read(resume)
             assert history["current"] == revision and history["versions"] == [revision]
@@ -313,5 +367,28 @@ def test_onboard_and_reopen_scheduled_job(tmp_path, monkeypatch):
             expect(editor.get_by_role("button", name="Save reviewed version", exact=True)).to_be_disabled()
             assert store.count("resume_workspace_revisions") == 1
             assert store.count("documents") == store.count("applications") == 0
+            application_id, reviewed_text = _review_page_fit(page, store, profile, job_id)
+
+        with _mounted(browser, url, tmp_path, blocked) as (page, read, store):
+            assert read(resume)["current"] == revision
+            path = f"/profiles/{profile}/applications/{application_id}"
+            application = read(path)
+            assert (application["id"], application["state"]) == (application_id, "PREPARED")
+            assert (application["profile_id"], application["profile_version"]) == (profile, version)
+            assert application["job_id"] == job_id
+            assert application["attempts"] == []
+            assert application["submitted_at"] is None and application["confirmation"] is None
+            documents = read(path + "/documents")
+            [omission] = documents["omitted_documents"]
+            assert (omission["kind"], omission["code"]) == ("cover-letter", "COVER_LETTER_COMPANY_UNVERIFIED")
+            [document] = documents["documents"]
+            assert document["kind"] == "resume" and document["application_id"] == application_id
+            assert document["version"] == application["document_version"] == 1
+            assert document["profile_version"] == version and document["fact_ids"] == [approved["fact_id"]]
+            assert document["generation_context"]["page_fit"]["actual_page_count"] == 1
+            text, digest = _read_pdf(page, f"/profiles/{profile}/documents/{document['id']}/pdf")
+            assert digest == document["sha256"]["pdf"]
+            assert text == reviewed_text
+            assert store.count("applications") == store.count("documents") == 1
     assert requests == [("GET", inventory)]
     assert blocked == []
